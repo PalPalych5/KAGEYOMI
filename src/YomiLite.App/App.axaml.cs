@@ -26,6 +26,8 @@ public partial class App : Application
             };
 
             var window = new MainWindow { DataContext = model };
+            if (Diagnostics.BattlePerformanceBenchmark.CurrentOptions is { } perfOptions)
+                Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
             desktop.MainWindow = window;
         }
 
