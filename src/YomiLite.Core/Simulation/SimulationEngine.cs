@@ -6,6 +6,11 @@ namespace YomiLite.Core
 {
    public sealed class SimulationEngine : IGameSimulator
    {
+      private const bool FreeCancelEnabled = false;
+
+      private static readonly HashSet<string> ImplementedActionIds =
+          new(StringComparer.Ordinal) { "step", "wait" };
+
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
 
@@ -82,6 +87,7 @@ namespace YomiLite.Core
          var fighter = state.GetFighter(playerId);
          var choices = new List<AvailableChoice>();
 
+         // Механики Hitstun / Knockdown / DI / Burst ещё не реализованы
          if (fighter.HitstunFrames > 0 || fighter.IsKnockedDown)
          {
             if (fighter.HitstunFrames > 0)
@@ -91,20 +97,21 @@ namespace YomiLite.Core
                   Kind = ChoiceKind.ReactWithDI,
                   DisplayName = "DI (направление отбрасывания)",
                   Description = "Скорректировать направление отбрасывания во время оглушения.",
-                  IsAvailable = true,
+                  IsAvailable = false,
+                  UnavailableReason = UnavailableReason.NotImplemented,
+                  UnavailableMessage = "Механика DI пока не реализована.",
                   AllowedDIDirections = AllDIDirections
                });
             }
 
-            bool canBurst = fighter.BurstAvailable;
             choices.Add(new AvailableChoice
             {
                Kind = ChoiceKind.Burst,
                DisplayName = "Burst",
                Description = "Потратить полную шкалу Burst для попытки прервать серию ударов.",
-               IsAvailable = canBurst,
-               UnavailableReason = canBurst ? UnavailableReason.None : UnavailableReason.InsufficientBurst,
-               UnavailableMessage = canBurst ? null : "Шкала Burst не заполнена (требуется 100%)."
+               IsAvailable = false,
+               UnavailableReason = UnavailableReason.NotImplemented,
+               UnavailableMessage = "Механика Burst пока не реализована."
             });
 
             if (fighter.IsKnockedDown)
@@ -120,39 +127,39 @@ namespace YomiLite.Core
                Kind = ChoiceKind.Continue,
                DisplayName = "Продолжить",
                Description = "Сохранить текущее состояние без дополнительного вмешательства.",
-               IsAvailable = true
+               IsAvailable = false,
+               UnavailableReason = UnavailableReason.NotImplemented,
+               UnavailableMessage = "Симуляция состояний Hitstun и Knockdown пока не реализована."
             });
 
             return ImmutableHelpers.Freeze(choices);
          }
 
+         // Боец продолжает начатое действие (например, при окне продолжения)
          if (fighter.CurrentMoveId is not null)
          {
             var currentAction = _catalog.GetById(fighter.CurrentMoveId);
-            bool canFreeCancel =
-                currentAction is not null &&
-                currentAction.CancelRules.AllowFreeCancel &&
-                fighter.FreeCancelCharges > 0;
 
             choices.Add(new AvailableChoice
             {
                Kind = ChoiceKind.Continue,
                DisplayName = "Hold (продолжить)",
-               Description = "Продолжить выполнение текущего действия без траты заряда.",
+               Description = "Продолжить выполнение текущего действия.",
                IsAvailable = true
             });
 
-            if (canFreeCancel)
+            if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
             {
                foreach (var action in _catalog.GetAll().Where(a => !a.AllowedStates.HasFlag(AllowedFighterState.Knockdown)))
                {
-                  choices.Add(BuildActionChoice(ChoiceKind.FreeCancel, fighter, action));
+                  choices.Add(BuildUnavailableFreeCancelChoice(action));
                }
             }
 
             return ImmutableHelpers.Freeze(choices);
          }
 
+         // Обычный выбор действия из состояния готовности
          foreach (var action in _catalog.GetAll())
          {
             if (action.AllowedStates == AllowedFighterState.Knockdown)
@@ -172,11 +179,15 @@ namespace YomiLite.Core
          if (state.MatchStatus == MatchStatus.Finished)
             return ValidationResult.Fail(UnavailableReason.MatchFinished, "Матч уже завершён.");
 
-         if (state.PendingDecisionWindow is not null && !state.PendingDecisionWindow.RequiresPlayer(playerId))
+         if (state.PendingDecisionWindow is null)
+            return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, "Активное окно принятия решений отсутствует.");
+
+         var prompt = state.PendingDecisionWindow.GetPrompt(playerId);
+         if (prompt is null)
             return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, "У игрока нет права выбора в текущем окне.");
 
          var fighter = state.GetFighter(playerId);
-         var available = GetAvailableChoices(state, playerId);
+         var available = prompt.AvailableChoices;
 
          return choice switch
          {
@@ -186,17 +197,14 @@ namespace YomiLite.Core
             DecisionChoice.FreeCancelChoice cancel => ValidateActionChoice(
                 fighter, available, ChoiceKind.FreeCancel, cancel.NextActionId, cancel.Direction, cancel.Intensity, cancel.ArmFreeCancel),
 
-            DecisionChoice.ContinueChoice =>
-                available.Any(c => c.Kind == ChoiceKind.Continue && c.IsAvailable)
-                    ? ValidationResult.Ok()
-                    : ValidationResult.Fail(UnavailableReason.InvalidParameters, "Продолжение сейчас недоступно."),
+            DecisionChoice.ContinueChoice => ValidateSimpleChoice(
+                available, ChoiceKind.Continue, "Продолжение сейчас недоступно."),
 
-            DecisionChoice.ReactWithDIChoice =>
-                available.Any(c => c.Kind == ChoiceKind.ReactWithDI && c.IsAvailable)
-                    ? ValidationResult.Ok()
-                    : ValidationResult.Fail(UnavailableReason.InvalidParameters, "Выбор DI сейчас недоступен."),
+            DecisionChoice.ReactWithDIChoice => ValidateSimpleChoice(
+                available, ChoiceKind.ReactWithDI, "Выбор DI сейчас недоступен."),
 
-            DecisionChoice.BurstChoice => ValidateBurst(available),
+            DecisionChoice.BurstChoice => ValidateSimpleChoice(
+                available, ChoiceKind.Burst, "Burst сейчас недоступен."),
 
             _ => ValidationResult.Fail(UnavailableReason.InvalidParameters, "Неизвестный тип решения.")
          };
@@ -221,7 +229,11 @@ namespace YomiLite.Core
 
          ApplyChoicesSimultaneously(nextState, validatedChoices);
 
-         return SimulateFrames(nextState, _maxFramesPerTurn, stopAtNextDecision: true);
+         return SimulateFrames(
+             nextState,
+             _maxFramesPerTurn,
+             stopAtNextDecision: true,
+             openContinuationWindowOnLimit: true);
       }
 
       public PredictionResult Predict(PredictionRequest request)
@@ -237,7 +249,6 @@ namespace YomiLite.Core
          var window = request.BaseState.PendingDecisionWindow
              ?? throw new InvalidOperationException("В базовом состоянии отсутствует активное окно принятия решений.");
 
-         // Изолированная копия, чтобы многократный вызов Predict не менял request.BaseState и реальный матч
          var workingState = request.BaseState.Clone();
 
          int p1HealthBefore = workingState.Player1.Health;
@@ -257,7 +268,11 @@ namespace YomiLite.Core
 
          ApplyChoicesSimultaneously(workingState, validatedChoices);
 
-         var simResult = SimulateFrames(workingState, request.FrameLimit, request.StopAtNextDecision);
+         var simResult = SimulateFrames(
+             workingState,
+             request.FrameLimit,
+             stopAtNextDecision: request.StopAtNextDecision,
+             openContinuationWindowOnLimit: false);
 
          var resourceDeltas = new[]
          {
@@ -275,6 +290,9 @@ namespace YomiLite.Core
                     simResult.State.Player2.FreeCancelCharges - p2ChargesBefore)
             };
 
+         bool truncated = request.StopAtNextDecision &&
+             simResult.StopReason == SimulationStopReason.FrameLimitReached;
+
          return new PredictionResult
          {
             FrameSnapshots = simResult.FrameSnapshots,
@@ -283,41 +301,11 @@ namespace YomiLite.Core
             EndpointDecisionWindow = simResult.NextDecisionWindow,
             ResourceDeltas = resourceDeltas,
             FrameAdvantageP1 = ComputeFrameAdvantageP1(simResult.State),
-            Truncated = simResult.StopReason == SimulationStopReason.FrameLimitReached
+            Truncated = truncated
          };
       }
-      private int? ComputeFrameAdvantageP1(GameState state)
-      {
-         if (state.MatchStatus == MatchStatus.Finished || state.PendingDecisionWindow is null)
-            return null;
 
-         int? p1Remaining = GetRemainingBusyFrames(state.Player1);
-         int? p2Remaining = GetRemainingBusyFrames(state.Player2);
-
-         if (p1Remaining is null || p2Remaining is null)
-            return null;
-
-         return p2Remaining.Value - p1Remaining.Value;
-      }
-
-      private int? GetRemainingBusyFrames(FighterState fighter)
-      {
-         if (fighter.IsReadyForNewMove)
-            return 0;
-
-         if (fighter.CurrentMoveId is not null)
-         {
-            var action = _catalog.GetById(fighter.CurrentMoveId);
-            return action is null ? null : Math.Max(0, action.TotalFrames - fighter.MoveFrame);
-         }
-
-         if (fighter.IsKnockedDown)
-            return fighter.KnockdownFrames;
-
-         return Math.Max(fighter.HitstunFrames, fighter.BlockstunFrames);
-      }
-
-      internal Dictionary<PlayerId, DecisionChoice> ValidateSubmittedChoices(
+      private Dictionary<PlayerId, DecisionChoice> ValidateSubmittedChoices(
           GameState state,
           DecisionWindow window,
           IReadOnlyList<PlayerChoice> choices)
@@ -349,7 +337,7 @@ namespace YomiLite.Core
          return result;
       }
 
-      internal void ApplyChoicesSimultaneously(
+      private void ApplyChoicesSimultaneously(
           GameState state,
           IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer)
       {
@@ -360,10 +348,11 @@ namespace YomiLite.Core
             ApplySingleChoice(state.Player2, p2Choice);
       }
 
-      internal SimulationResult SimulateFrames(
+      private SimulationResult SimulateFrames(
           GameState state,
           int maxFrames,
-          bool stopAtNextDecision = true)
+          bool stopAtNextDecision,
+          bool openContinuationWindowOnLimit)
       {
          var snapshots = new List<FrameSnapshot>();
          var allEvents = new List<CombatEvent>();
@@ -380,7 +369,7 @@ namespace YomiLite.Core
             UpdateFighterMotionIntent(state.Player1);
             UpdateFighterMotionIntent(state.Player2);
 
-            // 2. Перемещение, границы арены с учётом ширины тела и pushbox
+            // 2. Перемещение, границы арены, pushbox и запись фактического FrameDisplacement
             ArenaPhysics.StepMovementAndCollisions(state);
 
             // 3. Продвижение счётчиков кадров и обновление Facing
@@ -429,11 +418,66 @@ namespace YomiLite.Core
                };
             }
 
+            // 6. Достигнут лимит кадров на шаг симуляции
+            bool isLastStep = step == maxFrames - 1;
+            if (isLastStep)
+            {
+               if (openContinuationWindowOnLimit)
+               {
+                  state.TurnIndex++;
+                  var continuationWindow = BuildContinuationDecisionWindow(state);
+                  state.PendingDecisionWindow = continuationWindow;
+                  state.MatchStatus = MatchStatus.Planning;
+
+                  allEvents.AddRange(frameEvents);
+                  snapshots.Add(CreateSnapshot(state, frameEvents));
+
+                  return new SimulationResult
+                  {
+                     State = state,
+                     FrameSnapshots = snapshots,
+                     CombatEvents = allEvents,
+                     NextDecisionWindow = continuationWindow,
+                     StopReason = SimulationStopReason.FrameLimitReached,
+                     Outcome = state.Outcome
+                  };
+               }
+
+               if (!stopAtNextDecision)
+               {
+                  var endWindow = TryBuildNextDecisionWindow(state);
+                  if (endWindow is not null)
+                  {
+                     state.TurnIndex++;
+                     endWindow = endWindow with { TurnIndex = state.TurnIndex };
+                     state.PendingDecisionWindow = endWindow;
+                     state.MatchStatus = MatchStatus.Planning;
+                  }
+                  else
+                  {
+                     state.PendingDecisionWindow = null;
+                     state.MatchStatus = MatchStatus.Simulating;
+                  }
+
+                  allEvents.AddRange(frameEvents);
+                  snapshots.Add(CreateSnapshot(state, frameEvents));
+
+                  return new SimulationResult
+                  {
+                     State = state,
+                     FrameSnapshots = snapshots,
+                     CombatEvents = allEvents,
+                     NextDecisionWindow = endWindow,
+                     StopReason = SimulationStopReason.FrameLimitReached,
+                     Outcome = state.Outcome
+                  };
+               }
+            }
+
             allEvents.AddRange(frameEvents);
             snapshots.Add(CreateSnapshot(state, frameEvents));
          }
 
-         // Сработал защитный лимит кадров на один ход
          state.PendingDecisionWindow = null;
          state.MatchStatus = MatchStatus.Simulating;
 
@@ -460,16 +504,6 @@ namespace YomiLite.Core
                fighter.FreeCancelOfferedInCurrentWindow = true;
                break;
 
-            case DecisionChoice.ReactWithDIChoice di:
-               fighter.DISelection = di.Direction;
-               break;
-
-            case DecisionChoice.FreeCancelChoice cancel:
-               if (fighter.FreeCancelCharges > 0)
-                  fighter.FreeCancelCharges--;
-               StartAction(fighter, cancel.NextActionId, cancel.Direction, cancel.Intensity, cancel.ArmFreeCancel);
-               break;
-
             default:
                throw new NotSupportedException($"Решение типа '{choice.Kind}' пока не поддерживается базовым циклом симуляции.");
          }
@@ -490,7 +524,7 @@ namespace YomiLite.Core
          fighter.MovePhase = ResolveMovePhase(action, 0);
          fighter.CurrentMoveDirection = direction;
          fighter.CurrentMoveIntensity = intensity;
-         fighter.IsFreeCancelArmed = armFreeCancel;
+         fighter.IsFreeCancelArmed = FreeCancelEnabled && armFreeCancel;
          fighter.FreeCancelOfferedInCurrentWindow = false;
          fighter.StateFrame = 0;
          fighter.AttackHitRegistry.Clear();
@@ -598,6 +632,52 @@ namespace YomiLite.Core
          return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
       }
 
+      private DecisionWindow BuildContinuationDecisionWindow(GameState state)
+      {
+         var p1Reason = state.Player1.IsReadyForNewMove ? DecisionReason.Ready : DecisionReason.Continuation;
+         var p2Reason = state.Player2.IsReadyForNewMove ? DecisionReason.Ready : DecisionReason.Continuation;
+
+         return new DecisionWindow(
+             state.TurnIndex,
+             state.FrameIndex,
+             new[]
+             {
+                    new PlayerDecisionPrompt(PlayerId.Player1, new[] { p1Reason }, GetAvailableChoices(state, PlayerId.Player1)),
+                    new PlayerDecisionPrompt(PlayerId.Player2, new[] { p2Reason }, GetAvailableChoices(state, PlayerId.Player2))
+             });
+      }
+
+      private int? ComputeFrameAdvantageP1(GameState state)
+      {
+         if (state.MatchStatus == MatchStatus.Finished || state.PendingDecisionWindow is null)
+            return null;
+
+         int? p1Remaining = GetRemainingBusyFrames(state.Player1);
+         int? p2Remaining = GetRemainingBusyFrames(state.Player2);
+
+         if (p1Remaining is null || p2Remaining is null)
+            return null;
+
+         return p2Remaining.Value - p1Remaining.Value;
+      }
+
+      private int? GetRemainingBusyFrames(FighterState fighter)
+      {
+         if (fighter.IsReadyForNewMove)
+            return 0;
+
+         if (fighter.CurrentMoveId is not null)
+         {
+            var action = _catalog.GetById(fighter.CurrentMoveId);
+            return action is null ? null : Math.Max(0, action.TotalFrames - fighter.MoveFrame);
+         }
+
+         if (fighter.IsKnockedDown)
+            return fighter.KnockdownFrames;
+
+         return Math.Max(fighter.HitstunFrames, fighter.BlockstunFrames);
+      }
+
       private static void ResolveTimeout(GameState state, List<CombatEvent> frameEvents)
       {
          state.MatchStatus = MatchStatus.Finished;
@@ -661,7 +741,21 @@ namespace YomiLite.Core
          return MovePhase.None;
       }
 
-      private AvailableChoice BuildActionChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
+      private static AvailableChoice BuildUnavailableFreeCancelChoice(ActionDefinition action) => new()
+      {
+         Kind = ChoiceKind.FreeCancel,
+         Action = action,
+         DisplayName = action.DisplayName,
+         Description = action.Description,
+         IsAvailable = false,
+         UnavailableReason = UnavailableReason.NotImplemented,
+         UnavailableMessage = "Механика Free Cancel пока не реализована.",
+         AllowedDirections = action.ParamSchema.AllowedDirections,
+         AllowedIntensities = action.ParamSchema.AllowedIntensities,
+         CanArmFreeCancel = false
+      };
+
+      private static AvailableChoice BuildActionChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
       {
          var (reason, message) = CheckActionAvailability(fighter, action);
          return new AvailableChoice
@@ -675,7 +769,7 @@ namespace YomiLite.Core
             UnavailableMessage = message,
             AllowedDirections = action.ParamSchema.AllowedDirections,
             AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
+            CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
          };
       }
 
@@ -683,6 +777,9 @@ namespace YomiLite.Core
           FighterState fighter,
           ActionDefinition action)
       {
+         if (!ImplementedActionIds.Contains(action.Id))
+            return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
+
          if (fighter.HitstunFrames > 0)
             return (UnavailableReason.InHitstun, "Недоступно во время оглушения (Hitstun).");
 
@@ -734,27 +831,50 @@ namespace YomiLite.Core
          if (!entry.IsAvailable)
             return ValidationResult.Fail(entry.UnavailableReason, entry.UnavailableMessage ?? "Действие недоступно.");
 
-         if (entry.AllowedDirections.Count > 0 && !entry.AllowedDirections.Contains(direction))
-            return ValidationResult.Fail(UnavailableReason.InvalidParameters, $"Недопустимое направление '{direction}' для '{actionId}'.");
+         if (entry.AllowedDirections.Count > 0)
+         {
+            if (!entry.AllowedDirections.Contains(direction))
+               return ValidationResult.Fail(UnavailableReason.InvalidParameters, $"Недопустимое направление '{direction}' для '{actionId}'.");
+         }
+         else if (direction != MoveDirection.Neutral)
+         {
+            return ValidationResult.Fail(UnavailableReason.InvalidParameters, $"Действие '{actionId}' не принимает направление (ожидается Neutral).");
+         }
 
-         if (entry.AllowedIntensities.Count > 0 && !entry.AllowedIntensities.Contains(intensity))
-            return ValidationResult.Fail(UnavailableReason.InvalidParameters, $"Недопустимая интенсивность '{intensity}' для '{actionId}'.");
+         if (entry.AllowedIntensities.Count > 0)
+         {
+            if (!entry.AllowedIntensities.Contains(intensity))
+               return ValidationResult.Fail(UnavailableReason.InvalidParameters, $"Недопустимая интенсивность '{intensity}' для '{actionId}'.");
+         }
+         else if (intensity != MoveIntensity.Medium)
+         {
+            return ValidationResult.Fail(UnavailableReason.InvalidParameters, $"Действие '{actionId}' не принимает интенсивность (ожидается Medium).");
+         }
 
-         if (armFreeCancel && (!entry.CanArmFreeCancel || fighter.FreeCancelCharges <= 0))
-            return ValidationResult.Fail(UnavailableReason.NoFreeCancelCharges, "Нельзя пометить приём для Free Cancel (нет зарядов или приём не отменяется).");
+         if (armFreeCancel)
+         {
+            if (!FreeCancelEnabled)
+               return ValidationResult.Fail(UnavailableReason.NotImplemented, "Отмена Free Cancel пока не реализована.");
+
+            if (!entry.CanArmFreeCancel || fighter.FreeCancelCharges <= 0)
+               return ValidationResult.Fail(UnavailableReason.NoFreeCancelCharges, "Нельзя пометить приём для Free Cancel (нет зарядов или приём не отменяется).");
+         }
 
          return ValidationResult.Ok();
       }
 
-      private static ValidationResult ValidateBurst(IReadOnlyList<AvailableChoice> available)
+      private static ValidationResult ValidateSimpleChoice(
+          IReadOnlyList<AvailableChoice> available,
+          ChoiceKind kind,
+          string missingMessage)
       {
-         var entry = available.FirstOrDefault(c => c.Kind == ChoiceKind.Burst);
+         var entry = available.FirstOrDefault(c => c.Kind == kind);
          if (entry is null)
-            return ValidationResult.Fail(UnavailableReason.InvalidParameters, "Burst доступен только в вынужденном состоянии.");
+            return ValidationResult.Fail(UnavailableReason.InvalidParameters, missingMessage);
 
          return entry.IsAvailable
              ? ValidationResult.Ok()
-             : ValidationResult.Fail(entry.UnavailableReason, entry.UnavailableMessage ?? "Burst недоступен.");
+             : ValidationResult.Fail(entry.UnavailableReason, entry.UnavailableMessage ?? missingMessage);
       }
    }
 }

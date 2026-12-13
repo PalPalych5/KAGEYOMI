@@ -18,6 +18,11 @@ namespace YomiLite.Core
       public IntVector2 Position { get; init; }
 
       public IntVector2 Velocity { get; init; }
+
+      /// <summary>
+      /// Фактическое смещение бойца за последний симулированный кадр (после ограничений арены и pushbox).
+      /// </summary>
+      public IntVector2 FrameDisplacement { get; init; } = IntVector2.Zero;
       public FacingDirection Facing { get; init; }
       public bool Grounded { get; init; }
 
@@ -34,10 +39,13 @@ namespace YomiLite.Core
       public string? CurrentActionId { get; init; }
 
       /// <summary>
-      /// Кадр выполнения текущего приёма, отсчитывается с 0 от начала приёма (не от начала фазы).
+      /// Количество уже выполненных кадров текущего приёма (0..TotalFrames-1, затем сбрасывается в 0).
       /// </summary>
       public int MoveFrame { get; init; }
 
+      /// <summary>
+      /// Фаза приёма по итогам кадра (фаза, активная для следующего шага), либо None после завершения приёма.
+      /// </summary>
       public MovePhase MovePhase { get; init; }
 
       public int HitstunFrames { get; init; }
@@ -244,7 +252,8 @@ namespace YomiLite.Core
             DISelection = f.DISelection,
             ComboHitCount = f.Combo.HitCount,
             WorldHurtboxes = hurtboxes,
-            WorldHitboxes = hitboxes
+            WorldHitboxes = hitboxes,
+            FrameDisplacement = f.FrameDisplacement,
          };
       }
    }

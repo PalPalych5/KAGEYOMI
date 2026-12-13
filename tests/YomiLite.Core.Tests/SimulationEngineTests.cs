@@ -254,11 +254,35 @@ namespace YomiLite.Core.Tests
                     new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Low))
              }));
 
-         // Недостаточно Super для Energy Wave
+         // Нереализованное действие (Energy Wave) отклоняется
          Assert.Throws<InvalidOperationException>(() =>
              _simulator.ApplyChoicesAndSimulate(state, new[]
              {
                     new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("energy_wave")),
+                    new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+             }));
+
+         // Wait без параметров отклоняет не-дефолтное направление
+         Assert.Throws<InvalidOperationException>(() =>
+             _simulator.ApplyChoicesAndSimulate(state, new[]
+             {
+                    new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Forward)),
+                    new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+             }));
+
+         // Wait без параметров отклоняет не-дефолтную интенсивность
+         Assert.Throws<InvalidOperationException>(() =>
+             _simulator.ApplyChoicesAndSimulate(state, new[]
+             {
+                    new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Neutral, MoveIntensity.High)),
+                    new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+             }));
+
+         // Step с пока отключённым ArmFreeCancel отклоняется
+         Assert.Throws<InvalidOperationException>(() =>
+             _simulator.ApplyChoicesAndSimulate(state, new[]
+             {
+                    new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true)),
                     new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
              }));
 
@@ -328,21 +352,35 @@ namespace YomiLite.Core.Tests
       }
 
       [Fact]
-      public void FrameLimitGuard_StopsSimulationWhenTurnExceedsLimit()
+      public void FrameLimitGuard_OpensContinuationWindowAndAllowsResuming()
       {
          var limitedSimulator = new SimulationEngine(_catalog, maxFramesPerTurn: 3);
          var state = limitedSimulator.CreateInitialState();
 
-         var result = limitedSimulator.ApplyChoicesAndSimulate(state, new[]
+         var limitResult = limitedSimulator.ApplyChoicesAndSimulate(state, new[]
          {
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
             });
 
-         Assert.Equal(SimulationStopReason.FrameLimitReached, result.StopReason);
-         Assert.Equal(3, result.FrameSnapshots.Count);
-         Assert.Equal(MatchStatus.Simulating, result.State.MatchStatus);
-         Assert.Null(result.NextDecisionWindow);
+         Assert.Equal(SimulationStopReason.FrameLimitReached, limitResult.StopReason);
+         Assert.Equal(3, limitResult.FrameSnapshots.Count);
+         Assert.Equal(MatchStatus.Planning, limitResult.State.MatchStatus);
+         Assert.NotNull(limitResult.NextDecisionWindow);
+         Assert.Contains(DecisionReason.Continuation, limitResult.NextDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
+         Assert.Equal(limitResult.NextDecisionWindow, limitResult.FrameSnapshots[^1].ActiveDecisionWindow);
+
+         // Приложение может штатно продолжить симуляцию оставшихся 3 кадров через Continue
+         var resumed = limitedSimulator.ApplyChoicesAndSimulate(limitResult.State, new[]
+         {
+                new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
+                new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
+            });
+
+         Assert.Equal(SimulationStopReason.NextDecisionWindow, resumed.StopReason);
+         Assert.Equal(3, resumed.FrameSnapshots.Count);
+         Assert.Equal(6, resumed.State.FrameIndex);
+         Assert.Contains(DecisionReason.Ready, resumed.NextDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
       }
 
       [Fact]
@@ -388,6 +426,130 @@ namespace YomiLite.Core.Tests
          Assert.Equal(3, truncated.FrameSnapshots.Count);
          Assert.Null(truncated.EndpointDecisionWindow);
          Assert.Null(truncated.FrameAdvantageP1);
+      }
+      [Fact]
+      public void FrameDisplacement_TracksActualMovementAfterWallClampAndPushbox()
+      {
+         var state = _simulator.CreateInitialState();
+         int minX = state.Arena.LeftBound + SimulationConstants.FighterPushboxHalfWidth;
+         state.Player1.Position = new IntVector2(minX, 0);
+
+         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Backward, MoveIntensity.High)),
+                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
+            });
+
+         // P1 упёрся в левую стену: намеченная скорость -140, фактическое смещение 0
+         Assert.Equal(-SimulationConstants.StepHighSpeedPerFrame, result.FrameSnapshots[0].Player1.Velocity.X);
+         Assert.Equal(0, result.FrameSnapshots[0].Player1.FrameDisplacement.X);
+
+         // P2 свободно движется влево: фактическое смещение совпадает со скоростью -100
+         Assert.Equal(-SimulationConstants.StepMediumSpeedPerFrame, result.FrameSnapshots[0].Player2.Velocity.X);
+         Assert.Equal(-SimulationConstants.StepMediumSpeedPerFrame, result.FrameSnapshots[0].Player2.FrameDisplacement.X);
+      }
+
+      [Fact]
+      public void MoveFrame_StateFrame_And_MovePhase_ProgressAcrossDecisionWindows()
+      {
+         var state = _simulator.CreateInitialState();
+
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
+                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
+            });
+
+         // Кадр 1 (индекс 0): выполнен 1-й кадр Step, фаза для следующего шага остаётся Active
+         var p2Frame1 = turn1.FrameSnapshots[0].Player2;
+         Assert.Equal(1, p2Frame1.MoveFrame);
+         Assert.Equal(1, p2Frame1.StateFrame);
+         Assert.Equal(MovePhase.Active, p2Frame1.MovePhase);
+
+         // Кадр 6 (конец хода 1): P1 завершил Wait (сброс в 0/None), P2 на 6-м кадре Step
+         var p1Frame6 = turn1.FrameSnapshots[5].Player1;
+         var p2Frame6 = turn1.FrameSnapshots[5].Player2;
+         Assert.Null(p1Frame6.CurrentActionId);
+         Assert.Equal(0, p1Frame6.MoveFrame);
+         Assert.Equal(0, p1Frame6.StateFrame);
+         Assert.Equal(MovePhase.None, p1Frame6.MovePhase);
+
+         Assert.Equal("step", p2Frame6.CurrentActionId);
+         Assert.Equal(6, p2Frame6.MoveFrame);
+         Assert.Equal(6, p2Frame6.StateFrame);
+         Assert.Equal(MovePhase.Active, p2Frame6.MovePhase);
+
+         // Продолжение хода 2: P2 доигрывает кадры 7..10 Step между окнами решений
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
+         {
+                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
+            });
+
+         // Кадр 8 (второй кадр turn2): последний активный шаг выполнен -> переход в Recovery
+         var p2Frame8 = turn2.FrameSnapshots[1].Player2;
+         Assert.Equal(8, p2Frame8.MoveFrame);
+         Assert.Equal(8, p2Frame8.StateFrame);
+         Assert.Equal(MovePhase.Recovery, p2Frame8.MovePhase);
+         Assert.Equal(-SimulationConstants.StepMediumSpeedPerFrame, p2Frame8.FrameDisplacement.X);
+
+         // Кадр 9: Recovery — смещение уже 0
+         var p2Frame9 = turn2.FrameSnapshots[2].Player2;
+         Assert.Equal(9, p2Frame9.MoveFrame);
+         Assert.Equal(MovePhase.Recovery, p2Frame9.MovePhase);
+         Assert.Equal(0, p2Frame9.FrameDisplacement.X);
+
+         // Кадр 10: Step завершён, сброс в готовность
+         var p2Frame10 = turn2.FrameSnapshots[3].Player2;
+         Assert.Null(p2Frame10.CurrentActionId);
+         Assert.Equal(0, p2Frame10.MoveFrame);
+         Assert.Equal(0, p2Frame10.StateFrame);
+         Assert.Equal(MovePhase.None, p2Frame10.MovePhase);
+      }
+
+      [Fact]
+      public void ArenaPhysics_PreservesSideOrder_WhenFightersCrossEachOtherHorizontally()
+      {
+         var state = _simulator.CreateInitialState();
+         // P1 слева от P2 (previousDx = +100), при встречном Step High без фиксации порядка dx меняет знак в 1-м кадре
+         state.Player1.Position = new IntVector2(-350, 0);
+         state.Player2.Position = new IntVector2(-250, 0);
+
+         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High)),
+                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))
+            });
+
+         Assert.True(result.State.Player1.Position.X < result.State.Player2.Position.X);
+         Assert.True(
+             result.State.Player2.Position.X - result.State.Player1.Position.X >=
+             SimulationConstants.FighterPushboxHalfWidth * 2);
+         Assert.Equal(FacingDirection.Right, result.State.Player1.Facing);
+         Assert.Equal(FacingDirection.Left, result.State.Player2.Facing);
+      }
+
+      [Fact]
+      public void Predict_WithStopAtNextDecisionFalse_RunsFullFrameLimitWithoutTruncation()
+      {
+         var state = _simulator.CreateInitialState();
+         var prediction = _simulator.Predict(new PredictionRequest
+         {
+            BaseState = state,
+            HypotheticalChoices = new[]
+             {
+                    new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
+                    new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
+                },
+            FrameLimit = 10,
+            StopAtNextDecision = false
+         });
+
+         Assert.False(prediction.Truncated);
+         Assert.Equal(10, prediction.FrameSnapshots.Count);
+         Assert.NotNull(prediction.EndpointDecisionWindow);
+         Assert.True(prediction.EndpointDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.True(prediction.EndpointDecisionWindow.RequiresPlayer(PlayerId.Player2));
+         Assert.Equal(0, prediction.FrameAdvantageP1);
       }
    }
 }

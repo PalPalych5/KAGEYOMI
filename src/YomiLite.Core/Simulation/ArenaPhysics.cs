@@ -22,12 +22,17 @@ namespace YomiLite.Core
       public static void StepMovementAndCollisions(GameState state)
       {
          var (minX, maxX) = GetHorizontalBounds(state.Arena);
-         int previousDx = state.Player2.Position.X - state.Player1.Position.X;
+         var p1Before = state.Player1.Position;
+         var p2Before = state.Player2.Position;
+         int previousDx = p2Before.X - p1Before.X;
 
          ApplyVelocityAndClamp(state.Player1, state.Arena, minX, maxX);
          ApplyVelocityAndClamp(state.Player2, state.Arena, minX, maxX);
 
          ResolvePushbox(state.Player1, state.Player2, previousDx, minX, maxX);
+
+         state.Player1.FrameDisplacement = state.Player1.Position - p1Before;
+         state.Player2.FrameDisplacement = state.Player2.Position - p2Before;
       }
 
       public static void UpdateFacingDirections(GameState state)
@@ -81,7 +86,6 @@ namespace YomiLite.Core
             left.Position = new IntVector2(Math.Clamp(left.Position.X - pushEach, minX, maxX), left.Position.Y);
             right.Position = new IntVector2(Math.Clamp(right.Position.X + pushEach, minX, maxX), right.Position.Y);
          }
-
          // Если один из бойцов упёрся в стену, остаток перекрытия выталкивает второго бойца
          int remaining = minDistance - (right.Position.X - left.Position.X);
          if (remaining > 0)
@@ -107,10 +111,11 @@ namespace YomiLite.Core
           int dx,
           int previousDx)
       {
-         if (dx > 0) return (p1, p2);
-         if (dx < 0) return (p2, p1);
+         // Приоритет у исходного расположения до шага, чтобы сквозное пересечение не меняло стороны местами
          if (previousDx > 0) return (p1, p2);
          if (previousDx < 0) return (p2, p1);
+         if (dx > 0) return (p1, p2);
+         if (dx < 0) return (p2, p1);
 
          if (p1.Facing != p2.Facing)
             return p1.Facing == FacingDirection.Right ? (p1, p2) : (p2, p1);

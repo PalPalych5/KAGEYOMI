@@ -194,6 +194,7 @@ namespace YomiLite.Core
    public enum DecisionReason
    {
       Ready,
+      Continuation,
       FreeCancelOpportunity,
       HitReaction,
       HitCancelOpportunity,
@@ -265,6 +266,7 @@ namespace YomiLite.Core
    public enum UnavailableReason
    {
       None,
+      NotImplemented,
       NotInDecisionWindow,
       WrongGroundState,
       InHitstun,

@@ -21,6 +21,10 @@ namespace YomiLite.Core
       }
 
       public int FrameLimit { get; init; } = SimulationConstants.DefaultPredictionFrameLimit;
+      /// <summary>
+      /// Если true — прогноз останавливается на первом новом окне решений (или конце матча).
+      /// Если false — выполняется ровно FrameLimit кадров (либо до конца матча), не останавливаясь на промежуточных окнах.
+      /// </summary>
       public bool StopAtNextDecision { get; init; } = true;
    }
 
@@ -59,6 +63,10 @@ namespace YomiLite.Core
       }
 
       public int? FrameAdvantageP1 { get; init; }
+      /// <summary>
+      /// True только при StopAtNextDecision == true, если до достижения FrameLimit не удалось дойти
+      /// до нового окна решений или конца матча. При StopAtNextDecision == false всегда false.
+      /// </summary>
       public bool Truncated { get; init; }
    }
 }
