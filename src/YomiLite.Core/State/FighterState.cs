@@ -35,6 +35,12 @@ namespace YomiLite.Core
       public IntVector2 Position { get; set; } = IntVector2.Zero;
 
       public IntVector2 Velocity { get; set; } = IntVector2.Zero;
+
+      /// <summary>
+      /// Фактическое смещение бойца за последний симулированный кадр
+      /// после учёта границ арены и pushbox-отталкивания.
+      /// </summary>
+      public IntVector2 FrameDisplacement { get; set; } = IntVector2.Zero;
       public FacingDirection Facing { get; set; } = FacingDirection.Right;
       public bool Grounded { get; set; } = true;
 
@@ -51,10 +57,15 @@ namespace YomiLite.Core
       public string? CurrentMoveId { get; set; }
 
       /// <summary>
-      /// Кадр выполнения текущего приёма. Отсчитывается с 0 от начала приёма, а не от начала его отдельной фазы.
+      /// Количество уже выполненных кадров текущего приёма (отсчитывается с 0 от начала приёма).
+      /// После завершения приёма сбрасывается в 0 вместе с CurrentMoveId = null.
       /// </summary>
       public int MoveFrame { get; set; }
 
+      /// <summary>
+      /// Фаза приёма, соответствующая текущему MoveFrame (для следующего кадра симуляции),
+      /// либо MovePhase.None, если боец не выполняет приём.
+      /// </summary>
       public MovePhase MovePhase { get; set; } = MovePhase.None;
       public MoveDirection CurrentMoveDirection { get; set; } = MoveDirection.Neutral;
       public MoveIntensity CurrentMoveIntensity { get; set; } = MoveIntensity.Medium;
@@ -115,7 +126,8 @@ namespace YomiLite.Core
          BlockStartedFrame = BlockStartedFrame,
          DISelection = DISelection,
          Combo = Combo.Clone(),
-         AttackHitRegistry = new HashSet<PlayerId>(AttackHitRegistry)
+         AttackHitRegistry = new HashSet<PlayerId>(AttackHitRegistry),
+         FrameDisplacement = FrameDisplacement,
       };
    }
 }
