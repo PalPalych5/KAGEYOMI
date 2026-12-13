@@ -5,7 +5,6 @@ using YomiLite.Core;
 using YomiLite.Rendering.Controls.Layers;
 using YomiLite.Rendering.Models;
 using YomiLite.Rendering.Geometry;
-using YomiLite.Rendering.Renderers;
 
 namespace YomiLite.Rendering.Controls;
 
@@ -16,23 +15,13 @@ public class BattleSceneControl : Grid
     private readonly FighterLayer _fighterLayer = new();
     private readonly EffectsLayer _effectsLayer = new();
 
-
     private double _horizontalPan;
     private double _zoom = CoordinateTransform.StartZoom;
     private bool _overview = true;
     private CoordinateTransform _camera;
 
-    public static readonly StyledProperty<ArenaPalette> PaletteProperty =
-        AvaloniaProperty.Register<BattleSceneControl, ArenaPalette>(nameof(Palette), ArenaPalette.Default);
-
     public static readonly StyledProperty<bool> ShowGridProperty =
-        AvaloniaProperty.Register<BattleSceneControl, bool>(nameof(ShowGrid), true);
-
-    public ArenaPalette Palette
-    {
-        get => GetValue(PaletteProperty);
-        set => SetValue(PaletteProperty, value);
-    }
+        AvaloniaProperty.Register<BattleSceneControl, bool>(nameof(ShowGrid), false);
 
     public bool ShowGrid
     {
@@ -167,7 +156,7 @@ public class BattleSceneControl : Grid
         if (change.Property == SnapshotProperty && Snapshot is { } snapshot)
             ApplySnapshot(snapshot);
 
-        if ((change.Property == PaletteProperty || change.Property == ShowGridProperty) && _arenaLayer is not null)
+        if (change.Property == ShowGridProperty && _arenaLayer is not null)
             UpdateCamera(Frame);
 
         if (change.Property == FrameProperty &&
@@ -226,8 +215,8 @@ public class BattleSceneControl : Grid
         }
 
         _environment.UpdateCamera(_camera, Bounds.Height, _zoom);
-        _arenaLayer.UpdateCamera(_camera, Palette, ShowGrid);
-        _fighterLayer.UpdateCamera(_camera, Palette);
+        _arenaLayer.UpdateCamera(_camera, ShowGrid);
+        _fighterLayer.UpdateCamera(_camera);
         _effectsLayer.UpdateCamera(_camera);
     }
 

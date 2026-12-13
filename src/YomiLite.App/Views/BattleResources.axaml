@@ -1,95 +1,98 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="Battlefield">#10141B</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSurface">#17191E</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSecondarySurface">#1E2229</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleInteractiveSurface">#202A37</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleBorder">#303B49</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleText">#EEF2F7</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSecondaryText">#AAB5C4</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleMutedText">#73839A</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerOne">#69C5F0</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerOneMuted">#2E6FB3</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerTwo">#F78691</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleReady">#EDC574</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleReadyHover">#F1C55D</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleReadyPressed">#C49326</SolidColorBrush>
-
-    <SolidColorBrush x:Key="BattleSpecial">#D5B4F2</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleHandoffSurface">#2C2418</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleHandoffHover">#4A371D</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePickerSurface">#222C38</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerOneHealth">#397E9D</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerTwoHealth">#AC5369</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleHealthText">#EEF2F7</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleOnReady">#10141B</SolidColorBrush>
+    <SolidColorBrush x:Key="Battlefield">#18110D</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleSurface">#1E140F</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleSecondarySurface">#302017</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleInteractiveSurface">#513423</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleBorder">#A78559</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleText">#FFEBC7</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleSecondaryText">#E6CBA0</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleMutedText">#C5A16D</SolidColorBrush>
+    <SolidColorBrush x:Key="BattlePlayerOne">#7AC4E8</SolidColorBrush>
+    <SolidColorBrush x:Key="BattlePlayerOneMuted">#539EC9</SolidColorBrush>
+    <SolidColorBrush x:Key="BattlePlayerTwo">#FF8973</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleReady">#F6B559</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleReadyHover">#FFD084</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleReadyPressed">#E49842</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleSpecial">#D8A4D9</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleHandoffSurface">#302017</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleHandoffHover">#65432B</SolidColorBrush>
+    <SolidColorBrush x:Key="BattlePickerSurface">#211610</SolidColorBrush>
+    <ImageBrush x:Key="BattlePlayerOneHealth" Source="avares://YomiLite.App/Assets/ShadowInk/Blue.png" Stretch="Fill" />
+    <ImageBrush x:Key="BattlePlayerTwoHealth" Source="avares://YomiLite.App/Assets/ShadowInk/Red.png" Stretch="Fill" />
+    <SolidColorBrush x:Key="BattleHealthText">#FFEBC7</SolidColorBrush>
+    <SolidColorBrush x:Key="BattleOnReady">#18110D</SolidColorBrush>
 
     <FontFamily x:Key="BattleFont">avares://YomiLite.App/Assets/Fonts/Exo2#Exo 2</FontFamily>
     <FontFamily x:Key="BattleClockFont">avares://YomiLite.App/Assets/Fonts/RussoOne#Russo One</FontFamily>
 
-    <StreamGeometry x:Key="BattlePickCorners">M0 0H7V1.5H1.5V7H0Z M38 0H31V1.5H36.5V7H38Z M0 32H7V30.5H1.5V25H0Z M38 32H31V30.5H36.5V25H38Z</StreamGeometry>
     <ResourceDictionary x:Key="DistanceIcons">
-        <StreamGeometry x:Key="neutral">F0 M13 1L20 8 13 15 6 8Z M13 3.8L17.2 8 13 12.2 8.8 8Z</StreamGeometry>
-        <StreamGeometry x:Key="distance-1">M9 1H12L18 8 12 15H9L15 8Z</StreamGeometry>
-        <StreamGeometry x:Key="distance-2">M5 1H8L14 8 8 15H5L11 8Z M13 1H16L22 8 16 15H13L19 8Z</StreamGeometry>
-        <StreamGeometry x:Key="distance-3">M1 1H4L10 8 4 15H1L7 8Z M9 1H12L18 8 12 15H9L15 8Z M17 1H20L26 8 20 15H17L23 8Z</StreamGeometry>
+        <ImageBrush x:Key="neutral" Source="/Assets/Deck/Controls/neutral.png" Stretch="Uniform" />
+        <ImageBrush x:Key="distance-1" Source="/Assets/Deck/Controls/distance-1.png" Stretch="Uniform" />
+        <ImageBrush x:Key="distance-2" Source="/Assets/Deck/Controls/distance-2.png" Stretch="Uniform" />
+        <ImageBrush x:Key="distance-3" Source="/Assets/Deck/Controls/distance-3.png" Stretch="Uniform" />
     </ResourceDictionary>
 
     <ControlTheme x:Key="BattleActionTile" TargetType="RadioButton">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background"><ImageBrush Source="/Assets/Deck/normal.png" Stretch="Fill" /></Setter>
+        <Setter Property="Foreground" Value="#FFF8E9" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource BattleText}" />
-        <Setter Property="VerticalContentAlignment" Value="Top" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="1" CornerRadius="2" Padding="0,2,0,0">
-                    <Panel>
-                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="Center" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        <PathIcon Name="SelectionMark" Data="{StaticResource BattlePickCorners}"
-                                  Width="40" Height="34" Foreground="{DynamicResource BattleReady}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Top"
-                                  IsVisible="False" IsHitTestVisible="False" />
-                    </Panel>
+                <Border Background="{TemplateBinding Background}" CornerRadius="5"
+                        BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Stretch" />
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:checked /template/ PathIcon#SelectionMark">
-            <Setter Property="IsVisible" Value="True" />
+        <Style Selector="^.inspect-only, ^:disabled">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/disabled.png" Stretch="Fill" /></Setter>
+            <Setter Property="Foreground" Value="#CBC8C0" />
+            <Setter Property="Opacity" Value="0.76" />
+        </Style>
+        <Style Selector="^:pointerover:not(:disabled)">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/hover.png" Stretch="Fill" /></Setter>
+        </Style>
+        <Style Selector="^:checked">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/selected.png" Stretch="Fill" /></Setter>
+            <Setter Property="Foreground" Value="#141311" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Opacity" Value="0.63" />
         </Style>
         <Style Selector="^:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleSecondaryText}" />
+            <Setter Property="BorderBrush" Value="#FFF6DF" />
         </Style>
-        <Style Selector="^:disabled">
-            <Setter Property="Opacity" Value="0.45" />
+        <Style Selector="^:checked:focus-visible">
+            <Setter Property="BorderBrush" Value="#76736B" />
         </Style>
     </ControlTheme>
 
-    <ControlTheme x:Key="BattleCompactAction" TargetType="RadioButton" BasedOn="{StaticResource BattleActionTile}">
-        <Setter Property="Foreground" Value="{DynamicResource BattleSecondaryText}" />
+    <ControlTheme x:Key="DeckConfirm" TargetType="Button">
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Background"><ImageBrush Source="/Assets/Deck/paper.png" Stretch="Fill" /></Setter>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="1" CornerRadius="2" Padding="0,1,0,0">
-                    <Panel>
-                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
-                        <PathIcon Name="SelectionMark" Data="{StaticResource BattlePickCorners}"
-                                  Width="30" Height="24" Foreground="{DynamicResource BattleReady}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Top"
-                                  IsVisible="False" IsHitTestVisible="False" />
-                    </Panel>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                    <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource BattleText}" />
+        <Style Selector="^:disabled">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/paper-disabled.png" Stretch="Fill" /></Setter>
+            <Setter Property="Opacity" Value="0.7" />
         </Style>
-        <Style Selector="^:checked">
-            <Setter Property="Foreground" Value="{DynamicResource BattleText}" />
+        <Style Selector="^:pointerover:not(:disabled)">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/paper-hover.png" Stretch="Fill" /></Setter>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="BorderBrush" Value="#FFF6DF" />
         </Style>
     </ControlTheme>
 
@@ -101,23 +104,21 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="1">
-                    <Panel>
-                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-                        <PathIcon Name="SelectionMark" Data="{StaticResource BattlePickCorners}"
-                                  Width="31" Height="25" Foreground="{DynamicResource BattleReady}"
-                                  IsVisible="False" IsHitTestVisible="False" />
-                    </Panel>
+                        BorderThickness="1" CornerRadius="4">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:selected /template/ PathIcon#SelectionMark">
-            <Setter Property="IsVisible" Value="True" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/hover.png" Stretch="Fill" /></Setter>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/Controls/paper.png" Stretch="Fill" /></Setter>
         </Style>
         <Style Selector="^:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleSecondaryText}" />
+            <Setter Property="BorderBrush" Value="#FFF6DF" />
         </Style>
     </ControlTheme>
 
@@ -170,17 +171,17 @@
     </ControlTheme>
 
     <ControlTheme x:Key="BattleLockIn" TargetType="Button" BasedOn="{StaticResource BattleButton}">
-        <Setter Property="Background" Value="{DynamicResource BattleReady}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BattleReady}" />
+        <Setter Property="Background" Value="#F2EBD9" />
+        <Setter Property="BorderBrush" Value="#F2EBD9" />
         <Setter Property="Foreground" Value="{DynamicResource BattleOnReady}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="MinHeight" Value="34" />
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource BattleReadyHover}" />
+            <Setter Property="Background" Value="#FFFCF3" />
             <Setter Property="Foreground" Value="{DynamicResource BattleOnReady}" />
         </Style>
         <Style Selector="^:pressed">
-            <Setter Property="Background" Value="{DynamicResource BattleReadyPressed}" />
+            <Setter Property="Background" Value="#C3BEAF" />
         </Style>
         <Style Selector="^:disabled">
             <Setter Property="Background" Value="{DynamicResource BattleInteractiveSurface}" />
@@ -200,7 +201,7 @@
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="BattleSwitch" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{DynamicResource BattleText}" />
+        <Setter Property="Foreground" Value="#DDDAD1" />
         <Setter Property="Padding" Value="3" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Template">
@@ -208,26 +209,40 @@
                 <Border Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
                         Padding="{TemplateBinding Padding}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Border Width="27" Height="14" VerticalAlignment="Center" BorderThickness="1"
-                                BorderBrush="{DynamicResource BattleMutedText}" Padding="2">
-                            <Border Name="Thumb" Width="8" Height="8" HorizontalAlignment="Left"
-                                    Background="{DynamicResource BattleSecondaryText}" />
-                        </Border>
+                        <Panel Width="42" Height="19" VerticalAlignment="Center">
+                            <Image Name="Track" Source="/Assets/Deck/Controls/switch.png" Stretch="Fill" />
+                            <Image Name="Thumb" Source="/Assets/Deck/Controls/dot.png" Margin="5,0"
+                                   VerticalAlignment="Center" />
+                        </Panel>
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                           Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:checked /template/ Border#Thumb">
+        <Style Selector="^ /template/ Image#Track">
+            <Setter Property="Opacity" Value="0.62" />
+        </Style>
+        <Style Selector="^:checked /template/ Image#Track, ^:pointerover /template/ Image#Track">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^ /template/ Image#Thumb">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Opacity" Value="0.63" />
+        </Style>
+        <Style Selector="^:checked /template/ Image#Thumb">
             <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="Background" Value="{DynamicResource BattleReady}" />
+            <Setter Property="Width" Value="13" />
+            <Setter Property="Height" Value="13" />
+            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="^:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleReady}" />
+            <Setter Property="BorderBrush" Value="#FFF6DF" />
         </Style>
         <Style Selector="^:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
+            <Setter Property="Foreground" Value="#FFF6DF" />
         </Style>
     </ControlTheme>
     <StreamGeometry x:Key="BattleBurstMark">F1 M 170.204,164.35 C 158.398,174.09 148.804,186.416 142.281,200.445 L 63.119,162.93 L 20.493,174.226 L 60.387,212.433 L 134.476,224.895 C 133.356,230.951 132.769,237.19 132.769,243.565 C 132.769,247.067 132.946,250.53 133.289,253.943 L 60.913,281.643 L 140.38,282.33 C 144.545,292.503 150.297,301.864 157.328,310.105 L 68.385,395.642 L 20.492,494.184 L 104.882,435.156 L 173.698,325.534 C 185.342,334.329 198.91,340.699 213.643,343.9 L 198.238,441.585 L 242.082,494.184 L 279.881,441.861 L 253.25,344.69 C 261.918,343.166 270.214,340.55 277.994,336.99 L 315.256,379.258 L 293.93,327.893 C 300.815,323.101 307.09,317.491 312.61,311.201 L 431.256,406.498 L 495.143,403.183 L 437.143,326.264 L 329.43,284.865 C 333.72,275.143 336.548,264.638 337.625,253.627 L 422.325,227.697 L 335.545,220.689 C 333.285,210.799 329.59,201.447 324.693,192.864 L 435.487,136.055 L 495.145,64.695 L 431.016,76.853 L 311.918,175.15 C 306.588,169.2 300.576,163.87 294.006,159.29 L 309.539,120.908 L 279.571,150.875 C 269.963,146.28 259.537,143.135 248.575,141.727 L 262.43,62.287 L 249.83,19.512 L 230.214,62.029 L 231.04,140.99 C 212.023,141.798 194.324,147.806 179.334,157.63 L 123.933,67.852 L 74.143,19.51 L 94.791,70.205 L 170.204,164.35</StreamGeometry>

@@ -1,0 +1,244 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:YomiLite.App.Views">
+    <Styles.Resources>
+        <FontFamily x:Key="InkCalligraphy">avares://YomiLite.App/Assets/Fonts/Caveat#Caveat</FontFamily>
+        <FontFamily x:Key="HudDisplayFont">avares://YomiLite.App/Assets/Fonts/Pattaya#Pattaya</FontFamily>
+        <FontFamily x:Key="HudNumericFont">avares://YomiLite.App/Assets/Fonts/Merienda#Merienda</FontFamily>
+        <FontFamily x:Key="HudLabelFont">avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri</FontFamily>
+    </Styles.Resources>
+
+    <Style Selector="Border.deck TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+    </Style>
+    <Style Selector="TextBlock.handoff">
+        <Setter Property="FontFamily" Value="{DynamicResource InkCalligraphy}" />
+        <Setter Property="FontSize" Value="38" />
+        <Setter Property="Foreground" Value="#FFF7E6" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="#DED9CD" />
+    </Style>
+    <Style Selector="TextBlock.decision-title">
+        <Setter Property="FontFamily" Value="{DynamicResource HudDisplayFont}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="#FFF6E2" />
+        <Setter Property="Padding" Value="2,0,5,2" />
+    </Style>
+    <Style Selector="TextBlock.parameter-value">
+        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="#DFD4BE" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="TextBlock.parameter-axis">
+        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="#CFC6B4" />
+    </Style>
+    <Style Selector="TextBlock.di-title">
+        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="#E7DEC9" />
+        <Setter Property="LetterSpacing" Value="0.8" />
+    </Style>
+    <Style Selector="TextBlock.decision-description">
+        <Setter Property="FontFamily" Value="{DynamicResource BattleFont}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="Foreground" Value="#CFC8B9" />
+    </Style>
+    <Style Selector="Grid.choices">
+        <Setter Property="MaxWidth" Value="980" />
+        <Setter Property="ColumnSpacing" Value="9" />
+    </Style>
+    <Style Selector="Image.divider">
+        <Setter Property="Source" Value="/Assets/Deck/vertical.png" />
+        <Setter Property="Stretch" Value="Fill" />
+        <Setter Property="Width" Value="2" />
+        <Setter Property="Height" Value="78" />
+        <Setter Property="Opacity" Value="0.46" />
+    </Style>
+    <Style Selector="RadioButton.context-action">
+        <Setter Property="Width" Value="72" />
+        <Setter Property="Height" Value="54" />
+    </Style>
+    <Style Selector="RadioButton.context-action.hold">
+        <Setter Property="Width" Value="94" />
+    </Style>
+    <Style Selector="RadioButton.context-action.icons-only">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="42" />
+    </Style>
+    <Style Selector="Button.player-confirm">
+        <Setter Property="Width" Value="184" />
+        <Setter Property="Height" Value="54" />
+    </Style>
+    <Style Selector="Button.player-confirm Image">
+        <Setter Property="Margin" Value="15,4,29,2" />
+    </Style>
+    <Style Selector="Border.catalog-group">
+        <Setter Property="Margin" Value="8,0" />
+    </Style>
+    <Style Selector="RadioButton.battle-action">
+        <Setter Property="Width" Value="{DynamicResource TileWidth}" />
+        <Setter Property="Height" Value="74" />
+        <Setter Property="Margin" Value="1,0" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style Selector="RadioButton.battle-action.long-name">
+        <Setter Property="Width" Value="{DynamicResource SuperWidth}" />
+    </Style>
+    <Style Selector="RadioButton.battle-action.icons-only">
+        <Setter Property="Height" Value="48" />
+    </Style>
+    <Style Selector="TextBlock.action-name">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Panel.category-title">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Width" Value="158" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Image.lettering">
+        <Setter Property="Height" Value="23" />
+        <Setter Property="Margin" Value="0,2,12,0" />
+        <Setter Property="Source" Value="/Assets/Deck/move.png" />
+    </Style>
+    <Style Selector="Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/move-paper.png" />
+    </Style>
+    <Style Selector="StackPanel.attack Panel.category-title">
+        <Setter Property="Width" Value="126" />
+    </Style>
+    <Style Selector="StackPanel.attack Image.lettering">
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Margin" Value="0,0,22,0" />
+        <Setter Property="Source" Value="/Assets/Deck/attack.png" />
+    </Style>
+    <Style Selector="StackPanel.attack Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/attack-paper.png" />
+    </Style>
+    <Style Selector="StackPanel.defense Panel.category-title">
+        <Setter Property="Width" Value="122" />
+    </Style>
+    <Style Selector="StackPanel.defense Image.lettering">
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Source" Value="/Assets/Deck/defense.png" />
+    </Style>
+    <Style Selector="StackPanel.defense Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/defense-paper.png" />
+    </Style>
+    <Style Selector="StackPanel.special Panel.category-title">
+        <Setter Property="Width" Value="76" />
+    </Style>
+    <Style Selector="StackPanel.special Image.lettering">
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Source" Value="/Assets/Deck/super.png" />
+    </Style>
+    <Style Selector="StackPanel.special Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/super-paper.png" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action">
+        <Setter Property="Height" Value="71" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.action-name">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="LineHeight" Value="14" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog RadioButton.context-action:not(.icons-only)">
+        <Setter Property="Width" Value="57" />
+        <Setter Property="Height" Value="48" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog RadioButton.context-action.hold:not(.icons-only)">
+        <Setter Property="Width" Value="76" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Grid.choices">
+        <Setter Property="MaxWidth" Value="820" />
+        <Setter Property="ColumnSpacing" Value="5" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Button.player-confirm">
+        <Setter Property="Width" Value="142" />
+        <Setter Property="Height" Value="46" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Button.player-confirm Image">
+        <Setter Property="Margin" Value="11,4,23,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.caption">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog ListBox#MovementAxis ListBoxItem">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog StackPanel.special Panel.category-title">
+        <Setter Property="Width" Value="62" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog StackPanel.special Image.lettering">
+        <Setter Property="Height" Value="21" />
+    </Style>
+    <Style Selector="RadioButton.battle-action.expand-label">
+        <Setter Property="Width" Value="{DynamicResource ExpandedWidth}" />
+    </Style>
+    <Style Selector="RadioButton.battle-action.icons-only /template/ ContentPresenter">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="RadioButton.context-action /template/ ContentPresenter">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name">
+        <Setter Property="FontSize" Value="10.5" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog RadioButton.context-action TextBlock.action-name">
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.decision-title">
+        <Setter Property="FontSize" Value="17.5" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.parameter-value">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Margin" Value="0,0,0,1.5" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.parameter-axis">
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.di-title">
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.decision-description">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="LineHeight" Value="14.5" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Grid.choices TextBlock.caption">
+        <Setter Property="FontSize" Value="11.5" />
+    </Style>
+    <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name">
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action.icons-only">
+        <Setter Property="Height" Value="48" />
+    </Style>
+    <Style Selector="RadioButton.battle-action:pointerover:not(:checked):not(.inspect-only)">
+        <Setter Property="BorderBrush" Value="#88847B" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Border.catalog-group">
+        <Setter Property="Margin" Value="4,0" />
+    </Style>
+    <Style Selector="views|BattleView:not(.medium-catalog):not(.compact-catalog) RadioButton.battle-action TextBlock.action-name">
+        <Setter Property="FontSize" Value="11.5" />
+    </Style>
+</Styles>

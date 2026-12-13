@@ -2,8 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="YomiLite.App.App"
              xmlns:local="using:YomiLite.App"
-             RequestedThemeVariant="Default">
-             <!-- Вариант темы "Default" следует системной теме. Также доступны "Dark" и "Light". -->
+             RequestedThemeVariant="Dark">
 
     <Application.Resources>
         <ResourceDictionary>
@@ -19,5 +18,27 @@
 
     <Application.Styles>
         <FluentTheme />
+        <Style Selector="ToolTip">
+            <Setter Property="FontFamily" Value="avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="#211F1B" />
+            <Setter Property="Background" Value="#F6EFDF" />
+            <Setter Property="MaxWidth" Value="310" />
+            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="4" ClipToBounds="True">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"
+                                          Padding="{TemplateBinding Padding}">
+                            <ContentPresenter.Background>
+                                <ImageBrush Source="/Assets/Deck/selected.png" Stretch="UniformToFill" />
+                            </ContentPresenter.Background>
+                        </ContentPresenter>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
     </Application.Styles>
 </Application>

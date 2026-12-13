@@ -9,7 +9,6 @@ namespace YomiLite.App.Views;
 public partial class MainWindow : Window
 {
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
-    private static readonly BattleTheme[] Themes = [BattleTheme.Dark, BattleTheme.Black, BattleTheme.Light];
     private Action? _pendingNavigation;
     private Control? _resumeFocus;
 
@@ -17,7 +16,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DisplaySelector.StepRequested += ChangeDisplayMode;
-        ThemeSelector.StepRequested += ChangeTheme;
         ArenaGridSelector.StepRequested += _ =>
         {
             if (DataContext is MainViewModel model) model.ShowArenaGrid = !model.ShowArenaGrid;
@@ -60,13 +58,6 @@ public partial class MainWindow : Window
         var mode = DisplayModes[(index + direction + DisplayModes.Length) % DisplayModes.Length];
         model.DisplayMode = mode;
         ApplyDisplayMode(mode);
-    }
-
-    private void ChangeTheme(int direction)
-    {
-        if (DataContext is not MainViewModel model) return;
-        var index = Array.IndexOf(Themes, model.Theme);
-        model.Theme = Themes[(index + direction + Themes.Length) % Themes.Length];
     }
 
     private void ApplyDisplayMode(DisplayMode mode)

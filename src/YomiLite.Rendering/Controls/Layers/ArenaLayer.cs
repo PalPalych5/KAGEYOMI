@@ -10,19 +10,17 @@ internal sealed class ArenaLayer : Control
     internal static bool SkipEmptyInvalidation { get; set; } = true;
 
     private CoordinateTransform _camera;
-    private ArenaPalette _palette = ArenaPalette.Default;
-    private bool _showGrid = true;
+    private bool _showGrid;
 
     public ArenaLayer()
     {
         IsHitTestVisible = false;
     }
 
-    public void UpdateCamera(in CoordinateTransform camera, ArenaPalette palette, bool showGrid)
+    public void UpdateCamera(in CoordinateTransform camera, bool showGrid)
     {
         var shouldRedraw = !SkipEmptyInvalidation || showGrid || _showGrid;
         _camera = camera;
-        _palette = palette;
         _showGrid = showGrid;
         if (shouldRedraw)
             InvalidateVisual();
@@ -31,6 +29,6 @@ internal sealed class ArenaLayer : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        ArenaRenderer.Draw(context, in _camera, Bounds.Size, showGrid: _showGrid, palette: _palette);
+        ArenaRenderer.DrawGeometry(context, in _camera, Bounds.Size, _showGrid);
     }
 }
