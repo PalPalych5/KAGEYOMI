@@ -74,7 +74,7 @@ public sealed class SceneIntegrationTests
         Assert.True(camera.IsValid);
         Assert.InRange(leftFoot.X, 0, width);
         Assert.InRange(rightFoot.X, leftFoot.X, width);
-        Assert.Equal(height - Math.Min(1, height / 2), leftFoot.Y, 8);
+        Assert.InRange(height - leftFoot.Y, Math.Min(18, height / 2), 48.000001);
         Assert.Equal(leftFoot.Y, rightFoot.Y);
         Assert.True(camera.ToScreen(2.5, 3.875).Y < leftFoot.Y);
         Assert.Equal(camera.ToScreenLength(1), camera.ToScreen(-3.5, 1.25).X - leftFoot.X, 8);
@@ -172,6 +172,28 @@ public sealed class SceneIntegrationTests
         Assert.Equal(-1, control.Frame.Player1.X);
         Assert.Equal(4, snapshotNotifications);
         Assert.Equal(4, frameNotifications);
+    }
+
+    [Fact]
+    public void OverlayBackgroundCanGrowWithoutResizingTheGameplayLayers()
+    {
+        var scene = new BattleSceneControl { Snapshot = CreateSnapshot(1, -2000, 2000) };
+        var environment = scene.DetachEnvironment();
+        var viewport = new Size(800, 280);
+        scene.Measure(viewport);
+        scene.Arrange(new Rect(viewport));
+
+        Assert.False(environment.IsHitTestVisible);
+        Assert.DoesNotContain(environment, scene.Children);
+        foreach (var header in new[] { 100, 140 })
+        {
+            var size = new Size(viewport.Width, viewport.Height + header);
+            environment.Measure(size);
+            environment.Arrange(new Rect(size));
+            Assert.Equal(size, environment.Bounds.Size);
+            Assert.Equal(viewport, scene.Bounds.Size);
+            Assert.All(scene.Children, layer => Assert.Equal(viewport, layer.Bounds.Size));
+        }
     }
 
     private static FrameSnapshot CreateSnapshot(int frameIndex, int p1X, int p2X) =>

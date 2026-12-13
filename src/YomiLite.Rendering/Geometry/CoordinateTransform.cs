@@ -15,7 +15,8 @@ public readonly struct CoordinateTransform
     // Фактическая видимая область мира вычисляется в VisibleWorldBounds (viewport / Scale).
     private const double DefaultVisibleWidth = 14;
     private const double DefaultVisibleHeight = 8.75;
-    public const double MinZoom = 0.55;
+    public const double StartZoom = 1.25;
+    private const double ArenaFraction = .96;
     public const double MaxZoom = 1.7;
 
     // Мировые параметры арены.
@@ -48,6 +49,13 @@ public readonly struct CoordinateTransform
         ArenaHeight * Scale);
 
     public Rect VisibleWorldBounds { get; }
+
+    public static double PanLimit(double arenaWidth, double visibleWidth) =>
+        Math.Max(0, (arenaWidth - ArenaFraction * visibleWidth) / 2);
+
+    // Сохраняем стартовый вид доступным даже если очень широкое окно уже показывает обе стены.
+    public static double OverviewZoom(double viewportWidth, double baseScale, double arenaWidth) =>
+        Math.Min(StartZoom, ArenaFraction * viewportWidth / (baseScale * arenaWidth));
 
     public static CoordinateTransform ForViewport(
         Size viewport, double worldLeft, double worldRight, double worldFloorY, double visibleHeight,
@@ -128,15 +136,16 @@ public readonly struct CoordinateTransform
             : availableHeight;
         Scale = anchorFloor
             ? Math.Min(availableWidth / DefaultVisibleWidth, cameraHeight / DefaultVisibleHeight) *
-              (double.IsFinite(zoom) ? Math.Clamp(zoom, MinZoom, MaxZoom) : 1)
+              (double.IsFinite(zoom) && zoom > 0 ? Math.Min(zoom, MaxZoom) : 1)
             : Math.Min(availableWidth / width, cameraHeight / visibleHeight);
 
         var pan = double.IsFinite(horizontalPan) ? horizontalPan : 0;
         Left = (viewport.Width - width * Scale) / 2 - pan * Scale;
 
+        // Резервируем передний план под ногами бойцов без изменения диапазона масштабирования и панорамирования.
         var sceneHeight = visibleHeight * Scale;
         Top = anchorFloor
-            ? cameraHeight - sceneHeight
+            ? availableHeight - Math.Clamp(availableHeight * .08, Math.Min(18, availableHeight / 2), 48) - sceneHeight
             : (viewport.Height - sceneHeight) / 2;
 
         if (IsValid)

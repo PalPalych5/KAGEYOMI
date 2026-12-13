@@ -13,6 +13,8 @@ namespace YomiLite.Rendering.Controls.Layers;
 internal sealed class EffectsLayer : Control
 {
 
+    internal static bool SkipEmptyInvalidation { get; set; } = true;
+
     private readonly HitEffectRenderer _renderer =
         new();
 
@@ -36,7 +38,8 @@ internal sealed class EffectsLayer : Control
     public void UpdateCamera(in CoordinateTransform camera)
     {
         _camera = camera;
-        InvalidateVisual();
+        if (!SkipEmptyInvalidation || _frame.Impact is { IsVisible: true })
+            InvalidateVisual();
     }
 
     public override void Render(

@@ -14,15 +14,10 @@ public static class ArenaRenderer
         ArenaPalette? palette = null)
     {
         palette ??= ArenaPalette.Default;
-        context.FillRectangle(palette.Background, new Rect(viewport));
+        DrawEnvironment(context, in transform, new Rect(viewport), palette);
 
         if (!transform.IsValid)
             return;
-
-        var left = Math.Clamp(transform.Left, 0, viewport.Width);
-        var right = Math.Clamp(transform.Right, 0, viewport.Width);
-        context.FillRectangle(palette.Outside, new Rect(0, 0, left, viewport.Height));
-        context.FillRectangle(palette.Outside, new Rect(right, 0, viewport.Width - right, viewport.Height));
 
         if (showGrid && transform.VisibleWorldBounds.Width > 0)
             DrawGrid(context, in transform, palette.Grid);
@@ -34,6 +29,20 @@ public static class ArenaRenderer
         context.DrawLine(palette.Boundary, new Point(transform.Left, groundY), new Point(transform.Right, groundY));
         DrawWall(context, palette, transform.Left, groundY);
         DrawWall(context, palette, transform.Right, groundY);
+    }
+
+    internal static void DrawEnvironment(DrawingContext context, in CoordinateTransform transform, Rect viewport, ArenaPalette? palette = null)
+    {
+        palette ??= ArenaPalette.Default;
+        context.FillRectangle(palette.Background, viewport);
+
+        if (!transform.IsValid)
+            return;
+
+        var left = Math.Clamp(transform.Left, 0, viewport.Width);
+        var right = Math.Clamp(transform.Right, 0, viewport.Width);
+        context.FillRectangle(palette.Outside, new Rect(0, viewport.Y, left, viewport.Height));
+        context.FillRectangle(palette.Outside, new Rect(right, viewport.Y, viewport.Width - right, viewport.Height));
     }
 
     private static void DrawGrid(DrawingContext context, in CoordinateTransform transform, Pen grid)

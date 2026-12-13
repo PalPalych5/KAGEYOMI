@@ -11,13 +11,15 @@ namespace YomiLite.Rendering.Controls;
 
 public class BattleSceneControl : Grid
 {
+    private readonly EnvironmentLayer _environment = new();
     private readonly ArenaLayer _arenaLayer = new();
     private readonly FighterLayer _fighterLayer = new();
     private readonly EffectsLayer _effectsLayer = new();
 
 
     private double _horizontalPan;
-    private double _zoom = 1;
+    private double _zoom = CoordinateTransform.StartZoom;
+    private bool _overview = true;
     private CoordinateTransform _camera;
 
     public static readonly StyledProperty<ArenaPalette> PaletteProperty =
@@ -38,6 +40,16 @@ public class BattleSceneControl : Grid
         set => SetValue(ShowGridProperty, value);
     }
 
+    public IReadOnlyList<ArenaPlane> EnvironmentLayers
+    {
+        get => _environment.Planes;
+        set
+        {
+            _environment.Planes = value;
+            _environment.InvalidateVisual();
+        }
+    }
+
     public void PanBy(double screenDelta)
     {
         if (!_camera.IsValid || !double.IsFinite(screenDelta))
@@ -52,13 +64,15 @@ public class BattleSceneControl : Grid
         if (!_camera.IsValid || !double.IsFinite(wheelDelta) || !double.IsFinite(viewportX))
             return;
 
+        var minimum = CoordinateTransform.OverviewZoom(Bounds.Width, _camera.Scale / _zoom, _camera.ArenaWidth);
         var zoom = Math.Clamp(_zoom * Math.Pow(1.15, wheelDelta),
-            CoordinateTransform.MinZoom, CoordinateTransform.MaxZoom);
+            minimum, CoordinateTransform.MaxZoom);
         if (zoom == _zoom)
             return;
 
         var cursorOffset = viewportX - Bounds.Width / 2;
         _horizontalPan += cursorOffset / _camera.Scale * (1 - _zoom / zoom);
+        _overview = zoom == minimum;
         _zoom = zoom;
         UpdateCamera(Frame);
     }
@@ -66,7 +80,8 @@ public class BattleSceneControl : Grid
     public void ResetCamera()
     {
         _horizontalPan = 0;
-        _zoom = 1;
+        _overview = true;
+        _zoom = CoordinateTransform.StartZoom;
         UpdateCamera(Frame);
     }
 
@@ -123,12 +138,23 @@ public class BattleSceneControl : Grid
     {
         // Порядок добавления определяет
         // порядок наложения слоёв.
+        Children.Add(_environment);
         Children.Add(_arenaLayer);
         Children.Add(_fighterLayer);
         Children.Add(_effectsLayer);
 
         ClipToBounds = true;
         UpdateLayers(default, Frame);
+    }
+
+    /// <summary>
+    /// Передаёт фон внешнему контейнеру для размещения под HUD. Без вызова
+    /// автономная сцена рисует фон в собственных границах, как и в демо.
+    /// </summary>
+    public Control DetachEnvironment()
+    {
+        Children.Remove(_environment);
+        return _environment;
     }
 
     protected override void OnPropertyChanged(
@@ -180,9 +206,17 @@ public class BattleSceneControl : Grid
         _camera = CreateCamera(frame);
         if (_camera.IsValid)
         {
+            var minimum = CoordinateTransform.OverviewZoom(Bounds.Width, _camera.Scale / _zoom, frame.ArenaWidth);
+            if (_overview || _zoom < minimum)
+            {
+                _zoom = minimum;
+                _horizontalPan = 0;
+                _camera = CreateCamera(frame);
+            }
+
             var visibleWidth = Bounds.Width / _camera.Scale;
             var arenaWidth = frame.ArenaWidth;
-            var limit = Math.Max(0, (arenaWidth - visibleWidth) / 2) + Math.Min(arenaWidth, visibleWidth) * 0.22;
+            var limit = CoordinateTransform.PanLimit(arenaWidth, visibleWidth);
             var pan = Math.Clamp(_horizontalPan, -limit, limit);
             if (pan != _horizontalPan)
             {
@@ -191,6 +225,7 @@ public class BattleSceneControl : Grid
             }
         }
 
+        _environment.UpdateCamera(_camera, Bounds.Height, _zoom);
         _arenaLayer.UpdateCamera(_camera, Palette, ShowGrid);
         _fighterLayer.UpdateCamera(_camera, Palette);
         _effectsLayer.UpdateCamera(_camera);
