@@ -136,6 +136,12 @@ public sealed class MainViewModel : ViewModelBase
         get => _battle;
         private set
         {
+            if (ReferenceEquals(_battle, value)) return;
+
+            // При выходе или замене матча старая операция не должна
+            // продолжать публиковать кадры после смены экрана.
+            _battle?.Stop();
+            value?.SetPlaybackPaused(IsBattleMenuOpen);
             this.RaiseAndSetIfChanged(ref _battle, value);
             this.RaisePropertyChanged(nameof(HasBattle));
             this.RaisePropertyChanged(nameof(IsMainMenuVisible));
@@ -151,7 +157,9 @@ public sealed class MainViewModel : ViewModelBase
         get => _isBattleMenuOpen;
         set
         {
+            if (_isBattleMenuOpen == value) return;
             this.RaiseAndSetIfChanged(ref _isBattleMenuOpen, value);
+            Battle?.SetPlaybackPaused(value);
             this.RaisePropertyChanged(nameof(IsPauseVisible));
         }
     }

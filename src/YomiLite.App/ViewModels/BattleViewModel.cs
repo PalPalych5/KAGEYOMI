@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Reactive;
+using System.Threading;
+using System.Threading.Tasks;
 using ReactiveUI;
 using YomiLite.App.Localization;
 using YomiLite.App.Models;
@@ -13,6 +16,11 @@ namespace YomiLite.App.ViewModels;
 public sealed class BattleViewModel : ViewModelBase
 {
     private LocalMatchSession _session = new();
+    private FramePlaybackController _playback = new();
+    private CancellationTokenSource? _turnCancellation;
+    private bool _isPaused;
+    private bool _stopped;
+    private string? _turnError;
     private FrameSnapshot _snapshot;
     private ActionOption? _inspectedAction;
     private MovementPosition? _selectedPosition;
@@ -32,8 +40,8 @@ public sealed class BattleViewModel : ViewModelBase
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
 
-        LockInCommand = ReactiveCommand.Create(
-            LockIn,
+        LockInCommand = ReactiveCommand.CreateFromTask(
+            LockInAsync,
             this.WhenAnyValue(vm => vm.CanLockIn));
         SelectActionCommand = ReactiveCommand.Create<ActionOption>(SelectAction);
         AcceptHandoffCommand = ReactiveCommand.Create(
@@ -57,7 +65,7 @@ public sealed class BattleViewModel : ViewModelBase
     public int Frame => DemoBattleData.Frame;
 
     private PlayerDecisionPrompt? ActivePrompt =>
-        _session.ActivePlayer is { } player
+        CanEdit && _session.ActivePlayer is { } player
             ? _session.CurrentWindow?.GetPrompt(player)
             : null;
 
@@ -72,14 +80,14 @@ public sealed class BattleViewModel : ViewModelBase
             : BattleText.PlayerTwo;
 
     public string CurrentPlayer =>
-        _session.ActivePlayer is { } player
+        CanEdit && _session.ActivePlayer is { } player
             ? GetPlayerName(player)
             : string.Empty;
 
     public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
     public bool IsRedActive => CanEdit && IsSecondPlayer;
-    public bool IsHandoff => _session.IsHandoff;
+    public bool IsHandoff => !_stopped && !IsTurnRunning && _session.IsHandoff;
     public bool HandoffToSecondPlayer => _session.NextPlayer == PlayerId.Player2;
     public string? HandoffMessage =>
         _session.NextPlayer is { } player
@@ -178,8 +186,15 @@ public sealed class BattleViewModel : ViewModelBase
         }
     }
 
-    public bool IsConfirmed => _session.CanResolve;
-    public bool CanEdit => _session.CanSubmit;
+    public bool IsTurnRunning => _turnCancellation is not null;
+    public bool IsMatchFinished => _session.IsFinished && !IsTurnRunning;
+    public string? TurnError => _turnError;
+
+    public bool IsConfirmed => IsTurnRunning || _session.CanResolve ||
+        IsMatchFinished || TurnError is not null;
+
+    public bool CanEdit => !_stopped && !IsTurnRunning &&
+        TurnError is null && _session.CanSubmit;
 
     private DecisionChoice? BuildDecision() =>
         BattleDecisionAdapter.CreateDecision(
@@ -188,7 +203,7 @@ public sealed class BattleViewModel : ViewModelBase
             ActiveFighter.Facing,
             ArmCancel);
 
-    public bool CanLockIn => CanEdit && BuildDecision() is not null;
+    public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
 
     public string ConfirmationHelp =>
         _submissionError ??
@@ -202,9 +217,15 @@ public sealed class BattleViewModel : ViewModelBase
     public bool HasSelectedAction => InspectedAction is not null;
     public string CurrentActionLabel => InspectedAction?.Name ?? "Выберите действие";
     public string? DecisionDescription => InspectedAction?.Description;
-    public string DecisionSummary => IsConfirmed
-        ? BattleText.DemoWindowComplete
-        : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
+    public string DecisionSummary => TurnError is { } error
+        ? error
+        : IsMatchFinished
+            ? "Матч завершён."
+            : IsTurnRunning
+                ? "Расчёт и воспроизведение хода."
+                : IsConfirmed
+                    ? "Выборы собраны."
+                    : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
             SpatialSelection?.Name, ArmCancel ? "Отмена отмечена" : null }.OfType<string>());
     public string? ParameterSummary => ShowParameters && SelectedDirection is not null
         ? $"{SelectedDirection.Name} · {SelectedIntensity!.Name}"
@@ -266,7 +287,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CurrentActionLabel));
     }
 
-    private void LockIn()
+    private async Task LockInAsync()
     {
         if (!CanLockIn ||
             _session.ActivePlayer is not { } player ||
@@ -291,13 +312,97 @@ public sealed class BattleViewModel : ViewModelBase
 
         _submissionError = null;
         SelectAction(null);
-        LoadPlayerOptions();
-        RefreshWindow();
+
+        if (_session.CanResolve)
+        {
+            await ResolveTurnAsync();
+        }
+        else
+        {
+            LoadPlayerOptions();
+            RefreshWindow();
+        }
+    }
+
+    private async Task ResolveTurnAsync()
+    {
+        // Владелец операции привязан к конкретной сессии и проигрывателю.
+        // После перезапуска или выхода старый результат не попадёт в UI.
+        var session = _session;
+        var playback = _playback;
+        var cancellation = new CancellationTokenSource();
+        _turnCancellation = cancellation;
+        var token = cancellation.Token;
+
+        try
+        {
+            RefreshWindow();
+            var turn = await session.ResolveAsync(token);
+            token.ThrowIfCancellationRequested();
+
+            await playback.PlayAsync(turn.FrameSnapshots,
+                frame =>
+                {
+                    if (ReferenceEquals(_turnCancellation, cancellation) &&
+                        !token.IsCancellationRequested)
+                    {
+                        this.RaiseAndSetIfChanged(ref _snapshot,
+                            frame, nameof(Snapshot));
+                    }
+                }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Сессия была заменена или завершена владельцем.
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Ошибка расчёта/воспроизведения хода: {0}", error);
+            if (ReferenceEquals(_turnCancellation, cancellation))
+            {
+                // Не позволяем играть из состояния, которое могло разойтись
+                // с последним показанным кадром. Требуется перезапуск матча.
+                _turnError = "Ошибка расчёта или воспроизведения. Перезапустите матч.";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_turnCancellation, cancellation))
+            {
+                _turnCancellation = null;
+                LoadPlayerOptions();
+                RefreshWindow();
+            }
+
+            cancellation.Dispose();
+        }
+    }
+
+    internal void SetPlaybackPaused(bool paused)
+    {
+        if (_isPaused == paused) return;
+        _isPaused = paused;
+        _playback.SetPaused(paused);
+        this.RaisePropertyChanged(nameof(CanLockIn));
+    }
+
+    private void CancelTurn()
+    {
+        // CTS освобождается только владельцем незавершённой операции.
+        var cancellation = _turnCancellation;
+        _turnCancellation = null;
+        cancellation?.Cancel();
+    }
+
+    internal void Stop()
+    {
+        _stopped = true;
+        CancelTurn();
     }
 
     private void AcceptHandoff()
     {
-        if (_session.AcceptHandoff())
+        if (!_isPaused && IsHandoff && _session.AcceptHandoff())
         {
             LoadPlayerOptions();
             RefreshWindow();
@@ -306,8 +411,14 @@ public sealed class BattleViewModel : ViewModelBase
 
     private void ResetDemo()
     {
+        if (_stopped) return;
+
+        CancelTurn();
         SelectAction(null);
         _session = new LocalMatchSession();
+        _playback = new FramePlaybackController();
+        _playback.SetPaused(_isPaused);
+        _turnError = null;
 
         this.RaiseAndSetIfChanged(
             ref _snapshot,
@@ -345,6 +456,9 @@ public sealed class BattleViewModel : ViewModelBase
 
     private void RefreshWindow()
     {
+        this.RaisePropertyChanged(nameof(IsTurnRunning));
+        this.RaisePropertyChanged(nameof(IsMatchFinished));
+        this.RaisePropertyChanged(nameof(TurnError));
         this.RaisePropertyChanged(nameof(CurrentPlayer));
         this.RaisePropertyChanged(nameof(IsSecondPlayer));
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
