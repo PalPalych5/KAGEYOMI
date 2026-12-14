@@ -16,18 +16,6 @@ public sealed class FighterRenderer
     private const double HeadRadius = 0.2;
     private const double BoneThickness = 0.09;
 
-    private ArenaPalette _palette = ArenaPalette.Default;
-
-    internal void SetPalette(ArenaPalette palette)
-    {
-        if (_palette == palette)
-            return;
-
-        _palette = palette;
-        _player1Pen = null;
-        _player2Pen = null;
-    }
-
     public void Draw(
         DrawingContext context,
         in CoordinateTransform transform,
@@ -48,8 +36,8 @@ public sealed class FighterRenderer
         facing = facing < 0 ? -1 : 1;
 
         IBrush brush = isPlayerOne
-            ? _palette.PlayerOne
-            : _palette.PlayerTwo;
+            ? ArenaPalette.PlayerOne
+            : ArenaPalette.PlayerTwo;
 
         Pen pen = GetPen(transform.Scale, isPlayerOne);
 
@@ -152,11 +140,11 @@ public sealed class FighterRenderer
         if (isPlayerOne)
         {
             return _player1Pen ??=
-                new Pen(_palette.PlayerOne, thickness);
+                new Pen(ArenaPalette.PlayerOne, thickness);
         }
 
         return _player2Pen ??=
-            new Pen(_palette.PlayerTwo, thickness);
+            new Pen(ArenaPalette.PlayerTwo, thickness);
     }
 
 }

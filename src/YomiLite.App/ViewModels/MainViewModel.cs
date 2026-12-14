@@ -6,50 +6,33 @@ using ReactiveUI;
 namespace YomiLite.App.ViewModels;
 
 public enum DisplayMode { Maximized, Fullscreen, Windowed }
-public enum BattleTheme { Dark, Black, Light }
 
 public sealed class MainViewModel : ViewModelBase
 {
     private BattleViewModel? _battle;
     private bool _isBattleMenuOpen;
 
-    private static readonly string SettingsPath = Path.Combine(
-        Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "YomiLite", "settings.json");
+    private readonly string _settingsPath;
 
     private bool _showActionNames;
     private DisplayMode _displayMode;
-    private BattleTheme _theme;
     private bool _showArenaGrid;
 
-    public MainViewModel()
+    public MainViewModel() : this(Path.Combine(
+        Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "YomiLite", "settings.json"))
     {
+    }
+
+    internal MainViewModel(string settingsPath)
+    {
+        _settingsPath = settingsPath;
         var settings = LoadSettings();
         _showActionNames = settings.ShowActionNames;
         _displayMode = settings.Mode;
-        _theme = Enum.IsDefined(settings.Theme) ? settings.Theme : BattleTheme.Dark;
-        _showArenaGrid = settings.ShowArenaGrid ?? true;
+        _showArenaGrid = settings.ShowArenaGrid ?? false;
     }
-
-    public BattleTheme Theme
-    {
-        get => _theme;
-        set
-        {
-            if (_theme == value) return;
-            this.RaiseAndSetIfChanged(ref _theme, value);
-            this.RaisePropertyChanged(nameof(ThemeLabel));
-            SaveSettings();
-        }
-    }
-
-    public string ThemeLabel => Theme switch
-    {
-        BattleTheme.Black => "Чёрная",
-        BattleTheme.Light => "Светлая",
-        _ => "Тёмная"
-    };
 
     public bool ShowArenaGrid
     {
@@ -86,8 +69,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public string ActionNamesLabel => ShowActionNames ? "Включены" : "Выключены";
 
-    private sealed record DisplaySettings(bool ShowActionNames, DisplayMode Mode,
-        BattleTheme Theme = BattleTheme.Dark, bool? ShowArenaGrid = null);
+    private sealed record DisplaySettings(bool ShowActionNames, DisplayMode Mode, bool? ShowArenaGrid = null);
     private bool _isSettingsOpen;
 
     public bool IsSettingsOpen
@@ -120,9 +102,10 @@ public sealed class MainViewModel : ViewModelBase
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath + ".tmp", JsonSerializer.Serialize(new DisplaySettings(ShowActionNames, DisplayMode, Theme, ShowArenaGrid)));
-            File.Move(SettingsPath + ".tmp", SettingsPath, overwrite: true);
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            var settings = new DisplaySettings(ShowActionNames, DisplayMode, ShowArenaGrid);
+            File.WriteAllText(_settingsPath + ".tmp", JsonSerializer.Serialize(settings));
+            File.Move(_settingsPath + ".tmp", _settingsPath, overwrite: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -130,11 +113,11 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private static DisplaySettings LoadSettings()
+    private DisplaySettings LoadSettings()
     {
         try
         {
-            using var json = JsonDocument.Parse(File.ReadAllText(SettingsPath));
+            using var json = JsonDocument.Parse(File.ReadAllText(_settingsPath));
             if (json.RootElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 return new(json.RootElement.GetBoolean(), DisplayMode.Maximized);
 

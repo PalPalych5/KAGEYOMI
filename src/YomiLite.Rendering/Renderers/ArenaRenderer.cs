@@ -10,57 +10,76 @@ public static class ArenaRenderer
         DrawingContext context,
         in CoordinateTransform transform,
         Size viewport,
-        bool showGrid = true,
-        ArenaPalette? palette = null)
+        bool showGrid = false)
     {
-        palette ??= ArenaPalette.Default;
-        context.FillRectangle(palette.Background, new Rect(viewport));
+        DrawEnvironment(context, in transform, new Rect(viewport));
+        DrawGeometry(context, in transform, viewport, showGrid);
+    }
+
+    internal static void DrawEnvironment(DrawingContext context, in CoordinateTransform transform, Rect viewport)
+    {
+        context.FillRectangle(ArenaPalette.Background, viewport);
 
         if (!transform.IsValid)
             return;
 
         var left = Math.Clamp(transform.Left, 0, viewport.Width);
         var right = Math.Clamp(transform.Right, 0, viewport.Width);
-        context.FillRectangle(palette.Outside, new Rect(0, 0, left, viewport.Height));
-        context.FillRectangle(palette.Outside, new Rect(right, 0, viewport.Width - right, viewport.Height));
-
-        if (showGrid && transform.VisibleWorldBounds.Width > 0)
-            DrawGrid(context, in transform, palette.Grid);
-
-        var groundY = transform.GroundY;
-        context.DrawLine(palette.Ground, new Point(0, groundY), new Point(viewport.Width, groundY));
-
-        // Выделяем игровую часть пола и отмечаем обе боковые стены.
-        context.DrawLine(palette.Boundary, new Point(transform.Left, groundY), new Point(transform.Right, groundY));
-        DrawWall(context, palette, transform.Left, groundY);
-        DrawWall(context, palette, transform.Right, groundY);
+        context.FillRectangle(ArenaPalette.Outside, new Rect(0, viewport.Y, left, viewport.Height));
+        context.FillRectangle(ArenaPalette.Outside, new Rect(right, viewport.Y, viewport.Width - right, viewport.Height));
     }
 
-    private static void DrawGrid(DrawingContext context, in CoordinateTransform transform, Pen grid)
+    internal static void DrawGeometry(DrawingContext context, in CoordinateTransform transform, Size viewport, bool showGrid)
+    {
+        if (!transform.IsValid)
+            return;
+
+        if (!showGrid)
+            return;
+
+        if (transform.VisibleWorldBounds.Width > 0)
+            DrawGrid(context, in transform);
+
+        DrawEdge(context, transform.Left, transform.GroundY, 1);
+        DrawEdge(context, transform.Right, transform.GroundY, -1);
+    }
+
+    private static void DrawGrid(DrawingContext context, in CoordinateTransform transform)
     {
         var visible = transform.VisibleWorldBounds;
         var floor = transform.WorldFloorY;
+        var left = Math.Max(visible.Left, transform.WorldLeft);
+        var right = Math.Min(visible.Right, transform.WorldRight);
+        if (left >= right) return;
 
         const int maxLinesPerAxis = 256;
         var step = Math.Max(1, Math.Ceiling(Math.Max(visible.Width, visible.Height) / (maxLinesPerAxis - 1)));
-        for (var x = Math.Ceiling(visible.Left / step) * step; x <= visible.Right; x += step)
+        for (var x = Math.Ceiling(left / step) * step; x <= right; x += step)
         {
-            context.DrawLine(grid,
-                transform.ToScreen(x, floor),
-                transform.ToScreen(x, visible.Bottom));
+            var foot = transform.ToScreen(x, floor);
+            DrawGuide(context, foot, transform.ToScreen(x, visible.Bottom));
+            var length = x % (5 * step) == 0 ? 9 : 4;
+            context.DrawLine(ArenaPalette.Tick, foot, new Point(foot.X, foot.Y + length));
         }
 
-        for (var y = (Math.Floor(floor / step) + 1) * step; y <= visible.Bottom; y += step)
-        {
-            context.DrawLine(grid,
-                transform.ToScreen(visible.Left, y),
-                transform.ToScreen(visible.Right, y));
-        }
+        for (var y = floor + step; y <= visible.Bottom; y += step)
+            DrawGuide(context, transform.ToScreen(left, y), transform.ToScreen(right, y));
     }
 
-    private static void DrawWall(DrawingContext context, ArenaPalette palette, double x, double groundY)
+    private static void DrawGuide(DrawingContext context, Point start, Point end)
     {
-        context.DrawLine(palette.Wall, new Point(x, 0), new Point(x, groundY));
-        context.DrawLine(palette.Boundary, new Point(x, Math.Max(0, groundY - 9)), new Point(x, groundY));
+        context.DrawLine(ArenaPalette.GridShadow, start, end);
+        context.DrawLine(ArenaPalette.Grid, start, end);
+    }
+
+    private static void DrawEdge(DrawingContext context, double x, double y, int inward)
+    {
+        var top = new Point(x, y - 13);
+        var foot = new Point(x, y);
+        var tip = new Point(x + inward * 15, y);
+        context.DrawLine(ArenaPalette.EdgeShadow, top, foot);
+        context.DrawLine(ArenaPalette.EdgeShadow, foot, tip);
+        context.DrawLine(ArenaPalette.Edge, top, foot);
+        context.DrawLine(ArenaPalette.Edge, foot, tip);
     }
 }

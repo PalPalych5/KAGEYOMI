@@ -14,22 +14,42 @@ namespace YomiLite.App.Views;
 
 public partial class BattleView : UserControl
 {
+    internal static bool EnableInputCoalescing { get; set; } = false;
+    internal static bool EnableResizeGuard { get; set; } = true;
+
     private bool _confirmOnSpaceRelease;
     private IPointer? _movementPointer;
     private IPointer? _cameraPointer;
     private double _cameraPointerX;
     private bool _cameraDragged;
+    private double _pendingPanDelta;
+    private double _pendingZoomDelta;
+    private double _pendingZoomX;
+    private bool _cameraFlushScheduled;
+    private double _lastActionWidth = -1;
+    private double _lastTileWidth = -1;
+    private double _lastExpandedWidth = -1;
+    private double _lastSuperWidth = -1;
+    private string? _lastHudBreakpoint;
+    private double _lastLeftReserve = -1;
+    private double _lastRightReserve = -1;
+    private bool? _lastWide;
+    private bool? _lastCompact;
+    private bool? _lastCompactCatalog;
+    private bool? _lastMediumCatalog;
 
     public BattleView()
     {
         InitializeComponent();
+        BattleScene.EnvironmentLayers = SakuraArena.Layers;
+        EnvironmentHost.Child = BattleScene.DetachEnvironment();
         AddHandler(KeyDownEvent, OnCancelKey, RoutingStrategies.Tunnel);
         BattleSceneHost.PointerMoved += OnArenaPointerMoved;
         BattleSceneHost.PointerWheelChanged += (_, e) =>
         {
             if (e.Delta.Y == 0)
                 return;
-            BattleScene.ZoomAt(e.Delta.Y, e.GetPosition(BattleSceneHost).X);
+            QueueCameraZoom(e.Delta.Y, e.GetPosition(BattleSceneHost).X);
             e.Handled = true;
         };
         BattleSceneHost.PointerReleased += OnArenaPointerReleased;
@@ -38,7 +58,7 @@ public partial class BattleView : UserControl
             if (_cameraPointer == e.Pointer)
                 _cameraPointer = null;
         };
-        DataContextChanged += (_, _) => BattleScene.ResetCamera();
+        DataContextChanged += (_, _) => ResetCameraAndPendingInput();
         MovementAxis.AddHandler(PointerPressedEvent, BeginMovementDrag, RoutingStrategies.Tunnel);
         MovementAxis.AddHandler(PointerMovedEvent, DragMovement, RoutingStrategies.Tunnel);
         MovementAxis.AddHandler(PointerReleasedEvent, EndMovementDrag, RoutingStrategies.Tunnel);
@@ -60,18 +80,58 @@ public partial class BattleView : UserControl
     {
         if (width <= 0) return;
 
-        Classes.Set("wide", width >= 1500);
-        Classes.Set("compact", width < 1000);
-        Classes.Set("compact-catalog", width < 1080);
-        Classes.Set("medium-catalog", width >= 1080 && width < 1360);
-        ActionLayout.Width = Math.Min(1356, Math.Max(0, width - 32));
+        var wide = width >= 1500;
+        if (!EnableResizeGuard || _lastWide != wide) { _lastWide = wide; Classes.Set("wide", wide); }
+        var compact = width < 1000;
+        if (!EnableResizeGuard || _lastCompact != compact) { _lastCompact = compact; Classes.Set("compact", compact); }
+        var compactCatalog = width < 1080;
+        if (!EnableResizeGuard || _lastCompactCatalog != compactCatalog) { _lastCompactCatalog = compactCatalog; Classes.Set("compact-catalog", compactCatalog); }
+        var mediumCatalog = width >= 1080 && width < 1360;
+        if (!EnableResizeGuard || _lastMediumCatalog != mediumCatalog) { _lastMediumCatalog = mediumCatalog; Classes.Set("medium-catalog", mediumCatalog); }
+
+        var hud = HudLayout.Compute(width);
+        if (!EnableResizeGuard || _lastHudBreakpoint != hud.BreakpointClass)
+        {
+            _lastHudBreakpoint = hud.BreakpointClass;
+            Classes.Set("hud-xl", hud.BreakpointClass == "hud-xl");
+            Classes.Set("hud-lg", hud.BreakpointClass == "hud-lg");
+            Classes.Set("hud-md", hud.BreakpointClass == "hud-md");
+            Classes.Set("hud-sm", hud.BreakpointClass == "hud-sm");
+        }
+        if (!EnableResizeGuard || _lastLeftReserve != hud.LeftReserve)
+        {
+            _lastLeftReserve = hud.LeftReserve;
+            HudBar.ColumnDefinitions[0].Width = new GridLength(hud.LeftReserve);
+        }
+        if (!EnableResizeGuard || _lastRightReserve != hud.RightReserve)
+        {
+            _lastRightReserve = hud.RightReserve;
+            HudBar.ColumnDefinitions[2].Width = new GridLength(hud.RightReserve);
+        }
+
+        var actionWidth = Math.Min(1192, Math.Max(0, width - 24));
+        if (!EnableResizeGuard || _lastActionWidth != actionWidth)
+        {
+            _lastActionWidth = actionWidth;
+            ActionLayout.Width = actionWidth;
+        }
+        // Резервируем промежутки между группами, отступы карточек и дополнительное место для подписи супер-атаки.
+        var extra = width < 1080 ? 11 : 0;
+        var gutters = width < 1080 ? 32 : 64;
+        var superExtra = width >= 1360 ? 32 : 20;
+        var tile = Math.Floor((actionWidth - gutters - 32 - superExtra - 3 * extra) / 16);
+        var expanded = tile + extra;
+        var superWidth = tile + superExtra;
+        if (!EnableResizeGuard || _lastExpandedWidth != expanded) { _lastExpandedWidth = expanded; Resources["ExpandedWidth"] = expanded; }
+        if (!EnableResizeGuard || _lastTileWidth != tile) { _lastTileWidth = tile; Resources["TileWidth"] = tile; }
+        if (!EnableResizeGuard || _lastSuperWidth != superWidth) { _lastSuperWidth = superWidth; Resources["SuperWidth"] = superWidth; }
     }
 
     private void OnCatalogSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         if (e.NewSize.Height > 0)
         {
-            DecisionDeck.MinHeight = e.NewSize.Height;
+            DecisionDeck.MinHeight = e.NewSize.Height + ActionLayout.Margin.Top + ActionLayout.Margin.Bottom;
         }
     }
 
@@ -131,7 +191,7 @@ public partial class BattleView : UserControl
 
         if (e.ClickCount == 2)
         {
-            BattleScene.ResetCamera();
+            ResetCameraAndPendingInput();
             e.Handled = true;
             return;
         }
@@ -154,7 +214,7 @@ public partial class BattleView : UserControl
             return;
 
         _cameraDragged = true;
-        BattleScene.PanBy(delta);
+        QueueCameraPan(delta);
         _cameraPointerX = x;
         e.Handled = true;
     }
@@ -171,8 +231,68 @@ public partial class BattleView : UserControl
 
     private void OnResetCamera(object? sender, RoutedEventArgs e)
     {
-        BattleScene.ResetCamera();
+        ResetCameraAndPendingInput();
         Focus();
+    }
+
+    private void ResetCameraAndPendingInput()
+    {
+        _pendingPanDelta = 0;
+        _pendingZoomDelta = 0;
+        BattleScene.ResetCamera();
+    }
+
+    private void QueueCameraPan(double delta)
+    {
+        if (!EnableInputCoalescing)
+        {
+            BattleScene.PanBy(delta);
+            return;
+        }
+        _pendingPanDelta += delta;
+        ScheduleCameraFlush();
+    }
+
+    private void QueueCameraZoom(double wheelDelta, double viewportX)
+    {
+        if (!EnableInputCoalescing)
+        {
+            BattleScene.ZoomAt(wheelDelta, viewportX);
+            return;
+        }
+        _pendingZoomDelta += wheelDelta;
+        _pendingZoomX = viewportX;
+        ScheduleCameraFlush();
+    }
+
+    private void ScheduleCameraFlush()
+    {
+        if (_cameraFlushScheduled)
+            return;
+
+        if (TopLevel.GetTopLevel(this) is not { } topLevel)
+        {
+            FlushPendingCameraInput();
+            return;
+        }
+
+        _cameraFlushScheduled = true;
+        topLevel.RequestAnimationFrame(_ => FlushPendingCameraInput());
+    }
+
+    private void FlushPendingCameraInput()
+    {
+        _cameraFlushScheduled = false;
+        var pan = _pendingPanDelta;
+        var zoom = _pendingZoomDelta;
+        var zoomX = _pendingZoomX;
+        _pendingPanDelta = 0;
+        _pendingZoomDelta = 0;
+
+        if (zoom != 0)
+            BattleScene.ZoomAt(zoom, zoomX);
+        if (pan != 0)
+            BattleScene.PanBy(pan);
     }
 
     private void OnCancelKey(object? sender, KeyEventArgs e)
@@ -199,7 +319,12 @@ public partial class BattleView : UserControl
         }
         else if (e.Key == Key.Home && IsFocused)
         {
-            BattleScene.ResetCamera();
+            ResetCameraAndPendingInput();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.B && DataContext is BattleViewModel { CanEdit: true } battle && battle.Burst.IsAvailable)
+        {
+            battle.SelectActionCommand.Execute(battle.Burst).Subscribe(_ => { });
             e.Handled = true;
         }
 

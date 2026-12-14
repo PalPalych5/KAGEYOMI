@@ -1,0 +1,66 @@
+using Avalonia;
+using Xunit;
+using YomiLite.Rendering.Controls.Layers;
+using YomiLite.Rendering.Geometry;
+using YomiLite.Rendering.Models;
+
+namespace YomiLite.App.Tests;
+
+public sealed class EffectsAndArenaLayerTests
+{
+    [Fact]
+    public void EffectsLayerHandlesImpactAppearMoveAndDisappear()
+    {
+        var layer = new EffectsLayer();
+        var camera = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9);
+        var baseFrame = new RenderFrame(
+            FrameIndex: 0,
+            WorldLeft: -18,
+            WorldRight: 18,
+            WorldFloorY: 0,
+            ArenaHeight: 9,
+            Player1: new RenderFighter(-1.5, 0, 1),
+            Player2: new RenderFighter(1.5, 0, -1),
+            Impact: null);
+
+        // Без эффекта удара обновление камеры безопасно пропускается даже при SkipEmptyInvalidation = true.
+        EffectsLayer.SkipEmptyInvalidation = true;
+        layer.UpdateFrame(in baseFrame);
+        layer.UpdateCamera(in camera);
+
+        // Появление эффекта удара.
+        var impactFrame = baseFrame with
+        {
+            FrameIndex = 1,
+            Impact = new RenderImpact(0, 1.2, 0)
+        };
+        layer.UpdateFrame(in impactFrame);
+        Assert.True(impactFrame.Impact!.Value.IsVisible);
+
+        // Движение камеры при видимом эффекте остаётся корректным.
+        var zoomed = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9, horizontalPan: 2.0, zoom: 1.5);
+        layer.UpdateCamera(in zoomed);
+
+        // Истечение длительности эффекта (Age >= DurationFrames) и переход в null.
+        var expired = baseFrame with
+        {
+            FrameIndex = 20,
+            Impact = new RenderImpact(0, 1.2, RenderImpact.DurationFrames)
+        };
+        Assert.False(expired.Impact!.Value.IsVisible);
+        layer.UpdateFrame(in expired);
+        layer.UpdateFrame(in baseFrame);
+    }
+
+    [Fact]
+    public void ArenaLayerSkipsEmptyInvalidationSafelyWhenGridIsHidden()
+    {
+        var layer = new ArenaLayer();
+        var camera = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9);
+
+        ArenaLayer.SkipEmptyInvalidation = true;
+        layer.UpdateCamera(in camera, showGrid: false);
+        layer.UpdateCamera(in camera, showGrid: true);
+        layer.UpdateCamera(in camera, showGrid: false);
+    }
+}

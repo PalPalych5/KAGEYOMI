@@ -3,6 +3,8 @@
         xmlns:loc="using:YomiLite.App.Localization"
         xmlns:vm="using:YomiLite.App.ViewModels"
         xmlns:views="using:YomiLite.App.Views"
+        xmlns:mm="using:YomiLite.App.Views.MainMenu"
+        xmlns:ui="using:YomiLite.App.Views.Ui"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1120" d:DesignHeight="760"
@@ -19,81 +21,153 @@
     </Design.DataContext>
 
     <Window.Styles>
-        <Style Selector="Button.menu-item">
-            <Setter Property="Theme" Value="{StaticResource BattleConfirm}" />
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleText}" />
-        </Style>
-        <Style Selector="Button.menu-item:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource BattleMutedText}" />
-        </Style>
-        <Style Selector="Button.menu-item:pointerover, Button.menu-item:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleReady}" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
-        </Style>
+        <StyleInclude Source="Ui/WashiUiStyles.axaml" />
     </Window.Styles>
 
     <Grid Background="{DynamicResource Battlefield}" TextElement.FontFamily="{StaticResource BattleFont}">
-        <StackPanel IsVisible="{Binding IsMainMenuVisible}" Width="294" Spacing="6"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="YOMI-Lite" FontFamily="{StaticResource BattleClockFont}" FontSize="43"
-                       HorizontalAlignment="Center" Margin="0,0,0,18" />
-            <Button x:Name="LocalMatch" Content="Локальный матч" Click="OnStartLocal" Classes="menu-item" />
-            <Button Content="Создать матч по сети" IsEnabled="False" Classes="menu-item"
-                    ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True" />
-            <Button Content="Подключиться к матчу" IsEnabled="False" Classes="menu-item"
-                    ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True" />
-            <Button Content="Тренировка" IsEnabled="False" Classes="menu-item"
-                    ToolTip.Tip="Тренировка ещё не реализована" ToolTip.ShowOnDisabled="True" />
-            <Button Content="Как играть" IsEnabled="False" Classes="menu-item"
-                    ToolTip.Tip="Руководство ещё не готово" ToolTip.ShowOnDisabled="True" />
-            <Button x:Name="SettingsButton" Content="Настройки" Click="OnSettings" Classes="menu-item" />
-            <Button Content="Выход" Click="OnExit" Classes="menu-item" />
-        </StackPanel>
-
-        <Border Background="{DynamicResource Battlefield}" ZIndex="2" IsVisible="{Binding IsSettingsOpen}">
-            <StackPanel Width="386" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="Настройки" FontFamily="{StaticResource BattleClockFont}"
-                           FontSize="26" HorizontalAlignment="Center" Margin="0,0,0,14" />
-                <views:SettingSelector x:Name="DisplaySelector" Label="Режим экрана"
-                                       Value="{Binding DisplayModeLabel}" />
-                <views:SettingSelector x:Name="ThemeSelector" Label="Тема"
-                                       Value="{Binding ThemeLabel}" />
-                <views:SettingSelector x:Name="ArenaGridSelector" Label="Сетка арены"
-                                       Value="{Binding ArenaGridLabel}" />
-                <views:SettingSelector x:Name="ActionNamesSelector" Label="Подписи действий"
-                                       Value="{Binding ActionNamesLabel}" />
-                <Button Content="Назад" Click="OnCloseSettings" Classes="menu-item" Margin="0,12,0,0" />
-            </StackPanel>
-        </Border>
+        <mm:MainMenuView x:Name="MainMenu" IsVisible="{Binding IsMainMenuVisible}"
+                         StartLocalRequested="OnStartLocal"
+                         SettingsRequested="OnSettings"
+                         ExitRequested="OnExit" />
 
         <Panel IsVisible="{Binding HasBattle}" IsEnabled="{Binding !IsBattleMenuOpen}">
             <views:BattleView x:Name="BattleScreen" MenuRequested="OnBattleMenu"
                               DataContext="{Binding Battle}" />
         </Panel>
 
-        <Border Background="{DynamicResource Battlefield}" IsVisible="{Binding IsPauseVisible}">
-            <Grid Width="300" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <StackPanel x:Name="PauseItems" Spacing="6">
-                    <TextBlock Text="Пауза" FontFamily="{StaticResource BattleClockFont}" FontSize="26"
-                               HorizontalAlignment="Center" Margin="0,0,0,14" />
-                    <Button x:Name="ContinueBattle" Content="Продолжить" Classes="menu-item" Click="OnResume" />
-                    <Button Content="Настройки" Classes="menu-item" Click="OnSettings" />
-                    <Button Content="Начать заново" Classes="menu-item" Click="OnRestart" />
-                    <Button Content="Главное меню" Classes="menu-item" Click="OnReturnToMenu" />
-                    <Button Content="Выйти из игры" Classes="menu-item" Click="OnExitFromMatch" />
-                </StackPanel>
-                <StackPanel x:Name="ConfirmNavigation" IsVisible="False" Spacing="8">
-                    <TextBlock x:Name="ConfirmationHeading" FontFamily="{StaticResource BattleClockFont}" FontSize="21"
-                               HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                    <TextBlock Text="Текущий матч будет завершён." HorizontalAlignment="Center" Margin="0,0,0,10" />
-                    <Button x:Name="CancelNavigation" Content="Отмена" Classes="menu-item" Click="OnCancelNavigation" />
-                    <Button x:Name="AcceptNavigation" Classes="menu-item" Click="OnAcceptNavigation" />
-                </StackPanel>
-            </Grid>
-        </Border>
+        <!-- Экран настроек: тёмная текстура суми-э из главного меню либо затемнение боя из паузы -->
+        <Grid x:Name="SettingsOverlay" ZIndex="2" IsVisible="{Binding IsSettingsOpen}">
+            <Image Source="{x:Static ui:WashiUiAssets.SumieBackdrop}"
+                   Stretch="UniformToFill"
+                   IsVisible="{Binding !HasBattle}"
+                   IsHitTestVisible="False"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+            <Border Background="{DynamicResource WashiScrim}"
+                    IsVisible="{Binding HasBattle}" />
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"
+                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid Width="590" Height="520">
+                    <Image Source="{x:Static ui:WashiUiAssets.SettingsSheet}"
+                           Stretch="Fill"
+                           IsHitTestVisible="False"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="44,48,44,44">
+                        <mm:InkLabel Source="{x:Static ui:WashiUiAssets.TitleSettings}"
+                                     GlyphHeight="50"
+                                     Foreground="{DynamicResource WashiInk}"
+                                     HorizontalAlignment="Center"
+                                     AutomationProperties.Name="Настройки" />
+                        <Border Grid.Row="1" Classes="washi-underline" Margin="24,8,24,14" />
+                        <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="6">
+                            <views:SettingSelector x:Name="DisplaySelector" Label="Режим экрана"
+                                                   Value="{Binding DisplayModeLabel}" />
+                            <Border Classes="washi-divider" Margin="24,0" />
+                            <views:SettingSelector x:Name="ArenaGridSelector" Label="Сетка арены"
+                                                   Value="{Binding ArenaGridLabel}" />
+                            <Border Classes="washi-divider" Margin="24,0" />
+                            <views:SettingSelector x:Name="ActionNamesSelector" Label="Подписи действий"
+                                                   Value="{Binding ActionNamesLabel}" />
+                        </StackPanel>
+                        <Button Grid.Row="3" x:Name="BackFromSettings"
+                                Classes="washi-underline-btn"
+                                Width="220" Height="46" MinHeight="46"
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Center"
+                                Click="OnCloseSettings"
+                                AutomationProperties.Name="Назад">
+                            <mm:InkLabel Source="{x:Static ui:WashiUiAssets.ActionBack}" GlyphHeight="30" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+        </Grid>
+
+        <!-- Меню паузы и общий шаблон диалога подтверждения поверх затемнённого боя -->
+        <Grid x:Name="PauseOverlay" ZIndex="1" IsVisible="{Binding IsPauseVisible}">
+            <Border Background="{DynamicResource WashiScrim}" />
+
+            <!-- Вертикальный лист васи: меню паузы -->
+            <Viewbox x:Name="PauseItems" Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"
+                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid Width="376" Height="548">
+                    <Image Source="{x:Static ui:WashiUiAssets.PauseSheet}"
+                           Stretch="Fill"
+                           IsHitTestVisible="False"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Grid RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" Margin="42,46,42,42">
+                        <mm:InkLabel Source="{x:Static ui:WashiUiAssets.TitlePause}"
+                                     GlyphHeight="50"
+                                     Foreground="{DynamicResource WashiInk}"
+                                     HorizontalAlignment="Center"
+                                     AutomationProperties.Name="Пауза" />
+                        <Border Grid.Row="1" Classes="washi-underline" Margin="18,8,18,22" />
+                        <StackPanel Grid.Row="2" x:Name="PauseButtons" Spacing="10"
+                                    KeyboardNavigation.TabNavigation="Cycle">
+                            <Button x:Name="ContinueBattle" Classes="washi-btn" Click="OnResume"
+                                    AutomationProperties.Name="Продолжить">
+                                <mm:InkLabel Source="{x:Static ui:WashiUiAssets.ActionContinue}" GlyphHeight="29" />
+                            </Button>
+                            <Button x:Name="PauseSettingsButton" Classes="washi-btn" Click="OnSettings"
+                                    AutomationProperties.Name="Настройки">
+                                <mm:InkLabel Source="{x:Static ui:WashiUiAssets.TitleSettings}" GlyphHeight="33" />
+                            </Button>
+                            <Button x:Name="PauseRestartButton" Classes="washi-btn" Click="OnRestart"
+                                    AutomationProperties.Name="Начать заново">
+                                <mm:InkLabel Source="{x:Static ui:WashiUiAssets.ActionRestart}" GlyphHeight="30" />
+                            </Button>
+                            <Button x:Name="PauseMenuButton" Classes="washi-btn" Click="OnReturnToMenu"
+                                    AutomationProperties.Name="Главное меню">
+                                <mm:InkLabel Source="{x:Static ui:WashiUiAssets.ActionMainMenu}" GlyphHeight="25" />
+                            </Button>
+                            <Button x:Name="PauseExitButton" Classes="washi-btn" Click="OnExitFromMatch"
+                                    AutomationProperties.Name="Выйти из игры">
+                                <mm:InkLabel Source="{x:Static ui:WashiUiAssets.ActionExit}" GlyphHeight="29" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+
+            <!-- Горизонтальный лист васи: общий диалог подтверждения -->
+            <Viewbox x:Name="ConfirmNavigation" IsVisible="False"
+                     Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"
+                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid Width="560" Height="378">
+                    <Image Source="{x:Static ui:WashiUiAssets.ConfirmSheet}"
+                           Stretch="Fill"
+                           IsHitTestVisible="False"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" VerticalAlignment="Center" Margin="46,44,46,42">
+                        <mm:InkLabel x:Name="ConfirmationHeading"
+                                     GlyphHeight="42"
+                                     Foreground="{DynamicResource WashiInk}"
+                                     HorizontalAlignment="Center" />
+                        <Border Grid.Row="1" Classes="washi-underline" Margin="32,8,32,16" />
+                        <TextBlock Grid.Row="2"
+                                   Text="Текущий матч будет завершён."
+                                   FontFamily="{DynamicResource HudLabelFont}"
+                                   FontSize="20"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource WashiInkSecondary}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,28" />
+                        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="20"
+                              KeyboardNavigation.TabNavigation="Cycle">
+                            <Button x:Name="CancelNavigation" Classes="washi-underline-btn" Click="OnCancelNavigation"
+                                    AutomationProperties.Name="Отмена">
+                                <mm:InkLabel Source="{x:Static ui:WashiUiAssets.ActionCancel}" GlyphHeight="26" />
+                            </Button>
+                            <Button Grid.Column="1" x:Name="AcceptNavigation"
+                                    Classes="washi-underline-btn destructive" Click="OnAcceptNavigation">
+                                <mm:InkLabel x:Name="AcceptNavigationLabel" GlyphHeight="29" />
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+        </Grid>
     </Grid>
 </Window>

@@ -2,154 +2,232 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:YomiLite.App.Localization"
              xmlns:models="using:YomiLite.App.Models"
-             xmlns:vm="using:YomiLite.App.ViewModels"
              xmlns:views="using:YomiLite.App.Views"
              x:Class="YomiLite.App.Views.FighterHud"
              x:DataType="models:FighterHudDisplay"
-             x:CompileBindings="True">
-    <UserControl.Resources>
-        <ControlTheme x:Key="FighterMeter" TargetType="ProgressBar">
-            <Setter Property="Background" Value="{DynamicResource BattleInteractiveSurface}" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="1" ClipToBounds="True">
-                        <Border x:Name="PART_Indicator"
-                                Background="{TemplateBinding Foreground}"
-                                HorizontalAlignment="Left" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </ControlTheme>
-    </UserControl.Resources>
-
+             x:CompileBindings="True"
+             RenderOptions.BitmapInterpolationMode="HighQuality">
     <UserControl.Styles>
-        <Style Selector="views|FighterHud.player-one">
-            <Setter Property="Foreground" Value="{DynamicResource BattlePlayerOne}" />
+        <Style Selector="views|InkMeter">
+            <Setter Property="Template"><ControlTemplate><Panel><Border x:Name="PART_Indicator" /></Panel></ControlTemplate></Setter>
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
-        <Style Selector="views|FighterHud.player-two">
-            <Setter Property="Foreground" Value="{DynamicResource BattlePlayerTwo}" />
+        <Style Selector="views|FighterHud.player-two views|InkMeter">
+            <Setter Property="Red" Value="True" />
         </Style>
         <Style Selector="views|FighterHud.player-two Grid.mirror">
             <Setter Property="FlowDirection" Value="RightToLeft" />
         </Style>
-        <Style Selector="views|FighterHud.player-two ProgressBar.health /template/ Border#PART_Indicator">
-            <Setter Property="HorizontalAlignment" Value="Right" />
+        <Style Selector="StackPanel.stat">
+            <Setter Property="FlowDirection" Value="LeftToRight" />
+            <Setter Property="Spacing" Value="0" />
         </Style>
-        <Style Selector="RadioButton.burst-command">
-            <Setter Property="IsVisible" Value="False" />
+        <Style Selector="StackPanel.stat TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFeatures" Value="tnum" />
+            <Setter Property="Foreground" Value="#221914" />
+            <Setter Property="Margin" Value="0,0,0,-1" />
         </Style>
-        <Style Selector="views|FighterHud.active RadioButton.burst-command">
+
+        <!-- Итоговая типографика Washi: авторская каллиграфия имён, Merienda SemiBold для HP, El Messiri для подписей -->
+        <Style Selector="Panel.fighter-name-host">
+            <Setter Property="Margin" Value="0,0,0,-6" />
+        </Style>
+        <Style Selector="Image.fighter-name-img">
+            <Setter Property="Height" Value="38" />
+        </Style>
+        <Style Selector="Image.fighter-name-img.p1">
             <Setter Property="IsVisible" Value="True" />
         </Style>
-        <Style Selector="Grid.resources">
-            <Setter Property="HorizontalAlignment" Value="Left" />
+        <Style Selector="Image.fighter-name-img.p2">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="views|FighterHud.player-two Grid.resources">
-            <Setter Property="HorizontalAlignment" Value="Right" />
+        <Style Selector="views|FighterHud.player-two Image.fighter-name-img.p1">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="ProgressBar.health">
-            <Setter Property="Height" Value="18" />
-            <Setter Property="Foreground" Value="{DynamicResource BattlePlayerOneHealth}" />
+        <Style Selector="views|FighterHud.player-two Image.fighter-name-img.p2">
+            <Setter Property="IsVisible" Value="True" />
         </Style>
-        <Style Selector="views|FighterHud.player-two ProgressBar.health">
-            <Setter Property="Foreground" Value="{DynamicResource BattlePlayerTwoHealth}" />
+        <Style Selector="TextBlock.fighter-hp">
+            <Setter Property="FontFamily" Value="{DynamicResource HudNumericFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="18.5" />
         </Style>
-        <Style Selector="ProgressBar.burst">
-            <Setter Property="Height" Value="6" />
-            <Setter Property="Margin" Value="0,0,2,0" />
+
+        <!-- 4-колоночный ряд (>=880 логических px) либо сетка 2x2 (<880 логических px) -->
+        <Style Selector="Grid.resources-row-2x2">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="ProgressBar.super">
-            <Setter Property="Height" Value="5" />
-            <Setter Property="Margin" Value="0,0" />
+        <Style Selector="views|BattleView.hud-sm Grid.resources-row-4">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="TextBlock.resource">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleSecondaryText}" />
-            <Setter Property="FlowDirection" Value="LeftToRight" />
+        <Style Selector="views|BattleView.hud-sm Grid.resources-row-2x2">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
+        <!-- Адаптивные контрольные точки -->
+        <Style Selector="Grid.health-row">
+            <Setter Property="Height" Value="28" />
+        </Style>
+        <Style Selector="Grid.resources-row-4">
+            <Setter Property="ColumnSpacing" Value="14" />
+        </Style>
+
+        <Style Selector="views|BattleView.hud-lg Panel.fighter-name-host">
+            <Setter Property="Margin" Value="0,0,0,-5" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg Image.fighter-name-img">
+            <Setter Property="Height" Value="35" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-hp">
+            <Setter Property="FontSize" Value="17" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg Grid.health-row">
+            <Setter Property="Height" Value="26" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg Grid.resources-row-4">
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.burst-meter">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="12" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.super-meter">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="12" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.cancel-meter">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="13" />
+        </Style>
+
+        <Style Selector="views|BattleView.hud-md Panel.fighter-name-host">
+            <Setter Property="Margin" Value="0,0,0,-4" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md Image.fighter-name-img">
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-hp">
+            <Setter Property="FontSize" Value="15.5" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md Grid.health-row">
+            <Setter Property="Height" Value="24" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md Grid.resources-row-4">
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md views|InkMeter.burst-meter">
+            <Setter Property="Width" Value="62" />
+            <Setter Property="Height" Value="11" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md views|InkMeter.super-meter">
+            <Setter Property="Width" Value="62" />
+            <Setter Property="Height" Value="11" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md views|InkMeter.cancel-meter">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="12" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md views|InkMeter.air-meter">
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="15" />
+        </Style>
+
+        <Style Selector="views|BattleView.hud-sm Panel.fighter-name-host">
+            <Setter Property="Margin" Value="0,0,0,-4" />
+        </Style>
+        <Style Selector="views|BattleView.hud-sm Image.fighter-name-img">
+            <Setter Property="Height" Value="29" />
+        </Style>
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-hp">
+            <Setter Property="FontSize" Value="14.5" />
+        </Style>
+        <Style Selector="views|BattleView.hud-sm Grid.health-row">
+            <Setter Property="Height" Value="22" />
+        </Style>
+        <Style Selector="views|BattleView.hud-sm StackPanel.stat TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
         </Style>
     </UserControl.Styles>
-
-    <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
-        <Grid Classes="mirror">
-            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Left" FlowDirection="LeftToRight" />
+    <Grid RowDefinitions="Auto,Auto,Auto" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+        <Grid Classes="mirror name-row" Margin="6,0,6,1" VerticalAlignment="Top">
+            <Panel Classes="fighter-name-host" HorizontalAlignment="Left" VerticalAlignment="Bottom" FlowDirection="LeftToRight">
+                <Image Classes="fighter-name-img p1" Source="/Assets/ShadowInk/Hud/Washi/letter_p1.png"
+                       Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"
+                       AutomationProperties.Name="{Binding Name}" />
+                <Image Classes="fighter-name-img p2" Source="/Assets/ShadowInk/Hud/Washi/letter_p2.png"
+                       Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"
+                       AutomationProperties.Name="{Binding Name}" />
+            </Panel>
+            <TextBlock Classes="fighter-hp" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                       Margin="0,0,2,2" Padding="0,0,2,0" FlowDirection="LeftToRight"
+                       Text="{Binding HealthText}" FontFeatures="tnum" Foreground="#18120E" />
         </Grid>
-
-        <Grid Grid.Row="1" ToolTip.Tip="{Binding HealthText, StringFormat={x:Static loc:BattleText.HealthHelp}}">
-            <ProgressBar Classes="health" Theme="{StaticResource FighterMeter}"
-                         Value="{Binding Health, Mode=OneWay}" Maximum="{Binding MaxHealth, Mode=OneWay}"
-                         AutomationProperties.Name="{Binding Name, StringFormat={x:Static loc:BattleText.HealthName}}" />
-            <Grid Classes="mirror">
-                <TextBlock Text="{Binding HealthText}" FontSize="12" FontWeight="SemiBold" FontFeatures="tnum"
-                           Foreground="{DynamicResource BattleHealthText}" Margin="7,0" HorizontalAlignment="Right"
-                           FlowDirection="LeftToRight" VerticalAlignment="Center" IsHitTestVisible="False" />
-            </Grid>
+        <Grid Grid.Row="1" Classes="mirror health-row" HorizontalAlignment="Stretch"
+              ToolTip.Tip="{Binding HealthText, StringFormat={x:Static loc:BattleText.HealthHelp}}">
+            <views:InkMeter Gauge="Health" Value="{Binding Health, Mode=OneWay}" Maximum="{Binding MaxHealth, Mode=OneWay}"
+                            AutomationProperties.Name="{Binding Name, StringFormat={x:Static loc:BattleText.HealthName}}" />
         </Grid>
-
-        <Grid Grid.Row="2" Classes="mirror resources" ColumnDefinitions="99,66,Auto,Auto" ColumnSpacing="10">
-            <StackPanel Grid.Column="3" Spacing="4" ToolTip.Tip="{Binding AirOptions, StringFormat={x:Static loc:BattleText.AirHelp}}">
-                <TextBlock Classes="resource" Text="{Binding AirOptions, StringFormat={x:Static loc:BattleText.Air}}"
-                           AutomationProperties.Name="{Binding AirOptions, StringFormat={x:Static loc:BattleText.AirHelp}}" />
-                <ItemsControl ItemsSource="{Binding AirCharges}" HorizontalAlignment="Left">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <PathIcon Width="8" Height="8" Data="M 4,0 L 8,4 4,8 0,4 Z" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+        <!-- 4-колоночный ряд ресурсов (>=880 логических px) -->
+        <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.30*,1.20*,0.78*,0.72*" Margin="2,4,2,0">
+            <StackPanel Classes="stat" HorizontalAlignment="Center"
+                        ToolTip.Tip="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstValue}}">
+                <TextBlock Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />
+                <views:InkMeter Classes="burst-meter" Gauge="Burst" Width="82" Height="12" Margin="0,2,0,0" Maximum="100" Value="{Binding BurstPercent, Mode=OneWay}"
+                                AutomationProperties.Name="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstName}}" />
             </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="4"
-                        ToolTip.Tip="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.CancelHelp}}">
-                <TextBlock Classes="resource" Text="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.Cancel}}"
-                           AutomationProperties.Name="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.CancelHelp}}" />
-                <ItemsControl ItemsSource="{Binding CancelCharges}" HorizontalAlignment="Left">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <PathIcon Width="8" Height="8" Data="M 0,0 L 8,0 8,8 0,8 Z" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+            <StackPanel Grid.Column="1" Classes="stat" ToolTip.Tip="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}">
+                <TextBlock Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
+                <views:InkMeter Classes="super-meter" Gauge="Super" Width="82" Height="12" Margin="0,2,0,0" Maximum="100" Value="{Binding SuperPercent, Mode=OneWay}"
+                                AutomationProperties.Name="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}" />
             </StackPanel>
-            <Grid ColumnDefinitions="66,30" ColumnSpacing="3">
-                <StackPanel Spacing="3" Background="Transparent"
-                            ToolTip.Tip="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstValue}}">
-                    <TextBlock Classes="resource" Text="{Binding BurstPercent, StringFormat='Burst {0}%'}"
-                               AutomationProperties.Name="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstName}}" />
-                    <ItemsControl ItemsSource="{Binding BurstSegments}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:CompileBindings="False">
-                                <ProgressBar Classes="burst" Theme="{StaticResource FighterMeter}" Maximum="25"
-                                             Value="{Binding Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-                <RadioButton Grid.Column="1" Classes="burst-command" Theme="{StaticResource BattleCompactAction}"
-                             Width="30" Height="28" VerticalAlignment="Center"
-                             Command="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).SelectActionCommand}"
-                             CommandParameter="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).Burst}"
-                             IsChecked="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).Burst.IsSelected, Mode=OneWay}"
-                             AutomationProperties.Name="Burst" ToolTip.Placement="Bottom"
-                             ToolTip.Tip="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).Burst.Tooltip}">
-                    <Panel Width="26" Height="24">
-                        <PathIcon Width="15" Height="15" Data="{StaticResource BattleBurstMark}" />
-                    </Panel>
-                </RadioButton>
-            </Grid>
-            <StackPanel Grid.Column="1" Spacing="3"
+            <StackPanel Grid.Column="2" Classes="stat" ToolTip.Tip="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.CancelHelp}}">
+                <TextBlock Text="Отмена" />
+                <views:InkMeter Classes="cancel-meter" Gauge="Cancel" Width="36" Height="13" Margin="0,1.5,0,0" Maximum="{x:Static views:InkMeter.CancelLimit}"
+                                Value="{Binding FreeCancels, Mode=OneWay}" AutomationProperties.Name="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.Cancel}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="3" Classes="stat" ToolTip.Tip="{Binding AirOptions, StringFormat={x:Static loc:BattleText.AirHelp}}">
+                <TextBlock Text="Воздух" />
+                <views:InkMeter Classes="air-meter" Gauge="Air" Width="16" Height="16" Maximum="{x:Static views:InkMeter.AirLimit}"
+                                Value="{Binding AirOptions, Mode=OneWay}" AutomationProperties.Name="{Binding AirOptions, StringFormat={x:Static loc:BattleText.Air}}" />
+            </StackPanel>
+        </Grid>
+        <!-- Сетка ресурсов 2x2 для узких окон (<880 логических px) -->
+        <Grid Grid.Row="2" Classes="mirror resources-row-2x2" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+              ColumnSpacing="14" RowSpacing="4" Margin="4,4,4,0">
+            <StackPanel Grid.Row="0" Grid.Column="0" Classes="stat" HorizontalAlignment="Center"
+                        ToolTip.Tip="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstValue}}">
+                <TextBlock Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />
+                <views:InkMeter Gauge="Burst" Width="68" Height="11" Margin="0,2,0,0" Maximum="100" Value="{Binding BurstPercent, Mode=OneWay}"
+                                AutomationProperties.Name="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstName}}" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="1" Classes="stat" HorizontalAlignment="Center"
                         ToolTip.Tip="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}">
-                <TextBlock Classes="resource" FontFeatures="tnum" Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
-                <ProgressBar Classes="super" Theme="{StaticResource FighterMeter}" Maximum="100"
-                             Value="{Binding SuperPercent, Mode=OneWay}"
-                             AutomationProperties.Name="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}" />
+                <TextBlock Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
+                <views:InkMeter Gauge="Super" Width="68" Height="11" Margin="0,2,0,0" Maximum="100" Value="{Binding SuperPercent, Mode=OneWay}"
+                                AutomationProperties.Name="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="0" Classes="stat" HorizontalAlignment="Center"
+                        ToolTip.Tip="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.CancelHelp}}">
+                <TextBlock Text="Отмена" />
+                <views:InkMeter Gauge="Cancel" Width="30" Height="12" Margin="0,1.5,0,0" Maximum="{x:Static views:InkMeter.CancelLimit}"
+                                Value="{Binding FreeCancels, Mode=OneWay}" AutomationProperties.Name="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.Cancel}}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="1" Classes="stat" HorizontalAlignment="Center"
+                        ToolTip.Tip="{Binding AirOptions, StringFormat={x:Static loc:BattleText.AirHelp}}">
+                <TextBlock Text="Воздух" />
+                <views:InkMeter Gauge="Air" Width="15" Height="15" Maximum="{x:Static views:InkMeter.AirLimit}"
+                                Value="{Binding AirOptions, Mode=OneWay}" AutomationProperties.Name="{Binding AirOptions, StringFormat={x:Static loc:BattleText.Air}}" />
             </StackPanel>
         </Grid>
     </Grid>

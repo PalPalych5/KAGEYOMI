@@ -16,7 +16,7 @@ public partial class BattleSpatialPicker : UserControl
 {
     private const double DiSize = 70;
     private const double DiRingRadius = 32;
-    private const double DiNodeRadius = 23;
+    private const double DiNodeRadius = 19;
     private const double DiNeutralRadius = 9;
     private const double JumpScale = 0.52;
     private const double JumpRadius = 72 * JumpScale;
@@ -54,15 +54,6 @@ public partial class BattleSpatialPicker : UserControl
     public BattleSpatialPicker()
     {
         InitializeComponent();
-        var jumpGate = new StreamGeometry();
-        using (var context = jumpGate.Open())
-        {
-            context.BeginFigure(new Point(JumpCenter.X - JumpRadius, JumpCenter.Y), isFilled: true);
-            context.ArcTo(new Point(JumpCenter.X + JumpRadius, JumpCenter.Y),
-                new Size(JumpRadius, JumpRadius), 0, false, SweepDirection.Clockwise);
-            context.EndFigure(isClosed: true);
-        }
-        JumpGate.Data = jumpGate;
         AddHandler(PointerPressedEvent, BeginDrag, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, Drag, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, EndDrag, RoutingStrategies.Tunnel);
@@ -123,16 +114,23 @@ public partial class BattleSpatialPicker : UserControl
             .ThenBy(option => option.X)
             .ToArray();
 
+        // Держим весь компас в одном дробном пространстве координат. Раздельное округление
+        // дочерних элементов при дробном DPI смещает повёрнутый штрих относительно точек.
+        if (IsRadial)
+            Positions.UseLayoutRounding = false;
+        else
+            Positions.ClearValue(UseLayoutRoundingProperty);
         Positions.Width = IsRadial ? DiSize : JumpWidth;
         Positions.Height = IsRadial ? DiSize : JumpHeight;
-        JumpGate.Width = Vector.Width = Positions.Width;
-        JumpGate.Height = Vector.Height = Positions.Height;
+        JumpGate.Width = 2 * JumpRadius;
+        JumpGate.Height = JumpRadius;
+        Canvas.SetLeft(JumpGate, JumpCenter.X - JumpRadius);
+        Canvas.SetTop(JumpGate, JumpCenter.Y - JumpRadius);
         CompassRing.IsVisible = IsRadial;
         CompassRing.Width = CompassRing.Height = 2 * DiRingRadius;
         Canvas.SetLeft(CompassRing, DiCenter.X - DiRingRadius);
         Canvas.SetTop(CompassRing, DiCenter.Y - DiRingRadius);
         JumpGate.IsVisible = !IsRadial;
-        Vector.StartPoint = IsRadial ? DiCenter : JumpCenter;
 
         foreach (var option in options)
         {
@@ -142,9 +140,12 @@ public partial class BattleSpatialPicker : UserControl
                 Height = IsRadial ? 18 : JumpTargetHeight
             };
             node.Classes.Add("spatial-node");
-            node.Classes.Set("neutral", IsRadial && option.X == 1 && option.Y == 1);
+            node.Classes.Set("radial", IsRadial);
             AutomationProperties.SetName(node, option.Name);
-            ToolTip.SetTip(node, option.Name);
+            // Области нажатия перекрываются, поэтому верхняя кнопка не всегда соответствует ближайшей точке клика.
+            var hint = new TextBlock { Text = option.Name };
+            ToolTip.SetTip(node, hint);
+            node.PointerMoved += (_, args) => hint.Text = NearestOption(args.GetPosition(Positions)).Name;
             ToolTip.SetPlacement(node, PlacementMode.Top);
             ToolTip.SetVerticalOffset(node, -4);
             node.Click += (_, _) => Choose(option);
@@ -152,6 +153,7 @@ public partial class BattleSpatialPicker : UserControl
             {
                 if (args.NavigationMethod != NavigationMethod.Pointer)
                 {
+                    hint.Text = option.Name;
                     ToolTip.SetIsOpen(node, true);
                 }
             };
@@ -212,13 +214,16 @@ public partial class BattleSpatialPicker : UserControl
     private void SelectAt(Point point, bool focus)
     {
         if (_nodes.Count == 0) return;
-        var selected = IsRadial && DistanceSquared(point, DiCenter) <= DiNeutralRadius * DiNeutralRadius
-            ? _nodes.Keys.Single(option => option.X == 1 && option.Y == 1)
-            : _nodes.Keys.Where(option => !IsRadial || option.X != 1 || option.Y != 1)
-                .MinBy(option => DistanceSquared(GetNodePosition(option), point))!;
+        var selected = NearestOption(point);
         if (focus) _nodes[selected].Focus(NavigationMethod.Pointer);
         Choose(selected);
     }
+
+    private SpatialOption NearestOption(Point point) =>
+        IsRadial && DistanceSquared(point, DiCenter) <= DiNeutralRadius * DiNeutralRadius
+            ? _nodes.Keys.Single(option => option.X == 1 && option.Y == 1)
+            : _nodes.Keys.Where(option => !IsRadial || option.X != 1 || option.Y != 1)
+                .MinBy(option => DistanceSquared(GetNodePosition(option), point))!;
 
     private static double DistanceSquared(Point first, Point second)
     {
@@ -291,11 +296,19 @@ public partial class BattleSpatialPicker : UserControl
     private void UpdateChecks()
     {
         var selection = SelectedItem;
+        var origin = IsRadial ? DiCenter : JumpCenter;
         var endpoint = selection is not null && _nodes.ContainsKey(selection)
             ? GetNodePosition(selection)
-            : Vector.StartPoint;
-        Vector.EndPoint = endpoint;
-        Vector.IsVisible = endpoint != Vector.StartPoint;
+            : origin;
+        Vector.IsVisible = endpoint != origin;
+        if (Vector.IsVisible)
+        {
+            Canvas.SetLeft(Vector, origin.X);
+            Canvas.SetTop(Vector, origin.Y - Vector.Height / 2);
+            Vector.Width = Math.Sqrt(DistanceSquared(origin, endpoint));
+            Vector.RenderTransform = new RotateTransform(
+                Math.Atan2(endpoint.Y - origin.Y, endpoint.X - origin.X) * 180 / Math.PI);
+        }
 
         foreach (var (option, node) in _nodes)
         {

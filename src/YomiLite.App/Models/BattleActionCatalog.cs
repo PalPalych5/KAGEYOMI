@@ -52,7 +52,7 @@ internal static class BattleActionCatalog
     internal static IReadOnlyList<ActionOption> CreateContextActions() =>
     [
         Option(Di, "DI", "Влияет на направление отбрасывания после удара.", PickerKind.Di),
-        Option(Burst, "Burst", "Попытка выйти из комбо в разрешённом состоянии.", cost: "Стоимость · полная шкала Burst"),
+        Option(Burst, "Всплеск", "Попытка выйти из комбо в разрешённом состоянии.", cost: "Стоимость · полная шкала «Всплеск»"),
         Option(Hold, "Продолжить", "Продолжить текущий приём без расхода заряда."),
         Option(FreeCancel, "Отменить приём", "Прервать отмеченный приём в разрешённом окне.", cost: "Стоимость · один заряд отмены"),
         Option(Getup, "Подъём", "Восстановиться после падения на месте."),

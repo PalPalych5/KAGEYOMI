@@ -30,10 +30,9 @@ internal sealed class FighterLayer : Control
             InvalidateVisual();
     }
 
-    public void UpdateCamera(in CoordinateTransform camera, ArenaPalette palette)
+    public void UpdateCamera(in CoordinateTransform camera)
     {
         _camera = camera;
-        _renderer.SetPalette(palette);
         InvalidateVisual();
     }
 

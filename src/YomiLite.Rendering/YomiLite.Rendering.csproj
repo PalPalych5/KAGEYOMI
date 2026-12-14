@@ -14,4 +14,9 @@
     <ProjectReference Include="..\YomiLite.Core\YomiLite.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="YomiLite.App" />
+    <InternalsVisibleTo Include="YomiLite.App.Tests" />
+  </ItemGroup>
+
 </Project>

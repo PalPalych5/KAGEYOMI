@@ -1,0 +1,121 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mm="using:YomiLite.App.Views.MainMenu"
+             xmlns:ui="using:YomiLite.App.Views.Ui"
+             x:Class="YomiLite.App.Views.MainMenu.MainMenuView"
+             ClipToBounds="True" Background="#EDE0C8">
+
+    <UserControl.Styles>
+        <!-- Пункт меню: прозрачная кнопка, графическая надпись и общий мазок туши.
+             Прямоугольных подложек и рамок нет; фокус показывает тот же мазок, что и наведение. -->
+        <Style Selector="Button.ink-item">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="{x:Static mm:MainMenuLayout.RowHeight}" />
+            <Setter Property="MinWidth" Value="{x:Static mm:MainMenuLayout.ItemMinWidth}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="{TemplateBinding Background}">
+                        <Image Name="PART_Stroke" Classes="stroke" IsVisible="True" Opacity="0" IsHitTestVisible="False"
+                               Source="{x:Static mm:MainMenuView.StrokeImage}"
+                               Width="{Binding $parent[Button].(ui:WashiStroke.StrokeWidth)}"
+                               Height="{Binding $parent[Button].(ui:WashiStroke.StrokeHeight)}"
+                               Margin="{Binding $parent[Button].(ui:WashiStroke.StrokeMargin)}"
+                               HorizontalAlignment="Left" VerticalAlignment="Center"
+                               Transitions="{x:Null}"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Fill" />
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          VerticalAlignment="Center" HorizontalAlignment="Left" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.ink-item /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.ink-item.highlighted, Button.ink-item:pressed">
+            <Setter Property="Foreground" Value="#F3E2C2" />
+            <Setter Property="ZIndex" Value="1" />
+        </Style>
+        <Style Selector="Button.ink-item.highlighted /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.ink-item.highlighted mm|InkLabel, Button.ink-item:pressed mm|InkLabel">
+            <Setter Property="Foreground" Value="#F3E2C2" />
+        </Style>
+        <Style Selector="Button.ink-item.diag-pressed, Button.ink-item:pressed">
+            <Setter Property="Foreground" Value="#DCC39A" />
+            <Setter Property="ZIndex" Value="1" />
+        </Style>
+        <Style Selector="Button.ink-item.diag-pressed mm|InkLabel, Button.ink-item:pressed mm|InkLabel">
+            <Setter Property="Foreground" Value="#DCC39A" />
+        </Style>
+        <Style Selector="Button.ink-item.diag-pressed /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
+            <Setter Property="Opacity" Value="0.90" />
+        </Style>
+        <Style Selector="Button.ink-item:disabled">
+            <Setter Property="Foreground" Value="#655A4F" />
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Button.ink-item:disabled mm|InkLabel">
+            <Setter Property="Foreground" Value="#655A4F" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.ink-item:disabled /template/ ContentPresenter">
+            <Setter Property="TextElement.Foreground" Value="#655A4F" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- Fluent задаёт свой фон кнопке при наведении; отключаем его для всех состояний. -->
+        <Style Selector="Button.ink-item:pointerover /template/ ContentPresenter, Button.ink-item:pressed /template/ ContentPresenter, Button.ink-item:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <!-- Живое природное окружение в единой системе координат 1672×941. -->
+        <mm:MainMenuSceneControl x:Name="Scene" IsHitTestVisible="False" />
+
+        <!-- Интерфейс в виртуальной системе 1920x1080, масштабируется равномерно. -->
+        <Canvas x:Name="Stage" Width="1920" Height="1080" HorizontalAlignment="Left" VerticalAlignment="Top"
+                RenderTransformOrigin="0,0">
+            <Image x:Name="Logo" IsHitTestVisible="False" Stretch="Uniform"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                   AutomationProperties.Name="YOMI-Lite" />
+
+            <StackPanel x:Name="Items" Spacing="{x:Static mm:MainMenuLayout.RowSpacing}" KeyboardNavigation.TabNavigation="Cycle">
+                <Button x:Name="LocalMatch" Classes="ink-item" AutomationProperties.Name="Локальный матч">
+                    <mm:InkLabel x:Name="Label0" />
+                </Button>
+                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Создать матч по сети"
+                        ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True">
+                    <mm:InkLabel x:Name="Label1" />
+                </Button>
+                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Подключиться к матчу"
+                        ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True">
+                    <mm:InkLabel x:Name="Label2" />
+                </Button>
+                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Тренировка"
+                        ToolTip.Tip="Тренировка ещё не реализована" ToolTip.ShowOnDisabled="True">
+                    <mm:InkLabel x:Name="Label3" />
+                </Button>
+                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Как играть"
+                        ToolTip.Tip="Руководство ещё не готово" ToolTip.ShowOnDisabled="True">
+                    <mm:InkLabel x:Name="Label4" />
+                </Button>
+                <Button x:Name="SettingsButton" Classes="ink-item" AutomationProperties.Name="Настройки">
+                    <mm:InkLabel x:Name="Label5" />
+                </Button>
+                <Button x:Name="ExitButton" Classes="ink-item" AutomationProperties.Name="Выход">
+                    <mm:InkLabel x:Name="Label6" />
+                </Button>
+            </StackPanel>
+        </Canvas>
+    </Panel>
+</UserControl>

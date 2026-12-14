@@ -55,6 +55,7 @@ public sealed class BattleViewModel : ViewModelBase
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
     public bool IsRedActive => CanEdit && IsSecondPlayer;
     public bool IsHandoff => _window.IsHandoff;
+    public bool HandoffToSecondPlayer => _window.TryGetNextPlayer(out var player) && player == DemoBattleData.RedPlayer;
     public string? HandoffMessage => _window.TryGetNextPlayer(out var player)
         ? string.Format(BattleText.HandoffTo, player.Name)
         : null;
@@ -282,6 +283,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
         this.RaisePropertyChanged(nameof(IsHandoff));
         this.RaisePropertyChanged(nameof(HandoffMessage));
+        this.RaisePropertyChanged(nameof(HandoffToSecondPlayer));
         this.RaisePropertyChanged(nameof(IsConfirmed));
         this.RaisePropertyChanged(nameof(CanEdit));
         this.RaisePropertyChanged(nameof(IsBlueActive));
@@ -334,6 +336,7 @@ public sealed class ActionOption(string key, string name, string? iconKey,
     public string Key { get; } = key;
     public string Name { get; } = name;
     public string? IconKey { get; } = iconKey;
+    public bool ExpandCompactLabel => Key is "jump" or "sweep" or "uppercut";
     public bool NeedsWideTile => Key is "energy-wave" or "hold";
 
     public string DisplayName => Key.StartsWith("air-", StringComparison.Ordinal) ? Name.Replace(' ', '\n') : Name;
