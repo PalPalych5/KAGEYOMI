@@ -3,6 +3,8 @@
              xmlns:loc="using:YomiLite.App.Localization"
              xmlns:vm="using:YomiLite.App.ViewModels"
              xmlns:views="using:YomiLite.App.Views"
+             xmlns:mm="using:YomiLite.App.Views.MainMenu"
+             xmlns:ui="using:YomiLite.App.Views.Ui"
              xmlns:rendering="using:YomiLite.Rendering.Controls"
              x:Class="YomiLite.App.Views.BattleView"
              x:DataType="vm:BattleViewModel"
@@ -622,7 +624,10 @@
                 </Grid>
                 <StackPanel IsVisible="{Binding IsConfirmed}" HorizontalAlignment="Center"
                             VerticalAlignment="Center" Spacing="10">
-                    <TextBlock Text="{Binding DecisionSummary}" TextAlignment="Center" FontSize="15" />
+                    <mm:InkLabel Source="{x:Static ui:WashiUiAssets.StatusChoicesCollected}"
+                                 GlyphHeight="36" Foreground="#F3E2C2"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 AutomationProperties.Name="{Binding DecisionSummary}" />
                 </StackPanel>
                 <StackPanel IsVisible="{Binding IsHandoff}" Spacing="8"
                             HorizontalAlignment="Center" VerticalAlignment="Center">

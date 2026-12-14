@@ -1,20 +1,65 @@
 using System;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using YomiLite.App.ViewModels;
+using YomiLite.App.Views.MainMenu;
+using YomiLite.App.Views.Ui;
 
 namespace YomiLite.App.Views;
 
 public partial class MainWindow : Window
 {
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
+    private readonly Button[] _pauseMenuButtons;
+    private readonly Control[] _settingsControls;
+    private readonly Button[] _confirmButtons;
+    private readonly ExclusiveHighlightGroup _settingsHighlight;
+    private readonly ExclusiveHighlightGroup _pauseHighlight;
+    private readonly ExclusiveHighlightGroup _confirmHighlight;
     private Action? _pendingNavigation;
     private Control? _resumeFocus;
 
     public MainWindow()
     {
         InitializeComponent();
+        _pauseMenuButtons =
+        [
+            ContinueBattle,
+            PauseSettingsButton,
+            PauseRestartButton,
+            PauseMenuButton,
+            PauseExitButton
+        ];
+        _settingsControls =
+        [
+            DisplaySelector,
+            ArenaGridSelector,
+            ActionNamesSelector,
+            BackFromSettings
+        ];
+        _confirmButtons =
+        [
+            CancelNavigation,
+            AcceptNavigation
+        ];
+
+        // Пропорциональные размеры мазка под каждым пунктом паузы с компенсацией правого хвоста кисти
+        // и небольшим смещением вниз для полного покрытия нижних выносных элементов каллиграфии.
+        foreach (var btn in _pauseMenuButtons)
+        {
+            if (btn.Content is InkLabel label)
+                WashiStroke.ApplyToButton(btn, label, height: 52.0, widthFactor: 1.62, rightShiftFraction: 0.048, verticalOffset: 2.0);
+        }
+
+        // Единая упрощённая модель выделения (разделение режимов мыши и клавиатуры):
+        // при открытии экранов ни один элемент визуально не выделен.
+        _settingsHighlight = new ExclusiveHighlightGroup(SettingsOverlay, _settingsControls, hoverTracksAllItems: false);
+        _pauseHighlight = new ExclusiveHighlightGroup(PauseItems, _pauseMenuButtons);
+        _confirmHighlight = new ExclusiveHighlightGroup(ConfirmNavigation, _confirmButtons);
+
         DisplaySelector.StepRequested += ChangeDisplayMode;
         ArenaGridSelector.StepRequested += _ =>
         {
@@ -85,14 +130,15 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel model) return;
         model.IsSettingsOpen = true;
-        DisplaySelector.Focus(NavigationMethod.Tab);
+        _settingsHighlight.FocusSilently(DisplaySelector);
     }
 
     private void OnCloseSettings(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel model) return;
         model.IsSettingsOpen = false;
-        if (model.IsBattleMenuOpen) ContinueBattle.Focus();
+        _settingsHighlight.Reset();
+        if (model.IsBattleMenuOpen) _pauseHighlight.FocusSilently(ContinueBattle);
         else MainMenu.FocusSettings();
     }
 
@@ -104,7 +150,7 @@ public partial class MainWindow : Window
         {
             _resumeFocus = FocusManager?.GetFocusedElement() as Control;
             model.IsBattleMenuOpen = true;
-            ContinueBattle.Focus();
+            _pauseHighlight.FocusSilently(ContinueBattle);
         }
     }
 
@@ -113,6 +159,8 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel model)
         {
             model.IsBattleMenuOpen = false;
+            _pauseHighlight.Reset();
+            _confirmHighlight.Reset();
             if (model.Battle?.IsHandoff == true)
                 BattleScreen.FindControl<Button>("HandoffButton")?.Focus();
             else if (_resumeFocus is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } target || !target.Focus())
@@ -124,12 +172,19 @@ public partial class MainWindow : Window
     private void OnRestart(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel { Battle: { } battle }) return;
-        Confirm("Начать заново?", "Начать заново", () =>
-        {
-            battle.ResetDemoCommand.Execute().Subscribe(_ => { });
-            _resumeFocus = null;
-            OnResume(this, e);
-        });
+        Confirm(
+            WashiUiAssets.TitleConfirmRestart,
+            "Начать заново?",
+            headingHeight: 42,
+            WashiUiAssets.ActionRestart,
+            "Начать заново",
+            actionHeight: 29,
+            () =>
+            {
+                battle.ResetDemoCommand.Execute().Subscribe(_ => { });
+                _resumeFocus = null;
+                OnResume(this, e);
+            });
     }
 
     private void OnReturnToMenu(object? sender, RoutedEventArgs e)
@@ -139,35 +194,65 @@ public partial class MainWindow : Window
         {
             _resumeFocus = null;
             model.ReturnToMenu();
+            _pauseHighlight.Reset();
+            _confirmHighlight.Reset();
             MainMenu.FocusLocalMatch();
         }
 
         if (battle.IsConfirmed) Return();
-        else Confirm("В главное меню?", "Главное меню", Return);
+        else Confirm(
+            WashiUiAssets.TitleConfirmMainMenu,
+            "В главное меню?",
+            headingHeight: 34,
+            WashiUiAssets.ActionMainMenu,
+            "Главное меню",
+            actionHeight: 25,
+            Return);
     }
 
     private void OnExitFromMatch(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel { Battle.IsConfirmed: true }) Close();
-        else Confirm("Выйти из игры?", "Выйти из игры", Close);
+        else Confirm(
+            WashiUiAssets.TitleConfirmExit,
+            "Выйти из игры?",
+            headingHeight: 42,
+            WashiUiAssets.ActionExit,
+            "Выйти из игры",
+            actionHeight: 29,
+            Close);
     }
 
-    private void Confirm(string heading, string label, Action action)
+    private void Confirm(
+        Bitmap headingImage,
+        string headingName,
+        double headingHeight,
+        Bitmap actionImage,
+        string actionName,
+        double actionHeight,
+        Action action)
     {
         _pendingNavigation = action;
         PauseItems.IsVisible = false;
-        ConfirmationHeading.Text = heading;
-        AcceptNavigation.Content = label;
+        _pauseHighlight.Reset();
+        ConfirmationHeading.Source = headingImage;
+        ConfirmationHeading.GlyphHeight = headingHeight;
+        AutomationProperties.SetName(ConfirmationHeading, headingName);
+        AcceptNavigationLabel.Source = actionImage;
+        AcceptNavigationLabel.GlyphHeight = actionHeight;
+        AutomationProperties.SetName(AcceptNavigation, actionName);
         ConfirmNavigation.IsVisible = true;
-        CancelNavigation.Focus(NavigationMethod.Tab);
+        // Внутренний безопасный фокус остаётся на «Отмена», но без визуального выделения при открытии.
+        _confirmHighlight.FocusSilently(CancelNavigation);
     }
 
     private void OnCancelNavigation(object? sender, RoutedEventArgs e)
     {
         _pendingNavigation = null;
         ConfirmNavigation.IsVisible = false;
+        _confirmHighlight.Reset();
         PauseItems.IsVisible = true;
-        ContinueBattle.Focus();
+        _pauseHighlight.FocusSilently(ContinueBattle);
     }
 
     private void OnAcceptNavigation(object? sender, RoutedEventArgs e)
@@ -194,7 +279,34 @@ public partial class MainWindow : Window
             OnResume(this, e);
             e.Handled = true;
         }
+        else if (_pendingNavigation is not null && e.Key is Key.Left or Key.Right)
+        {
+            var focused = FocusManager?.GetFocusedElement() as Button;
+            var target = focused == CancelNavigation ? AcceptNavigation : CancelNavigation;
+            _confirmHighlight.FocusFromKeyboard(target, NavigationMethod.Directional);
+            e.Handled = true;
+        }
+        else if (DataContext is MainViewModel { IsSettingsOpen: true } && e.Key is Key.Up or Key.Down)
+        {
+            MoveFocus(_settingsControls, _settingsHighlight, e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+        }
+        else if (DataContext is MainViewModel { IsPauseVisible: true } && _pendingNavigation is null && e.Key is Key.Up or Key.Down)
+        {
+            MoveFocus(_pauseMenuButtons, _pauseHighlight, e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+        }
 
         base.OnKeyDown(e);
+    }
+
+    private void MoveFocus(Control[] items, ExclusiveHighlightGroup group, int delta)
+    {
+        var focused = FocusManager?.GetFocusedElement() as Control;
+        var index = Array.IndexOf(items, focused);
+        var nextIndex = index < 0
+            ? (delta > 0 ? 0 : items.Length - 1)
+            : (index + delta + items.Length) % items.Length;
+        group.FocusFromKeyboard(items[nextIndex], NavigationMethod.Directional);
     }
 }

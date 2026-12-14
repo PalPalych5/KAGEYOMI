@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mm="using:YomiLite.App.Views.MainMenu"
+             xmlns:ui="using:YomiLite.App.Views.Ui"
              x:Class="YomiLite.App.Views.MainMenu.MainMenuView"
              ClipToBounds="True" Background="#EDE0C8">
 
@@ -21,12 +22,13 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel Background="{TemplateBinding Background}">
-                        <Image Name="PART_Stroke" Classes="stroke" IsVisible="False" IsHitTestVisible="False"
+                        <Image Name="PART_Stroke" Classes="stroke" IsVisible="True" Opacity="0" IsHitTestVisible="False"
                                Source="{x:Static mm:MainMenuView.StrokeImage}"
-                               Width="{x:Static mm:MainMenuLayout.StrokeWidth}"
-                               Height="{x:Static mm:MainMenuLayout.StrokeHeight}"
-                               Margin="{x:Static mm:MainMenuLayout.StrokeMargin}"
+                               Width="{Binding $parent[Button].(ui:WashiStroke.StrokeWidth)}"
+                               Height="{Binding $parent[Button].(ui:WashiStroke.StrokeHeight)}"
+                               Margin="{Binding $parent[Button].(ui:WashiStroke.StrokeMargin)}"
                                HorizontalAlignment="Left" VerticalAlignment="Center"
+                               Transitions="{x:Null}"
                                RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Fill" />
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                           VerticalAlignment="Center" HorizontalAlignment="Left" />
@@ -42,7 +44,7 @@
             <Setter Property="ZIndex" Value="1" />
         </Style>
         <Style Selector="Button.ink-item.highlighted /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
-            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Button.ink-item.highlighted mm|InkLabel, Button.ink-item:pressed mm|InkLabel">
             <Setter Property="Foreground" Value="#F3E2C2" />
@@ -55,7 +57,6 @@
             <Setter Property="Foreground" Value="#DCC39A" />
         </Style>
         <Style Selector="Button.ink-item.diag-pressed /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
-            <Setter Property="IsVisible" Value="True" />
             <Setter Property="Opacity" Value="0.90" />
         </Style>
         <Style Selector="Button.ink-item:disabled">

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using YomiLite.App.Views.Ui;
 
 namespace YomiLite.App.Views.MainMenu;
 
@@ -22,6 +23,7 @@ public partial class MainMenuView : UserControl
     private Button? _hoveredItem;
     private Button? _focusedItem;
     private Button? _diagPressedItem;
+    private bool _keyboardVisualActive;
 
     public MainMenuView()
     {
@@ -43,12 +45,19 @@ public partial class MainMenuView : UserControl
             labels[i].GlyphHeight = MainMenuLayout.GlyphHeight;
         }
 
+        // Пропорциональные размеры кистевого мазка для каждого пункта по плотной части hover_stroke.png
+        // (плотное тело занимает ~75% ширины с более длинным правым хвостом).
+        WashiStroke.ApplyToButton(LocalMatch, Label0, height: 84.0, widthFactor: 1.56, leftOverhangFraction: 0.36);
+        WashiStroke.ApplyToButton(SettingsButton, Label5, height: 84.0, widthFactor: 1.61, leftOverhangFraction: 0.38);
+        WashiStroke.ApplyToButton(ExitButton, Label6, height: 80.0, widthFactor: 1.66, leftOverhangFraction: 0.36);
+
         _enabledItems = [LocalMatch, SettingsButton, ExitButton];
 
         foreach (var item in _enabledItems)
         {
             item.PointerEntered += (_, _) =>
             {
+                _keyboardVisualActive = false;
                 _hoveredItem = item;
                 UpdateHighlight();
             };
@@ -60,10 +69,11 @@ public partial class MainMenuView : UserControl
                     UpdateHighlight();
                 }
             };
-            item.GotFocus += (_, _) =>
+            item.GotFocus += (_, e) =>
             {
                 _focusedItem = item;
                 _hoveredItem = null;
+                _keyboardVisualActive = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
                 UpdateHighlight();
             };
             item.LostFocus += (_, _) =>
@@ -71,6 +81,7 @@ public partial class MainMenuView : UserControl
                 if (_focusedItem == item)
                 {
                     _focusedItem = null;
+                    _keyboardVisualActive = false;
                     UpdateHighlight();
                 }
             };
@@ -101,7 +112,8 @@ public partial class MainMenuView : UserControl
     {
         _hoveredItem = null;
         _focusedItem = LocalMatch;
-        LocalMatch.Focus(NavigationMethod.Tab);
+        _keyboardVisualActive = false;
+        LocalMatch.Focus(NavigationMethod.Unspecified);
         UpdateHighlight();
     }
 
@@ -109,7 +121,8 @@ public partial class MainMenuView : UserControl
     {
         _hoveredItem = null;
         _focusedItem = SettingsButton;
-        SettingsButton.Focus(NavigationMethod.Tab);
+        _keyboardVisualActive = false;
+        SettingsButton.Focus(NavigationMethod.Unspecified);
         UpdateHighlight();
     }
 
@@ -117,7 +130,8 @@ public partial class MainMenuView : UserControl
     {
         _hoveredItem = null;
         _focusedItem = ExitButton;
-        ExitButton.Focus(NavigationMethod.Tab);
+        _keyboardVisualActive = false;
+        ExitButton.Focus(NavigationMethod.Unspecified);
         UpdateHighlight();
     }
 
@@ -151,9 +165,9 @@ public partial class MainMenuView : UserControl
 
     private void UpdateHighlight()
     {
-        // Единственный активный пункт: наведение приоритетнее клавиатурного фокуса,
-        // что исключает двойное выделение в меню.
-        var active = _hoveredItem ?? _focusedItem;
+        // Режимы мыши и клавиатуры строго разделены:
+        // при уходе курсора в промежуток выделение исчезает и не возвращается к первому пункту.
+        var active = _keyboardVisualActive ? _focusedItem : _hoveredItem;
         foreach (var item in _enabledItems)
         {
             item.Classes.Set("highlighted", item == active);
@@ -178,6 +192,9 @@ public partial class MainMenuView : UserControl
                 ? (delta > 0 ? 0 : _enabledItems.Length - 1)
                 : (index + delta + _enabledItems.Length) % _enabledItems.Length;
             _enabledItems[nextIndex].Focus(NavigationMethod.Directional);
+            _keyboardVisualActive = true;
+            _hoveredItem = null;
+            UpdateHighlight();
             e.Handled = true;
             return;
         }
