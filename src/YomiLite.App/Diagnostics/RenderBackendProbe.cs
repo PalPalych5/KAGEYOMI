@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -26,6 +27,7 @@ internal sealed class RenderBackendProbe : Control
     private readonly List<double> _renderIntervalsMs = new(2048);
     private readonly List<double> _renderOpDurationMs = new(2048);
     private readonly List<double> _gpuFlushMs = new(2048);
+    private TaskCompletionSource<long>? _pending;
     private long _lastRenderTimestamp;
     private bool _recording;
     private SkiaBackendSnapshot? _latestSnapshot;
@@ -74,10 +76,21 @@ internal sealed class RenderBackendProbe : Control
 
     public void RequestSample() => InvalidateVisual();
 
+    public Task<long> SampleNextDrawAsync()
+    {
+        if (_pending is not null) return _pending.Task;
+        var next = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending = next;
+        RequestSample();
+        return next.Task;
+    }
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        context.Custom(new ProbeDrawOperation(this, new Rect(0, 0, Math.Max(1, Bounds.Width), Math.Max(1, Bounds.Height)), MeasureGpuFlush));
+        context.Custom(new ProbeDrawOperation(this, new Rect(0, 0, Math.Max(1, Bounds.Width), Math.Max(1, Bounds.Height)), MeasureGpuFlush,
+            TopLevel.GetTopLevel(this)?.RenderScaling ?? 1, _pending));
+        _pending = null;
     }
 
     private void OnRenderThreadTick(long startTs, long endTs, double flushMs, SkiaBackendSnapshot snapshot)
@@ -103,7 +116,8 @@ internal sealed class RenderBackendProbe : Control
         }
     }
 
-    private sealed class ProbeDrawOperation(RenderBackendProbe owner, Rect bounds, bool measureFlush) : ICustomDrawOperation
+    private sealed class ProbeDrawOperation(RenderBackendProbe owner, Rect bounds, bool measureFlush,
+        double scaling, TaskCompletionSource<long>? pending) : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
 
@@ -122,7 +136,6 @@ internal sealed class RenderBackendProbe : Control
             var count = 0;
             long used = 0;
             var deviceInfo = "N/A";
-            var scaling = 1.0;
             var w = 0;
             var h = 0;
             var flushMs = -1.0;
@@ -160,13 +173,13 @@ internal sealed class RenderBackendProbe : Control
                     var info = canvas.DeviceClipBounds;
                     w = info.Width;
                     h = info.Height;
-                    scaling = lease.CurrentOpacity;
                 }
             }
 
             var endTs = Stopwatch.GetTimestamp();
             var snapshot = new SkiaBackendSnapshot(isGpu, backend, limit, count, used, deviceInfo, scaling, w, h);
             owner.OnRenderThreadTick(startTs, endTs, flushMs, snapshot);
+            pending?.TrySetResult(endTs);
         }
     }
 }

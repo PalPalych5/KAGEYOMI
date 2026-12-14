@@ -24,6 +24,7 @@ namespace YomiLite.App.Diagnostics;
 
 public sealed class PerfBenchmarkOptions
 {
+    internal bool RunNavigation { get; init; }
     public bool RunBench { get; init; }
     public bool RunSoak { get; init; }
     public bool RunLayerProfile { get; init; }
@@ -44,6 +45,7 @@ public sealed class PerfBenchmarkOptions
 
     public static PerfBenchmarkOptions? Parse(string[] args)
     {
+        var navigation = false;
         var runBench = false;
         var runSoak = false;
         var runLayerProfile = false;
@@ -66,6 +68,9 @@ public sealed class PerfBenchmarkOptions
         {
             switch (args[i])
             {
+                case "--perf-navigation":
+                    navigation = true;
+                    break;
                 case "--perf-bench":
                     runBench = true;
                     break;
@@ -120,11 +125,12 @@ public sealed class PerfBenchmarkOptions
             }
         }
 
-        if (!runBench && !runSoak && !runLayerProfile && !runAlphaScan && shotDir is null)
+        if (!navigation && !runBench && !runSoak && !runLayerProfile && !runAlphaScan && shotDir is null)
             return null;
 
         return new PerfBenchmarkOptions
         {
+            RunNavigation = navigation,
             RunBench = runBench,
             RunSoak = runSoak,
             RunLayerProfile = runLayerProfile,
@@ -231,7 +237,7 @@ public sealed record SoakCheckpoint(
     double RecentPanP95Ms,
     double RecentGpuFlushAvgMs);
 
-internal static class BattlePerformanceBenchmark
+internal static partial class BattlePerformanceBenchmark
 {
     public static PerfBenchmarkOptions? CurrentOptions { get; set; }
 
@@ -241,6 +247,11 @@ internal static class BattlePerformanceBenchmark
         {
             try
             {
+                if (options.RunNavigation)
+                {
+                    await RunNavigationAsync(window, options);
+                    return;
+                }
                 await Task.Delay(400);
                 await RunAsync(window, options);
             }
