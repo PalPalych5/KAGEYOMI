@@ -1,0 +1,260 @@
+﻿
+using Xunit;
+using YomiLite.App.Multiplayer;
+using YomiLite.Core;
+
+namespace YomiLite.App.Tests;
+
+public sealed class LocalMatchSessionTests
+{
+    private static ValidationResult Submit(
+        LocalMatchSession session,
+        PlayerId player,
+        DecisionChoice choice)
+    {
+        var window = session.CurrentWindow!;
+
+        return session.SubmitChoice(
+            window.TurnIndex,
+            window.FrameIndex,
+            player,
+            choice);
+    }
+
+    [Fact]
+    public void SessionStartsWithRealCoreState()
+    {
+        var session = new LocalMatchSession();
+
+        Assert.Equal(0, session.Snapshot.FrameIndex);
+        Assert.Equal(1, session.Snapshot.TurnIndex);
+
+        Assert.NotNull(session.CurrentWindow);
+        Assert.Equal(PlayerId.Player1, session.ActivePlayer);
+
+        Assert.True(session.CanSubmit);
+        Assert.False(session.CanResolve);
+        Assert.False(session.IsFinished);
+    }
+
+    [Fact]
+    public async Task ResolvesAsymmetricDecisionWindows()
+    {
+        var session = new LocalMatchSession();
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.StartMove(
+                "step",
+                MoveDirection.Forward,
+                MoveIntensity.Medium)).IsValid);
+
+        Assert.True(session.IsHandoff);
+        Assert.False(session.CanSubmit);
+        Assert.False(session.CanResolve);
+        Assert.Null(session.ActivePlayer);
+
+        Assert.Equal(PlayerId.Player2, session.NextPlayer);
+        Assert.Equal(0, session.Snapshot.FrameIndex);
+
+        Assert.True(session.AcceptHandoff());
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.True(session.CanResolve);
+
+        var firstTurn = await session.ResolveAsync();
+
+        Assert.Equal(6, firstTurn.FrameSnapshots.Count);
+        Assert.Equal(6, session.Snapshot.FrameIndex);
+        Assert.Equal(2, session.Snapshot.TurnIndex);
+
+        Assert.Equal(PlayerId.Player2, session.ActivePlayer);
+
+        Assert.False(
+            session.CurrentWindow!.RequiresPlayer(
+                PlayerId.Player1));
+
+        Assert.True(
+            session.CurrentWindow.RequiresPlayer(
+                PlayerId.Player2));
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.False(session.IsHandoff);
+        Assert.True(session.CanResolve);
+
+        var secondTurn = await session.ResolveAsync();
+
+        Assert.Equal(4, secondTurn.FrameSnapshots.Count);
+        Assert.Equal(10, session.Snapshot.FrameIndex);
+        Assert.Equal(PlayerId.Player1, session.ActivePlayer);
+    }
+
+    [Fact]
+    public async Task RejectsInvalidAndOutdatedChoices()
+    {
+        var session = new LocalMatchSession();
+
+        var initialWindow = session.CurrentWindow!;
+
+        Assert.False(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.False(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("jump")).IsValid);
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.False(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.True(session.AcceptHandoff());
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        await session.ResolveAsync();
+
+        var outdated = session.SubmitChoice(
+            initialWindow.TurnIndex,
+            initialWindow.FrameIndex,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("wait"));
+
+        Assert.False(outdated.IsValid);
+
+        Assert.Equal(
+            UnavailableReason.NotInDecisionWindow,
+            outdated.Reason);
+
+        Assert.True(session.CanSubmit);
+    }
+
+    [Fact]
+    public async Task SupportsTenConsecutiveTurns()
+    {
+        var session = new LocalMatchSession();
+
+        for (int turn = 0; turn < 10; turn++)
+        {
+            while (!session.CanResolve)
+            {
+                if (session.IsHandoff)
+                {
+                    Assert.True(session.AcceptHandoff());
+                    continue;
+                }
+
+                Assert.NotNull(session.ActivePlayer);
+
+                Assert.True(Submit(
+                    session,
+                    session.ActivePlayer!.Value,
+                    DecisionChoice.StartMove("wait")).IsValid);
+            }
+
+            var result = await session.ResolveAsync();
+
+            Assert.Equal(6, result.FrameSnapshots.Count);
+
+            Assert.Equal(
+                (turn + 1) * 6,
+                session.Snapshot.FrameIndex);
+        }
+
+        Assert.Equal(11, session.Snapshot.TurnIndex);
+        Assert.Equal(60, session.Snapshot.FrameIndex);
+    }
+
+    [Fact]
+    public async Task FinishedMatchRejectsFurtherDecisions()
+    {
+        var session = new LocalMatchSession(
+            timeLimitFrames: 4);
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.True(session.AcceptHandoff());
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        var result = await session.ResolveAsync();
+
+        Assert.Equal(
+            SimulationStopReason.MatchFinished,
+            result.StopReason);
+
+        Assert.True(session.IsFinished);
+        Assert.Null(session.CurrentWindow);
+        Assert.Null(session.ActivePlayer);
+        Assert.False(session.CanSubmit);
+        Assert.False(session.CanResolve);
+
+        var rejected = session.SubmitChoice(
+            session.Snapshot.TurnIndex,
+            session.Snapshot.FrameIndex,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("wait"));
+
+        Assert.False(rejected.IsValid);
+    }
+
+    [Fact]
+    public async Task CancelledResolutionDoesNotAdvanceMatch()
+    {
+        var session = new LocalMatchSession();
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        Assert.True(session.AcceptHandoff());
+
+        Assert.True(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.StartMove("wait")).IsValid);
+
+        using var cancellation = new CancellationTokenSource();
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => session.ResolveAsync(cancellation.Token));
+
+        Assert.Equal(0, session.Snapshot.FrameIndex);
+        Assert.False(session.IsResolving);
+        Assert.True(session.CanResolve);
+
+        // После отмены расчёт можно повторить.
+        await session.ResolveAsync();
+
+        Assert.Equal(6, session.Snapshot.FrameIndex);
+    }
+}

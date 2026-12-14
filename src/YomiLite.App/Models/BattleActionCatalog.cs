@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using YomiLite.App.Localization;
 using YomiLite.App.ViewModels;
+using YomiLite.Core;
 
 namespace YomiLite.App.Models;
 
@@ -13,22 +14,25 @@ internal static class BattleActionCatalog
     internal const string Getup = "getup";
     internal const string TechRoll = "tech-roll";
 
-    internal static IReadOnlyList<ActionGroup> CreateLocalGroups()
+    internal static IReadOnlyList<ActionGroup> CreateLocalGroups(PlayerDecisionPrompt? prompt)
     {
+        ActionOption Option(string key, string name, string description, PickerKind kind = PickerKind.None,
+            string? cost = null) => CreateOption(prompt, key, name, description, kind, cost);
+
         return
         [
             new("Перемещение",
             [
-                Option("step", BattleText.Step, BattleText.StepDescription, PickerKind.Distance, implemented: true),
+                Option("step", BattleText.Step, BattleText.StepDescription, PickerKind.Distance),
                 Option("dash", "Рывок", "Быстро сблизиться или отступить.", PickerKind.Distance),
                 Option("jump", "Прыжок", "Прыжок с выбором направления и высоты.", PickerKind.Jump),
                 Option("air-dash", "Воздушный рывок", "Скорректировать движение в воздухе.", PickerKind.Pending),
-                Option("wait", BattleText.Wait, BattleText.WaitDescription, implemented: true)
+                Option("wait", BattleText.Wait, BattleText.WaitDescription)
             ]),
             new("Атака",
             [
                 Option("quick-strike", "Быстрый удар", "Близкая атака для перехвата инициативы."),
-                Option("heavy-strike", "Сильный удар", "Мощная атака с отбрасыванием.", mark: true),
+                Option("heavy-strike", "Сильный удар", "Мощная атака с отбрасыванием."),
                 Option("sweep", "Подсечка", "Низкая атака, способная сбить с ног."),
                 Option("uppercut", "Апперкот", "Удар снизу вверх против прыжка."),
                 Option("air-strike", "Воздушный удар", "Атаковать в воздухе."),
@@ -49,19 +53,37 @@ internal static class BattleActionCatalog
         ];
     }
 
-    internal static IReadOnlyList<ActionOption> CreateContextActions() =>
+    internal static IReadOnlyList<ActionOption> CreateContextActions(PlayerDecisionPrompt? prompt) =>
     [
-        Option(Di, "DI", "Влияет на направление отбрасывания после удара.", PickerKind.Di),
-        Option(Burst, "Всплеск", "Попытка выйти из комбо в разрешённом состоянии.", cost: "Стоимость · полная шкала «Всплеск»"),
-        Option(Hold, "Продолжить", "Продолжить текущий приём без расхода заряда."),
-        Option(FreeCancel, "Отменить приём", "Прервать отмеченный приём в разрешённом окне.", cost: "Стоимость · один заряд отмены"),
-        Option(Getup, "Подъём", "Восстановиться после падения на месте."),
-        Option(TechRoll, "Перекат", "Восстановиться после падения со смещением.")
+        CreateOption(prompt, Di, "DI", "Влияет на направление отбрасывания после удара.", PickerKind.Di),
+        CreateOption(prompt, Burst, "Всплеск", "Попытка выйти из комбо в разрешённом состоянии.", cost: "Стоимость · полная шкала «Всплеск»"),
+        CreateOption(prompt, Hold, "Продолжить", "Продолжить выполнение текущего приёма."),
+        CreateOption(prompt, FreeCancel, "Отменить приём", "Прервать отмеченный приём в разрешённом окне.", cost: "Стоимость · один заряд отмены"),
+        CreateOption(prompt, Getup, "Подъём", "Восстановиться после падения на месте."),
+        CreateOption(prompt, TechRoll, "Перекат", "Восстановиться после падения со смещением.")
     ];
 
-    private static ActionOption Option(string key, string name, string description, PickerKind kind = PickerKind.None,
-        string? cost = null, bool mark = false, bool implemented = false) =>
-        new(key, name, key, description,
-            parameterHint: kind == PickerKind.Pending ? "Параметры воздушного рывка ещё не согласованы." : null,
-            resourceCost: cost, picker: kind, canArmCancel: mark, implemented: implemented);
+    private static ActionOption CreateOption(PlayerDecisionPrompt? prompt, string key, string name,
+        string description, PickerKind kind = PickerKind.None, string? cost = null)
+    {
+        var choice = BattleDecisionAdapter.FindChoice(prompt, key);
+        bool implemented = choice is not null && choice.UnavailableReason != UnavailableReason.NotImplemented;
+        string? unavailable = choice switch
+        {
+            null => "Действие недоступно в текущем окне.",
+            { IsAvailable: true } => null,
+            _ => choice.UnavailableMessage ?? "Действие недоступно."
+        };
+        string? frameDetails = choice?.Action is { } action
+            ? $"Длительность: {action.TotalFrames} кадров ({action.StartupFrames}/{action.ActiveFrames}/{action.RecoveryFrames})"
+            : null;
+
+        return new ActionOption(key, name, key, description,
+            parameterHint: kind == PickerKind.Pending ? "Параметры действия недоступны." : null,
+            unavailableReason: unavailable, frameDetails: frameDetails, resourceCost: cost,
+            picker: kind, canArmCancel: choice?.CanArmFreeCancel == true, implemented: implemented)
+        {
+            CoreChoice = choice
+        };
+    }
 }

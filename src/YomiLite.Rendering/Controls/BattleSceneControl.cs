@@ -1,4 +1,3 @@
-
 using Avalonia;
 using Avalonia.Controls;
 using YomiLite.Core;
@@ -19,6 +18,10 @@ public class BattleSceneControl : Grid
     private double _zoom = CoordinateTransform.StartZoom;
     private bool _overview = true;
     private CoordinateTransform _camera;
+
+    // Предыдущая проекция именно Core, не демонстрационный Frame.
+    // Храним между окнами решений; сбрасываем при разрыве последовательности.
+    private RenderFrame? _lastSnapshotFrame;
 
     public static readonly StyledProperty<bool> ShowGridProperty =
         AvaloniaProperty.Register<BattleSceneControl, bool>(nameof(ShowGrid), false);
@@ -77,8 +80,8 @@ public class BattleSceneControl : Grid
     /// <summary>
     /// Входной снимок кадра для App. При изменении <see cref="Snapshot"/> на новое ненулевое значение
     /// (<c>!Equals(oldValue, newValue)</c>) он проецируется в <see cref="Frame"/> через
-    /// <see cref="RenderFrameAdapter"/>. Присваивание <c>null</c> ничего не делает и сохраняет последний
-    /// отрисованный кадр для стабильного завершения экрана. Повторное присваивание того же значения
+    /// <see cref="RenderFrameAdapter"/>. Присваивание <c>null</c> сохраняет последний
+    /// отрисованный кадр и сбрасывает историю проекции. Повторное присваивание того же значения
     /// <see cref="FrameSnapshot"/> не вызывает уведомление Avalonia об изменении свойства и не
     /// перепроецирует <see cref="Frame"/>. Не смешивайте <see cref="Snapshot"/> и <see cref="Frame"/> в обычной работе.
     /// </summary>
@@ -87,7 +90,7 @@ public class BattleSceneControl : Grid
 
     /// <summary>
     /// Входной снимок кадра для App. Изменение свойства на другое ненулевое значение проецирует его
-    /// в <see cref="Frame"/>; присваивание <c>null</c> или повторная запись того же значения ничего не делают.
+    /// в <see cref="Frame"/>; присваивание <c>null</c> не меняет отображаемый кадр.
     /// </summary>
     public FrameSnapshot? Snapshot
     {
@@ -125,8 +128,7 @@ public class BattleSceneControl : Grid
 
     public BattleSceneControl()
     {
-        // Порядок добавления определяет
-        // порядок наложения слоёв.
+        // Порядок добавления определяет порядок наложения слоёв.
         Children.Add(_environment);
         Children.Add(_arenaLayer);
         Children.Add(_fighterLayer);
@@ -146,15 +148,17 @@ public class BattleSceneControl : Grid
         return _environment;
     }
 
-    protected override void OnPropertyChanged(
-        AvaloniaPropertyChangedEventArgs change)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
 
-        // Присваивание null намеренно ничего не делает: последний отрисованный кадр остаётся
-        // видимым, пока владелец не передаст новый снимок или низкоуровневый кадр.
-        if (change.Property == SnapshotProperty && Snapshot is { } snapshot)
-            ApplySnapshot(snapshot);
+        if (change.Property == SnapshotProperty)
+        {
+            if (Snapshot is { } snapshot)
+                ApplySnapshot(snapshot);
+            else
+                _lastSnapshotFrame = null;
+        }
 
         if (change.Property == ShowGridProperty && _arenaLayer is not null)
             UpdateCamera(Frame);
@@ -167,9 +171,12 @@ public class BattleSceneControl : Grid
             UpdateLayers(change.GetOldValue<RenderFrame>(), Frame);
         }
     }
+
     private void ApplySnapshot(FrameSnapshot snapshot)
     {
-        SetCurrentValue(FrameProperty, RenderFrameAdapter.FromSnapshot(snapshot));
+        var frame = RenderFrameAdapter.FromSnapshot(snapshot, _lastSnapshotFrame);
+        _lastSnapshotFrame = frame;
+        SetCurrentValue(FrameProperty, frame);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)

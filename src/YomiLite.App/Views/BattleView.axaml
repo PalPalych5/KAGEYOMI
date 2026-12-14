@@ -622,12 +622,34 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </Grid>
-                <StackPanel IsVisible="{Binding IsConfirmed}" HorizontalAlignment="Center"
-                            VerticalAlignment="Center" Spacing="10">
+                <StackPanel IsVisible="{Binding ShowResolutionStatus}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="10">
                     <mm:InkLabel Source="{x:Static ui:WashiUiAssets.StatusChoicesCollected}"
-                                 GlyphHeight="36" Foreground="#F3E2C2"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 GlyphHeight="36"
+                                 Foreground="#F3E2C2"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
                                  AutomationProperties.Name="{Binding DecisionSummary}" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding ShowTerminalStatus}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="10"
+                            MaxWidth="520">
+                    <TextBlock Text="{Binding TerminalStatus}"
+                               FontSize="24"
+                               FontWeight="SemiBold"
+                               Foreground="#F3E2C2"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="Через меню можно начать новый матч или выйти."
+                               FontSize="14"
+                               Foreground="#F3E2C2"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel IsVisible="{Binding IsHandoff}" Spacing="8"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
