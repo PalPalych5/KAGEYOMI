@@ -29,6 +29,13 @@ public partial class SettingSelector : UserControl
 
     public event Action<int>? StepRequested;
 
+    /// <summary>
+    /// Управляет локальным индикатором клавиатурного фокуса под названием параметра.
+    /// Наведение мыши выделяет только конкретные стрелки и не затрагивает всю строку.
+    /// </summary>
+    internal void SetKeyboardFocused(bool active) =>
+        KeyboardFocusMark.Classes.Set("kb-active", active);
+
     private void OnPrevious(object? sender, RoutedEventArgs e) => StepWithPointer(-1);
     private void OnNext(object? sender, RoutedEventArgs e) => StepWithPointer(1);
 

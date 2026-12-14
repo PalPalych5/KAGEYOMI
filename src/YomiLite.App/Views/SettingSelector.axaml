@@ -2,58 +2,97 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="YomiLite.App.Views.SettingSelector"
              x:Name="Row" Focusable="True" FocusAdorner="{x:Null}"
+             Height="44" MinHeight="44" MaxHeight="44"
+             Transitions="{x:Null}"
              AutomationProperties.Name="{Binding #Row.Label}"
              AutomationProperties.ItemStatus="{Binding #Row.Value}">
     <UserControl.Resources>
-        <ControlTheme x:Key="SettingArrow" TargetType="Button">
+        <ControlTheme x:Key="BrushArrowButton" TargetType="Button">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="40" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="RenderTransform" Value="none" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}">
+                    <Border Background="Transparent">
                         <ContentPresenter Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">
-                <Setter Property="Foreground" Value="{DynamicResource BattleReadyHover}" />
+                <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
             </Style>
             <Style Selector="^:pressed">
-                <Setter Property="Foreground" Value="{DynamicResource BattleReadyPressed}" />
+                <Setter Property="Foreground" Value="{DynamicResource WashiVermilionPressed}" />
+                <Setter Property="RenderTransform" Value="none" />
             </Style>
         </ControlTheme>
     </UserControl.Resources>
     <UserControl.Styles>
-        <Style Selector="TextBlock.setting-label.active">
-            <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
+        <Style Selector="TextBlock.setting-text">
+            <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="Transitions" Value="{x:Null}" />
         </Style>
-        <Style Selector="Border.setting-stepper">
-            <Setter Property="Padding" Value="1" />
+        <Style Selector="Border.kb-focus-mark">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions" Value="{x:Null}" />
         </Style>
-        <Style Selector="TextBlock.setting-value">
-            <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
+        <Style Selector="Border.kb-focus-mark.kb-active">
+            <Setter Property="Opacity" Value="0.58" />
         </Style>
     </UserControl.Styles>
-    <Grid ColumnDefinitions="*,Auto" MinHeight="44">
-        <TextBlock Text="{Binding #Row.Label}" Classes="setting-label" Classes.active="{Binding #Row.IsFocused}" FontSize="16" FontWeight="SemiBold"
-                   VerticalAlignment="Center" />
-        <Border Grid.Column="1" Classes="setting-stepper">
-            <Grid ColumnDefinitions="Auto,156,Auto">
-                <Button Theme="{StaticResource SettingArrow}" Classes="setting-arrow" Focusable="False" Click="OnPrevious"
-                        AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: предыдущее значение'}">
-                    <Path Data="M 8,0 L 1,7 L 8,14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2" />
-                </Button>
-                <TextBlock Grid.Column="1" Text="{Binding #Row.Value}" Classes="setting-value" FontSize="16" FontWeight="SemiBold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Theme="{StaticResource SettingArrow}" Classes="setting-arrow" Focusable="False" Click="OnNext"
-                        AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: следующее значение'}">
-                    <Path Data="M 1,0 L 8,7 L 1,14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2" />
-                </Button>
-            </Grid>
-        </Border>
+    <Grid ColumnDefinitions="*,Auto" Margin="20,0" Height="44">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="1">
+            <TextBlock x:Name="LabelText" Text="{Binding #Row.Label}" Classes="setting-text" />
+            <!-- Локальный индикатор только для клавиатурной навигации (не реагирует на мышь) -->
+            <Border x:Name="KeyboardFocusMark"
+                    Classes="kb-focus-mark"
+                    Height="2.5"
+                    Background="{DynamicResource WashiInk}"
+                    IsVisible="True"
+                    IsHitTestVisible="False">
+                <Border.OpacityMask>
+                    <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                </Border.OpacityMask>
+            </Border>
+        </StackPanel>
+        <!-- Переиспользуем одиночную кистевую стрелку из нижней боевой панели (/Assets/Deck/Controls/distance-1.png) -->
+        <Grid Grid.Column="1" ColumnDefinitions="Auto,168,Auto" VerticalAlignment="Center">
+            <Button x:Name="PrevArrow" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnPrevious"
+                    AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: предыдущее значение'}">
+                <Border Width="13" Height="22"
+                        Background="{Binding $parent[Button].Foreground}"
+                        IsHitTestVisible="False"
+                        RenderTransformOrigin="50%,50%"
+                        RenderTransform="scaleX(-1)"
+                        RenderOptions.BitmapInterpolationMode="HighQuality">
+                    <Border.OpacityMask>
+                        <ImageBrush Source="/Assets/Deck/Controls/distance-1.png" Stretch="Uniform" />
+                    </Border.OpacityMask>
+                </Border>
+            </Button>
+            <TextBlock x:Name="ValueText" Grid.Column="1" Text="{Binding #Row.Value}" Classes="setting-text"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Button x:Name="NextArrow" Grid.Column="2" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnNext"
+                    AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: следующее значение'}">
+                <Border Width="13" Height="22"
+                        Background="{Binding $parent[Button].Foreground}"
+                        IsHitTestVisible="False"
+                        RenderOptions.BitmapInterpolationMode="HighQuality">
+                    <Border.OpacityMask>
+                        <ImageBrush Source="/Assets/Deck/Controls/distance-1.png" Stretch="Uniform" />
+                    </Border.OpacityMask>
+                </Border>
+            </Button>
+        </Grid>
     </Grid>
 </UserControl>

@@ -25,6 +25,7 @@
 
     <FontFamily x:Key="BattleFont">avares://YomiLite.App/Assets/Fonts/Exo2#Exo 2</FontFamily>
     <FontFamily x:Key="BattleClockFont">avares://YomiLite.App/Assets/Fonts/RussoOne#Russo One</FontFamily>
+    <FontFamily x:Key="HudLabelFont">avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri</FontFamily>
 
     <ResourceDictionary x:Key="DistanceIcons">
         <ImageBrush x:Key="neutral" Source="/Assets/Deck/Controls/neutral.png" Stretch="Uniform" />
