@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:YomiLite.App.Views">
     <Styles.Resources>
-        <FontFamily x:Key="InkCalligraphy">avares://YomiLite.App/Assets/Fonts/Caveat#Caveat</FontFamily>
         <FontFamily x:Key="HudDisplayFont">avares://YomiLite.App/Assets/Fonts/Pattaya#Pattaya</FontFamily>
         <FontFamily x:Key="HudNumericFont">avares://YomiLite.App/Assets/Fonts/Merienda#Merienda</FontFamily>
         <FontFamily x:Key="HudLabelFont">avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri</FontFamily>
@@ -10,11 +9,6 @@
 
     <Style Selector="Border.deck TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
-    </Style>
-    <Style Selector="TextBlock.handoff">
-        <Setter Property="FontFamily" Value="{DynamicResource InkCalligraphy}" />
-        <Setter Property="FontSize" Value="38" />
-        <Setter Property="Foreground" Value="#FFF7E6" />
     </Style>
     <Style Selector="TextBlock.caption">
         <Setter Property="FontSize" Value="13" />

@@ -1,30 +1,9 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="Battlefield">#18110D</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSurface">#1E140F</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSecondarySurface">#302017</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleInteractiveSurface">#513423</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleBorder">#A78559</SolidColorBrush>
     <SolidColorBrush x:Key="BattleText">#FFEBC7</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSecondaryText">#E6CBA0</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleMutedText">#C5A16D</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerOne">#7AC4E8</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerOneMuted">#539EC9</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePlayerTwo">#FF8973</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleReady">#F6B559</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleReadyHover">#FFD084</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleReadyPressed">#E49842</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleSpecial">#D8A4D9</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleHandoffSurface">#302017</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleHandoffHover">#65432B</SolidColorBrush>
-    <SolidColorBrush x:Key="BattlePickerSurface">#211610</SolidColorBrush>
-    <ImageBrush x:Key="BattlePlayerOneHealth" Source="avares://YomiLite.App/Assets/ShadowInk/Blue.png" Stretch="Fill" />
-    <ImageBrush x:Key="BattlePlayerTwoHealth" Source="avares://YomiLite.App/Assets/ShadowInk/Red.png" Stretch="Fill" />
-    <SolidColorBrush x:Key="BattleHealthText">#FFEBC7</SolidColorBrush>
-    <SolidColorBrush x:Key="BattleOnReady">#18110D</SolidColorBrush>
 
     <FontFamily x:Key="BattleFont">avares://YomiLite.App/Assets/Fonts/Exo2#Exo 2</FontFamily>
-    <FontFamily x:Key="BattleClockFont">avares://YomiLite.App/Assets/Fonts/RussoOne#Russo One</FontFamily>
     <FontFamily x:Key="HudLabelFont">avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri</FontFamily>
 
     <ResourceDictionary x:Key="DistanceIcons">
@@ -141,66 +120,6 @@
         </Setter>
     </ControlTheme>
 
-    <ControlTheme x:Key="BattleButton" TargetType="Button">
-        <Setter Property="Background" Value="{DynamicResource BattleSecondarySurface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BattleBorder}" />
-        <Setter Property="Foreground" Value="{DynamicResource BattleSecondaryText}" />
-        <Setter Property="Padding" Value="8,4" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <ContentPresenter Name="PART_ContentPresenter"
-                                  Background="{TemplateBinding Background}"
-                                  BorderBrush="{TemplateBinding BorderBrush}"
-                                  BorderThickness="1" CornerRadius="2"
-                                  Padding="{TemplateBinding Padding}"
-                                  Content="{TemplateBinding Content}"
-                                  ContentTemplate="{TemplateBinding ContentTemplate}"
-                                  HorizontalContentAlignment="Center"
-                                  VerticalContentAlignment="Center" />
-            </ControlTemplate>
-        </Setter>
-        <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource BattleInteractiveSurface}" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleText}" />
-        </Style>
-        <Style Selector="^:pressed">
-            <Setter Property="Background" Value="{DynamicResource BattleSurface}" />
-        </Style>
-        <Style Selector="^:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleText}" />
-        </Style>
-    </ControlTheme>
-
-    <ControlTheme x:Key="BattleLockIn" TargetType="Button" BasedOn="{StaticResource BattleButton}">
-        <Setter Property="Background" Value="#F2EBD9" />
-        <Setter Property="BorderBrush" Value="#F2EBD9" />
-        <Setter Property="Foreground" Value="{DynamicResource BattleOnReady}" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="MinHeight" Value="34" />
-        <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="#FFFCF3" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleOnReady}" />
-        </Style>
-        <Style Selector="^:pressed">
-            <Setter Property="Background" Value="#C3BEAF" />
-        </Style>
-        <Style Selector="^:disabled">
-            <Setter Property="Background" Value="{DynamicResource BattleInteractiveSurface}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleBorder}" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleMutedText}" />
-        </Style>
-    </ControlTheme>
-    <ControlTheme x:Key="BattleConfirm" TargetType="Button" BasedOn="{StaticResource BattleButton}">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BattleReady}" />
-        <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="MinHeight" Value="34" />
-        <Style Selector="^:disabled">
-            <Setter Property="BorderBrush" Value="{DynamicResource BattleBorder}" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleMutedText}" />
-        </Style>
-    </ControlTheme>
     <ControlTheme x:Key="BattleSwitch" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="#DDDAD1" />
         <Setter Property="Padding" Value="3" />
@@ -247,18 +166,4 @@
         </Style>
     </ControlTheme>
     <StreamGeometry x:Key="BattleBurstMark">F1 M 170.204,164.35 C 158.398,174.09 148.804,186.416 142.281,200.445 L 63.119,162.93 L 20.493,174.226 L 60.387,212.433 L 134.476,224.895 C 133.356,230.951 132.769,237.19 132.769,243.565 C 132.769,247.067 132.946,250.53 133.289,253.943 L 60.913,281.643 L 140.38,282.33 C 144.545,292.503 150.297,301.864 157.328,310.105 L 68.385,395.642 L 20.492,494.184 L 104.882,435.156 L 173.698,325.534 C 185.342,334.329 198.91,340.699 213.643,343.9 L 198.238,441.585 L 242.082,494.184 L 279.881,441.861 L 253.25,344.69 C 261.918,343.166 270.214,340.55 277.994,336.99 L 315.256,379.258 L 293.93,327.893 C 300.815,323.101 307.09,317.491 312.61,311.201 L 431.256,406.498 L 495.143,403.183 L 437.143,326.264 L 329.43,284.865 C 333.72,275.143 336.548,264.638 337.625,253.627 L 422.325,227.697 L 335.545,220.689 C 333.285,210.799 329.59,201.447 324.693,192.864 L 435.487,136.055 L 495.145,64.695 L 431.016,76.853 L 311.918,175.15 C 306.588,169.2 300.576,163.87 294.006,159.29 L 309.539,120.908 L 279.571,150.875 C 269.963,146.28 259.537,143.135 248.575,141.727 L 262.43,62.287 L 249.83,19.512 L 230.214,62.029 L 231.04,140.99 C 212.023,141.798 194.324,147.806 179.334,157.63 L 123.933,67.852 L 74.143,19.51 L 94.791,70.205 L 170.204,164.35</StreamGeometry>
-    <StreamGeometry x:Key="BattlePause">M200 32h-40a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h40a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16m0 176h-40V48h40ZM96 32H56a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h40a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16m0 176H56V48h40Z</StreamGeometry>
-    <ControlTheme x:Key="BattleCommit" TargetType="Button" BasedOn="{StaticResource BattleConfirm}">
-        <Setter Property="MinHeight" Value="42" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Padding" Value="12,4" />
-        <Setter Property="Background" Value="{DynamicResource BattleHandoffSurface}" />
-        <Style Selector="^:disabled">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="^:pointerover:enabled">
-            <Setter Property="Background" Value="{DynamicResource BattleHandoffHover}" />
-            <Setter Property="Foreground" Value="{DynamicResource BattleReady}" />
-        </Style>
-    </ControlTheme>
 </ResourceDictionary>

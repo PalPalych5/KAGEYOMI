@@ -254,11 +254,11 @@ def vertical_loop(rgba):
 def environment():
     env = OUT / "Environment"
     m = {}
-    items, m["clouds"] = split_bands("clouds_gpt.png", env / "Clouds", "cloud",
+    items, m["clouds"] = split_bands("clouds_sheet.png", env / "Clouds", "cloud",
                                      ["stratus_violet", "stratus_glow", "streak_sunset", "cumulus_group", "streak_pink", "wisps_lilac"],
                                      (0, 0, 0), min_gap=6)
     checker_preview(items, DIAG / "10_clouds.png")
-    items, m["fog"] = split_bands("fog_gpt.png", env / "Fog", "fog",
+    items, m["fog"] = split_bands("fog_sheet.png", env / "Fog", "fog",
                                   ["ridge_warm", "bank_soft", "ridge_cool", "ridge_sunset", "bank_heavy", "veil_low"],
                                   (255, 255, 255), min_gap=6)
     checker_preview(items, DIAG / "11_fog.png")
@@ -266,7 +266,7 @@ def environment():
     wf_diag = DIAG / "waterfalls"
     nb, nb_meta = split_grid("waterfalls_nb.png", wf_diag, "nb",
                              ["sheet_smooth", "sheet_streaks", "sheet_foam", "veil_dark", "glints_gold", "streams_mist"], (0, 0, 0))
-    gp, gp_meta = split_grid("waterfalls_gpt.png", wf_diag, "gpt",
+    gp, gp_meta = split_grid("waterfalls_sheet.png", wf_diag, "stream",
                              ["sheet_warm", "sheet_strands", "sheet_foam", "sheet_mist", "streaks_diagonal", "sheet_fine"], (0, 0, 0))
     loop_sources = [
         (nb[1], "waterfall_soft_streaks_loop.png"),
@@ -286,11 +286,11 @@ def environment():
     lk_diag = DIAG / "lake"
     names = ["ripple_fine", "glints_light", "reflection_gold", "reflection_sky", "waves_cool", "rings_concentric"]
     a, _ = split_bands("lake_nb.png", lk_diag, "nb", names, (0, 0, 0), min_gap=8)
-    b, _ = split_bands("lake_gpt.png", lk_diag, "gpt",
+    b, _ = split_bands("lake_sheet.png", lk_diag, "ripples",
                        ["ripple_cool", "glints_soft", "reflection_gold", "reflection_sky", "waves_cool", "ripple_rings"], (0, 0, 0), min_gap=8)
     checker_preview(a + b, DIAG / "14_lake.png")
     # лепестки 4x4
-    src = load("petals_gpt.png")
+    src = load("petals_sheet.png")
     H, W = src.shape[:2]
     petals, pm = [], []
     for r in range(4):
@@ -688,17 +688,17 @@ def masks(ref, branches):
 # ---------------------------------------------------------------- интерфейс
 def interface():
     ui = OUT / "Interface"
-    logo = clean_alpha(load("logo_gpt.png"), min_area=60)
+    logo = clean_alpha(load("logo_source.png"), min_area=60)
     logo, _ = crop(ink_recolor(logo), pad=8)
     logo = resize(logo, 1600)
     save(logo, ui / "Logo" / "yomi_lite_logo.png")
-    brush = clean_alpha(load("hover_brush_gpt.png"), min_area=60)
+    brush = clean_alpha(load("hover_brush_source.png"), min_area=60)
     brush, _ = crop(ink_recolor(brush), pad=6)
     brush = resize(brush, 1400)
     save(brush, ui / "Brushes" / "hover_stroke.png")
     checker_preview([logo, brush], DIAG / "30_logo_brush.png", cell=420)
 
-    src = clean_alpha(load("labels_gpt.png"), min_area=30)
+    src = clean_alpha(load("labels_sheet.png"), min_area=30)
     a = src[..., 3]
     # строки по плотной части (основному телу букв), затем компоненты распределяются по ближайшей строке
     prof = (a > 128).sum(1).astype(float)
