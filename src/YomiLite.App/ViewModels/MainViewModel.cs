@@ -166,11 +166,19 @@ public sealed class MainViewModel : ViewModelBase
 
     public bool IsPauseVisible => IsBattleMenuOpen && !IsSettingsOpen;
 
-    public void StartLocal() => Battle = new BattleViewModel { ShowActionNames = ShowActionNames };
+    public void StartLocal()
+    {
+        Battle = new BattleViewModel { ShowActionNames = ShowActionNames };
+        IsBattleMenuOpen = false;
+        IsSettingsOpen = false;
+    }
 
     public void ReturnToMenu()
     {
         Battle = null;
         IsBattleMenuOpen = false;
+        IsSettingsOpen = false;
     }
+
+    internal void StopCurrentMatch() => Battle?.Stop();
 }

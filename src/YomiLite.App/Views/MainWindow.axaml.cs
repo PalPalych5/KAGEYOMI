@@ -95,7 +95,11 @@ public partial class MainWindow : Window
             else
                 MainMenu.FocusLocalMatch();
         };
-        Closed += (_, _) => MainMenu.SceneControl.DisposeResources();
+        Closed += (_, _) =>
+        {
+            if (DataContext is MainViewModel model) model.StopCurrentMatch();
+            MainMenu.SceneControl.DisposeResources();
+        };
     }
 
     private void ChangeDisplayMode(int direction)
@@ -181,7 +185,7 @@ public partial class MainWindow : Window
             actionHeight: 29,
             () =>
             {
-                battle.ResetDemoCommand.Execute().Subscribe(_ => { });
+                battle.RestartMatchCommand.Execute().Subscribe(_ => { });
                 _resumeFocus = null;
                 OnResume(this, e);
             });
@@ -199,7 +203,7 @@ public partial class MainWindow : Window
             MainMenu.FocusLocalMatch();
         }
 
-        if (battle.IsConfirmed) Return();
+        if (battle.IsMatchFinished) Return();
         else Confirm(
             WashiUiAssets.TitleConfirmMainMenu,
             "В главное меню?",
@@ -212,7 +216,7 @@ public partial class MainWindow : Window
 
     private void OnExitFromMatch(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainViewModel { Battle.IsConfirmed: true }) Close();
+        if (DataContext is MainViewModel { Battle.IsMatchFinished: true }) Close();
         else Confirm(
             WashiUiAssets.TitleConfirmExit,
             "Выйти из игры?",

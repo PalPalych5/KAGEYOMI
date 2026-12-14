@@ -15,8 +15,10 @@ namespace YomiLite.App.ViewModels;
 
 public sealed class BattleViewModel : ViewModelBase
 {
-    private LocalMatchSession _session = new();
-    private FramePlaybackController _playback = new();
+    private readonly Func<LocalMatchSession> _createSession;
+    private readonly Func<FramePlaybackController> _createPlayback;
+    private LocalMatchSession _session;
+    private FramePlaybackController _playback;
     private CancellationTokenSource? _turnCancellation;
     private bool _isPaused;
     private bool _stopped;
@@ -34,8 +36,16 @@ public sealed class BattleViewModel : ViewModelBase
     private bool _armCancel;
     private bool _showActionNames = true;
 
-    public BattleViewModel()
+    public BattleViewModel() : this(() => new LocalMatchSession(),
+        () => new FramePlaybackController()) { }
+
+    internal BattleViewModel(Func<LocalMatchSession> createSession,
+        Func<FramePlaybackController> createPlayback)
     {
+        _createSession = createSession;
+        _createPlayback = createPlayback;
+        _session = _createSession();
+        _playback = _createPlayback();
         _snapshot = _session.Snapshot;
         _hud = BattleHudState.FromSnapshot(_snapshot);
         _movementPositions = GetMovementPositions();
@@ -48,8 +58,8 @@ public sealed class BattleViewModel : ViewModelBase
         SelectActionCommand = ReactiveCommand.Create<ActionOption>(SelectAction);
         AcceptHandoffCommand = ReactiveCommand.Create(
             AcceptHandoff,
-            this.WhenAnyValue(vm => vm.IsHandoff));
-        ResetDemoCommand = ReactiveCommand.Create(ResetDemo);
+            this.WhenAnyValue(vm => vm.CanAcceptHandoff));
+        RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
     }
 
     public FrameSnapshot Snapshot => _snapshot;
@@ -95,7 +105,7 @@ public sealed class BattleViewModel : ViewModelBase
     }
 
     private PlayerDecisionPrompt? ActivePrompt =>
-        CanEdit && _session.ActivePlayer is { } player
+        HasDecisionInput && _session.ActivePlayer is { } player
             ? _session.CurrentWindow?.GetPrompt(player)
             : null;
 
@@ -118,6 +128,7 @@ public sealed class BattleViewModel : ViewModelBase
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
     public bool IsRedActive => CanEdit && IsSecondPlayer;
     public bool IsHandoff => !_stopped && !IsTurnRunning && _session.IsHandoff;
+    public bool CanAcceptHandoff => !_isPaused && IsHandoff;
     public bool HandoffToSecondPlayer => _session.NextPlayer == PlayerId.Player2;
     public string? HandoffMessage =>
         _session.NextPlayer is { } player
@@ -129,7 +140,7 @@ public sealed class BattleViewModel : ViewModelBase
     public ReactiveCommand<ActionOption, Unit> SelectActionCommand { get; }
     public ReactiveCommand<Unit, Unit> LockInCommand { get; }
     public ReactiveCommand<Unit, Unit> AcceptHandoffCommand { get; }
-    public ReactiveCommand<Unit, Unit> ResetDemoCommand { get; }
+    public ReactiveCommand<Unit, Unit> RestartMatchCommand { get; }
 
     public ActionOption? InspectedAction => _inspectedAction;
     public ActionOption? SelectedAction => InspectedAction is { IsAvailable: true } action ? action : null;
@@ -217,14 +228,40 @@ public sealed class BattleViewModel : ViewModelBase
     }
 
     public bool IsTurnRunning => _turnCancellation is not null;
-    public bool IsMatchFinished => _session.IsFinished && !IsTurnRunning;
+    public bool IsMatchFinished => !_stopped && !IsTurnRunning &&
+        Snapshot.MatchStatus == MatchStatus.Finished;
     public string? TurnError => _turnError;
 
-    public bool IsConfirmed => IsTurnRunning || _session.CanResolve ||
-        IsMatchFinished || TurnError is not null;
+    public bool ShowTerminalStatus => !_stopped &&
+        (IsMatchFinished || TurnError is not null);
+    public bool ShowResolutionStatus => !_stopped && !ShowTerminalStatus &&
+        (IsTurnRunning || _session.CanResolve);
+    public bool IsConfirmed => ShowResolutionStatus || ShowTerminalStatus;
 
-    public bool CanEdit => !_stopped && !IsTurnRunning &&
+    public string TerminalStatus => TurnError ?? (IsMatchFinished
+        ? FormatOutcome(Snapshot.Outcome)
+        : string.Empty);
+
+    private static string FormatOutcome(MatchOutcome outcome)
+    {
+        if (outcome.Type == MatchOutcomeType.Draw)
+            return "Ничья.";
+
+        if (outcome.Winner is not { } winner)
+            return "Матч завершён.";
+
+        string reason = outcome.Type switch
+        {
+            MatchOutcomeType.Knockout => "Нокаут",
+            MatchOutcomeType.TimeoutWin => "Время вышло",
+            _ => "Матч завершён"
+        };
+        return $"{reason}. Победил {GetPlayerName(winner)}.";
+    }
+
+    private bool HasDecisionInput => !_stopped && !IsTurnRunning &&
         TurnError is null && _session.CanSubmit;
+    public bool CanEdit => !_isPaused && HasDecisionInput;
 
     private DecisionChoice? BuildDecision() =>
         BattleDecisionAdapter.CreateDecision(
@@ -247,15 +284,13 @@ public sealed class BattleViewModel : ViewModelBase
     public bool HasSelectedAction => InspectedAction is not null;
     public string CurrentActionLabel => InspectedAction?.Name ?? "Выберите действие";
     public string? DecisionDescription => InspectedAction?.Description;
-    public string DecisionSummary => TurnError is { } error
-        ? error
-        : IsMatchFinished
-            ? "Матч завершён."
-            : IsTurnRunning
-                ? "Расчёт и воспроизведение хода."
-                : IsConfirmed
-                    ? "Выборы собраны."
-                    : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
+    public string DecisionSummary => ShowTerminalStatus
+        ? TerminalStatus
+        : IsTurnRunning
+            ? "Расчёт и воспроизведение хода."
+            : IsConfirmed
+                ? "Выборы собраны."
+                : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
             SpatialSelection?.Name, ArmCancel ? "Отмена отмечена" : null }.OfType<string>());
     public string? ParameterSummary => ShowParameters && SelectedDirection is not null
         ? $"{SelectedDirection.Name} · {SelectedIntensity!.Name}"
@@ -272,7 +307,7 @@ public sealed class BattleViewModel : ViewModelBase
         return true;
     }
 
-    private void SelectAction(ActionOption? action)
+    internal void SelectAction(ActionOption? action)
     {
         if (InspectedAction == action || (action is not null &&
             (!CanEdit || (!ActionGroups.Any(group => group.Options.Contains(action)) && !ContextActions.Contains(action)))))
@@ -317,7 +352,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CurrentActionLabel));
     }
 
-    private async Task LockInAsync()
+    internal async Task LockInAsync()
     {
         if (!CanLockIn ||
             _session.ActivePlayer is not { } player ||
@@ -364,10 +399,14 @@ public sealed class BattleViewModel : ViewModelBase
         _turnCancellation = cancellation;
         var token = cancellation.Token;
 
+        Task<ResolvedMatchTurn>? resolution = null;
         try
         {
             RefreshWindow();
-            var turn = await session.ResolveAsync(token);
+            resolution = session.ResolveAsync(token);
+            // Core пока не принимает CancellationToken. При завершении
+            // сессии прекращаем ожидание и не блокируем команды нового матча.
+            var turn = await resolution.WaitAsync(token);
             token.ThrowIfCancellationRequested();
 
             await playback.PlayAsync(turn.FrameSnapshots,
@@ -383,6 +422,10 @@ public sealed class BattleViewModel : ViewModelBase
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Сессия была заменена или завершена владельцем.
+            // Изолированный расчёт может ещё завершаться на рабочем потоке.
+            // Наблюдаем возможную ошибку, не публикуя его результат.
+            if (resolution is not null)
+                _ = ObserveAbandonedResolutionAsync(resolution);
         }
         catch (Exception error)
         {
@@ -407,12 +450,22 @@ public sealed class BattleViewModel : ViewModelBase
         }
     }
 
+    private static async Task ObserveAbandonedResolutionAsync(Task resolution)
+    {
+        try { await resolution; }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            Trace.TraceError("Ошибка отменённого расчёта: {0}", error);
+        }
+    }
+
     internal void SetPlaybackPaused(bool paused)
     {
-        if (_isPaused == paused) return;
+        if (_stopped || _isPaused == paused) return;
         _isPaused = paused;
         _playback.SetPaused(paused);
-        this.RaisePropertyChanged(nameof(CanLockIn));
+        RefreshWindow();
     }
 
     private void CancelTurn()
@@ -425,27 +478,31 @@ public sealed class BattleViewModel : ViewModelBase
 
     internal void Stop()
     {
+        if (_stopped) return;
         _stopped = true;
         CancelTurn();
+        SelectAction(null);
+        LoadPlayerOptions();
+        RefreshWindow();
     }
 
-    private void AcceptHandoff()
+    internal void AcceptHandoff()
     {
-        if (!_isPaused && IsHandoff && _session.AcceptHandoff())
+        if (CanAcceptHandoff && _session.AcceptHandoff())
         {
             LoadPlayerOptions();
             RefreshWindow();
         }
     }
 
-    private void ResetDemo()
+    internal void RestartMatch()
     {
         if (_stopped) return;
 
         CancelTurn();
         SelectAction(null);
-        _session = new LocalMatchSession();
-        _playback = new FramePlaybackController();
+        _session = _createSession();
+        _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
         _turnError = null;
 
@@ -485,10 +542,14 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(IsTurnRunning));
         this.RaisePropertyChanged(nameof(IsMatchFinished));
         this.RaisePropertyChanged(nameof(TurnError));
+        this.RaisePropertyChanged(nameof(ShowTerminalStatus));
+        this.RaisePropertyChanged(nameof(ShowResolutionStatus));
+        this.RaisePropertyChanged(nameof(TerminalStatus));
         this.RaisePropertyChanged(nameof(CurrentPlayer));
         this.RaisePropertyChanged(nameof(IsSecondPlayer));
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
         this.RaisePropertyChanged(nameof(IsHandoff));
+        this.RaisePropertyChanged(nameof(CanAcceptHandoff));
         this.RaisePropertyChanged(nameof(HandoffMessage));
         this.RaisePropertyChanged(nameof(HandoffToSecondPlayer));
         this.RaisePropertyChanged(nameof(IsConfirmed));
