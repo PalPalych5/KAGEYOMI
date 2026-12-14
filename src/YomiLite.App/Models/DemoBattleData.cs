@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using YomiLite.App.Localization;
 using System.Collections.Generic;
-using YomiLite.App.ViewModels;
 
 namespace YomiLite.App.Models;
 
@@ -26,6 +25,7 @@ internal static class DemoBattleData
         : IsMultiDigitPreview ? "11:28" : IsPartialPreview ? "00:28" : "00:45";
     public static int Turn => IsMultiDigitPreview ? 128 : IsPartialPreview ? 4 : 1;
     public static int Frame => IsMultiDigitPreview ? 2450 : IsPartialPreview ? 17 : 0;
+
     public static DemoParticipant BluePlayer { get; } = new(BattleText.PlayerOne, FacesRight: true);
     public static DemoParticipant RedPlayer { get; } = new(BattleText.PlayerTwo, FacesRight: false);
     public static IReadOnlyList<DemoParticipant> RequiredPlayers { get; } =
@@ -60,27 +60,6 @@ internal static class DemoBattleData
         : IsPartialPreview
             ? new(BattleText.PlayerTwo, 42, 100, 50, 80, 0, 2)
             : new(BattleText.PlayerTwo, 100, 100, 100, 0, 1, 2);
-
-    public static IReadOnlyList<DirectionOption> Directions { get; } =
-        Array.AsReadOnly(new DirectionOption[] { new(BattleText.Forward), new(BattleText.Backward) });
-    public static IReadOnlyList<IntensityOption> Intensities { get; } = Array.AsReadOnly(new IntensityOption[] { new(BattleText.Low, 1), new(BattleText.Medium, 2), new(BattleText.High, 3) });
-
-    public static IReadOnlyList<MovementPosition> MovementPositions(bool facesRight)
-    {
-        var left = Directions[facesRight ? 1 : 0];
-        var right = Directions[facesRight ? 0 : 1];
-
-        return Array.AsReadOnly(new MovementPosition[]
-        {
-            new(left, Intensities[2], PointsLeft: true),
-            new(left, Intensities[1], PointsLeft: true),
-            new(left, Intensities[0], PointsLeft: true),
-            new(null, null),
-            new(right, Intensities[0]),
-            new(right, Intensities[1]),
-            new(right, Intensities[2])
-        });
-    }
 }
 
 internal sealed record DemoParticipant(string Name, bool FacesRight);

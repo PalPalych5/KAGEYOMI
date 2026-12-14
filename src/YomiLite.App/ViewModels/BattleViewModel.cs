@@ -12,14 +12,14 @@ namespace YomiLite.App.ViewModels;
 
 public sealed class BattleViewModel : ViewModelBase
 {
-    private readonly IGameSimulator _simulator = new SimulationEngine();
+    private LocalMatchSession _session = new();
     private FrameSnapshot _snapshot;
     private ActionOption? _inspectedAction;
     private MovementPosition? _selectedPosition;
-    private LocalDecisionCollection<DemoParticipant, (string Action, MovementPosition? Position)> _window =
-        new(DemoBattleData.RequiredPlayers);
-    private readonly IReadOnlyList<ActionGroup> _actionGroups = BattleActionCatalog.CreateLocalGroups();
+    private IReadOnlyList<ActionGroup> _actionGroups = Array.Empty<ActionGroup>();
+    private IReadOnlyList<ActionOption> _contextActions = Array.Empty<ActionOption>();
     private IReadOnlyList<MovementPosition> _movementPositions;
+    private string? _submissionError;
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
@@ -27,13 +27,18 @@ public sealed class BattleViewModel : ViewModelBase
 
     public BattleViewModel()
     {
-        _snapshot = CreateInitialSnapshot();
+        _snapshot = _session.Snapshot;
         _movementPositions = GetMovementPositions();
+        _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
+        _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
+
         LockInCommand = ReactiveCommand.Create(
             LockIn,
             this.WhenAnyValue(vm => vm.CanLockIn));
         SelectActionCommand = ReactiveCommand.Create<ActionOption>(SelectAction);
-        AcceptHandoffCommand = ReactiveCommand.Create(AcceptHandoff, this.WhenAnyValue(vm => vm.IsHandoff));
+        AcceptHandoffCommand = ReactiveCommand.Create(
+            AcceptHandoff,
+            this.WhenAnyValue(vm => vm.IsHandoff));
         ResetDemoCommand = ReactiveCommand.Create(ResetDemo);
     }
 
@@ -50,15 +55,36 @@ public sealed class BattleViewModel : ViewModelBase
     public string Timer => DemoBattleData.Timer;
     public int Turn => DemoBattleData.Turn;
     public int Frame => DemoBattleData.Frame;
-    public string CurrentPlayer => _window.TryGetActivePlayer(out var player) ? player.Name : string.Empty;
-    public bool IsSecondPlayer => _window.TryGetActivePlayer(out var player) && player == DemoBattleData.RedPlayer;
+
+    private PlayerDecisionPrompt? ActivePrompt =>
+        _session.ActivePlayer is { } player
+            ? _session.CurrentWindow?.GetPrompt(player)
+            : null;
+
+    private FighterSnapshot ActiveFighter =>
+        _session.ActivePlayer == PlayerId.Player2
+            ? Snapshot.Player2
+            : Snapshot.Player1;
+
+    private static string GetPlayerName(PlayerId player) =>
+        player == PlayerId.Player1
+            ? BattleText.PlayerOne
+            : BattleText.PlayerTwo;
+
+    public string CurrentPlayer =>
+        _session.ActivePlayer is { } player
+            ? GetPlayerName(player)
+            : string.Empty;
+
+    public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
     public bool IsRedActive => CanEdit && IsSecondPlayer;
-    public bool IsHandoff => _window.IsHandoff;
-    public bool HandoffToSecondPlayer => _window.TryGetNextPlayer(out var player) && player == DemoBattleData.RedPlayer;
-    public string? HandoffMessage => _window.TryGetNextPlayer(out var player)
-        ? string.Format(BattleText.HandoffTo, player.Name)
-        : null;
+    public bool IsHandoff => _session.IsHandoff;
+    public bool HandoffToSecondPlayer => _session.NextPlayer == PlayerId.Player2;
+    public string? HandoffMessage =>
+        _session.NextPlayer is { } player
+            ? string.Format(BattleText.HandoffTo, GetPlayerName(player))
+            : null;
 
     public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;
 
@@ -69,7 +95,7 @@ public sealed class BattleViewModel : ViewModelBase
 
     public ActionOption? InspectedAction => _inspectedAction;
     public ActionOption? SelectedAction => InspectedAction is { IsAvailable: true } action ? action : null;
-    public IReadOnlyList<ActionOption> ContextActions { get; } = BattleActionCatalog.CreateContextActions();
+    public IReadOnlyList<ActionOption> ContextActions => _contextActions;
     public ActionOption Di => FindContextAction(BattleActionCatalog.Di);
     public ActionOption Burst => FindContextAction(BattleActionCatalog.Burst);
     public ActionOption Hold => FindContextAction(BattleActionCatalog.Hold);
@@ -152,19 +178,27 @@ public sealed class BattleViewModel : ViewModelBase
         }
     }
 
-    public bool IsConfirmed => _window.IsComplete;
-    public bool CanEdit => _window.CanSubmit;
-    public bool CanLockIn => CanEdit && SelectedAction is { IsAvailable: true } &&
-        (SelectedAction.Picker switch
-        {
-            PickerKind.Distance => SelectedDirection is not null && SelectedIntensity is not null,
-            PickerKind.Jump or PickerKind.Di => SpatialSelection is not null,
-            PickerKind.Pending => false,
-            _ => true
-        });
-    public string ConfirmationHelp => InspectedAction?.AvailabilityText ?? (CanLockIn
-        ? "Подтвердить выбор. Пробел работает при фокусе на арене или кнопке."
-        : InspectedAction is null ? "Выберите действие." : "Выберите направление и дистанцию.");
+    public bool IsConfirmed => _session.CanResolve;
+    public bool CanEdit => _session.CanSubmit;
+
+    private DecisionChoice? BuildDecision() =>
+        BattleDecisionAdapter.CreateDecision(
+            SelectedAction,
+            SelectedPosition,
+            ActiveFighter.Facing,
+            ArmCancel);
+
+    public bool CanLockIn => CanEdit && BuildDecision() is not null;
+
+    public string ConfirmationHelp =>
+        _submissionError ??
+        InspectedAction?.AvailabilityText ??
+        (CanLockIn
+            ? "Подтвердить выбор."
+            : InspectedAction is null
+                ? "Выберите действие."
+                : "Выберите допустимые параметры.");
+
     public bool HasSelectedAction => InspectedAction is not null;
     public string CurrentActionLabel => InspectedAction?.Name ?? "Выберите действие";
     public string? DecisionDescription => InspectedAction?.Description;
@@ -221,6 +255,7 @@ public sealed class BattleViewModel : ViewModelBase
 
     private void RefreshDecisionPreview()
     {
+        _submissionError = null;
         this.RaisePropertyChanged(nameof(CanLockIn));
         this.RaisePropertyChanged(nameof(ConfirmationHelp));
         this.RaisePropertyChanged(nameof(DecisionSummary));
@@ -233,43 +268,75 @@ public sealed class BattleViewModel : ViewModelBase
 
     private void LockIn()
     {
-        if (!CanLockIn || SelectedAction is not { } action || !_window.TryGetActivePlayer(out var player))
+        if (!CanLockIn ||
+            _session.ActivePlayer is not { } player ||
+            _session.CurrentWindow is not { } window ||
+            BuildDecision() is not { } choice)
+        {
             return;
+        }
 
-        if (!_window.TrySubmit(player, (action.Key, ShowParameters ? SelectedPosition : null)))
+        var result = _session.SubmitChoice(
+            window.TurnIndex,
+            window.FrameIndex,
+            player,
+            choice);
+
+        if (!result.IsValid)
+        {
+            _submissionError = result.ErrorMessage;
+            this.RaisePropertyChanged(nameof(ConfirmationHelp));
             return;
+        }
 
+        _submissionError = null;
         SelectAction(null);
+        LoadPlayerOptions();
         RefreshWindow();
     }
 
     private void AcceptHandoff()
     {
-        if (_window.AcceptHandoff())
+        if (_session.AcceptHandoff())
         {
             LoadPlayerOptions();
             RefreshWindow();
         }
     }
 
-    private FrameSnapshot CreateInitialSnapshot() =>
-        _simulator.CreateSnapshot(_simulator.CreateInitialState());
-
     private void ResetDemo()
     {
-        this.RaiseAndSetIfChanged(ref _snapshot, CreateInitialSnapshot(), nameof(Snapshot));
         SelectAction(null);
-        _window = new(DemoBattleData.RequiredPlayers);
+        _session = new LocalMatchSession();
+
+        this.RaiseAndSetIfChanged(
+            ref _snapshot,
+            _session.Snapshot,
+            nameof(Snapshot));
+
+        _submissionError = null;
         LoadPlayerOptions();
         RefreshWindow();
     }
 
     private IReadOnlyList<MovementPosition> GetMovementPositions() =>
-        DemoBattleData.MovementPositions(
-            _window.TryGetActivePlayer(out var player) ? player.FacesRight : DemoBattleData.BluePlayer.FacesRight);
+        BattleParameters.MovementPositions(
+            ActiveFighter.Facing == FacingDirection.Right);
 
     private void LoadPlayerOptions()
     {
+        _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
+        _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
+
+        this.RaisePropertyChanged(nameof(ActionGroups));
+        this.RaisePropertyChanged(nameof(ContextActions));
+        this.RaisePropertyChanged(nameof(Di));
+        this.RaisePropertyChanged(nameof(Burst));
+        this.RaisePropertyChanged(nameof(Hold));
+        this.RaisePropertyChanged(nameof(FreeCancel));
+        this.RaisePropertyChanged(nameof(Getup));
+        this.RaisePropertyChanged(nameof(TechRoll));
+
         this.RaiseAndSetIfChanged(ref _movementPositions,
             GetMovementPositions(), nameof(MovementPositions));
         this.RaisePropertyChanged(nameof(LeftDirection));
@@ -333,6 +400,8 @@ public sealed class ActionOption(string key, string name, string? iconKey,
 {
     private bool _isSelected;
 
+    internal AvailableChoice? CoreChoice { get; init; }
+
     public string Key { get; } = key;
     public string Name { get; } = name;
     public string? IconKey { get; } = iconKey;
@@ -367,8 +436,9 @@ public sealed class ActionOption(string key, string name, string? iconKey,
     public string Description { get; } = description;
     public bool IsImplemented { get; } = implemented;
     public bool IsAvailable => IsImplemented && UnavailableReason is null;
-    public string? AvailabilityText => !IsImplemented ? "Это действие пока доступно только для просмотра." :
-        UnavailableReason is null ? null : UnavailableReason;
+    public string? AvailabilityText =>
+        UnavailableReason ??
+        (!IsImplemented ? "Действие пока не реализовано." : null);
     public string? UnavailableReason { get; } = unavailableReason;
     public string? TooltipParameters => UsesMovementParameters ? BattleText.StepParameters : null;
     public string? FrameDetails { get; } = frameDetails;
