@@ -12,6 +12,7 @@ sealed class Program
     public static void Main(string[] args)
     {
         Diagnostics.BattlePerformanceBenchmark.CurrentOptions = Diagnostics.PerfBenchmarkOptions.Parse(args);
+        Diagnostics.MainMenuCapture.ParseArgs(args);
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

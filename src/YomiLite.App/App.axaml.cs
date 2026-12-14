@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -17,7 +19,22 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var model = new MainViewModel();
+            // Каждый диагностический запуск получает собственный чистый временный файл настроек,
+            // чтобы не влиять на пользовательский settings.json и не наследовать состояние прошлых прогонов.
+            var isDiagnostics = Diagnostics.BattlePerformanceBenchmark.CurrentOptions is not null
+                || Diagnostics.MainMenuCapture.IsActive;
+            MainViewModel model;
+            if (isDiagnostics)
+            {
+                var diagPath = Path.Combine(Path.GetTempPath(), "YomiLite", $"diag_settings_{Environment.ProcessId}.json");
+                TryDeleteFile(diagPath);
+                model = new MainViewModel(diagPath);
+                desktop.Exit += (_, _) => TryDeleteFile(diagPath);
+            }
+            else
+            {
+                model = new MainViewModel();
+            }
             Resources["BattleShowArenaGrid"] = model.ShowArenaGrid;
             model.PropertyChanged += (_, change) =>
             {
@@ -28,9 +45,22 @@ public partial class App : Application
             var window = new MainWindow { DataContext = model };
             if (Diagnostics.BattlePerformanceBenchmark.CurrentOptions is { } perfOptions)
                 Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
+            Diagnostics.MainMenuCapture.Attach(window, model);
             desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
     }
 }

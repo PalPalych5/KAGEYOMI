@@ -26,7 +26,8 @@ public partial class MainWindow : Window
         };
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is MainViewModel model) ApplyDisplayMode(model.DisplayMode);
+            if (DataContext is MainViewModel model)
+                ApplyDisplayMode(model.DisplayMode);
         };
         Opened += (_, _) =>
         {
@@ -47,8 +48,9 @@ public partial class MainWindow : Window
             if (DataContext is MainViewModel { HasBattle: true })
                 BattleScreen.Focus();
             else
-                LocalMatch.Focus();
+                MainMenu.FocusLocalMatch();
         };
+        Closed += (_, _) => MainMenu.SceneControl.DisposeResources();
     }
 
     private void ChangeDisplayMode(int direction)
@@ -91,7 +93,7 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel model) return;
         model.IsSettingsOpen = false;
         if (model.IsBattleMenuOpen) ContinueBattle.Focus();
-        else SettingsButton.Focus();
+        else MainMenu.FocusSettings();
     }
 
     private void OnExit(object? sender, RoutedEventArgs e) => Close();
@@ -137,7 +139,7 @@ public partial class MainWindow : Window
         {
             _resumeFocus = null;
             model.ReturnToMenu();
-            LocalMatch.Focus();
+            MainMenu.FocusLocalMatch();
         }
 
         if (battle.IsConfirmed) Return();
