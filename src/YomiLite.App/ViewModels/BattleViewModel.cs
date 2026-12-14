@@ -22,6 +22,7 @@ public sealed class BattleViewModel : ViewModelBase
     private bool _stopped;
     private string? _turnError;
     private FrameSnapshot _snapshot;
+    private BattleHudState _hud;
     private ActionOption? _inspectedAction;
     private MovementPosition? _selectedPosition;
     private IReadOnlyList<ActionGroup> _actionGroups = Array.Empty<ActionGroup>();
@@ -36,6 +37,7 @@ public sealed class BattleViewModel : ViewModelBase
     public BattleViewModel()
     {
         _snapshot = _session.Snapshot;
+        _hud = BattleHudState.FromSnapshot(_snapshot);
         _movementPositions = GetMovementPositions();
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
@@ -58,11 +60,39 @@ public sealed class BattleViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _showActionNames, value);
     }
 
-    public FighterHudDisplay BlueFighter => DemoBattleData.BlueFighter;
-    public FighterHudDisplay RedFighter => DemoBattleData.RedFighter;
-    public string Timer => DemoBattleData.Timer;
-    public int Turn => DemoBattleData.Turn;
-    public int Frame => DemoBattleData.Frame;
+    public FighterHudDisplay BlueFighter => _hud.BlueFighter;
+    public FighterHudDisplay RedFighter => _hud.RedFighter;
+    public string Timer => _hud.Timer;
+    public int Turn => _hud.Turn;
+    public int Frame => _hud.Frame;
+
+    /// <summary>Публикует один и тот же кадр для сцены и HUD.</summary>
+    private void PublishSnapshot(FrameSnapshot snapshot)
+    {
+        var previous = _hud;
+        var next = BattleHudState.FromSnapshot(snapshot);
+        bool blueChanged = previous.BlueFighter != next.BlueFighter;
+        bool redChanged = previous.RedFighter != next.RedFighter;
+
+        // Обновляем обе модели до уведомлений, чтобы обработчики видели
+        // согласованные данные, в том числе при перезапуске.
+        // Сохраняем ссылки на неизменившиеся модели HUD.
+        _hud = next with
+        {
+            BlueFighter = blueChanged ? next.BlueFighter : previous.BlueFighter,
+            RedFighter = redChanged ? next.RedFighter : previous.RedFighter
+        };
+        bool snapshotChanged = !Equals(_snapshot, snapshot);
+        _snapshot = snapshot;
+
+        if (snapshotChanged) this.RaisePropertyChanged(nameof(Snapshot));
+        if (blueChanged) this.RaisePropertyChanged(nameof(BlueFighter));
+        if (redChanged) this.RaisePropertyChanged(nameof(RedFighter));
+        if (previous.Timer != next.Timer) this.RaisePropertyChanged(nameof(Timer));
+        if (previous.Turn != next.Turn) this.RaisePropertyChanged(nameof(Turn));
+        if (previous.Frame != next.Frame) this.RaisePropertyChanged(nameof(Frame));
+        if (blueChanged || redChanged) this.RaisePropertyChanged(nameof(CancelMarkHelp));
+    }
 
     private PlayerDecisionPrompt? ActivePrompt =>
         CanEdit && _session.ActivePlayer is { } player
@@ -346,8 +376,7 @@ public sealed class BattleViewModel : ViewModelBase
                     if (ReferenceEquals(_turnCancellation, cancellation) &&
                         !token.IsCancellationRequested)
                     {
-                        this.RaiseAndSetIfChanged(ref _snapshot,
-                            frame, nameof(Snapshot));
+                        PublishSnapshot(frame);
                     }
                 }, token);
         }
@@ -420,10 +449,7 @@ public sealed class BattleViewModel : ViewModelBase
         _playback.SetPaused(_isPaused);
         _turnError = null;
 
-        this.RaiseAndSetIfChanged(
-            ref _snapshot,
-            _session.Snapshot,
-            nameof(Snapshot));
+        PublishSnapshot(_session.Snapshot);
 
         _submissionError = null;
         LoadPlayerOptions();
