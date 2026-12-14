@@ -19,7 +19,16 @@ public sealed class MainMenuSceneControl : Control
     public MainMenuAnimationConfig Config { get; set; } = MainMenuAnimationConfig.Default;
     public MainMenuAnimationClock Clock { get; } = new();
 
-    internal Action<double>? FrameRendered;
+    // Подписчики только записывают замеры, без ожидания UI. Снятие подписки
+    // дожидается последней записи, прежде чем диагностика начнет читать список.
+    private readonly object _diagnosticsLock = new();
+    private Action<double>? _frameRendered;
+    internal Action<double>? FrameRendered
+    {
+        get { lock (_diagnosticsLock) return _frameRendered; }
+        set { lock (_diagnosticsLock) _frameRendered = value; }
+    }
+
     internal Action<double>? AnimationTicked;
 
     /// <summary>
@@ -45,17 +54,10 @@ public sealed class MainMenuSceneControl : Control
     private bool _deterministicMode;
     private long _lastTimestamp;
 
-    // Многоразовые Skia-кисти и опции с мипмапами (без пикселизации при уменьшении).
-    private readonly SKPaint _paint = new() { IsAntialias = true };
-    private readonly SKPaint _additivePaint = new() { IsAntialias = true, BlendMode = SKBlendMode.Screen };
-    private readonly SKPaint _maskPaint = new() { IsAntialias = true, BlendMode = SKBlendMode.DstIn };
     private readonly SKSamplingOptions _linearSampling = new(SKFilterMode.Linear, SKMipmapMode.None);
     private readonly SKSamplingOptions _mipmapSampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
-    // Кешированные SKRuntimeEffectChildren и буферы uniforms (без выделений памяти на кадр).
-    private SKRuntimeEffectChildren? _lakeChildren;
-    private SKRuntimeEffectChildren? _branchChildren;
-    private SKRuntimeEffectChildren?[]? _wfChildren;
+    // Буферы параметров шейдеров используются только под _renderLock.
     private readonly float[] _uMaskOrigin = new float[2];
     private readonly float[] _uMaskSize = new float[2];
     private readonly float[] _uTexSize = new float[2];
@@ -102,43 +104,13 @@ public sealed class MainMenuSceneControl : Control
 
     internal void EnsureInitialized()
     {
+        VerifyAccess();
+        // Жизненным циклом управляет UI. Готовый кадр не должен ждать предыдущего рендера.
+        if (_disposed || _resources is not null) return;
         lock (_renderLock)
         {
-            if (_disposed || _resources is not null) return;
+            _petals ??= new SakuraPetalSystem(Config);
             _resources = new MainMenuSceneResources();
-            _petals = new SakuraPetalSystem(Config);
-
-            if (_resources.LakeEffect is not null)
-            {
-                _lakeChildren = new SKRuntimeEffectChildren(_resources.LakeEffect)
-                {
-                    ["uBase"] = _resources.BaseShader,
-                    ["uMask"] = _resources.LakeMask.Shader,
-                };
-            }
-
-            if (_resources.BranchEffect is not null)
-            {
-                _branchChildren = new SKRuntimeEffectChildren(_resources.BranchEffect)
-                {
-                    ["uBranches"] = _resources.BranchShader,
-                    ["uDeformMask"] = _resources.BranchDeformMask.Shader,
-                };
-            }
-
-            if (_resources.WaterfallEffect is not null)
-            {
-                _wfChildren = new SKRuntimeEffectChildren?[_resources.Waterfalls.Length];
-                for (var i = 0; i < _resources.Waterfalls.Length; i++)
-                {
-                    var wf = _resources.Waterfalls[i];
-                    _wfChildren[i] = new SKRuntimeEffectChildren(_resources.WaterfallEffect)
-                    {
-                        ["uFlowTex"] = _resources.WaterfallLoopShaders[wf.LoopIndex],
-                        ["uMask"] = wf.Mask.Shader,
-                    };
-                }
-            }
         }
     }
 
@@ -161,12 +133,17 @@ public sealed class MainMenuSceneControl : Control
         SyncAnimationLoop();
     }
 
-    internal (string backend, long cacheUsedBytes, long cacheLimitBytes) LastRenderBackendInfo { get; private set; }
+    private (string backend, long cacheUsedBytes, long cacheLimitBytes) _backendInfo;
+    internal (string backend, long cacheUsedBytes, long cacheLimitBytes) LastRenderBackendInfo
+    {
+        get { lock (_diagnosticsLock) return _backendInfo; }
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         EnsureInitialized();
+        if (_disposed) return;
         _isAttached = true;
         _topLevel = TopLevel.GetTopLevel(this);
         _window = _topLevel as Window;
@@ -180,6 +157,12 @@ public sealed class MainMenuSceneControl : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        DetachScene();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void DetachScene()
+    {
         _isAttached = false;
         StopAnimationLoop();
         if (_window is not null)
@@ -188,7 +171,7 @@ public sealed class MainMenuSceneControl : Control
             _window = null;
         }
         _topLevel = null;
-        base.OnDetachedFromVisualTree(e);
+        ReleaseSceneResources();
     }
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -287,19 +270,24 @@ public sealed class MainMenuSceneControl : Control
         var bounds = new Rect(Bounds.Size);
         if (bounds.Width <= 0 || bounds.Height <= 0 || _resources is null) return;
 
-        context.Custom(new SceneDrawOperation(this, bounds));
+        // Только UI обращается к часам и симуляции. Оба плана и все эффекты
+        // отложенной операции используют один и тот же момент времени.
+        var frame = new MainMenuFrame(Clock.TotalSeconds, Config, _petals!);
+        context.Custom(new SceneDrawOperation(this, bounds, _resources, frame));
     }
 
-    private void RenderSkia(SKCanvas canvas, Rect bounds, SKRect dstRect, double washiExtensionStrength)
+    private void RenderSkia(SKCanvas canvas, Rect bounds, SKRect dstRect, double washiExtensionStrength,
+        MainMenuSceneResources r, MainMenuFrame frame, (string, long, long) backend)
     {
+        double elapsedMs;
         lock (_renderLock)
         {
-            if (_disposed) return;
-            var r = _resources;
-            if (r is null) return;
+            // Операция из предыдущего подключения может пережить detach и reattach.
+            if (!ReferenceEquals(r, _resources)) return;
 
             var t0 = Stopwatch.GetTimestamp();
-            var time = Clock.TotalSeconds;
+            var time = frame.Time;
+            var config = frame.Config;
 
             canvas.Save();
             canvas.ClipRect(new SKRect((float)bounds.Left, (float)bounds.Top, (float)bounds.Right, (float)bounds.Bottom));
@@ -313,28 +301,28 @@ public sealed class MainMenuSceneControl : Control
             canvas.DrawImage(r.CompositeBase, 0, 0);
 
             // 2. Живые облака (отдельная маска CloudsVisibilityMask: жёстко исключает крышу и не заходит на бумагу васи).
-            if (Config.EnableClouds)
-                DrawClouds(canvas, r, time);
+            if (config.EnableClouds)
+                DrawClouds(canvas, r, time, config);
 
             // 3. Озеро.
-            if (Config.EnableLake)
-                DrawLake(canvas, r, time);
+            if (config.EnableLake)
+                DrawLake(canvas, r, time, config);
 
             // 4. Водопады.
-            if (Config.EnableWaterfalls)
-                DrawWaterfalls(canvas, r, time);
+            if (config.EnableWaterfalls)
+                DrawWaterfalls(canvas, r, time, config);
 
             // 5. Атмосферная дымка.
-            if (Config.EnableMist)
-                DrawMist(canvas, r, time);
+            if (config.EnableMist)
+                DrawMist(canvas, r, time, config);
 
             // 6. Свет фонаря.
-            if (Config.EnableLantern)
-                DrawLantern(canvas, r, time);
+            if (config.EnableLantern)
+                DrawLantern(canvas, r, time, config);
 
             // 7. Дальний план лепестков.
-            if (Config.EnableSakuraPetals && _petals is not null)
-                DrawPetals(canvas, r, farPlane: true);
+            if (config.EnableSakuraPetals)
+                DrawPetals(canvas, r, frame.Petals, farPlane: true);
 
             // 8. Мягкое художественное расширение бумаги васи на узких окнах (< 16:9),
             //    использующее оригинальную фактуру фона без непрозрачных прямоугольных подложек.
@@ -342,23 +330,28 @@ public sealed class MainMenuSceneControl : Control
                 DrawResponsiveWashiFeather(canvas, r, washiExtensionStrength);
 
             // 9. Ветви сакуры (единое мягкое покачивание, неподвижный ствол).
-            DrawSakuraBranches(canvas, r, time);
+            DrawSakuraBranches(canvas, r, time, config);
 
             // 10. Ближний план лепестков.
-            if (Config.EnableSakuraPetals && _petals is not null)
-                DrawPetals(canvas, r, farPlane: false);
+            if (config.EnableSakuraPetals)
+                DrawPetals(canvas, r, frame.Petals, farPlane: false);
 
             canvas.Restore();
 
-            var elapsedMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
-            FrameRendered?.Invoke(elapsedMs);
+            elapsedMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        }
+
+        lock (_diagnosticsLock)
+        {
+            _backendInfo = backend;
+            _frameRendered?.Invoke(elapsedMs);
         }
     }
 
-    private void DrawClouds(SKCanvas canvas, MainMenuSceneResources r, double time)
+    private void DrawClouds(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
     {
         var mask = r.CloudsVisibilityMask;
-        canvas.SaveLayer(mask.Bounds, _paint);
+        canvas.SaveLayer(mask.Bounds, r.Paint);
         canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(mask.Bounds));
 
         const float span = 1480f;
@@ -367,64 +360,63 @@ public sealed class MainMenuSceneControl : Control
         {
             var (idx, phaseX, y, w, h, speedMul, alpha) = CloudLayers[i];
             var img = r.Clouds[idx];
-            var travel = (float)((time * Config.CloudBaseSpeed * speedMul) % span);
+            var travel = (float)((time * config.CloudBaseSpeed * speedMul) % span);
             var offset = (phaseX + travel) % span;
             var x = startX + offset;
 
             var norm = offset / span;
             var edgeFade = Math.Clamp(Math.Min(norm * 5.0f, (1f - norm) * 4.5f), 0f, 1f);
             var pulse = 0.92f + 0.08f * (float)Math.Sin(time * 0.14 + i * 1.4);
-            var a = (byte)Math.Clamp(alpha * Config.CloudOpacityScale * edgeFade * pulse * 255f, 0f, 255f);
+            var a = (byte)Math.Clamp(alpha * config.CloudOpacityScale * edgeFade * pulse * 255f, 0f, 255f);
             if (a < 3) continue;
 
-            _paint.Color = new SKColor(255, 255, 255, a);
-            canvas.DrawImage(img, new SKRect(x - w * 0.35f, y, x + w * 0.65f, y + h), _linearSampling, _paint);
+            r.Paint.Color = new SKColor(255, 255, 255, a);
+            canvas.DrawImage(img, new SKRect(x - w * 0.35f, y, x + w * 0.65f, y + h), _linearSampling, r.Paint);
         }
 
-        _paint.Color = SKColors.White;
-        canvas.DrawImage(mask.Image, mask.Bounds, _linearSampling, _maskPaint);
+        r.Paint.Color = SKColors.White;
+        canvas.DrawImage(mask.Image, mask.Bounds, _linearSampling, r.MaskPaint);
         canvas.Restore();
     }
 
-    private void DrawMist(SKCanvas canvas, MainMenuSceneResources r, double time)
+    private void DrawMist(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
     {
         var zoneMasks = r.MistZoneMasks;
         for (var z = 0; z < zoneMasks.Length; z++)
         {
             var mask = zoneMasks[z];
             if (mask.Bounds.IsEmpty) continue;
-            canvas.SaveLayer(mask.Bounds, _paint);
+            canvas.SaveLayer(mask.Bounds, r.Paint);
             canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(mask.Bounds));
             for (var i = 0; i < MistLayers.Length; i++)
             {
                 var (idx, zone, x0, y, w, h, speedMul, alpha) = MistLayers[i];
                 if (zone != z) continue;
                 var img = r.Fogs[idx];
-                var drift = (float)Math.Sin(time * 0.14 * (Config.MistBaseSpeed / 3.0) * speedMul + i * 1.7) * 64f;
+                var drift = (float)Math.Sin(time * 0.14 * (config.MistBaseSpeed / 3.0) * speedMul + i * 1.7) * 64f;
                 var x = x0 + drift;
                 var pulse = 0.68f + 0.32f * (float)Math.Sin(time * 0.22 + i * 2.1);
-                var a = (byte)Math.Clamp(alpha * Config.MistOpacityScale * pulse * 255f, 0f, 255f);
+                var a = (byte)Math.Clamp(alpha * config.MistOpacityScale * pulse * 255f, 0f, 255f);
                 if (a < 3) continue;
 
-                _paint.Color = new SKColor(255, 255, 255, a);
-                canvas.DrawImage(img, new SKRect(x, y, x + w, y + h), _linearSampling, _paint);
+                r.Paint.Color = new SKColor(255, 255, 255, a);
+                canvas.DrawImage(img, new SKRect(x, y, x + w, y + h), _linearSampling, r.Paint);
             }
-            _paint.Color = SKColors.White;
-            canvas.DrawImage(mask.Image, mask.Bounds, _linearSampling, _maskPaint);
+            r.Paint.Color = SKColors.White;
+            canvas.DrawImage(mask.Image, mask.Bounds, _linearSampling, r.MaskPaint);
             canvas.Restore();
         }
     }
 
-    private void DrawWaterfalls(SKCanvas canvas, MainMenuSceneResources r, double time)
+    private void DrawWaterfalls(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
     {
         var effect = r.WaterfallEffect;
-        if (effect is null || _wfChildren is null) return;
+        if (effect is null || r.WaterfallChildren is null) return;
 
         for (var i = 0; i < r.Waterfalls.Length; i++)
         {
             var wf = r.Waterfalls[i];
-            var children = _wfChildren[i];
-            if (children is null) continue;
+            var children = r.WaterfallChildren[i];
             var tex = r.WaterfallLoops[wf.LoopIndex];
 
             var topY = Math.Min(wf.TopY, wf.Mask.Bounds.Top);
@@ -448,23 +440,23 @@ public sealed class MainMenuSceneControl : Control
                 ["uYRange"] = _uYRange,
                 ["uMistY"] = mistY,
                 ["uTime"] = (float)time,
-                ["uSpeed"] = wf.Speed * (float)Config.WaterfallSpeedScale,
-                ["uOpacity"] = (float)Math.Clamp(Config.WaterfallOpacity, 0.0, 1.0),
+                ["uSpeed"] = wf.Speed * (float)config.WaterfallSpeedScale,
+                ["uOpacity"] = (float)Math.Clamp(config.WaterfallOpacity, 0.0, 1.0),
             };
 
             using var shader = effect.ToShader(uniforms, children);
             if (shader is null) continue;
 
-            _paint.Shader = shader;
-            _paint.Color = SKColors.White;
-            canvas.DrawRect(wf.Mask.Bounds, _paint);
-            _paint.Shader = null;
+            r.Paint.Shader = shader;
+            r.Paint.Color = SKColors.White;
+            canvas.DrawRect(wf.Mask.Bounds, r.Paint);
+            r.Paint.Shader = null;
         }
     }
 
-    private void DrawLake(SKCanvas canvas, MainMenuSceneResources r, double time)
+    private void DrawLake(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
     {
-        if (r.LakeEffect is null || _lakeChildren is null || r.LakeMask.Bounds.IsEmpty) return;
+        if (r.LakeEffect is null || r.LakeChildren is null || r.LakeMask.Bounds.IsEmpty) return;
 
         _uMaskOrigin[0] = r.LakeMask.Bounds.Left; _uMaskOrigin[1] = r.LakeMask.Bounds.Top;
         _uMaskSize[0] = r.LakeMask.Bounds.Width; _uMaskSize[1] = r.LakeMask.Bounds.Height;
@@ -473,18 +465,18 @@ public sealed class MainMenuSceneControl : Control
             ["uMaskOrigin"] = _uMaskOrigin,
             ["uMaskSize"] = _uMaskSize,
             ["uTime"] = (float)time,
-            ["uDistortion"] = (float)Config.LakeDistortionPx,
+            ["uDistortion"] = (float)config.LakeDistortionPx,
         };
-        using var shader = r.LakeEffect.ToShader(uniforms, _lakeChildren);
+        using var shader = r.LakeEffect.ToShader(uniforms, r.LakeChildren);
         if (shader is null) return;
 
-        _paint.Shader = shader;
-        _paint.Color = SKColors.White;
-        canvas.DrawRect(r.LakeMask.Bounds, _paint);
-        _paint.Shader = null;
+        r.Paint.Shader = shader;
+        r.Paint.Color = SKColors.White;
+        canvas.DrawRect(r.LakeMask.Bounds, r.Paint);
+        r.Paint.Shader = null;
     }
 
-    private void DrawLantern(SKCanvas canvas, MainMenuSceneResources r, double time)
+    private void DrawLantern(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
     {
         // Двусторонняя непериодическая модуляция пламени (-1..+1):
         // тёплое приглушение при delta < 0 и тёплое усиление при delta > 0.
@@ -495,41 +487,41 @@ public sealed class MainMenuSceneControl : Control
         if (delta < 0.0)
         {
             var strength = -delta;
-            var dimGlow = (byte)Math.Clamp(strength * Config.LanternDimAmplitude * 255.0, 0.0, 255.0);
-            var dimArch = (byte)Math.Clamp(strength * Config.LanternArchDimAmplitude * 255.0, 0.0, 255.0);
+            var dimGlow = (byte)Math.Clamp(strength * config.LanternDimAmplitude * 255.0, 0.0, 255.0);
+            var dimArch = (byte)Math.Clamp(strength * config.LanternArchDimAmplitude * 255.0, 0.0, 255.0);
             if (dimGlow > 1 && !r.LanternGlowMask.Bounds.IsEmpty)
             {
-                _paint.Color = new SKColor(42, 20, 6, dimGlow);
-                canvas.DrawImage(r.LanternGlowMask.Image, r.LanternGlowMask.Bounds, _linearSampling, _paint);
+                r.Paint.Color = new SKColor(42, 20, 6, dimGlow);
+                canvas.DrawImage(r.LanternGlowMask.Image, r.LanternGlowMask.Bounds, _linearSampling, r.Paint);
             }
             if (dimArch > 1 && !r.LanternArchMask.Bounds.IsEmpty)
             {
-                _paint.Color = new SKColor(38, 18, 8, dimArch);
-                canvas.DrawImage(r.LanternArchMask.Image, r.LanternArchMask.Bounds, _linearSampling, _paint);
+                r.Paint.Color = new SKColor(38, 18, 8, dimArch);
+                canvas.DrawImage(r.LanternArchMask.Image, r.LanternArchMask.Bounds, _linearSampling, r.Paint);
             }
-            _paint.Color = SKColors.White;
+            r.Paint.Color = SKColors.White;
         }
         else if (delta > 0.0)
         {
-            var glowAlpha = (byte)Math.Clamp(delta * Config.LanternGlowAmplitude * 255.0, 0.0, 255.0);
-            var archAlpha = (byte)Math.Clamp(delta * Config.LanternArchAmplitude * 255.0, 0.0, 255.0);
+            var glowAlpha = (byte)Math.Clamp(delta * config.LanternGlowAmplitude * 255.0, 0.0, 255.0);
+            var archAlpha = (byte)Math.Clamp(delta * config.LanternArchAmplitude * 255.0, 0.0, 255.0);
             if (glowAlpha > 1 && !r.LanternGlowMask.Bounds.IsEmpty)
             {
-                _additivePaint.Color = new SKColor(255, 212, 110, glowAlpha);
-                canvas.DrawImage(r.LanternGlowMask.Image, r.LanternGlowMask.Bounds, _linearSampling, _additivePaint);
+                r.AdditivePaint.Color = new SKColor(255, 212, 110, glowAlpha);
+                canvas.DrawImage(r.LanternGlowMask.Image, r.LanternGlowMask.Bounds, _linearSampling, r.AdditivePaint);
             }
             if (archAlpha > 1 && !r.LanternArchMask.Bounds.IsEmpty)
             {
-                _additivePaint.Color = new SKColor(255, 185, 86, archAlpha);
-                canvas.DrawImage(r.LanternArchMask.Image, r.LanternArchMask.Bounds, _linearSampling, _additivePaint);
+                r.AdditivePaint.Color = new SKColor(255, 185, 86, archAlpha);
+                canvas.DrawImage(r.LanternArchMask.Image, r.LanternArchMask.Bounds, _linearSampling, r.AdditivePaint);
             }
         }
     }
 
-    private void DrawSakuraBranches(SKCanvas canvas, MainMenuSceneResources r, double time)
+    private void DrawSakuraBranches(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
     {
         var bm = r.BranchMeta;
-        if (!Config.EnableSakuraBranches || r.BranchEffect is null || _branchChildren is null)
+        if (!config.EnableSakuraBranches || r.BranchEffect is null || r.BranchChildren is null)
         {
             canvas.DrawImage(r.BranchesForeground, bm.OffsetX, bm.OffsetY);
             return;
@@ -547,19 +539,19 @@ public sealed class MainMenuSceneControl : Control
             ["uOffset"] = _uOffset,
             ["uSize"] = _uSize,
             ["uSway"] = sway,
-            ["uAmplitude"] = (float)Config.BranchSwayAmplitudePx,
+            ["uAmplitude"] = (float)config.BranchSwayAmplitudePx,
         };
-        using var shader = r.BranchEffect.ToShader(uniforms, _branchChildren);
+        using var shader = r.BranchEffect.ToShader(uniforms, r.BranchChildren);
         if (shader is null)
         {
             canvas.DrawImage(r.BranchesForeground, bm.OffsetX, bm.OffsetY);
             return;
         }
 
-        _paint.Shader = shader;
-        _paint.Color = SKColors.White;
-        canvas.DrawRect(new SKRect(bm.OffsetX - 8, bm.OffsetY - 8, bm.OffsetX + bm.Width + 8, bm.OffsetY + bm.Height + 8), _paint);
-        _paint.Shader = null;
+        r.Paint.Shader = shader;
+        r.Paint.Color = SKColors.White;
+        canvas.DrawRect(new SKRect(bm.OffsetX - 8, bm.OffsetY - 8, bm.OffsetX + bm.Width + 8, bm.OffsetY + bm.Height + 8), r.Paint);
+        r.Paint.Shader = null;
     }
 
     private void DrawResponsiveWashiFeather(SKCanvas canvas, MainMenuSceneResources r, double strength)
@@ -583,15 +575,14 @@ public sealed class MainMenuSceneControl : Control
             null,
             SKShaderTileMode.Clamp);
         using var composed = SKShader.CreateCompose(paperShader, grad, SKBlendMode.DstIn);
-        _paint.Shader = composed;
-        _paint.Color = SKColors.White;
-        canvas.DrawRect(new SKRect(0f, 0f, fadeEndX, MainMenuSceneResources.CanvasHeight), _paint);
-        _paint.Shader = null;
+        r.Paint.Shader = composed;
+        r.Paint.Color = SKColors.White;
+        canvas.DrawRect(new SKRect(0f, 0f, fadeEndX, MainMenuSceneResources.CanvasHeight), r.Paint);
+        r.Paint.Shader = null;
     }
 
-    private void DrawPetals(SKCanvas canvas, MainMenuSceneResources r, bool farPlane)
+    private void DrawPetals(SKCanvas canvas, MainMenuSceneResources r, ReadOnlySpan<SakuraPetalSystem.Petal> petals, bool farPlane)
     {
-        var petals = _petals!.Petals;
         for (var i = 0; i < petals.Length; i++)
         {
             ref readonly var p = ref petals[i];
@@ -610,39 +601,34 @@ public sealed class MainMenuSceneControl : Control
             canvas.Save();
             canvas.Translate(p.X, p.Y);
             canvas.RotateRadians(p.Angle);
-            _paint.Color = new SKColor(255, 255, 255, (byte)Math.Clamp(alpha * 255f, 0f, 255f));
+            r.Paint.Color = new SKColor(255, 255, 255, (byte)Math.Clamp(alpha * 255f, 0f, 255f));
             // Мипмап-интерполяция исключает пикселизацию и мерцание мелких лепестков при движении.
-            canvas.DrawImage(img, new SKRect(-w * pivot.X, -h * pivot.Y, w * (1f - pivot.X), h * (1f - pivot.Y)), _mipmapSampling, _paint);
+            canvas.DrawImage(img, new SKRect(-w * pivot.X, -h * pivot.Y, w * (1f - pivot.X), h * (1f - pivot.Y)), _mipmapSampling, r.Paint);
             canvas.Restore();
         }
-        _paint.Color = SKColors.White;
+        r.Paint.Color = SKColors.White;
     }
 
     public void DisposeResources()
     {
-        StopAnimationLoop();
+        VerifyAccess();
+        _disposed = true;
+        DetachScene();
+        FrameRendered = null;
+        AnimationTicked = null;
+    }
+
+    private void ReleaseSceneResources()
+    {
         lock (_renderLock)
         {
-            if (_disposed) return;
-            _disposed = true;
-            _lakeChildren?.Dispose();
-            _lakeChildren = null;
-            _branchChildren?.Dispose();
-            _branchChildren = null;
-            if (_wfChildren is not null)
-            {
-                foreach (var c in _wfChildren) c?.Dispose();
-                _wfChildren = null;
-            }
             _resources?.Dispose();
             _resources = null;
-            _paint.Dispose();
-            _additivePaint.Dispose();
-            _maskPaint.Dispose();
         }
     }
 
-    private sealed class SceneDrawOperation(MainMenuSceneControl owner, Rect bounds) : ICustomDrawOperation
+    private sealed class SceneDrawOperation(MainMenuSceneControl owner, Rect bounds,
+        MainMenuSceneResources resources, MainMenuFrame frame) : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
 
@@ -659,20 +645,30 @@ public sealed class MainMenuSceneControl : Control
 
             using var lease = leaseFeature.Lease();
             var gr = lease.GrContext;
+            (string, long, long) backend;
             if (gr is not null)
             {
                 gr.GetResourceCacheUsage(out _, out var used);
-                owner.LastRenderBackendInfo = (gr.Backend.ToString(), used, gr.GetResourceCacheLimit());
+                backend = (gr.Backend.ToString(), used, gr.GetResourceCacheLimit());
             }
             else
             {
-                owner.LastRenderBackendInfo = ("Software (Skia CPU)", 0, 0);
+                backend = ("Software (Skia CPU)", 0, 0);
             }
 
             var placement = MainMenuLayout.Compute(bounds.Size);
             var bg = placement.LandscapeRect;
             var dstRect = new SKRect((float)bg.Left, (float)bg.Top, (float)bg.Right, (float)bg.Bottom);
-            owner.RenderSkia(lease.SkCanvas, bounds, dstRect, placement.WashiExtensionStrength);
+            owner.RenderSkia(lease.SkCanvas, bounds, dstRect, placement.WashiExtensionStrength, resources, frame, backend);
         }
     }
+}
+
+/// <summary>Снимок для отложенной отрисовки. Массив симуляции остаётся в UI-потоке.</summary>
+internal readonly struct MainMenuFrame(double time, MainMenuAnimationConfig config, SakuraPetalSystem simulation)
+{
+    private readonly SakuraPetalSystem.Petal[] _petals = config.EnableSakuraPetals ? simulation.Petals.ToArray() : [];
+    public double Time { get; } = time;
+    public MainMenuAnimationConfig Config { get; } = config;
+    public ReadOnlySpan<SakuraPetalSystem.Petal> Petals => _petals;
 }

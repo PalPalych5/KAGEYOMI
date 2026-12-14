@@ -1,6 +1,7 @@
 using System;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using YomiLite.App.Views.Ui;
 
 namespace YomiLite.App.Views.MainMenu;
 
@@ -13,7 +14,6 @@ internal static class MainMenuAssets
     private const string Root = "avares://YomiLite.App/Assets/MainMenu/";
 
     private static readonly Lazy<Bitmap> LogoValue = Load("Interface/Logo/yomi_lite_logo.png");
-    private static readonly Lazy<Bitmap> HoverStrokeValue = Load("Interface/Brushes/hover_stroke.png");
 
     private static readonly Lazy<Bitmap>[] LabelValues =
     [
@@ -27,7 +27,7 @@ internal static class MainMenuAssets
     ];
 
     public static Bitmap Logo => LogoValue.Value;
-    public static Bitmap HoverStroke => HoverStrokeValue.Value;
+    public static Bitmap HoverStroke => WashiUiAssets.HoverStroke;
     public static Bitmap Label(int index) => LabelValues[index].Value;
 
     private static Lazy<Bitmap> Load(string path) =>

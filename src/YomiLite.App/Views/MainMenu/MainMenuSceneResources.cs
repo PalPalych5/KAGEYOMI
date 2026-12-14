@@ -73,7 +73,6 @@ internal sealed class MainMenuSceneResources : IDisposable
     public SakuraBranchMetadata BranchMeta { get; }
 
     // --- Компактные обрезанные маски Alpha8 ---
-    public CroppedMask SkyMask { get; }
     public CroppedMask CloudsVisibilityMask { get; }
     public CroppedMask LakeMask { get; }
     public CroppedMask MistFarMask { get; }
@@ -82,7 +81,6 @@ internal sealed class MainMenuSceneResources : IDisposable
     public CroppedMask[] MistZoneMasks { get; }
     public CroppedMask LanternGlowMask { get; }
     public CroppedMask LanternArchMask { get; }
-    public CroppedMask BranchCompositeMask { get; }
     public CroppedMask BranchDeformMask { get; }
 
     // --- Спрайты и зацикленные текстуры ---
@@ -93,10 +91,9 @@ internal sealed class MainMenuSceneResources : IDisposable
     public SKPoint[] PetalPivots { get; }
     public WaterfallFlowSpec[] Waterfalls { get; }
 
-    // --- Кешированные шейдеры для неизменяемых текстур ---
-    public SKShader? BaseShader { get; }
-    public SKShader? BranchShader { get; }
-    public SKShader?[] WaterfallLoopShaders { get; }
+    public SKRuntimeEffectChildren? LakeChildren { get; }
+    public SKRuntimeEffectChildren? BranchChildren { get; }
+    public SKRuntimeEffectChildren[]? WaterfallChildren { get; }
 
     private readonly List<IDisposable> _disposables = [];
 
@@ -201,78 +198,121 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         """;
 
+    public SKPaint Paint { get; }
+    public SKPaint AdditivePaint { get; }
+    public SKPaint MaskPaint { get; }
+
     public MainMenuSceneResources()
     {
-        WaterfallEffect = CompileEffect(WaterfallSksl);
-        LakeEffect = CompileEffect(LakeSksl);
-        BranchEffect = CompileEffect(BranchSksl);
+        try
+        {
+            Paint = Track(new SKPaint { IsAntialias = true });
+            AdditivePaint = Track(new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Screen });
+            MaskPaint = Track(new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.DstIn });
 
-        var reference = DecodeBitmap("Background/menu_landscape.png");
-        var cloudless = DecodeBitmap("Background/landscape_cloudless_aligned.png");
-        var restored = DecodeBitmap("Background/landscape_restored_aligned.png");
-        BranchesForeground = Track(LoadImage("Environment/Sakura/branches_foreground.png"));
+            WaterfallEffect = CompileEffect(WaterfallSksl);
+            LakeEffect = CompileEffect(LakeSksl);
+            BranchEffect = CompileEffect(BranchSksl);
 
-        SkyMask = Track(LoadCroppedMask("Masks/sky.png", createShader: false));
-        CloudsVisibilityMask = Track(LoadCroppedMask("Masks/clouds_visibility.png", createShader: false));
-        LakeMask = Track(LoadCroppedMask("Masks/lake.png", createShader: true));
-        MistFarMask = Track(LoadCroppedMask("Masks/mist_far_ridges.png", createShader: false));
-        MistMidMask = Track(LoadCroppedMask("Masks/mist_mid_valley.png", createShader: false));
-        MistBaseMask = Track(LoadCroppedMask("Masks/mist_waterfall_base.png", createShader: false));
-        MistZoneMasks = [MistFarMask, MistMidMask, MistBaseMask];
-        LanternGlowMask = Track(LoadCroppedMask("Masks/lantern_glow.png", createShader: false));
-        LanternArchMask = Track(LoadCroppedMask("Masks/lantern_lit_architecture.png", createShader: false));
-        BranchCompositeMask = Track(LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false));
-        BranchDeformMask = Track(LoadCroppedMask("Masks/branch_deform.png", createShader: true));
+            BranchesForeground = Track(LoadImage("Environment/Sakura/branches_foreground.png"));
 
-        Clouds =
-        [
-            Track(LoadImage("Environment/Clouds/cloud_01_stratus_violet.png")),
-            Track(LoadImage("Environment/Clouds/cloud_02_stratus_glow.png")),
-            Track(LoadImage("Environment/Clouds/cloud_03_streak_sunset.png")),
-            Track(LoadImage("Environment/Clouds/cloud_04_cumulus_group.png")),
-            Track(LoadImage("Environment/Clouds/cloud_05_streak_pink.png")),
-            Track(LoadImage("Environment/Clouds/cloud_06_wisps_lilac.png")),
-        ];
+            CloudsVisibilityMask = Track(LoadCroppedMask("Masks/clouds_visibility.png", createShader: false));
+            LakeMask = Track(LoadCroppedMask("Masks/lake.png", createShader: true));
+            MistFarMask = Track(LoadCroppedMask("Masks/mist_far_ridges.png", createShader: false));
+            MistMidMask = Track(LoadCroppedMask("Masks/mist_mid_valley.png", createShader: false));
+            MistBaseMask = Track(LoadCroppedMask("Masks/mist_waterfall_base.png", createShader: false));
+            MistZoneMasks = [MistFarMask, MistMidMask, MistBaseMask];
+            LanternGlowMask = Track(LoadCroppedMask("Masks/lantern_glow.png", createShader: false));
+            LanternArchMask = Track(LoadCroppedMask("Masks/lantern_lit_architecture.png", createShader: false));
+            BranchDeformMask = Track(LoadCroppedMask("Masks/branch_deform.png", createShader: true));
 
-        Fogs =
-        [
-            Track(LoadImage("Environment/Fog/fog_01_ridge_warm.png")),
-            Track(LoadImage("Environment/Fog/fog_02_bank_soft.png")),
-            Track(LoadImage("Environment/Fog/fog_03_ridge_cool.png")),
-            Track(LoadImage("Environment/Fog/fog_04_ridge_sunset.png")),
-            Track(LoadImage("Environment/Fog/fog_05_bank_heavy.png")),
-            Track(LoadImage("Environment/Fog/fog_06_veil_low.png")),
-        ];
+            Clouds =
+            [
+                Track(LoadImage("Environment/Clouds/cloud_01_stratus_violet.png")),
+                Track(LoadImage("Environment/Clouds/cloud_02_stratus_glow.png")),
+                Track(LoadImage("Environment/Clouds/cloud_03_streak_sunset.png")),
+                Track(LoadImage("Environment/Clouds/cloud_04_cumulus_group.png")),
+                Track(LoadImage("Environment/Clouds/cloud_05_streak_pink.png")),
+                Track(LoadImage("Environment/Clouds/cloud_06_wisps_lilac.png")),
+            ];
 
-        WaterfallLoops =
-        [
-            Track(LoadImage("Environment/Waterfalls/Loops/waterfall_soft_streaks_loop.png")),
-            Track(LoadImage("Environment/Waterfalls/Loops/waterfall_foam_loop.png")),
-            Track(LoadImage("Environment/Waterfalls/Loops/waterfall_fine_strands_loop.png")),
-        ];
+            Fogs =
+            [
+                Track(LoadImage("Environment/Fog/fog_01_ridge_warm.png")),
+                Track(LoadImage("Environment/Fog/fog_02_bank_soft.png")),
+                Track(LoadImage("Environment/Fog/fog_03_ridge_cool.png")),
+                Track(LoadImage("Environment/Fog/fog_04_ridge_sunset.png")),
+                Track(LoadImage("Environment/Fog/fog_05_bank_heavy.png")),
+                Track(LoadImage("Environment/Fog/fog_06_veil_low.png")),
+            ];
 
-        Petals = new SKImage[SakuraPetalSystem.SpriteCount];
-        for (var i = 0; i < Petals.Length; i++)
-            Petals[i] = Track(LoadImage($"Environment/Sakura/Petals/petal_{i + 1:00}.png"));
+            WaterfallLoops =
+            [
+                Track(LoadImage("Environment/Waterfalls/Loops/waterfall_soft_streaks_loop.png")),
+                Track(LoadImage("Environment/Waterfalls/Loops/waterfall_foam_loop.png")),
+                Track(LoadImage("Environment/Waterfalls/Loops/waterfall_fine_strands_loop.png")),
+            ];
 
-        var (branchMeta, pivots, waterfalls) = LoadLayoutMetadata();
-        BranchMeta = branchMeta;
-        PetalPivots = pivots;
-        Waterfalls = waterfalls;
+            Petals = new SKImage[SakuraPetalSystem.SpriteCount];
+            for (var i = 0; i < Petals.Length; i++)
+                Petals[i] = Track(LoadImage($"Environment/Sakura/Petals/petal_{i + 1:00}.png"));
 
-        // Собираем единую базу строго в границах масок и сразу освобождаем 3 временных полноразмерных фона.
-        CompositeBase = Track(BuildCompositeBase(reference, cloudless, restored, SkyMask, BranchCompositeMask));
-        reference.Dispose();
-        cloudless.Dispose();
-        restored.Dispose();
+            var (branchMeta, pivots, waterfalls) = LoadLayoutMetadata();
+            BranchMeta = branchMeta;
+            PetalPivots = pivots;
+            Waterfalls = waterfalls;
 
-        // Кешируем неизменяемые шейдеры.
-        BaseShader = Track(CompositeBase.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, LinearSampling));
-        BranchShader = Track(BranchesForeground.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, MipmapSampling));
+            CompositeBase = Track(LoadCompositeBase());
 
-        WaterfallLoopShaders = new SKShader?[WaterfallLoops.Length];
-        for (var i = 0; i < WaterfallLoops.Length; i++)
-            WaterfallLoopShaders[i] = Track(WaterfallLoops[i].ToShader(SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, LinearSampling));
+            // Регистрируем владельцев до заполнения индексаторов, которые могут выбросить исключение.
+            if (LakeEffect is not null)
+            {
+                var shader = Track(CompositeBase.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, LinearSampling));
+                LakeChildren = Track(new SKRuntimeEffectChildren(LakeEffect));
+                LakeChildren["uBase"] = shader;
+                LakeChildren["uMask"] = LakeMask.Shader;
+            }
+
+            if (BranchEffect is not null)
+            {
+                var shader = Track(BranchesForeground.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, MipmapSampling));
+                BranchChildren = Track(new SKRuntimeEffectChildren(BranchEffect));
+                BranchChildren["uBranches"] = shader;
+                BranchChildren["uDeformMask"] = BranchDeformMask.Shader;
+            }
+
+            if (WaterfallEffect is not null)
+            {
+                var loops = new SKShader[WaterfallLoops.Length];
+                for (var i = 0; i < loops.Length; i++)
+                    loops[i] = Track(WaterfallLoops[i].ToShader(SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, LinearSampling));
+
+                WaterfallChildren = new SKRuntimeEffectChildren[Waterfalls.Length];
+                for (var i = 0; i < Waterfalls.Length; i++)
+                {
+                    var wf = Waterfalls[i];
+                    var children = Track(new SKRuntimeEffectChildren(WaterfallEffect));
+                    children["uFlowTex"] = loops[wf.LoopIndex];
+                    children["uMask"] = wf.Mask.Shader;
+                    WaterfallChildren[i] = children;
+                }
+            }
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    private static SKImage LoadCompositeBase()
+    {
+        using var reference = DecodeBitmap("Background/menu_landscape.png");
+        using var cloudless = DecodeBitmap("Background/landscape_cloudless_aligned.png");
+        using var restored = DecodeBitmap("Background/landscape_restored_aligned.png");
+        using var skyMask = LoadCroppedMask("Masks/sky.png", createShader: false);
+        using var branchCompositeMask = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
+        return BuildCompositeBase(reference, cloudless, restored, skyMask, branchCompositeMask);
     }
 
     private static SKImage BuildCompositeBase(
@@ -476,7 +516,7 @@ internal sealed class MainMenuSceneResources : IDisposable
             using var empty = new SKBitmap(new SKImageInfo(1, 1, SKColorType.Alpha8, SKAlphaType.Premul));
             empty.Erase(SKColors.Transparent);
             var eImg = SKImage.FromBitmap(empty);
-            return new CroppedMask(eImg, SKRect.Empty, createShader ? eImg.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, LinearSampling) : null);
+            return CreateMask(eImg, SKRect.Empty, createShader);
         }
 
         // Добавляем прозрачный отступ 2 px на внутренних сторонах bbox, чтобы края
@@ -512,16 +552,29 @@ internal sealed class MainMenuSceneResources : IDisposable
         var image = SKImage.FromPixels(alphaInfo, data, cw)
             ?? throw new InvalidOperationException($"Не удалось создать Alpha8-маску {relativePath}");
         var bounds = new SKRect(cropX, cropY, cropX + cw, cropY + ch);
-        var shader = createShader ? image.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, LinearSampling) : null;
-        return new CroppedMask(image, bounds, shader);
+        return CreateMask(image, bounds, createShader);
     }
 
-    private static SKRuntimeEffect? CompileEffect(string sksl)
+    private static CroppedMask CreateMask(SKImage image, SKRect bounds, bool createShader)
+    {
+        try
+        {
+            var shader = createShader ? image.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, LinearSampling) : null;
+            return new CroppedMask(image, bounds, shader);
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
+    }
+
+    private SKRuntimeEffect? CompileEffect(string sksl)
     {
         var effect = SKRuntimeEffect.CreateShader(sksl, out var errors);
         if (effect is null && !string.IsNullOrWhiteSpace(errors))
             System.Diagnostics.Debug.WriteLine($"SkSL compile error: {errors}");
-        return effect;
+        return effect is null ? null : Track(effect);
     }
 
     private static SKImage LoadImage(string relativePath)
@@ -553,8 +606,8 @@ internal sealed class MainMenuSceneResources : IDisposable
 
     public void Dispose()
     {
-        foreach (var d in _disposables)
-            d.Dispose();
+        for (var i = _disposables.Count - 1; i >= 0; i--)
+            _disposables[i].Dispose();
         _disposables.Clear();
     }
 }
