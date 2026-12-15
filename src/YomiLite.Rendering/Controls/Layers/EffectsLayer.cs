@@ -18,6 +18,8 @@ internal sealed class EffectsLayer : Control
     private readonly CombatEffectRenderer _renderer =
         new();
 
+    private readonly ProjectileRenderer _projectileRenderer = new();
+
     private RenderFrame _frame;
     private CoordinateTransform _camera;
 
@@ -29,7 +31,8 @@ internal sealed class EffectsLayer : Control
     public void UpdateFrame(in RenderFrame frame)
     {
         bool changed = _frame.Impact != frame.Impact ||
-            !Equals(_frame.CombatEffects, frame.CombatEffects);
+            !Equals(_frame.CombatEffects, frame.CombatEffects) ||
+            !Equals(_frame.Projectiles, frame.Projectiles);
         _frame = frame;
 
         if (changed)
@@ -40,7 +43,7 @@ internal sealed class EffectsLayer : Control
     {
         _camera = camera;
         if (!SkipEmptyInvalidation || _frame.Impact is { IsVisible: true } ||
-            _frame.CombatEffects is { Count: > 0 })
+            _frame.CombatEffects is { Count: > 0 } || _frame.Projectiles is { Count: > 0 })
             InvalidateVisual();
     }
 
@@ -51,6 +54,11 @@ internal sealed class EffectsLayer : Control
 
         if (!_camera.IsValid)
             return;
+
+        // Снаряды рисуются до вспышек столкновений. Исчезают вместе с записью в снимке.
+        if (_frame.Projectiles is { } projectiles)
+            foreach (var projectile in projectiles)
+                _projectileRenderer.Draw(context, in _camera, in projectile);
 
         // Старый низкоуровневый Impact остаётся для демонстрационного режима.
         if (_frame.Impact is { IsVisible: true } impact)

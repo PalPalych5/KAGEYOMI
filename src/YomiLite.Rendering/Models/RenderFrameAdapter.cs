@@ -35,7 +35,8 @@ public static class RenderFrameAdapter
             Player1: ToRenderFighter(snapshot.Player1, previous?.Player1),
             Player2: ToRenderFighter(snapshot.Player2, previous?.Player2))
         {
-            CombatEffects = CombatEffectProjection.Project(snapshot, previous?.CombatEffects)
+            CombatEffects = CombatEffectProjection.Project(snapshot, previous?.CombatEffects),
+            Projectiles = RenderProjectiles.FromSnapshot(snapshot)
         };
     }
 
