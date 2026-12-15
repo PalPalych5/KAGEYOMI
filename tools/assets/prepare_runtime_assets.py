@@ -433,6 +433,101 @@ def check(args: argparse.Namespace, manifest: dict) -> int:
     return 1 if problems else 0
 
 
+def _gaussian_kernel_1d(sigma: float) -> np.ndarray:
+    radius = max(1, int(round(3.0 * sigma)))
+    offsets = np.arange(-radius, radius + 1, dtype=np.float32)
+    kernel = np.exp(-0.5 * (offsets / sigma) ** 2)
+    return kernel / kernel.sum()
+
+
+def _convolve_1d_reflect(field: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
+    radius = len(kernel) // 2
+    pad_spec = [(0, 0)] * field.ndim
+    pad_spec[axis] = (radius, radius)
+    padded = np.pad(field, pad_spec, mode="reflect")
+    result = np.zeros_like(field, dtype=np.float32)
+    for idx, weight in enumerate(kernel):
+        sl = [slice(None)] * field.ndim
+        sl[axis] = slice(idx, idx + field.shape[axis])
+        result += padded[tuple(sl)] * weight
+    return result
+
+
+def _gaussian_blur_2d(field: np.ndarray, sigma_y: float, sigma_x: float) -> np.ndarray:
+    out = field.astype(np.float32, copy=False)
+    if sigma_y > 0:
+        out = _convolve_1d_reflect(out, _gaussian_kernel_1d(sigma_y), axis=0)
+    if sigma_x > 0:
+        out = _convolve_1d_reflect(out, _gaussian_kernel_1d(sigma_x), axis=1)
+    return out
+
+
+def _repair_source_image(rel: str, image: Image.Image) -> Image.Image:
+    """Устраняет предсуществовавший прямоугольный вырез в альфе 02_fuji.png (3456x1152)."""
+    if rel != "Arenas/Sakura/02_fuji.png" or image.size != (3456, 1152):
+        return image
+
+    arr = np.array(image.convert("RGBA"), dtype=np.float32)
+    x0, x1 = 1148, 1370
+    y_top, y_end = 556, 638
+    src_top = 510
+
+    out = arr.copy()
+    h_fill = y_end - y_top
+    w_fill = x1 - x0
+
+    src_band = arr[src_top:y_top, x0:x1].copy()
+    for dy in range(src_band.shape[0]):
+        row = src_band[dy]
+        valid = row[:, 3] > 200
+        if valid.any() and (~valid).any():
+            vx = np.where(valid)[0]
+            all_x = np.arange(row.shape[0])
+            for c in range(4):
+                row[:, c] = np.interp(all_x, vx, row[vx, c])
+
+    rev = src_band[::-1]
+    fill_rgb = np.array([rev[i % rev.shape[0], :, :3] for i in range(h_fill)], dtype=np.float32)
+    for c in range(3):
+        fill_rgb[:, :, c] = _gaussian_blur_2d(fill_rgb[:, :, c], 3.5, 3.0)
+
+    right_ref = arr[y_top:y_end, 1344:1366, :3].mean(axis=1, keepdims=True)
+    right_ref = _gaussian_blur_2d(right_ref, 4.0, 0.0)
+    xs = np.arange(x0, x1, dtype=np.float32)
+    w_right_col = np.clip((xs - 1302.0) / (1344.0 - 1302.0), 0.0, 1.0)
+    w_right_col = w_right_col * w_right_col * (3.0 - 2.0 * w_right_col)
+    for i in range(h_fill):
+        ra = float(arr[y_top + i, 1344:1362, 3].mean()) / 255.0
+        if ra > 0.2:
+            fill_rgb[i] = fill_rgb[i] * (1.0 - w_right_col[:, None] * ra) + right_ref[i] * (w_right_col[:, None] * ra)
+
+    def smoothstep(t: np.ndarray) -> np.ndarray:
+        t = np.clip(t, 0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+
+    ys = np.arange(y_top, y_end, dtype=np.float32)
+    env_x = smoothstep((xs - 1152.0) / 24.0) * smoothstep((1362.0 - xs) / 24.0)
+    env_bottom = smoothstep((632.0 - ys) / 39.0)
+    target_a = _gaussian_blur_2d(255.0 * (env_bottom[:, None] * env_x[None, :]), 4.7, 4.7)
+
+    for i, y in enumerate(range(y_top, y_end)):
+        for j, x in enumerate(range(x0, x1)):
+            orig_a = arr[y, x, 3]
+            orig_rgb = arr[y, x, :3]
+            if 558 <= y <= 562 and 1172 <= x <= 1342:
+                out[y, x, :3] = fill_rgb[i, j]
+                out[y, x, 3] = max(orig_a, 250.0)
+                continue
+            new_a = max(orig_a, target_a[i, j])
+            if orig_a >= 245 or new_a <= orig_a + 0.5:
+                continue
+            rgb_mix = 1.0 if orig_a < 20 else (new_a - orig_a) / max(new_a, 1e-4)
+            out[y, x, :3] = orig_rgb * (1.0 - rgb_mix) + fill_rgb[i, j] * rgb_mix
+            out[y, x, 3] = new_a
+
+    return Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8), "RGBA")
+
+
 def run(args: argparse.Namespace, manifest: dict) -> int:
     assets, backup = args.assets_dir, args.backup_dir
     started = time.perf_counter()
@@ -514,9 +609,10 @@ def run(args: argparse.Namespace, manifest: dict) -> int:
             else:
                 source_path = path
 
-            with Image.open(source_path) as source_image:
-                source_image.load()
+            with Image.open(source_path) as raw_source_image:
+                raw_source_image.load()
                 preserved = png_chunks(source_path)
+                source_image = _repair_source_image(rule.path, raw_source_image)
                 resized = resize_image(source_image, target, rule.resample)
                 with temporary_output(path) as temp_path:
                     save_png(resized, temp_path, preserved)

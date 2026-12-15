@@ -3,10 +3,6 @@
     "Arenas/Sakura/02_fuji.png": {
       "basis": "средний план, лимит 2560 px",
       "category": "arena",
-      "lossless": {
-        "savedBytes": 34287,
-        "tool": "oxipng 10.2.1"
-      },
       "original": {
         "bytes": 939518,
         "height": 1152,
@@ -15,9 +11,9 @@
       },
       "resample": "straight",
       "runtime": {
-        "bytes": 554064,
+        "bytes": 595395,
         "height": 853,
-        "sha256": "a2e18ba8e8699cf586eabeeff8a900df06e016727bc492adef1203d264294080",
+        "sha256": "398b3f0346b47fdcee2ebcabcaf7b6ae45d5805f852d6988d61ade024fc260b6",
         "width": 2560
       }
     },
