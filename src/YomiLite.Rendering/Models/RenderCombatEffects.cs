@@ -8,8 +8,15 @@ public readonly record struct RenderCombatEffect(
     CombatEventType Type, PlayerId ActorId, PlayerId? TargetId,
     double X, double Y, int Age)
 {
-    // Пока общий интервал, совместимый с существующей вспышкой Hit.
-    public int DurationFrames => RenderImpact.DurationFrames;
+    public int DurationFrames => Type switch
+    {
+        CombatEventType.Hit or CombatEventType.Trade => RenderImpact.DurationFrames,
+        CombatEventType.Block => 14,
+        CombatEventType.Parry => 20,
+        CombatEventType.Clash => 16,
+        CombatEventType.Burst => 24,
+        _ => 0
+    };
     public bool IsVisible => Age >= 0 && Age < DurationFrames &&
         double.IsFinite(X) && double.IsFinite(Y);
 }

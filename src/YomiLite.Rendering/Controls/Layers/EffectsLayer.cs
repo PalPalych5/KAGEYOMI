@@ -1,7 +1,6 @@
 
 using Avalonia.Controls;
 using Avalonia.Media;
-using YomiLite.Core;
 using YomiLite.Rendering.Geometry;
 using YomiLite.Rendering.Models;
 using YomiLite.Rendering.Renderers;
@@ -16,7 +15,7 @@ internal sealed class EffectsLayer : Control
 
     internal static bool SkipEmptyInvalidation { get; set; } = true;
 
-    private readonly HitEffectRenderer _renderer =
+    private readonly CombatEffectRenderer _renderer =
         new();
 
     private RenderFrame _frame;
@@ -61,14 +60,6 @@ internal sealed class EffectsLayer : Control
             return;
 
         foreach (var effect in effects)
-        {
-            // Пока подключаем существующий рисунок попадания. Остальные
-            // события уже проецируются; их собственные стили — следующий этап.
-            if (effect.Type is CombatEventType.Hit or CombatEventType.Trade)
-            {
-                var hit = new RenderImpact(effect.X, effect.Y, effect.Age);
-                _renderer.Draw(context, in _camera, in hit);
-            }
-        }
+            _renderer.Draw(context, in _camera, in effect);
     }
 }
