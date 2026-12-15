@@ -1,6 +1,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Media;
+using YomiLite.Core;
 using YomiLite.Rendering.Geometry;
 using YomiLite.Rendering.Models;
 using YomiLite.Rendering.Renderers;
@@ -28,7 +29,8 @@ internal sealed class EffectsLayer : Control
 
     public void UpdateFrame(in RenderFrame frame)
     {
-        bool changed = _frame.Impact != frame.Impact;
+        bool changed = _frame.Impact != frame.Impact ||
+            !Equals(_frame.CombatEffects, frame.CombatEffects);
         _frame = frame;
 
         if (changed)
@@ -38,7 +40,8 @@ internal sealed class EffectsLayer : Control
     public void UpdateCamera(in CoordinateTransform camera)
     {
         _camera = camera;
-        if (!SkipEmptyInvalidation || _frame.Impact is { IsVisible: true })
+        if (!SkipEmptyInvalidation || _frame.Impact is { IsVisible: true } ||
+            _frame.CombatEffects is { Count: > 0 })
             InvalidateVisual();
     }
 
@@ -47,18 +50,25 @@ internal sealed class EffectsLayer : Control
     {
         base.Render(context);
 
-        if (_frame.Impact is not RenderImpact impact ||
-            !impact.IsVisible)
-        {
-            return;
-        }
-
         if (!_camera.IsValid)
             return;
 
-        _renderer.Draw(
-            context,
-            in _camera,
-            in impact);
+        // Старый низкоуровневый Impact остаётся для демонстрационного режима.
+        if (_frame.Impact is { IsVisible: true } impact)
+            _renderer.Draw(context, in _camera, in impact);
+
+        if (_frame.CombatEffects is not { } effects)
+            return;
+
+        foreach (var effect in effects)
+        {
+            // Пока подключаем существующий рисунок попадания. Остальные
+            // события уже проецируются; их собственные стили — следующий этап.
+            if (effect.Type is CombatEventType.Hit or CombatEventType.Trade)
+            {
+                var hit = new RenderImpact(effect.X, effect.Y, effect.Age);
+                _renderer.Draw(context, in _camera, in hit);
+            }
+        }
     }
 }
