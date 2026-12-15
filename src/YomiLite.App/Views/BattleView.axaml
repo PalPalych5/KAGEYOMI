@@ -16,6 +16,21 @@
                 <ResourceInclude Source="BattleActionIcons.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <views:BattleIconConverter x:Key="BattleIconConverter" />
+            <DataTemplate x:Key="ActionTooltipTemplate" x:DataType="vm:ActionOption">
+                <StackPanel Spacing="4" MaxWidth="260">
+                    <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Description}" FontWeight="Normal" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding TooltipParameters}" FontWeight="Normal" TextWrapping="Wrap"
+                               IsVisible="{Binding UsesMovementParameters}" />
+                    <TextBlock Text="{Binding FrameDetails}" FontWeight="Normal" TextWrapping="Wrap"
+                               IsVisible="{Binding HasFrameDetails}" />
+                    <TextBlock Text="{Binding ResourceCost}" FontWeight="Normal" TextWrapping="Wrap"
+                               IsVisible="{Binding HasResourceCost}" />
+                    <TextBlock Text="{Binding AvailabilityText}" FontWeight="Normal" FontSize="12.5"
+                               Foreground="#5C5347" Margin="0,2,0,0" TextWrapping="Wrap"
+                               IsVisible="{Binding !IsAvailable}" />
+                </StackPanel>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -377,8 +392,13 @@
                                          GroupName="BattleAction"
                                          IsChecked="{Binding Burst.IsSelected, Mode=OneWay}"
                                          Command="{Binding SelectActionCommand}" CommandParameter="{Binding Burst}"
-                                         AutomationProperties.Name="{Binding Burst.Name}" ToolTip.Tip="{Binding Burst.Tooltip}"
+                                         AutomationProperties.Name="{Binding Burst.Name}"
+                                         AutomationProperties.HelpText="{Binding Burst.Tooltip}"
+                                         ToolTip.VerticalOffset="-6"
                                          GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                <ToolTip.Tip>
+                                    <ContentControl Content="{Binding Burst}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                </ToolTip.Tip>
                                 <Grid RowDefinitions="24,Auto">
                                     <PathIcon Classes="context-glyph" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Data="{StaticResource BattleBurstMark}" />
@@ -395,8 +415,13 @@
                                              Classes.inspect-only="{Binding !Getup.IsAvailable}"
                                              IsChecked="{Binding Getup.IsSelected, Mode=OneWay}"
                                              Command="{Binding SelectActionCommand}" CommandParameter="{Binding Getup}"
-                                             AutomationProperties.Name="{Binding Getup.Name}" ToolTip.Tip="{Binding Getup.Tooltip}"
+                                             AutomationProperties.Name="{Binding Getup.Name}"
+                                             AutomationProperties.HelpText="{Binding Getup.Tooltip}"
+                                             ToolTip.VerticalOffset="-6"
                                              GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                    <ToolTip.Tip>
+                                        <ContentControl Content="{Binding Getup}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                    </ToolTip.Tip>
                                     <Grid RowDefinitions="24,Auto">
                                         <PathIcon Classes="context-glyph" Width="24" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   Data="{Binding Getup.IconKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource BattleActionIcons}}" />
@@ -409,8 +434,13 @@
                                              Classes.inspect-only="{Binding !TechRoll.IsAvailable}"
                                              IsChecked="{Binding TechRoll.IsSelected, Mode=OneWay}"
                                              Command="{Binding SelectActionCommand}" CommandParameter="{Binding TechRoll}"
-                                             AutomationProperties.Name="{Binding TechRoll.Name}" ToolTip.Tip="{Binding TechRoll.Tooltip}"
+                                             AutomationProperties.Name="{Binding TechRoll.Name}"
+                                             AutomationProperties.HelpText="{Binding TechRoll.Tooltip}"
+                                             ToolTip.VerticalOffset="-6"
                                              GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                    <ToolTip.Tip>
+                                        <ContentControl Content="{Binding TechRoll}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                    </ToolTip.Tip>
                                     <Grid RowDefinitions="24,Auto">
                                         <PathIcon Classes="context-glyph" Width="24" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   Data="{Binding TechRoll.IconKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource BattleActionIcons}}" />
@@ -428,8 +458,13 @@
                                              Classes.inspect-only="{Binding !Hold.IsAvailable}"
                                              IsChecked="{Binding Hold.IsSelected, Mode=OneWay}"
                                              Command="{Binding SelectActionCommand}" CommandParameter="{Binding Hold}"
-                                             AutomationProperties.Name="{Binding Hold.Name}" ToolTip.Tip="{Binding Hold.Tooltip}"
+                                             AutomationProperties.Name="{Binding Hold.Name}"
+                                             AutomationProperties.HelpText="{Binding Hold.Tooltip}"
+                                             ToolTip.VerticalOffset="-6"
                                              GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                    <ToolTip.Tip>
+                                        <ContentControl Content="{Binding Hold}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                    </ToolTip.Tip>
                                     <Grid RowDefinitions="24,Auto">
                                         <Border Width="16" Height="16" Margin="3,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                 Background="{Binding $parent[RadioButton].Foreground}" RenderOptions.BitmapInterpolationMode="HighQuality">
@@ -446,8 +481,13 @@
                                              Classes.inspect-only="{Binding !FreeCancel.IsAvailable}"
                                              IsChecked="{Binding FreeCancel.IsSelected, Mode=OneWay}"
                                              Command="{Binding SelectActionCommand}" CommandParameter="{Binding FreeCancel}"
-                                             AutomationProperties.Name="{Binding FreeCancel.Name}" ToolTip.Tip="{Binding FreeCancel.Tooltip}"
+                                             AutomationProperties.Name="{Binding FreeCancel.Name}"
+                                             AutomationProperties.HelpText="{Binding FreeCancel.Tooltip}"
+                                             ToolTip.VerticalOffset="-6"
                                              GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                    <ToolTip.Tip>
+                                        <ContentControl Content="{Binding FreeCancel}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                    </ToolTip.Tip>
                                     <Grid RowDefinitions="24,Auto">
                                         <Panel Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                RenderOptions.BitmapInterpolationMode="HighQuality">
@@ -600,18 +640,7 @@
                                                                      Command="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).SelectActionCommand}"
                                                                      CommandParameter="{Binding}">
                                                             <ToolTip.Tip>
-                                                                <StackPanel Spacing="4" MaxWidth="260">
-                                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" />
-                                                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
-                                                                    <TextBlock Text="{Binding TooltipParameters}" TextWrapping="Wrap"
-                                                                               IsVisible="{Binding UsesMovementParameters}" />
-                                                                    <TextBlock Text="{Binding FrameDetails}" TextWrapping="Wrap"
-                                                                               IsVisible="{Binding HasFrameDetails}" />
-                                                                    <TextBlock Text="{Binding ResourceCost}" TextWrapping="Wrap"
-                                                                               IsVisible="{Binding HasResourceCost}" />
-                                                                    <TextBlock Text="{Binding AvailabilityText}" TextWrapping="Wrap"
-                                                                               IsVisible="{Binding !IsAvailable}" />
-                                                                </StackPanel>
+                                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
                                                             </ToolTip.Tip>
                                                             <Grid RowDefinitions="32,*" Margin="0,3,0,1" HorizontalAlignment="Center">
                                                                 <PathIcon Classes="action-glyph" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasIcon}"
