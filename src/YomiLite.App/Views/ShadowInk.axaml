@@ -146,8 +146,8 @@
         <Setter Property="Height" Value="71" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.action-name">
-        <Setter Property="FontSize" Value="10.5" />
-        <Setter Property="LineHeight" Value="13" />
+        <Setter Property="FontSize" Value="9.5" />
+        <Setter Property="LineHeight" Value="12" />
         <Setter Property="Margin" Value="1,1,1,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog RadioButton.context-action:not(.icons-only)">
@@ -199,7 +199,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name">
-        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="FontSize" Value="9.5" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog RadioButton.context-action TextBlock.action-name">
         <Setter Property="FontSize" Value="10" />

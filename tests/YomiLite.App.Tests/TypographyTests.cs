@@ -179,7 +179,7 @@ public sealed class TypographyTests
         // compact (800px -> actionWidth=776): tile=41, super=61, expanded=52
         CheckMode("wide", o => o.DisplayName, fontSize: 11f, baseTileWidth: 66f, superTileWidth: 98f, expandedTileWidth: 66f);
         CheckMode("medium", o => o.MediumDisplayName, fontSize: 11f, baseTileWidth: 67f, superTileWidth: 87f, expandedTileWidth: 67f);
-        CheckMode("compact", o => o.CompactDisplayName, fontSize: 10.5f, baseTileWidth: 41f, superTileWidth: 61f, expandedTileWidth: 52f);
+        CheckMode("compact", o => o.CompactDisplayName, fontSize: 9.5f, baseTileWidth: 41f, superTileWidth: 61f, expandedTileWidth: 52f);
     }
 
     [Fact]
