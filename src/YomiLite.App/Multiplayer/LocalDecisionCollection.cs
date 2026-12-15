@@ -7,12 +7,21 @@ namespace YomiLite.App.Multiplayer;
 
 // Состояние UI-потока для упорядоченного набора участников из окна решений.
 // Подтверждённые выборы никогда не попадают в публичное состояние представления.
-internal sealed class LocalDecisionCollection<TPlayer, TChoice>(IEnumerable<TPlayer> requiredPlayers)
+internal sealed class LocalDecisionCollection<TPlayer, TChoice>
     where TPlayer : notnull
 {
-    private readonly TPlayer[] _players = requiredPlayers.Distinct().ToArray();
+    private readonly TPlayer[] _players;
     private readonly Dictionary<TPlayer, TChoice> _submitted = new();
     private int _activeIndex;
+
+    public LocalDecisionCollection(IEnumerable<TPlayer> requiredPlayers, bool requiresInitialHandoff = false)
+    {
+        _players = requiredPlayers.Distinct().ToArray();
+        IsHandoff = requiresInitialHandoff && _players.Length > 0;
+        // -1 означает передачу управления первому участнику нового окна.
+        // AcceptHandoff переводит индекс в 0 тем же способом, что и внутри окна.
+        _activeIndex = IsHandoff ? -1 : 0;
+    }
 
     public bool IsComplete => _submitted.Count == _players.Length;
     public bool IsHandoff { get; private set; }

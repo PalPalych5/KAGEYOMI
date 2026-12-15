@@ -127,11 +127,11 @@ public sealed class BattleViewModel : ViewModelBase
     public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
     public bool IsRedActive => CanEdit && IsSecondPlayer;
-    public bool IsHandoff => !_stopped && !IsTurnRunning && _session.IsHandoff;
+    public bool IsHandoff => !_stopped && !IsTurnRunning && TurnError is null && _session.IsHandoff;
     public bool CanAcceptHandoff => !_isPaused && IsHandoff;
-    public bool HandoffToSecondPlayer => _session.NextPlayer == PlayerId.Player2;
+    public bool HandoffToSecondPlayer => IsHandoff && _session.NextPlayer == PlayerId.Player2;
     public string? HandoffMessage =>
-        _session.NextPlayer is { } player
+        IsHandoff && _session.NextPlayer is { } player
             ? string.Format(BattleText.HandoffTo, GetPlayerName(player))
             : null;
 
