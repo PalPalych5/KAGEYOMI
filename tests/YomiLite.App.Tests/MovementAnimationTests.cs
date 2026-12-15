@@ -175,7 +175,12 @@ public sealed class MovementAnimationTests
     {
         var source = Source("dash", state, 4, true, 1);
         var render = Resolve(source, 12);
-        Assert.Null(render.ResolvedPose);
+        if (state is FighterAnimationState.Hitstun or FighterAnimationState.Knockdown)
+        {
+            Assert.NotNull(render.ResolvedPose);
+            Assert.Equal(FighterPoseKind.Hitstun, render.Pose);
+        }
+        else Assert.Null(render.ResolvedPose);
         Assert.Null(render.MovementContext);
         Assert.Null(render.StepPose);
     }

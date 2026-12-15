@@ -14,6 +14,12 @@ internal static class FighterAnimationResolver
         // Step сохраняет существующую фиксацию опорной ноги. Остальные
         // перемещения получают готовый скелет из фазового клипа.
         var time = FighterAnimationClock.GetTime(fighter);
+        if (ReactionAnimation.TrySample(fighter, time, previous, frameIndex,
+            out var reactionPose, out var reactionMovement))
+        {
+            return result with { Pose = FighterPoseKind.Hitstun, FromPose = FighterPoseKind.Hitstun,
+                ResolvedPose = reactionPose, MovementContext = reactionMovement };
+        }
         if (time is { } sample && sample.Definition.Id == "step" &&
             sample.CompletedFrames > 0 && StepAnimation.Sample(fighter, previous) is { } step)
         {

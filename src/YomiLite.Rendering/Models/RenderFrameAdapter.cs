@@ -25,8 +25,18 @@ public static class RenderFrameAdapter
             WorldRight: ToWorldUnits(snapshot.Arena.RightBound),
             WorldFloorY: ToWorldUnits(snapshot.Arena.FloorY),
             ArenaHeight: DefaultPresentationHeight,
-            Player1: FighterAnimationResolver.Resolve(snapshot.Player1, previous?.Player1, snapshot.FrameIndex),
-            Player2: FighterAnimationResolver.Resolve(snapshot.Player2, previous?.Player2, snapshot.FrameIndex));
+            Player1: ResolveFighter(snapshot, snapshot.Player1, previous?.Player1),
+            Player2: ResolveFighter(snapshot, snapshot.Player2, previous?.Player2));
+    }
+
+    private static RenderFighter ResolveFighter(FrameSnapshot snapshot, FighterSnapshot fighter, RenderFighter? previous)
+    {
+        // Приоритет результата только в завершённом матче. Core уже определил
+        // победителя; копия снимка нужна исключительно для выбора итоговой позы.
+        if (snapshot.MatchStatus == MatchStatus.Finished && snapshot.Outcome.Winner is { } winner)
+            fighter = fighter with { AnimationState = winner == fighter.Id
+                ? FighterAnimationState.Victory : FighterAnimationState.Defeat };
+        return FighterAnimationResolver.Resolve(fighter, previous, snapshot.FrameIndex);
     }
 
     internal static bool IsSuccessor(FrameSnapshot snapshot, RenderFrame previous) =>
