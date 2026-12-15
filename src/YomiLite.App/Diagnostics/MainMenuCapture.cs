@@ -7,9 +7,12 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using YomiLite.App.ViewModels;
 using YomiLite.App.Views;
@@ -28,12 +31,16 @@ internal static class MainMenuCapture
     public static string? ProfileDirectory { get; private set; }
     public static string? VerifyResizeDirectory { get; private set; }
     public static string? RecordDirectory { get; private set; }
+    public static string? OverlayDirectory { get; private set; }
+    public static string? ExitDuringLoadDirectory { get; private set; }
 
     public static bool IsActive =>
         !string.IsNullOrWhiteSpace(OutputDirectory)
         || !string.IsNullOrWhiteSpace(BenchmarkDirectory)
         || !string.IsNullOrWhiteSpace(ProfileDirectory)
         || !string.IsNullOrWhiteSpace(VerifyResizeDirectory)
+        || !string.IsNullOrWhiteSpace(OverlayDirectory)
+        || !string.IsNullOrWhiteSpace(ExitDuringLoadDirectory)
         || !string.IsNullOrWhiteSpace(RecordDirectory);
 
     public static void ParseArgs(string[] args)
@@ -48,6 +55,10 @@ internal static class MainMenuCapture
                 ProfileDirectory = args[i + 1];
             else if (string.Equals(args[i], "--verify-resize", StringComparison.OrdinalIgnoreCase))
                 VerifyResizeDirectory = args[i + 1];
+            else if (string.Equals(args[i], "--verify-overlays", StringComparison.OrdinalIgnoreCase))
+                OverlayDirectory = args[i + 1];
+            else if (string.Equals(args[i], "--verify-exit-during-load", StringComparison.OrdinalIgnoreCase))
+                ExitDuringLoadDirectory = args[i + 1];
             else if (string.Equals(args[i], "--record-menu", StringComparison.OrdinalIgnoreCase))
                 RecordDirectory = args[i + 1];
         }
@@ -66,6 +77,25 @@ internal static class MainMenuCapture
                 {
                     await WaitFrames(5);
                     await RunVerifyResizeAsync(window, model, VerifyResizeDirectory!);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(OverlayDirectory))
+                {
+                    await WaitFrames(5);
+                    await RunVerifyOverlaysAsync(window, model, OverlayDirectory!);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(ExitDuringLoadDirectory))
+                {
+                    await WaitFrames(5);
+                    Directory.CreateDirectory(ExitDuringLoadDirectory!);
+                    var pending = window.StartLocalAsync();
+                    if (pending.IsCompleted || model.HasBattle)
+                        Program.DiagnosticFailed = true;
+                    File.WriteAllText(Path.Combine(ExitDuringLoadDirectory!, "exit_during_load.txt"),
+                        $"pending={!pending.IsCompleted}\narenaPrepared={SakuraArena.IsPrepared}\n");
                     return;
                 }
 
@@ -147,6 +177,7 @@ internal static class MainMenuCapture
             scene.StepDeterministic(0.0);
             SaveShot(menu, Path.Combine(dir, "1280x720.png"), 1280, 720);
             SaveShot(menu, Path.Combine(dir, "1024x768_4x3.png"), 1024, 768);
+            SaveShot(menu, Path.Combine(dir, "2560x1440.png"), 2560, 1440);
             SaveShot(menu, Path.Combine(dir, "1920x820_ultrawide.png"), 1920, 820);
 
             scene.ReleaseDeterministicMode();
@@ -154,6 +185,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
@@ -290,6 +322,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
@@ -401,12 +434,121 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
         finally
         {
             File.WriteAllText(Path.Combine(dir, "profile.txt"), report.ToString(), Encoding.UTF8);
+        }
+    }
+
+    /// <summary>
+    /// Визуальная и ресурсная проверка ленивых оверлеев: скриншоты экранов, объём
+    /// тонированных растров надписей до/после скрытия и момент подготовки арены.
+    /// </summary>
+    private static async Task RunVerifyOverlaysAsync(MainWindow window, MainViewModel model, string dir)
+    {
+        Directory.CreateDirectory(dir);
+        using var report = new StreamWriter(Path.Combine(dir, "overlays_report.txt"), false, Encoding.UTF8);
+
+        void Log(string label) =>
+            report.WriteLine($"{label} TintedBytes={InkLabel.ResidentTintedBytes} ArenaPrepared={SakuraArena.IsPrepared}");
+
+        void Click(string name)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Name == name)
+                ?? throw new InvalidOperationException($"Button '{name}' not found.");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        void Shot(string file) => SaveShot(window, Path.Combine(dir, file),
+            Math.Max(1, (int)Math.Round(window.ClientSize.Width)),
+            Math.Max(1, (int)Math.Round(window.ClientSize.Height)));
+
+        try
+        {
+            window.WindowState = WindowState.Normal;
+            await ResizeAndWait(window, 1280, 720);
+            Shot("01_menu.png");
+            Log("menu_baseline");
+            Click("SettingsButton");
+            Shot("02_settings.png");
+            Log("settings_open");
+            Click("BackFromSettings");
+            Log("settings_closed");
+
+            var loading = window.FindControl<Grid>("BattleLoadingOverlay")
+                ?? throw new InvalidOperationException("BattleLoadingOverlay not found.");
+            // Отмена и ошибка не публикуют матч и допускают немедленный повтор.
+            var pending = window.StartLocalAsync();
+            window.CancelPreparation();
+            await pending;
+            if (model.HasBattle || loading.IsVisible)
+                throw new InvalidOperationException("Cancellation failed.");
+            try
+            {
+                SakuraArena.LoadOverrideForTests = _ => throw new IOException("Test arena load failure");
+                await window.StartLocalAsync();
+                if (model.HasBattle || !loading.IsVisible)
+                    throw new InvalidOperationException("Failed load exposed battle.");
+            }
+            finally
+            {
+                SakuraArena.LoadOverrideForTests = null;
+                window.CancelPreparation();
+            }
+            Log("cancel_error_recovered");
+
+            var preparation = window.StartLocalAsync();
+            Click("LocalMatch");
+            if (!loading.IsVisible || model.HasBattle)
+                throw new InvalidOperationException("Battle preparation was bypassed.");
+            Shot("05_battle_loading_overlay.png");
+            await preparation.WaitAsync(TimeSpan.FromSeconds(15));
+            if (loading.IsVisible || !model.HasBattle || !SakuraArena.IsPrepared)
+                throw new InvalidOperationException("Battle failed to start.");
+
+            await WaitFrames(2);
+            Shot("06_first_battle.png");
+            Log("first_battle");
+            var pauseButton = window.GetVisualDescendants().OfType<Button>()
+                .First(b => AutomationProperties.GetName(b) == "Пауза");
+            pauseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Shot("03_pause.png");
+            Log("pause_open");
+            Click("PauseExitButton");
+            Shot("04_confirm.png");
+            Click("CancelNavigation");
+            Click("PauseRestartButton");
+            Shot("10_restart_confirm.png");
+            Click("AcceptNavigation");
+            if (model.IsBattleMenuOpen || model.Battle?.Frame != 0)
+                throw new InvalidOperationException("Restart failed.");
+
+            pauseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click("PauseMenuButton");
+            Click("AcceptNavigation");
+            if (model.HasBattle)
+                throw new InvalidOperationException("Return to menu failed.");
+            Shot("07_menu_after_battle.png");
+            Log("menu_after_battle");
+
+            Click("LocalMatch");
+            if (loading.IsVisible || !model.HasBattle)
+                throw new InvalidOperationException("Unexpected repeat preparation.");
+            await WaitFrames(2);
+            Shot("08_repeat_battle.png");
+            Log("repeat_battle");
+            report.WriteLine("Status=OK");
+        }
+        catch (Exception ex)
+        {
+            Program.DiagnosticFailed = true;
+            report.WriteLine("Status=ERROR");
+            report.WriteLine(ex);
         }
     }
 
@@ -558,6 +700,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
@@ -651,6 +794,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             log.AppendLine("Status=ERROR");
             log.AppendLine(ex.ToString());
         }

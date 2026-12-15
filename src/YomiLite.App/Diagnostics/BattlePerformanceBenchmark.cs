@@ -256,6 +256,7 @@ internal static partial class BattlePerformanceBenchmark
             }
             catch (Exception ex)
             {
+                Program.DiagnosticFailed = true;
                 Directory.CreateDirectory(options.OutputDir);
                 await File.WriteAllTextAsync(Path.Combine(options.OutputDir, "error.txt"), ex.ToString());
             }
@@ -305,7 +306,7 @@ internal static partial class BattlePerformanceBenchmark
         await PumpFramesAsync(window, 8);
 
         var battleView = window.BattleScreen
-            ?? throw new InvalidOperationException("BattleScreen not found.");
+            ?? throw new InvalidOperationException("BattleView not found.");
         var battleScene = battleView.FindControl<BattleSceneControl>("BattleScene")
             ?? throw new InvalidOperationException("BattleScene not found.");
         var battleVm = mainVm.Battle
@@ -793,7 +794,8 @@ internal static partial class BattlePerformanceBenchmark
 
                 var bv = window.BattleScreen;
                 var sc = bv?.FindControl<BattleSceneControl>("BattleScene");
-                if (sc is null) continue;
+                if (sc is null)
+                    throw new InvalidOperationException("Battle scene not found during soak cycle.");
 
                 // Панорамирование/масштабирование, изменение размера окна и серия шагов симуляции.
                 var intervals = new List<double>(256);
@@ -852,15 +854,15 @@ internal static partial class BattlePerformanceBenchmark
 
                 var bv = window.BattleScreen;
                 var sc = bv?.FindControl<BattleSceneControl>("BattleScene");
-                if (sc is not null)
+                if (sc is null)
+                    throw new InvalidOperationException("Battle scene not found during soak cycle.");
+
+                for (var s = 0; s < 10; s++)
                 {
-                    for (var s = 0; s < 10; s++)
-                    {
-                        sc.ZoomAt(s < 5 ? 0.4 : -0.4, sc.Bounds.Width / 2);
-                        sc.PanBy(s < 5 ? 25 : -25);
-                        probe.RequestSample();
-                        await WaitNextFrameAsync(window);
-                    }
+                    sc.ZoomAt(s < 5 ? 0.4 : -0.4, sc.Bounds.Width / 2);
+                    sc.PanBy(s < 5 ? 25 : -25);
+                    probe.RequestSample();
+                    await WaitNextFrameAsync(window);
                 }
 
                 if (i % 5 == 0 || i == 1)
@@ -870,8 +872,11 @@ internal static partial class BattlePerformanceBenchmark
             var soakStart = sw.Elapsed.TotalSeconds;
             var bv2 = window.BattleScreen;
             var sc2 = bv2?.FindControl<BattleSceneControl>("BattleScene");
+            if (sc2 is null)
+                throw new InvalidOperationException("Battle scene not found for sustained soak.");
+
             var k = 0;
-            while (sw.Elapsed.TotalSeconds - soakStart < 15.0 && sc2 is not null)
+            while (sw.Elapsed.TotalSeconds - soakStart < 15.0)
             {
                 sc2.ZoomAt(Math.Sin(k * 0.1) * 0.35, sc2.Bounds.Width / 2);
                 sc2.PanBy(Math.Cos(k * 0.1) * 20);
