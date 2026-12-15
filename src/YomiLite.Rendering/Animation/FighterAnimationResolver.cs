@@ -23,6 +23,12 @@ internal static class FighterAnimationResolver
         // прежнюю статическую стойку, не запуская демонстрационную ходьбу.
         if (StepAnimation.IsStep(fighter)) return result;
 
+        if (AttackAnimation.TrySample(fighter, time, frameIndex, out var attackPose))
+        {
+            return result with { Pose = FighterPoseKind.Attack, FromPose = FighterPoseKind.Attack,
+                ResolvedPose = attackPose };
+        }
+
         if (MovementAnimation.TrySample(fighter, time, previous, frameIndex,
             out var pose, out var kind, out var movement))
         {

@@ -107,7 +107,7 @@ internal static class MovementAnimation
         return world * FacingSign(fighter);
     }
 
-    private static JointAngles IdleAngles(int frameIndex)
+    internal static JointAngles IdleAngles(int frameIndex)
     {
         // Непрерывный цикл по общему игровому кадру, а не MoveFrame/StateFrame:
         // повторные Wait и границы окон выбора не перезапускают дыхание.
@@ -168,7 +168,7 @@ internal static class MovementAnimation
         };
     }
 
-    private static JointAngles Airborne(FighterSnapshot fighter, int direction)
+    internal static JointAngles Airborne(FighterSnapshot fighter, int direction)
     {
         // Это визуальный коэффициент раскрытия ног, а не расчёт ускорения.
         // Непрерывное изменение около вершины траектории, без порога по знаку Vy.
@@ -210,7 +210,7 @@ internal static class MovementAnimation
 
     // Прямые абсолютные углы удобны для задания художественных ключевых поз.
     // В JointAngles все углы кроме Spine заданы относительно родителя.
-    private static JointAngles Absolute(double spine, double head,
+    internal static JointAngles Absolute(double spine, double head,
         double frontArm, double frontForearm, double rearArm, double rearForearm,
         double frontThigh, double frontShin, double rearThigh, double rearShin) => new(
         spine, head - spine,
@@ -221,7 +221,7 @@ internal static class MovementAnimation
 
     // Ноги в наземной ключевой позе решаются по целевым стопам, без изменения
     // длины костей. Idle и подготовка к прыжку сохраняют исходную опору.
-    private static JointAngles GroundStance(double spine, double head,
+    internal static JointAngles GroundStance(double spine, double head,
         double frontArm, double frontForearm, double rearArm, double rearForearm,
         double frontFootX, double rearFootX, double hip)
     {
@@ -231,10 +231,10 @@ internal static class MovementAnimation
             front.Thigh, front.Shin, rear.Thigh, rear.Shin);
     }
 
-    private static JointAngles Blend(JointAngles from, JointAngles to, double progress) =>
+    internal static JointAngles Blend(JointAngles from, JointAngles to, double progress) =>
         progress <= 0 ? from : progress >= 1 ? to : JointAngles.Interpolate(from, to, progress);
 
-    private static JointAngles GroundBlend(JointAngles from, JointAngles to, double progress)
+    internal static JointAngles GroundBlend(JointAngles from, JointAngles to, double progress)
     {
         if (progress <= 0) return from;
         if (progress >= 1) return to;
