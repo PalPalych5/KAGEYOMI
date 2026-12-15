@@ -21,4 +21,7 @@ public readonly record struct RenderFighter(
 
     /// <summary>Готовая поза нового клипа, в локальных координатах скелета.</summary>
     internal SkeletonPose? ResolvedPose { get; init; }
+
+    /// <summary>Последнее известное направление текущего клипа перемещения.</summary>
+    internal MovementVisualContext? MovementContext { get; init; }
 }

@@ -25,8 +25,8 @@ public static class RenderFrameAdapter
             WorldRight: ToWorldUnits(snapshot.Arena.RightBound),
             WorldFloorY: ToWorldUnits(snapshot.Arena.FloorY),
             ArenaHeight: DefaultPresentationHeight,
-            Player1: FighterAnimationResolver.Resolve(snapshot.Player1, previous?.Player1),
-            Player2: FighterAnimationResolver.Resolve(snapshot.Player2, previous?.Player2));
+            Player1: FighterAnimationResolver.Resolve(snapshot.Player1, previous?.Player1, snapshot.FrameIndex),
+            Player2: FighterAnimationResolver.Resolve(snapshot.Player2, previous?.Player2, snapshot.FrameIndex));
     }
 
     internal static bool IsSuccessor(FrameSnapshot snapshot, RenderFrame previous) =>
