@@ -95,13 +95,6 @@ MENU_LEGACY_RULES = [
     _legacy("MainMenu/Environment/Waterfalls/Loops/waterfall_soft_streaks_loop.png", "waterfalls", 256, 388, "петля водопада"),
     _legacy("MainMenu/Environment/Waterfalls/Loops/waterfall_fine_strands_loop.png", "waterfalls", 256, 416, "петля водопада"),
     _legacy("MainMenu/Interface/Brushes/hover_stroke.png", "icons", 1212, 211, "мазок 606x92 -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_1_local_match.png", "calligraphy", 652, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_2_host_match.png", "calligraphy", 768, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_3_join_match.png", "calligraphy", 824, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_4_training.png", "calligraphy", 455, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_5_how_to_play.png", "calligraphy", 448, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_6_settings.png", "calligraphy", 448, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Interface/Labels/label_7_exit.png", "calligraphy", 251, 132, "подпись 66 px -> 2x"),
     _legacy("MainMenu/Environment/Clouds/cloud_01_stratus_violet.png", "clouds", 1194, 257, "облако"),
     _legacy("MainMenu/Environment/Clouds/cloud_02_stratus_glow.png", "clouds", 1185, 278, "облако"),
     _legacy("MainMenu/Environment/Clouds/cloud_04_cumulus_group.png", "clouds", 880, 112, "облако"),
@@ -115,24 +108,6 @@ PETAL_RULES = [
     for i in range(1, 17)
 ]
 
-# --- Каллиграфия диалогов (Ui/Calligraphy) ----------------------------------------
-# 2x от GlyphHeight в MainWindow.axaml / BattleView.axaml. Раньше не правайзились:
-# источники были в 2.5-5x крупнее отрисовки и формировали основной объём тонированных копий.
-CALLIGRAPHY_RULES = [
-    _r("Ui/Calligraphy/action_back.png", "calligraphy", None, 60, "GlyphHeight 30 -> 2x"),
-    _r("Ui/Calligraphy/action_cancel.png", "calligraphy", None, 52, "GlyphHeight 26 -> 2x"),
-    _r("Ui/Calligraphy/action_continue.png", "calligraphy", None, 58, "GlyphHeight 29 -> 2x"),
-    _r("Ui/Calligraphy/action_exit.png", "calligraphy", None, 58, "GlyphHeight 29 -> 2x"),
-    _r("Ui/Calligraphy/action_main_menu.png", "calligraphy", None, 50, "GlyphHeight 25 -> 2x"),
-    _r("Ui/Calligraphy/action_restart.png", "calligraphy", None, 60, "GlyphHeight 30 -> 2x"),
-    _r("Ui/Calligraphy/status_choices_collected.png", "calligraphy", None, 72, "GlyphHeight 36 -> 2x"),
-    _r("Ui/Calligraphy/title_confirm_exit.png", "calligraphy", None, 84, "headingHeight 42 -> 2x"),
-    _r("Ui/Calligraphy/title_confirm_main_menu.png", "calligraphy", None, 68, "headingHeight 34 -> 2x"),
-    _r("Ui/Calligraphy/title_confirm_restart.png", "calligraphy", None, 84, "headingHeight 42 -> 2x"),
-    _r("Ui/Calligraphy/title_pause.png", "calligraphy", None, 100, "GlyphHeight 50 -> 2x"),
-    _r("Ui/Calligraphy/title_settings.png", "calligraphy", None, 100, "GlyphHeight 50 -> 2x"),
-]
-
 # --- HUD (ShadowInk/Hud/Washi) -----------------------------------------------------
 HUD_RULES = [
     _r("ShadowInk/Hud/Washi/hb_empty.png", "hud", 630, None, "health bar 315x28 -> 2x"),
@@ -144,10 +119,6 @@ HUD_RULES = [
     _r("ShadowInk/Hud/Washi/super_matte_red.png", "hud", 164, None, "super meter 82x12 -> 2x"),
     _r("ShadowInk/Hud/Washi/enso_classic.png", "hud", 196, 196, "таймер-энсо 98x98 -> 2x"),
     _r("ShadowInk/Hud/Washi/btn_enso_clean.png", "hud", 84, 84, "кнопка HUD 42x42 -> 2x"),
-    _r("ShadowInk/Hud/Washi/letter_p1.png", "hud", None, 76, "имя бойца 38 px -> 2x"),
-    _r("ShadowInk/Hud/Washi/letter_p2.png", "hud", None, 76, "имя бойца 38 px -> 2x"),
-    _r("ShadowInk/Hud/Washi/letter_active_p1.png", "hud", None, 64, "активный боец 32 px -> 2x"),
-    _r("ShadowInk/Hud/Washi/letter_active_p2.png", "hud", None, 64, "активный боец 32 px -> 2x"),
     _r("ShadowInk/Hud/Washi/ribbon_slim_blue.png", "hud", 496, None, "лента 248x42 -> 2x"),
     _r("ShadowInk/Hud/Washi/ribbon_slim_red.png", "hud", 496, None, "лента 248x42 -> 2x"),
     # washi_center_* уже работают на пределе: 1400/1000 px против island до 1176 логических px.
@@ -162,23 +133,14 @@ DECK_RULES = [
     _r("Deck/paper.png", "deck", 368, 108, "кнопка подтверждения 184x54 -> 2x"),
     _r("Deck/paper-hover.png", "deck", 368, 108, "кнопка подтверждения 184x54 -> 2x"),
     _r("Deck/paper-disabled.png", "deck", 368, 108, "кнопка подтверждения 184x54 -> 2x"),
-    _r("Deck/choose.png", "deck", 340, None, "подсказка 170x29 -> 2x"),
-    _r("Deck/confirm.png", "deck", 368, None, "подтверждение 184x54 -> 2x"),
     _r("Deck/attack-paper.png", "deck", 252, 64, "бумага категории 126x32 -> 2x"),
     _r("Deck/defense-paper.png", "deck", 244, 64, "бумага категории 122x32 -> 2x"),
     _r("Deck/move-paper.png", "deck", 316, 64, "бумага категории 158x32 -> 2x"),
     _r("Deck/super-paper.png", "deck", 152, 64, "бумага категории 76x32 -> 2x"),
-    _r("Deck/attack.png", "deck", None, 40, "каллиграфия 20 px -> 2x"),
-    _r("Deck/defense.png", "deck", None, 44, "каллиграфия 22 px -> 2x"),
-    _r("Deck/move.png", "deck", None, 46, "каллиграфия 23 px -> 2x"),
-    _r("Deck/super.png", "deck", None, 48, "каллиграфия 24 px -> 2x"),
     _r("Deck/Ink/camera.png", "icons", None, 36, "иконка 18 px -> 2x"),
     _r("Deck/Ink/pause.png", "icons", None, 36, "иконка 18 px -> 2x"),
     _r("Deck/Ink/continue.png", "icons", None, 36, "иконка 16 px -> 2x"),
     _r("Deck/Ink/cancel.png", "icons", None, 36, "иконка 18 px -> 2x"),
-    _r("Deck/Ink/p1.png", "deck", 652, None, "передача хода 326x48 -> 2x"),
-    _r("Deck/Ink/p2.png", "deck", 692, None, "передача хода 346x48 -> 2x"),
-    _r("Deck/Ink/start.png", "deck", 248, 76, "кнопка 124x38 -> 2x"),
     _r("Deck/Controls/compass.png", "icons", 128, 128, "компас 64x64 -> 2x"),
     _r("Deck/Controls/arc.png", "icons", 150, 75, "дуга 75x37 -> 2x"),
     _r("Deck/Controls/line.png", "icons", 632, None, "линия/разделитель до 316 px -> 2x"),
@@ -192,7 +154,7 @@ DECK_RULES = [
 ]
 
 RULES: list[ResizeRule] = (
-    ARENA_RULES + MENU_LEGACY_RULES + PETAL_RULES + CALLIGRAPHY_RULES + HUD_RULES + DECK_RULES
+    ARENA_RULES + MENU_LEGACY_RULES + PETAL_RULES + HUD_RULES + DECK_RULES
 )
 
 

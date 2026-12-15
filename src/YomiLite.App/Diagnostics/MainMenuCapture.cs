@@ -451,7 +451,7 @@ internal static class MainMenuCapture
         using var report = new StreamWriter(Path.Combine(dir, "overlays_report.txt"), false, Encoding.UTF8);
 
         void Log(string label) =>
-            report.WriteLine($"{label} TintedBytes={InkLabel.ResidentTintedBytes} ArenaPrepared={SakuraArena.IsPrepared}");
+            report.WriteLine($"{label} ArenaPrepared={SakuraArena.IsPrepared}");
 
         void Click(string name)
         {

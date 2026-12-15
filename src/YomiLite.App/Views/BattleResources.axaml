@@ -3,8 +3,8 @@
     <SolidColorBrush x:Key="Battlefield">#18110D</SolidColorBrush>
     <SolidColorBrush x:Key="BattleText">#FFEBC7</SolidColorBrush>
 
-    <FontFamily x:Key="BattleFont">avares://YomiLite.App/Assets/Fonts/Exo2#Exo 2</FontFamily>
-    <FontFamily x:Key="HudLabelFont">avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri</FontFamily>
+    <FontFamily x:Key="DisplayFont">avares://YomiLite.App/Assets/Fonts/Caveat#Caveat</FontFamily>
+    <FontFamily x:Key="UiFont">avares://YomiLite.App/Assets/Fonts/Lora#Lora</FontFamily>
 
     <ResourceDictionary x:Key="DistanceIcons">
         <ImageBrush x:Key="neutral" Source="/Assets/Deck/Controls/neutral.png" Stretch="Uniform" />

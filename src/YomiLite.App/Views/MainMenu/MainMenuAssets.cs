@@ -15,20 +15,8 @@ internal static class MainMenuAssets
 
     private static readonly Lazy<Bitmap> LogoValue = Load("Interface/Logo/yomi_lite_logo.png");
 
-    private static readonly Lazy<Bitmap>[] LabelValues =
-    [
-        Load("Interface/Labels/label_1_local_match.png"),
-        Load("Interface/Labels/label_2_host_match.png"),
-        Load("Interface/Labels/label_3_join_match.png"),
-        Load("Interface/Labels/label_4_training.png"),
-        Load("Interface/Labels/label_5_how_to_play.png"),
-        Load("Interface/Labels/label_6_settings.png"),
-        Load("Interface/Labels/label_7_exit.png"),
-    ];
-
     public static Bitmap Logo => LogoValue.Value;
     public static Bitmap HoverStroke => WashiUiAssets.HoverStroke;
-    public static Bitmap Label(int index) => LabelValues[index].Value;
 
     private static Lazy<Bitmap> Load(string path) =>
         new(() =>

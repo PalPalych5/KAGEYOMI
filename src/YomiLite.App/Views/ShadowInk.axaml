@@ -1,50 +1,48 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:YomiLite.App.Views">
-    <Styles.Resources>
-        <FontFamily x:Key="HudDisplayFont">avares://YomiLite.App/Assets/Fonts/Pattaya#Pattaya</FontFamily>
-        <FontFamily x:Key="HudNumericFont">avares://YomiLite.App/Assets/Fonts/Merienda#Merienda</FontFamily>
-        <FontFamily x:Key="HudLabelFont">avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri</FontFamily>
-    </Styles.Resources>
-
     <Style Selector="Border.deck TextBlock">
-        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
     </Style>
     <Style Selector="TextBlock.caption">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Foreground" Value="#DED9CD" />
     </Style>
     <Style Selector="TextBlock.decision-title">
-        <Setter Property="FontFamily" Value="{DynamicResource HudDisplayFont}" />
-        <Setter Property="FontSize" Value="20" />
-        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="#FFF6E2" />
-        <Setter Property="Padding" Value="2,0,5,2" />
+        <Setter Property="Padding" Value="4,1,8,4" />
     </Style>
-    <Style Selector="TextBlock.parameter-value">
-        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
-        <Setter Property="FontSize" Value="13.5" />
-        <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Foreground" Value="#DFD4BE" />
-        <Setter Property="VerticalAlignment" Value="Bottom" />
-        <Setter Property="Margin" Value="0,0,0,2" />
+    <Style Selector="TextBlock.deck-choose">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontSize" Value="29" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#F3E2C2" />
+        <Setter Property="Padding" Value="6,1,10,4" />
+        <Setter Property="TextAlignment" Value="Center" />
     </Style>
-    <Style Selector="TextBlock.parameter-axis">
-        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Foreground" Value="#CFC6B4" />
+    <Style Selector="TextBlock.deck-confirm-text">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontSize" Value="29" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#18110D" />
+        <Setter Property="Padding" Value="6,1,10,4" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="Margin" Value="4,0,14,2" />
     </Style>
     <Style Selector="TextBlock.di-title">
-        <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="#E7DEC9" />
         <Setter Property="LetterSpacing" Value="0.8" />
     </Style>
     <Style Selector="TextBlock.decision-description">
-        <Setter Property="FontFamily" Value="{DynamicResource BattleFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="LineHeight" Value="16" />
         <Setter Property="Foreground" Value="#CFC8B9" />
@@ -75,8 +73,8 @@
         <Setter Property="Width" Value="184" />
         <Setter Property="Height" Value="54" />
     </Style>
-    <Style Selector="Button.player-confirm Image">
-        <Setter Property="Margin" Value="15,4,29,2" />
+    <Style Selector="Button.player-confirm TextBlock.deck-confirm-text">
+        <Setter Property="Margin" Value="10,0,22,2" />
     </Style>
     <Style Selector="Border.catalog-group">
         <Setter Property="Margin" Value="8,0" />
@@ -94,19 +92,25 @@
         <Setter Property="Height" Value="48" />
     </Style>
     <Style Selector="TextBlock.action-name">
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="LineHeight" Value="16" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="LineHeight" Value="13.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Margin" Value="2,1,2,2" />
     </Style>
     <Style Selector="Panel.category-title">
         <Setter Property="Height" Value="32" />
         <Setter Property="Width" Value="158" />
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
-    <Style Selector="Image.lettering">
-        <Setter Property="Height" Value="23" />
-        <Setter Property="Margin" Value="0,2,12,0" />
-        <Setter Property="Source" Value="/Assets/Deck/move.png" />
+    <Style Selector="TextBlock.category-lettering">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="Foreground" Value="#18110D" />
+        <Setter Property="Padding" Value="4,1,8,3" />
+        <Setter Property="Margin" Value="0,0,6,2" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/move-paper.png" />
@@ -114,10 +118,8 @@
     <Style Selector="StackPanel.attack Panel.category-title">
         <Setter Property="Width" Value="126" />
     </Style>
-    <Style Selector="StackPanel.attack Image.lettering">
-        <Setter Property="Height" Value="20" />
-        <Setter Property="Margin" Value="0,0,22,0" />
-        <Setter Property="Source" Value="/Assets/Deck/attack.png" />
+    <Style Selector="StackPanel.attack TextBlock.category-lettering">
+        <Setter Property="Margin" Value="0,0,12,2" />
     </Style>
     <Style Selector="StackPanel.attack Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/attack-paper.png" />
@@ -125,10 +127,8 @@
     <Style Selector="StackPanel.defense Panel.category-title">
         <Setter Property="Width" Value="122" />
     </Style>
-    <Style Selector="StackPanel.defense Image.lettering">
-        <Setter Property="Height" Value="22" />
-        <Setter Property="Margin" Value="0,0,8,0" />
-        <Setter Property="Source" Value="/Assets/Deck/defense.png" />
+    <Style Selector="StackPanel.defense TextBlock.category-lettering">
+        <Setter Property="Margin" Value="0,0,6,2" />
     </Style>
     <Style Selector="StackPanel.defense Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/defense-paper.png" />
@@ -136,10 +136,8 @@
     <Style Selector="StackPanel.special Panel.category-title">
         <Setter Property="Width" Value="76" />
     </Style>
-    <Style Selector="StackPanel.special Image.lettering">
-        <Setter Property="Height" Value="24" />
-        <Setter Property="Margin" Value="0,0,8,0" />
-        <Setter Property="Source" Value="/Assets/Deck/super.png" />
+    <Style Selector="StackPanel.special TextBlock.category-lettering">
+        <Setter Property="Margin" Value="0,0,4,2" />
     </Style>
     <Style Selector="StackPanel.special Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/super-paper.png" />
@@ -148,8 +146,9 @@
         <Setter Property="Height" Value="71" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.action-name">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="LineHeight" Value="14" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="LineHeight" Value="13" />
+        <Setter Property="Margin" Value="1,1,1,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog RadioButton.context-action:not(.icons-only)">
         <Setter Property="Width" Value="57" />
@@ -166,8 +165,9 @@
         <Setter Property="Width" Value="142" />
         <Setter Property="Height" Value="46" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog Button.player-confirm Image">
-        <Setter Property="Margin" Value="11,4,23,2" />
+    <Style Selector="views|BattleView.compact-catalog Button.player-confirm TextBlock.deck-confirm-text">
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="Margin" Value="4,0,14,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.caption">
         <Setter Property="FontSize" Value="12" />
@@ -182,8 +182,12 @@
         <Setter Property="Height" Value="32" />
         <Setter Property="Margin" Value="0" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog StackPanel.special Image.lettering">
-        <Setter Property="Height" Value="21" />
+    <Style Selector="views|BattleView.compact-catalog StackPanel.special TextBlock.category-lettering">
+        <Setter Property="FontSize" Value="19" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog TextBlock.category-lettering">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="Margin" Value="0,0,4,2" />
     </Style>
     <Style Selector="RadioButton.battle-action.expand-label">
         <Setter Property="Width" Value="{DynamicResource ExpandedWidth}" />
@@ -198,17 +202,14 @@
         <Setter Property="FontSize" Value="10.5" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog RadioButton.context-action TextBlock.action-name">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Margin" Value="0,1,0,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.decision-title">
-        <Setter Property="FontSize" Value="17.5" />
+        <Setter Property="FontSize" Value="22" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog TextBlock.parameter-value">
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Margin" Value="0,0,0,1.5" />
-    </Style>
-    <Style Selector="views|BattleView.compact-catalog TextBlock.parameter-axis">
-        <Setter Property="FontSize" Value="11" />
+    <Style Selector="views|BattleView.compact-catalog TextBlock.deck-choose">
+        <Setter Property="FontSize" Value="25" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.di-title">
         <Setter Property="FontSize" Value="12" />
@@ -233,6 +234,6 @@
         <Setter Property="Margin" Value="4,0" />
     </Style>
     <Style Selector="views|BattleView:not(.medium-catalog):not(.compact-catalog) RadioButton.battle-action TextBlock.action-name">
-        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontSize" Value="11" />
     </Style>
 </Styles>

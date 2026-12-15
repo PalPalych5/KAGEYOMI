@@ -3,13 +3,11 @@
              xmlns:loc="using:YomiLite.App.Localization"
              xmlns:vm="using:YomiLite.App.ViewModels"
              xmlns:views="using:YomiLite.App.Views"
-             xmlns:mm="using:YomiLite.App.Views.MainMenu"
-             xmlns:ui="using:YomiLite.App.Views.Ui"
              xmlns:rendering="using:YomiLite.Rendering.Controls"
              x:Class="YomiLite.App.Views.BattleView"
              x:DataType="vm:BattleViewModel"
              x:CompileBindings="True"
-             FontFamily="{DynamicResource BattleFont}"
+             FontFamily="{DynamicResource UiFont}"
              Foreground="{DynamicResource BattleText}"
              FontSize="13" Focusable="True">
     <UserControl.Resources>
@@ -118,8 +116,9 @@
             <Setter Property="Height" Value="98" />
         </Style>
         <Style Selector="TextBlock.timer-digits">
-            <Setter Property="FontFamily" Value="{DynamicResource HudNumericFont}" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontFeatures" Value="tnum" />
             <Setter Property="FontSize" Value="21" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="Margin" Value="1.5,2.5,0,0" />
@@ -129,14 +128,18 @@
             <Setter Property="Height" Value="42" />
         </Style>
         <Style Selector="TextBlock.active-ribbon-text">
-            <Setter Property="FontFamily" Value="{DynamicResource HudDisplayFont}" />
-            <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="Padding" Value="5,1,8,3" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="TextBlock.turn-meta-text">
-            <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontFeatures" Value="tnum" />
+            <Setter Property="FontSize" Value="14.5" />
         </Style>
         <Style Selector="StackPanel.turn-meta-row">
             <Setter Property="Spacing" Value="14" />
@@ -160,10 +163,10 @@
             <Setter Property="Height" Value="40" />
         </Style>
         <Style Selector="views|BattleView.hud-lg TextBlock.active-ribbon-text">
-            <Setter Property="FontSize" Value="15.5" />
+            <Setter Property="FontSize" Value="21" />
         </Style>
         <Style Selector="views|BattleView.hud-lg TextBlock.turn-meta-text">
-            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontSize" Value="14" />
         </Style>
         <Style Selector="views|BattleView.hud-md Grid.center-enso">
             <Setter Property="Width" Value="84" />
@@ -178,10 +181,10 @@
             <Setter Property="Height" Value="37" />
         </Style>
         <Style Selector="views|BattleView.hud-md TextBlock.active-ribbon-text">
-            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontSize" Value="19" />
         </Style>
         <Style Selector="views|BattleView.hud-md TextBlock.turn-meta-text">
-            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontSize" Value="13" />
         </Style>
         <Style Selector="views|BattleView.hud-sm Grid.center-enso">
             <Setter Property="Width" Value="76" />
@@ -196,10 +199,10 @@
             <Setter Property="Height" Value="34" />
         </Style>
         <Style Selector="views|BattleView.hud-sm TextBlock.active-ribbon-text">
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="17.5" />
         </Style>
         <Style Selector="views|BattleView.hud-sm TextBlock.turn-meta-text">
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontSize" Value="12" />
         </Style>
 
         <!-- Горизонтальные кнопки камеры и паузы в правом верхнем углу -->
@@ -296,19 +299,12 @@
                         <Panel Classes="active-ribbon" HorizontalAlignment="Center" Margin="0,-1,0,0" IsVisible="{Binding CanEdit}">
                             <Image Source="/Assets/ShadowInk/Hud/Washi/ribbon_slim_blue.png" Stretch="Fill" IsVisible="{Binding IsBlueActive}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                             <Image Source="/Assets/ShadowInk/Hud/Washi/ribbon_slim_red.png" Stretch="Fill" IsVisible="{Binding IsRedActive}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                            <Border Padding="32,5,32,5">
-                                <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Image Source="/Assets/ShadowInk/Hud/Washi/letter_active_p1.png"
-                                           Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           IsVisible="{Binding IsBlueActive}"
-                                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                            <Border Padding="20,1,20,3">
+                                <TextBlock Classes="active-ribbon-text"
+                                           Text="{Binding CurrentPlayer, StringFormat={x:Static loc:BattleText.ActiveFighter}}"
+                                           ToolTip.Tip="{Binding CurrentPlayer}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
                                            AutomationProperties.Name="{Binding CurrentPlayer, StringFormat={x:Static loc:BattleText.ActiveFighter}}" />
-                                    <Image Source="/Assets/ShadowInk/Hud/Washi/letter_active_p2.png"
-                                           Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           IsVisible="{Binding IsRedActive}"
-                                           RenderOptions.BitmapInterpolationMode="HighQuality"
-                                           AutomationProperties.Name="{Binding CurrentPlayer, StringFormat={x:Static loc:BattleText.ActiveFighter}}" />
-                                </Panel>
                             </Border>
                         </Panel>
                     </StackPanel>
@@ -453,16 +449,19 @@
                                 </RadioButton>
                             </StackPanel>
                         </StackPanel>
-                        <Image Grid.Column="3" Source="/Assets/Deck/choose.png" Margin="12,0" MaxWidth="170"
-                               Height="29" Stretch="Uniform" IsVisible="{Binding !HasSelectedAction}"
-                               AutomationProperties.Name="{Binding CurrentActionLabel}" />
-                        <Grid Grid.Column="3" RowDefinitions="29,67" VerticalAlignment="Center" Margin="5,0"
+                        <TextBlock Grid.Column="3" Classes="deck-choose"
+                                   Text="Выберите действие" Margin="8,0"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasSelectedAction}"
+                                   AutomationProperties.Name="{Binding CurrentActionLabel}" />
+                        <Grid Grid.Column="3" RowDefinitions="Auto,*" VerticalAlignment="Stretch" Margin="5,2,5,0"
                               IsVisible="{Binding HasSelectedAction}">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
-                                        VerticalAlignment="Center" ToolTip.Tip="{Binding DecisionDescription}">
-                                <TextBlock Classes="decision-title" Text="{Binding CurrentActionLabel}" />
-                                <TextBlock Text="{Binding ParameterSummary}" Classes="parameter-value" />
-                            </StackPanel>
+                            <TextBlock Classes="decision-title"
+                                       Text="{Binding CurrentActionLabel}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       TextAlignment="Center"
+                                       ToolTip.Tip="{Binding DecisionDescription}" />
                             <Panel Grid.Row="1" MaxWidth="340" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Classes="decision-description" VerticalAlignment="Center" Text="{Binding ParameterHint}"
                                            TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowHint}" />
@@ -472,10 +471,10 @@
                                     <TextBlock Text="{Binding InspectedAction.ResourceCost}" Classes="decision-description" TextWrapping="Wrap"
                                                TextAlignment="Center" IsVisible="{Binding InspectedAction.HasResourceCost, FallbackValue=False}" />
                                 </StackPanel>
-                                <StackPanel VerticalAlignment="Center" Spacing="1" IsVisible="{Binding ShowParameters}" IsEnabled="{Binding CanEdit}">
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4" IsVisible="{Binding ShowParameters}" IsEnabled="{Binding CanEdit}">
                                     <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap" TextAlignment="Center"
                                                HorizontalAlignment="Center" />
-                                    <Panel>
+                                    <Panel HorizontalAlignment="Center">
                                         <Border Height="2" Margin="12,0" VerticalAlignment="Center" Opacity="0.32" IsHitTestVisible="False">
                                             <Border.Background>
                                                 <ImageBrush Source="/Assets/Deck/Controls/line.png" Stretch="Fill" />
@@ -508,19 +507,13 @@
                                         </ListBox.ItemTemplate>
                                         </ListBox>
                                     </Panel>
-                                    <Grid ColumnDefinitions="*,*" Margin="8,0">
-                                        <TextBlock Classes="parameter-axis" Text="{Binding LeftDirection}" />
-                                        <TextBlock Grid.Column="1" Classes="parameter-axis" Text="{Binding RightDirection}"
-                                                   HorizontalAlignment="Right" />
-                                    </Grid>
                                 </StackPanel>
-                                <Grid IsVisible="{Binding ShowJump}" ColumnDefinitions="*,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+                                <Grid IsVisible="{Binding ShowJump}" ColumnDefinitions="*,Auto" ColumnSpacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap"
                                                TextAlignment="Center" VerticalAlignment="Center" />
                                     <views:BattleSpatialPicker Grid.Column="1" ItemsSource="{Binding JumpOptions}"
                                                                SelectedItem="{Binding SpatialSelection, Mode=TwoWay}"
-                                                               IsMirrored="{Binding IsSecondPlayer}" AutomationProperties.Name="Направление и высота прыжка"
-                                                               ToolTip.Tip="Выберите направление и высоту прыжка." />
+                                                               IsMirrored="{Binding IsSecondPlayer}" AutomationProperties.Name="Направление и высота прыжка" />
                                 </Grid>
                                 <StackPanel IsVisible="{Binding CanArmCancel}" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding DecisionDescription}" Classes="decision-description" TextWrapping="Wrap" TextAlignment="Center" />
@@ -543,7 +536,8 @@
                                 AutomationProperties.Name="{x:Static loc:BattleText.LockIn}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                 ToolTip.Placement="TopEdgeAlignedRight" ToolTip.Tip="{Binding ConfirmationHelp}" ToolTip.ShowOnDisabled="True"
                                 Click="OnDecisionTransition" Command="{Binding LockInCommand}">
-                            <Image Source="/Assets/Deck/confirm.png" Stretch="Uniform" />
+                            <TextBlock Classes="deck-confirm-text" Text="{x:Static loc:BattleText.LockIn}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Button>
                     </Grid>
                     <Image Source="/Assets/Deck/horizontal.png" Height="2" Stretch="Fill" VerticalAlignment="Bottom"
@@ -566,7 +560,7 @@
                                                     Classes.special="{Binding IsSpecial}">
                                             <Panel Classes="category-title" AutomationProperties.Name="{Binding Name}">
                                                 <Image Classes="category-paper" Stretch="Fill" />
-                                                <Image Classes="lettering" Stretch="Uniform" />
+                                                <TextBlock Classes="category-lettering" Text="{Binding Name}" />
                                             </Panel>
                                             <ItemsControl ItemsSource="{Binding Options}">
                                                 <ItemsControl.ItemsPanel>
@@ -626,39 +620,46 @@
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Spacing="10">
-                    <mm:InkLabel Source="{x:Static ui:WashiUiAssets.StatusChoicesCollected}"
-                                 GlyphHeight="36"
-                                 Foreground="#F3E2C2"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 AutomationProperties.Name="{Binding DecisionSummary}" />
+                    <TextBlock Classes="typo-display"
+                               FontSize="36"
+                               Text="Выборы собраны."
+                               Foreground="#F3E2C2"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               AutomationProperties.Name="{Binding DecisionSummary}" />
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding ShowTerminalStatus}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Spacing="10"
-                            MaxWidth="520">
-                    <TextBlock Text="{Binding TerminalStatus}"
-                               FontSize="24"
-                               FontWeight="SemiBold"
+                            Spacing="8"
+                            MaxWidth="560">
+                    <TextBlock Classes="typo-display"
+                               Text="{Binding TerminalStatus}"
+                               FontSize="36"
                                Foreground="#F3E2C2"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />
-                    <TextBlock Text="Через меню можно начать новый матч или выйти."
-                               FontSize="14"
+                    <TextBlock Classes="typo-body"
+                               Text="Через меню можно начать новый матч или выйти."
+                               FontSize="15"
                                Foreground="#F3E2C2"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel IsVisible="{Binding IsHandoff}" Spacing="8"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Grid Width="346" Height="48" AutomationProperties.Name="{Binding HandoffMessage}"
-                          RenderOptions.BitmapInterpolationMode="HighQuality">
-                        <Image Source="/Assets/Deck/Ink/p1.png" IsVisible="{Binding !HandoffToSecondPlayer}" />
-                        <Image Source="/Assets/Deck/Ink/p2.png" IsVisible="{Binding HandoffToSecondPlayer}" />
-                    </Grid>
-                    <Button x:Name="HandoffButton" BorderBrush="Transparent" FocusAdorner="{x:Null}" Theme="{StaticResource DeckConfirm}" Width="176" Height="50"
+                    <TextBlock x:Name="HandoffMessageText"
+                               Classes="typo-display"
+                               FontSize="36"
+                               Foreground="#F3E2C2"
+                               Text="{Binding HandoffMessage}"
+                               TextTrimming="CharacterEllipsis"
+                               TextAlignment="Center"
+                               MaxWidth="640"
+                               HorizontalAlignment="Center"
+                               AutomationProperties.Name="{Binding HandoffMessage}" />
+                    <Button x:Name="HandoffButton" BorderBrush="Transparent" FocusAdorner="{x:Null}" Theme="{StaticResource DeckConfirm}" Width="184" Height="52"
                             AutomationProperties.Name="{x:Static loc:BattleText.AcceptHandoff}"
                             HorizontalAlignment="Center" Click="OnDecisionTransition" Command="{Binding AcceptHandoffCommand}">
                         <Button.Styles>
@@ -666,8 +667,11 @@
                                 <Setter Property="RenderTransform" Value="scale(1.05)" />
                             </Style>
                         </Button.Styles>
-                        <Image Source="/Assets/Deck/Ink/start.png" Margin="16,7,24,5" Stretch="Uniform"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <TextBlock Classes="deck-confirm-text"
+                                   FontSize="28"
+                                   Margin="8,0,18,2"
+                                   Text="{x:Static loc:BattleText.AcceptHandoff}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Button>
                 </StackPanel>
             </Panel>

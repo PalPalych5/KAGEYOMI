@@ -121,7 +121,7 @@ public partial class BattleView : UserControl
         var extra = width < 1080 ? 11 : 0;
         var gutters = width < 1080 ? 32 : 64;
         var superExtra = width >= 1360 ? 32 : 20;
-        var tile = Math.Floor((actionWidth - gutters - 32 - superExtra - 3 * extra) / 16);
+        var tile = Math.Floor((actionWidth - gutters - 32 - superExtra - extra) / 16);
         var expanded = tile + extra;
         var superWidth = tile + superExtra;
         if (!EnableResizeGuard || _lastExpandedWidth != expanded) { _lastExpandedWidth = expanded; Resources["ExpandedWidth"] = expanded; }

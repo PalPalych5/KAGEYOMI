@@ -5,10 +5,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using YomiLite.App.ViewModels;
-using YomiLite.App.Views.MainMenu;
 using YomiLite.App.Views.Ui;
 
 namespace YomiLite.App.Views;
@@ -63,11 +61,17 @@ public partial class MainWindow : Window
         ];
 
         // Пропорциональные размеры мазка под каждым пунктом паузы с компенсацией правого хвоста кисти
-        // и небольшим смещением вниз для полного покрытия нижних выносных элементов каллиграфии.
+        // и небольшим смещением вниз для полного покрытия нижних выносных элементов.
         foreach (var btn in _pauseMenuButtons)
         {
-            if (btn.Content is InkLabel label)
-                WashiStroke.ApplyToButton(btn, label, height: 52.0, widthFactor: 1.62, rightShiftFraction: 0.048, verticalOffset: 2.0);
+            WashiStroke.AttachToButton(
+                btn,
+                height: 54.0,
+                widthFactor: 1.50,
+                minHorizontalPadding: 74.0,
+                maxHorizontalPadding: 116.0,
+                rightShiftFraction: 0.045,
+                verticalOffset: 4.0);
         }
 
         // Единая упрощённая модель выделения (разделение режимов мыши и клавиатуры):
@@ -311,12 +315,8 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel { Battle: { } battle }) return;
         Confirm(
-            WashiUiAssets.TitleConfirmRestart,
             "Начать заново?",
-            headingHeight: 42,
-            WashiUiAssets.ActionRestart,
             "Начать заново",
-            actionHeight: 29,
             () =>
             {
                 battle.RestartMatchCommand.Execute().Subscribe(_ => { });
@@ -338,48 +338,25 @@ public partial class MainWindow : Window
         }
 
         if (battle.IsMatchFinished) Return();
-        else Confirm(
-            WashiUiAssets.TitleConfirmMainMenu,
-            "В главное меню?",
-            headingHeight: 34,
-            WashiUiAssets.ActionMainMenu,
-            "Главное меню",
-            actionHeight: 25,
-            Return);
+        else Confirm("В главное меню?", "Главное меню", Return);
     }
 
     private void OnExitFromMatch(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel { Battle.IsMatchFinished: true }) Close();
-        else Confirm(
-            WashiUiAssets.TitleConfirmExit,
-            "Выйти из игры?",
-            headingHeight: 42,
-            WashiUiAssets.ActionExit,
-            "Выйти из игры",
-            actionHeight: 29,
-            Close);
+        else Confirm("Выйти из игры?", "Выйти из игры", Close);
     }
 
-    private void Confirm(
-        Bitmap headingImage,
-        string headingName,
-        double headingHeight,
-        Bitmap actionImage,
-        string actionName,
-        double actionHeight,
-        Action action)
+    private void Confirm(string headingText, string actionText, Action action)
     {
         EnsureConfirmAssets();
         _pendingNavigation = action;
         PauseItems.IsVisible = false;
         _pauseHighlight.Reset();
-        ConfirmationHeading.Source = headingImage;
-        ConfirmationHeading.GlyphHeight = headingHeight;
-        AutomationProperties.SetName(ConfirmationHeading, headingName);
-        AcceptNavigationLabel.Source = actionImage;
-        AcceptNavigationLabel.GlyphHeight = actionHeight;
-        AutomationProperties.SetName(AcceptNavigation, actionName);
+        ConfirmationHeading.Text = headingText;
+        AutomationProperties.SetName(ConfirmationHeading, headingText);
+        AcceptNavigationLabel.Text = actionText;
+        AutomationProperties.SetName(AcceptNavigation, actionText);
         ConfirmNavigation.IsVisible = true;
         // Внутренний безопасный фокус остаётся на «Отмена», но без визуального выделения при открытии.
         _confirmHighlight.FocusSilently(CancelNavigation);
@@ -395,7 +372,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Тяжёлые растры диалогов загружаются при первом открытии экрана, а не при старте приложения.
+    /// Тяжёлые растры листов васи загружаются при первом открытии экрана, а не при старте приложения.
     /// После загрузки ресурсы остаются в словаре на весь сеанс — повторного декодирования нет.
     /// </summary>
     private void EnsureSettingsAssets()
@@ -403,8 +380,6 @@ public partial class MainWindow : Window
         if (_settingsAssetsLoaded) return;
         Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
         Resources["SettingsSheet"] = WashiUiAssets.SettingsSheet;
-        Resources["TitleSettings"] = WashiUiAssets.TitleSettings;
-        Resources["ActionBack"] = WashiUiAssets.ActionBack;
         _settingsAssetsLoaded = true;
     }
 
@@ -412,12 +387,6 @@ public partial class MainWindow : Window
     {
         if (_pauseAssetsLoaded) return;
         Resources["PauseSheet"] = WashiUiAssets.PauseSheet;
-        Resources["TitlePause"] = WashiUiAssets.TitlePause;
-        Resources["TitleSettings"] = WashiUiAssets.TitleSettings;
-        Resources["ActionContinue"] = WashiUiAssets.ActionContinue;
-        Resources["ActionRestart"] = WashiUiAssets.ActionRestart;
-        Resources["ActionMainMenu"] = WashiUiAssets.ActionMainMenu;
-        Resources["ActionExit"] = WashiUiAssets.ActionExit;
         _pauseAssetsLoaded = true;
     }
 
@@ -425,7 +394,6 @@ public partial class MainWindow : Window
     {
         if (_confirmAssetsLoaded) return;
         Resources["ConfirmSheet"] = WashiUiAssets.ConfirmSheet;
-        Resources["ActionCancel"] = WashiUiAssets.ActionCancel;
         _confirmAssetsLoaded = true;
     }
 

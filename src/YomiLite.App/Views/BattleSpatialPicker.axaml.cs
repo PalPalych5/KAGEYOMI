@@ -104,7 +104,6 @@ public partial class BattleSpatialPicker : UserControl
     {
         foreach (var node in _nodes.Values)
         {
-            ToolTip.SetIsOpen(node, false);
             Positions.Children.Remove(node);
         }
 
@@ -142,22 +141,7 @@ public partial class BattleSpatialPicker : UserControl
             node.Classes.Add("spatial-node");
             node.Classes.Set("radial", IsRadial);
             AutomationProperties.SetName(node, option.Name);
-            // Области нажатия перекрываются, поэтому верхняя кнопка не всегда соответствует ближайшей точке клика.
-            var hint = new TextBlock { Text = option.Name };
-            ToolTip.SetTip(node, hint);
-            node.PointerMoved += (_, args) => hint.Text = NearestOption(args.GetPosition(Positions)).Name;
-            ToolTip.SetPlacement(node, PlacementMode.Top);
-            ToolTip.SetVerticalOffset(node, -4);
             node.Click += (_, _) => Choose(option);
-            node.GotFocus += (_, args) =>
-            {
-                if (args.NavigationMethod != NavigationMethod.Pointer)
-                {
-                    hint.Text = option.Name;
-                    ToolTip.SetIsOpen(node, true);
-                }
-            };
-            node.LostFocus += (_, _) => ToolTip.SetIsOpen(node, false);
             node.AddHandler(KeyDownEvent, (_, args) => MoveFocus(option, args), RoutingStrategies.Tunnel);
 
             var position = GetNodePosition(option);

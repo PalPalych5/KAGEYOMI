@@ -323,40 +323,6 @@
         "width": 34
       }
     },
-    "Deck/Ink/p1.png": {
-      "basis": "передача хода 326x48 -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 142708,
-        "height": 155,
-        "sha256": "11d7e91ebaf552a889397686c0e2c89f1bffb3d63c2de08c6ce22cef9deab001",
-        "width": 1053
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 82601,
-        "height": 96,
-        "sha256": "1070d53a212de56d511065d9de4733a24a325de5b8fe137d8b9b30dc8ef0b843",
-        "width": 652
-      }
-    },
-    "Deck/Ink/p2.png": {
-      "basis": "передача хода 346x48 -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 141589,
-        "height": 146,
-        "sha256": "a2d9fc3e7e125abf92f00308bc0bc43089b000d39f6e4ae5f603254901cb181d",
-        "width": 1063
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 89309,
-        "height": 95,
-        "sha256": "ec9095069b2c53d4ff77cb58fe6beac2d1284d949fe747ac5d8bcfa5a67920bd",
-        "width": 692
-      }
-    },
     "Deck/Ink/pause.png": {
       "basis": "иконка 18 px -> 2x",
       "category": "icons",
@@ -372,23 +338,6 @@
         "height": 36,
         "sha256": "3772d6d9e08c9cd1377ab428a687f6845a9eac23840454703a1053dbe7892e20",
         "width": 24
-      }
-    },
-    "Deck/Ink/start.png": {
-      "basis": "кнопка 124x38 -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 50232,
-        "height": 196,
-        "sha256": "7673e37c392b3acc9250eb9434dcf5ecc4aeb8268a7e6172495bf74689166ecb",
-        "width": 640
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 10526,
-        "height": 76,
-        "sha256": "b6ccb3c6f72a786f750929a1b9e5c656054304af6c4ed5a9e053cfc0bf032323",
-        "width": 248
       }
     },
     "Deck/attack-paper.png": {
@@ -408,57 +357,6 @@
         "width": 252
       }
     },
-    "Deck/attack.png": {
-      "basis": "каллиграфия 20 px -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 8480,
-        "height": 91,
-        "sha256": "59b0cd3f0f9280285d2057221f0a0e57d830d51ee3fbfc89541f7abdde33b232",
-        "width": 234
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 4203,
-        "height": 40,
-        "sha256": "6209a56e2c1755f997fca2716888716a46a03e94e0d53efdb2f6a7e1687e8372",
-        "width": 103
-      }
-    },
-    "Deck/choose.png": {
-      "basis": "подсказка 170x29 -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 39080,
-        "height": 151,
-        "sha256": "db5c85770391036e086021d1331871ba8b4f8c25572e609762dbba3c739f40fe",
-        "width": 900
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 16518,
-        "height": 57,
-        "sha256": "3952a966207a6fc6b42422035c5734bd6117771429be77830bf84f7af0aa99be",
-        "width": 340
-      }
-    },
-    "Deck/confirm.png": {
-      "basis": "подтверждение 184x54 -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 27844,
-        "height": 146,
-        "sha256": "68bdbde3b2a125362dc75e6e54dfde5c7f307dd6cf2f31479370ee7eb3e56bac",
-        "width": 660
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 18204,
-        "height": 81,
-        "sha256": "175022168a332ba5ba0f5a674d6f5a34ccf99a3914053105523af5efc7c655e8",
-        "width": 368
-      }
-    },
     "Deck/defense-paper.png": {
       "basis": "бумага категории 122x32 -> 2x",
       "category": "deck",
@@ -474,23 +372,6 @@
         "height": 64,
         "sha256": "413cc03ff63b2df1919b083a69fbd66478b6326a5275e66f632af00e632959f3",
         "width": 244
-      }
-    },
-    "Deck/defense.png": {
-      "basis": "каллиграфия 22 px -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 11066,
-        "height": 98,
-        "sha256": "49931560e0f1a02f845bf6cb60b78cb88c764a287e6248b2013cb30001b857ec",
-        "width": 299
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 5524,
-        "height": 44,
-        "sha256": "d833096519afc5754f03327b53e9af6d38cbf1a4d92f5a1883f7180ca7535800",
-        "width": 134
       }
     },
     "Deck/disabled.png": {
@@ -560,23 +441,6 @@
         "height": 64,
         "sha256": "2b0eacd7b849143c628dca9f02994edd8c8c5290a155701b0702e4b42192a4b2",
         "width": 316
-      }
-    },
-    "Deck/move.png": {
-      "basis": "каллиграфия 23 px -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 19688,
-        "height": 120,
-        "sha256": "e5ca0408312e3f7495f7a921e01efd4ea3cb9a9a948408d1701b79c690ae6d30",
-        "width": 494
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 7594,
-        "height": 46,
-        "sha256": "3fd798c0edc99115f80b57551b580e0cf1677b4791ea6bbadec7326e71d34043",
-        "width": 189
       }
     },
     "Deck/normal.png": {
@@ -683,23 +547,6 @@
         "height": 64,
         "sha256": "b49689bff516efea25ae1e827f65719070209623d9c7f90a95e011ed3e204c53",
         "width": 152
-      }
-    },
-    "Deck/super.png": {
-      "basis": "каллиграфия 24 px -> 2x",
-      "category": "deck",
-      "original": {
-        "bytes": 10187,
-        "height": 120,
-        "sha256": "4856f387f75a5febe8cd1fee5155cd6a5eba29dbc8e0d66943a81fac5a11e947",
-        "width": 229
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 4467,
-        "height": 48,
-        "sha256": "bb5cec050a0df894016ff74ba34e4f12fbf735bf65a6752f8057121f37ca9dba",
-        "width": 92
       }
     },
     "MainMenu/Background/landscape_cloudless_aligned.png": {
@@ -1179,129 +1026,6 @@
         "width": 1212
       }
     },
-    "MainMenu/Interface/Labels/label_1_local_match.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 75069,
-        "height": 199,
-        "sha256": "9e54074fc15f66a2dc54ff5199cbd9da566c4d1592d9480859963300d96667e9",
-        "width": 982
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 40565,
-        "height": 132,
-        "sha256": "f2ddbca12479e85c087ebf2bda5dba1db828ec4206405e86587361928eceeeed",
-        "width": 652
-      }
-    },
-    "MainMenu/Interface/Labels/label_2_host_match.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 89622,
-        "height": 199,
-        "sha256": "54dc7004cbe9d147a10380f4f79720077b192aa7f47606e0c0f6e6388cbdac8c",
-        "width": 1157
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 48885,
-        "height": 132,
-        "sha256": "28a2d9033d9cfe580df4edd452743f147a9d19e415fe4b7ed4395efbbbb55c30",
-        "width": 768
-      }
-    },
-    "MainMenu/Interface/Labels/label_3_join_match.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "lossless": {
-        "savedBytes": 11366,
-        "tool": "oxipng 10.2.1"
-      },
-      "original": {
-        "bytes": 104901,
-        "height": 199,
-        "sha256": "a04ba6dd9de0d3f31621a74e236e781c37709beb8cc8524966976ea34e035ef5",
-        "width": 1242
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 45368,
-        "height": 132,
-        "sha256": "e1fbcc9339805316247b4e7335670f2824e93c32fa8862fd919d45e63f2c02c7",
-        "width": 824
-      }
-    },
-    "MainMenu/Interface/Labels/label_4_training.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 39038,
-        "height": 199,
-        "sha256": "922b3dab7db8ac6268537325e63e2f46992799a93c8d22b3f55801bb66628a1f",
-        "width": 685
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 32221,
-        "height": 132,
-        "sha256": "9f8433dce668d4068c544f608d288ccdd80444ecdd9b88095928df31f6d11d6a",
-        "width": 455
-      }
-    },
-    "MainMenu/Interface/Labels/label_5_how_to_play.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 50179,
-        "height": 199,
-        "sha256": "7e1d2eb13da57ea6da93af47e2f5405b3283360bf7574289df07471efd2a80d7",
-        "width": 675
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 27725,
-        "height": 132,
-        "sha256": "14ac1da5a1971d7ba8eee8beee774a111da498289c131d3271527dc2d271c45c",
-        "width": 448
-      }
-    },
-    "MainMenu/Interface/Labels/label_6_settings.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 60018,
-        "height": 199,
-        "sha256": "ca98270b1cd86c0a7b309eef497b7e9507a8a04dcb4a16cc7492707d692603f4",
-        "width": 675
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 32658,
-        "height": 132,
-        "sha256": "f81178ac8edd48abdb1439b3ef9e42adf310e2dac1f3e20ecc0143b45424ad11",
-        "width": 448
-      }
-    },
-    "MainMenu/Interface/Labels/label_7_exit.png": {
-      "basis": "подпись 66 px -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 33494,
-        "height": 199,
-        "sha256": "04c1e75bc436669428422c8ccb78050542679c4afddd0e173a65fb433f7c02c5",
-        "width": 377
-      },
-      "resample": "straight",
-      "runtime": {
-        "bytes": 18710,
-        "height": 132,
-        "sha256": "83c6974c04f40a5fd5d503cde5f12c3a17897d5550f54f7c67d18d3f7a09f945",
-        "width": 251
-      }
-    },
     "MainMenu/Interface/Logo/yomi_lite_logo.png": {
       "basis": "логотип 660x210 -> 2x",
       "category": "calligraphy",
@@ -1423,74 +1147,6 @@
         "height": 56,
         "sha256": "064754ea5795caf626ab7bdc04f3e4d0f2437992ba5830f346b719215d215a12",
         "width": 630
-      }
-    },
-    "ShadowInk/Hud/Washi/letter_active_p1.png": {
-      "basis": "активный боец 32 px -> 2x",
-      "category": "hud",
-      "original": {
-        "bytes": 35642,
-        "height": 104,
-        "sha256": "7b959f8d2e8af202c80b41a0230016ef6eaee3b17fa3cef9d2f631bad67016a8",
-        "width": 448
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 24031,
-        "height": 64,
-        "sha256": "0f89efb6975f2b0f34b4086a0ba7a41ea6cf8e233ed5ef549b6827746b66b98f",
-        "width": 276
-      }
-    },
-    "ShadowInk/Hud/Washi/letter_active_p2.png": {
-      "basis": "активный боец 32 px -> 2x",
-      "category": "hud",
-      "original": {
-        "bytes": 36792,
-        "height": 104,
-        "sha256": "6bfe8bba49a74c1d8b281784b73d07d0e943ceb909f1bb3b8f3d7602b0c8091e",
-        "width": 456
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 24764,
-        "height": 64,
-        "sha256": "df43fdc6811b0e13e74e6919463f2e6c27d6263913ff48cff816dc8452d7c4bc",
-        "width": 281
-      }
-    },
-    "ShadowInk/Hud/Washi/letter_p1.png": {
-      "basis": "имя бойца 38 px -> 2x",
-      "category": "hud",
-      "original": {
-        "bytes": 26864,
-        "height": 128,
-        "sha256": "177aa229a931775d89800e3206a64707b137ae5abf2da44e3b273be9b0b57f54",
-        "width": 302
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 17919,
-        "height": 76,
-        "sha256": "6b1a31e42181ce09e80d10ad64a73880aca43d0a1ee1e2dbd2cd744d00a475c1",
-        "width": 179
-      }
-    },
-    "ShadowInk/Hud/Washi/letter_p2.png": {
-      "basis": "имя бойца 38 px -> 2x",
-      "category": "hud",
-      "original": {
-        "bytes": 30183,
-        "height": 128,
-        "sha256": "0b2a28a5ebfb97508a9a699b6cb768c9e838b0e079fad45c0db3ba3789b8029a",
-        "width": 326
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 19985,
-        "height": 76,
-        "sha256": "fbb1acb95bc1e22e4a93bcbb59757059b86a6b825b23d138e3b031f0fcc7f6f4",
-        "width": 194
       }
     },
     "ShadowInk/Hud/Washi/ribbon_slim_blue.png": {
@@ -1630,210 +1286,6 @@
         "height": 941,
         "sha256": "8ae9ca4f78eff76d5f95a886cb8b2c4acccf2909bfb7652e59d42d02e3335df9",
         "width": 1672
-      }
-    },
-    "Ui/Calligraphy/action_back.png": {
-      "basis": "GlyphHeight 30 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 11608,
-        "height": 164,
-        "sha256": "8265ce9df2245dfd27cd2d750670817b28b4082e6978f8e630e8f429c11de43c",
-        "width": 330
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 6264,
-        "height": 60,
-        "sha256": "c4a95d75d6a1077c4009fa622f65ff38ff4028b354d4b4b1fd59e9fa5af0d7f2",
-        "width": 121
-      }
-    },
-    "Ui/Calligraphy/action_cancel.png": {
-      "basis": "GlyphHeight 26 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 14071,
-        "height": 125,
-        "sha256": "ddd7f30ce0f18bf6864f82e4c98c3f6ca3b6bdd7a416e31488e4fa3ad3933521",
-        "width": 471
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 8420,
-        "height": 52,
-        "sha256": "e9286c366cc1943c40aa58c1fffed9b1567b7f19780c45667cbe63313e94382c",
-        "width": 196
-      }
-    },
-    "Ui/Calligraphy/action_continue.png": {
-      "basis": "GlyphHeight 29 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 23060,
-        "height": 167,
-        "sha256": "c1214b7f8af26abbb182c0e827b24ed95fd0f6b630e718e6951a1aa886363a0c",
-        "width": 717
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 10678,
-        "height": 58,
-        "sha256": "d36b83d51918fdee96383959e87673c71be59c8c4082e76934e571324076959b",
-        "width": 249
-      }
-    },
-    "Ui/Calligraphy/action_exit.png": {
-      "basis": "GlyphHeight 29 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 25427,
-        "height": 166,
-        "sha256": "41d8b06d925ddcedae66b2aeca12db750b8dde185e86c85026127f2b375d648c",
-        "width": 829
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 12057,
-        "height": 58,
-        "sha256": "3478b83f17e7328327a141c9e1bf4294e0598de386f2a699a3f745ad6968145a",
-        "width": 290
-      }
-    },
-    "Ui/Calligraphy/action_main_menu.png": {
-      "basis": "GlyphHeight 25 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 22105,
-        "height": 136,
-        "sha256": "e8b5316906587819f0dd3723d38843aed8e75484d9947aa2aa8a8451bdf617b5",
-        "width": 785
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 11243,
-        "height": 50,
-        "sha256": "a2e2b738f08962a4ba02d1e6376b84a73aa82ec526961d4af35c098f5b82403f",
-        "width": 289
-      }
-    },
-    "Ui/Calligraphy/action_restart.png": {
-      "basis": "GlyphHeight 30 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 25193,
-        "height": 175,
-        "sha256": "d0d2e6dbc0c849dff5066c96d3d93eea831baeb9b517c7afb6b7ec713180fe16",
-        "width": 813
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 11622,
-        "height": 60,
-        "sha256": "90aa7db3f440e9de09ea08e23da71a028c7c0becb351854f8647af3057451a2d",
-        "width": 279
-      }
-    },
-    "Ui/Calligraphy/status_choices_collected.png": {
-      "basis": "GlyphHeight 36 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 29003,
-        "height": 173,
-        "sha256": "2d7fec75e6501f33d21ece72094e09429b3cf8ee6ec2acf368a7f0126718546b",
-        "width": 893
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 16920,
-        "height": 72,
-        "sha256": "e4a2e6f45b387eae02f8a185512b17fc54d62f0d67a56248c214a86675a19087",
-        "width": 372
-      }
-    },
-    "Ui/Calligraphy/title_confirm_exit.png": {
-      "basis": "headingHeight 42 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 49348,
-        "height": 224,
-        "sha256": "32f4ee13d607a197108c81bf57b570957bb547ac3a9b40b27f9cb5ae6ddf593c",
-        "width": 1051
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 19948,
-        "height": 84,
-        "sha256": "7343006af5c3f3e754737c5c03b5278a401d9f6517f7185f003226ac6f504f8d",
-        "width": 394
-      }
-    },
-    "Ui/Calligraphy/title_confirm_main_menu.png": {
-      "basis": "headingHeight 34 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 44518,
-        "height": 179,
-        "sha256": "fa8b40f4400ed5e779c31a3b2b68bae2a8c378f40482f73b6af21df918357e16",
-        "width": 1078
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 19151,
-        "height": 68,
-        "sha256": "e20f6960b2f9952f7fd5d9ac48769327da0efe6b9d0e589982830948b8190df5",
-        "width": 410
-      }
-    },
-    "Ui/Calligraphy/title_confirm_restart.png": {
-      "basis": "headingHeight 42 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 47489,
-        "height": 233,
-        "sha256": "b8390fb1e0f705cb07cf91c68b78268be4665b64a188238a55e6cdb615d106bc",
-        "width": 1030
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 19269,
-        "height": 84,
-        "sha256": "75e8a49fca17449adc71db2f5efa667e405566cc3c387829dabdd4a646889d60",
-        "width": 371
-      }
-    },
-    "Ui/Calligraphy/title_pause.png": {
-      "basis": "GlyphHeight 50 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 23925,
-        "height": 247,
-        "sha256": "3f1de173c813c4add35f4b0b44fff0e540dc067719bd0e78fc4914a0d602e50b",
-        "width": 473
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 12191,
-        "height": 100,
-        "sha256": "8489d9e34a3d0c3e57e0c96e3646fd25d756738cc07e0aea43143267655286ee",
-        "width": 191
-      }
-    },
-    "Ui/Calligraphy/title_settings.png": {
-      "basis": "GlyphHeight 50 -> 2x",
-      "category": "calligraphy",
-      "original": {
-        "bytes": 43017,
-        "height": 253,
-        "sha256": "3205196335ba82728a852f529c54719de7f147d344e184aeb806e153c7d0bcea",
-        "width": 825
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 18666,
-        "height": 100,
-        "sha256": "5b4c8172e2f2c50ab58724ebc70707515820837a591cd236e45fdec48041c47a",
-        "width": 326
       }
     },
     "Ui/Paper/washi_sheet_confirm.png": {

@@ -13,9 +13,12 @@ internal sealed record BattleHudState(
     int Turn,
     int Frame)
 {
-    public static BattleHudState FromSnapshot(FrameSnapshot snapshot) => new(
-        MapFighter(snapshot.Player1, BattleText.PlayerOne),
-        MapFighter(snapshot.Player2, BattleText.PlayerTwo),
+    public static BattleHudState FromSnapshot(
+        FrameSnapshot snapshot,
+        string? playerOneName = null,
+        string? playerTwoName = null) => new(
+        MapFighter(snapshot.Player1, string.IsNullOrWhiteSpace(playerOneName) ? BattleText.PlayerOne : playerOneName),
+        MapFighter(snapshot.Player2, string.IsNullOrWhiteSpace(playerTwoName) ? BattleText.PlayerTwo : playerTwoName),
         FormatTimer(snapshot.RemainingMatchFrames),
         snapshot.TurnIndex,
         snapshot.FrameIndex);

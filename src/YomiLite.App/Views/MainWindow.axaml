@@ -1,6 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:loc="using:YomiLite.App.Localization"
         xmlns:vm="using:YomiLite.App.ViewModels"
         xmlns:views="using:YomiLite.App.Views"
         xmlns:mm="using:YomiLite.App.Views.MainMenu"
@@ -23,7 +22,7 @@
         <StyleInclude Source="Ui/WashiUiStyles.axaml" />
     </Window.Styles>
 
-    <Grid Background="{DynamicResource Battlefield}" TextElement.FontFamily="{StaticResource BattleFont}">
+    <Grid Background="{DynamicResource Battlefield}" TextElement.FontFamily="{StaticResource UiFont}">
         <mm:MainMenuView x:Name="MainMenu" IsVisible="{Binding IsMainMenuVisible}"
                          StartLocalRequested="OnStartLocal"
                          SettingsRequested="OnSettings"
@@ -40,8 +39,9 @@
         <Grid x:Name="BattleLoadingOverlay" ZIndex="3" IsVisible="False" Focusable="True"
               Background="{DynamicResource WashiScrim}">
             <TextBlock x:Name="BattleLoadingText" Text="Подготовка боя…"
-                       FontFamily="{DynamicResource HudLabelFont}"
-                       FontSize="30"
+                       Classes="typo-display-title"
+                       FontSize="42"
+                       Padding="10,2,14,2"
                        Foreground="{DynamicResource WashiOnStroke}"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
@@ -63,13 +63,12 @@
                            Stretch="Fill"
                            IsHitTestVisible="False"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="44,48,44,44">
-                        <mm:InkLabel Source="{DynamicResource TitleSettings}"
-                                     GlyphHeight="50"
-                                     Foreground="{DynamicResource WashiInk}"
-                                     HorizontalAlignment="Center"
-                                     AutomationProperties.Name="Настройки" />
-                        <Border Grid.Row="1" Classes="washi-underline" Margin="24,8,24,14" />
+                    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="44,44,44,42">
+                        <TextBlock Classes="typo-display-title"
+                                   Text="Настройки"
+                                   HorizontalAlignment="Center"
+                                   AutomationProperties.Name="Настройки" />
+                        <Border Grid.Row="1" Classes="washi-underline" Margin="24,6,24,14" />
                         <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="6">
                             <views:SettingSelector x:Name="DisplaySelector" Label="Режим экрана"
                                                    Value="{Binding DisplayModeLabel}" />
@@ -82,12 +81,13 @@
                         </StackPanel>
                         <Button Grid.Row="3" x:Name="BackFromSettings"
                                 Classes="washi-underline-btn"
-                                Width="220" Height="46" MinHeight="46"
+                                MinWidth="220" Height="46" MinHeight="46"
                                 Margin="0,10,0,0"
+                                Padding="16,0"
                                 HorizontalAlignment="Center"
                                 Click="OnCloseSettings"
                                 AutomationProperties.Name="Назад">
-                            <mm:InkLabel Source="{DynamicResource ActionBack}" GlyphHeight="30" />
+                            <TextBlock Classes="typo-button" Text="Назад" />
                         </Button>
                     </Grid>
                 </Grid>
@@ -106,34 +106,33 @@
                            Stretch="Fill"
                            IsHitTestVisible="False"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <Grid RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" Margin="42,46,42,42">
-                        <mm:InkLabel Source="{DynamicResource TitlePause}"
-                                     GlyphHeight="50"
-                                     Foreground="{DynamicResource WashiInk}"
-                                     HorizontalAlignment="Center"
-                                     AutomationProperties.Name="Пауза" />
-                        <Border Grid.Row="1" Classes="washi-underline" Margin="18,8,18,22" />
-                        <StackPanel Grid.Row="2" x:Name="PauseButtons" Spacing="10"
+                    <Grid RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" Margin="42,42,42,40">
+                        <TextBlock Classes="typo-display-title"
+                                   Text="Пауза"
+                                   HorizontalAlignment="Center"
+                                   AutomationProperties.Name="Пауза" />
+                        <Border Grid.Row="1" Classes="washi-underline" Margin="18,6,18,22" />
+                        <StackPanel Grid.Row="2" x:Name="PauseButtons" Spacing="8"
                                     KeyboardNavigation.TabNavigation="Cycle">
                             <Button x:Name="ContinueBattle" Classes="washi-btn" Click="OnResume"
                                     AutomationProperties.Name="Продолжить">
-                                <mm:InkLabel Source="{DynamicResource ActionContinue}" GlyphHeight="29" />
+                                <TextBlock Classes="typo-button" Text="Продолжить" />
                             </Button>
                             <Button x:Name="PauseSettingsButton" Classes="washi-btn" Click="OnSettings"
                                     AutomationProperties.Name="Настройки">
-                                <mm:InkLabel Source="{DynamicResource TitleSettings}" GlyphHeight="33" />
+                                <TextBlock Classes="typo-button" Text="Настройки" />
                             </Button>
                             <Button x:Name="PauseRestartButton" Classes="washi-btn" Click="OnRestart"
                                     AutomationProperties.Name="Начать заново">
-                                <mm:InkLabel Source="{DynamicResource ActionRestart}" GlyphHeight="30" />
+                                <TextBlock Classes="typo-button" Text="Начать заново" />
                             </Button>
                             <Button x:Name="PauseMenuButton" Classes="washi-btn" Click="OnReturnToMenu"
                                     AutomationProperties.Name="Главное меню">
-                                <mm:InkLabel Source="{DynamicResource ActionMainMenu}" GlyphHeight="25" />
+                                <TextBlock Classes="typo-button" Text="Главное меню" />
                             </Button>
                             <Button x:Name="PauseExitButton" Classes="washi-btn" Click="OnExitFromMatch"
                                     AutomationProperties.Name="Выйти из игры">
-                                <mm:InkLabel Source="{DynamicResource ActionExit}" GlyphHeight="29" />
+                                <TextBlock Classes="typo-button" Text="Выйти из игры" />
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -149,32 +148,27 @@
                            Stretch="Fill"
                            IsHitTestVisible="False"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" VerticalAlignment="Center" Margin="46,44,46,42">
-                        <mm:InkLabel x:Name="ConfirmationHeading"
-                                     GlyphHeight="42"
-                                     Foreground="{DynamicResource WashiInk}"
-                                     HorizontalAlignment="Center" />
-                        <Border Grid.Row="1" Classes="washi-underline" Margin="32,8,32,16" />
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" VerticalAlignment="Center" Margin="46,40,46,40">
+                        <TextBlock x:Name="ConfirmationHeading"
+                                   Classes="typo-dialog-title"
+                                   HorizontalAlignment="Center" />
+                        <Border Grid.Row="1" Classes="washi-underline" Margin="32,6,32,16" />
                         <TextBlock Grid.Row="2"
+                                   Classes="typo-paper-body"
                                    Text="Текущий матч будет завершён."
-                                   FontFamily="{DynamicResource HudLabelFont}"
-                                   FontSize="20"
-                                   FontWeight="Medium"
-                                   Foreground="{DynamicResource WashiInkSecondary}"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    TextAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   Margin="0,8,0,28" />
+                                   Margin="0,8,0,26" />
                         <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="20"
                               KeyboardNavigation.TabNavigation="Cycle">
-                            <Button x:Name="CancelNavigation" Classes="washi-underline-btn" Click="OnCancelNavigation"
+                            <Button x:Name="CancelNavigation" Classes="washi-underline-btn" Padding="12,0" Click="OnCancelNavigation"
                                     AutomationProperties.Name="Отмена">
-                                <mm:InkLabel Source="{DynamicResource ActionCancel}" GlyphHeight="26" />
+                                <TextBlock Classes="typo-button" Text="Отмена" />
                             </Button>
                             <Button Grid.Column="1" x:Name="AcceptNavigation"
-                                    Classes="washi-underline-btn destructive" Click="OnAcceptNavigation">
-                                <mm:InkLabel x:Name="AcceptNavigationLabel" GlyphHeight="29" />
+                                    Classes="washi-underline-btn destructive" Padding="12,0" Click="OnAcceptNavigation">
+                                <TextBlock x:Name="AcceptNavigationLabel" Classes="typo-button" />
                             </Button>
                         </Grid>
                     </Grid>

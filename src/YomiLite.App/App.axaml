@@ -18,9 +18,10 @@
 
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="Views/Ui/TypographyStyles.axaml" />
         <Style Selector="ToolTip">
-            <Setter Property="FontFamily" Value="avares://YomiLite.App/Assets/Fonts/ElMessiri#El Messiri" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="13.5" />
             <Setter Property="Foreground" Value="#211F1B" />
             <Setter Property="Background" Value="#F6EFDF" />
             <Setter Property="MaxWidth" Value="310" />

@@ -42,7 +42,6 @@ uv run tools/main-menu/prepare_assets.py \
 | Отдельный слой ветвей сакуры | `Environment/Sakura/branches_foreground.png` |
 | Набор лепестков сакуры | `Environment/Sakura/Petals/petal_01..16.png` |
 | Каллиграфический логотип | `Interface/Logo/yomi_lite_logo.png` |
-| Надписи меню | `Interface/Labels/label_1..7_*.png` |
 | Мазок наведения | `Interface/Brushes/hover_stroke.png` |
 
 Промежуточные листы текстур водопадов и озера, а также диагностические превью сохраняются только в `--diagnostics-dir` и не встраиваются в сборку приложения.

@@ -24,7 +24,7 @@ public static class BattleText
     public const string AcceptHandoff = "Начать выбор";
     public const string Intensity = "Интенсивность";
     public const string LockIn = "Подтвердить";
-    public const string Health = "{0} / {1}";
+    public const string Health = "{0}/{1}";
     public const string HealthHelp = "Здоровье: {0}. При нуле боец проигрывает.";
     public const string HealthName = "Здоровье: {0}";
     public const string Air = "Воздух {0}";

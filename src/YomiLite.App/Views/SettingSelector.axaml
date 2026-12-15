@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="YomiLite.App.Views.SettingSelector"
              x:Name="Row" Focusable="True" FocusAdorner="{x:Null}"
-             Height="44" MinHeight="44" MaxHeight="44"
+             Height="48" MinHeight="48" MaxHeight="48"
              Transitions="{x:Null}"
              AutomationProperties.Name="{Binding #Row.Label}"
              AutomationProperties.ItemStatus="{Binding #Row.Value}">
@@ -36,11 +36,16 @@
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="TextBlock.setting-text">
-            <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
-            <Setter Property="FontSize" Value="19" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="29" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Padding" Value="4,1,10,4" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="TextBlock.setting-value">
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="FontSize" Value="28" />
         </Style>
         <Style Selector="Border.kb-focus-mark">
             <Setter Property="Opacity" Value="0" />
@@ -50,7 +55,7 @@
             <Setter Property="Opacity" Value="0.58" />
         </Style>
     </UserControl.Styles>
-    <Grid ColumnDefinitions="*,Auto" Margin="20,0" Height="44">
+    <Grid ColumnDefinitions="*,Auto" Margin="20,0" Height="48">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="1">
             <TextBlock x:Name="LabelText" Text="{Binding #Row.Label}" Classes="setting-text" />
             <!-- Локальный индикатор только для клавиатурной навигации (не реагирует на мышь) -->
@@ -66,7 +71,7 @@
             </Border>
         </StackPanel>
         <!-- Переиспользуем одиночную кистевую стрелку из нижней боевой панели (/Assets/Deck/Controls/distance-1.png) -->
-        <Grid Grid.Column="1" ColumnDefinitions="Auto,168,Auto" VerticalAlignment="Center">
+        <Grid Grid.Column="1" ColumnDefinitions="Auto,196,Auto" VerticalAlignment="Center">
             <Button x:Name="PrevArrow" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnPrevious"
                     AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: предыдущее значение'}">
                 <Border Width="13" Height="22"
@@ -80,7 +85,7 @@
                     </Border.OpacityMask>
                 </Border>
             </Button>
-            <TextBlock x:Name="ValueText" Grid.Column="1" Text="{Binding #Row.Value}" Classes="setting-text"
+            <TextBlock x:Name="ValueText" Grid.Column="1" Text="{Binding #Row.Value}" Classes="setting-text setting-value"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
             <Button x:Name="NextArrow" Grid.Column="2" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnNext"
                     AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: следующее значение'}">
