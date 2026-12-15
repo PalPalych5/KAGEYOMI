@@ -30,9 +30,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SIGN = REPO_ROOT / "design-workspace" / "branding" / "source" / "KAGEYOMI-K-mark.png"
-DEFAULT_PAPER = REPO_ROOT / "src" / "YomiLite.App" / "Assets" / "Ui" / "Paper" / "washi_sheet_settings.png"
-DEFAULT_OUTPUT = REPO_ROOT / "src" / "YomiLite.App" / "Assets" / "AppIcon.ico"
-FONT_DIR = REPO_ROOT / "src" / "YomiLite.App" / "Assets" / "Fonts" / "Lora"
+DEFAULT_PAPER = REPO_ROOT / "src" / "Kageyomi.App" / "Assets" / "Ui" / "Paper" / "washi_sheet_settings.png"
+DEFAULT_OUTPUT = REPO_ROOT / "src" / "Kageyomi.App" / "Assets" / "AppIcon.ico"
+FONT_DIR = REPO_ROOT / "src" / "Kageyomi.App" / "Assets" / "Fonts" / "Lora"
 
 MASTER_SIZE = 256
 ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)

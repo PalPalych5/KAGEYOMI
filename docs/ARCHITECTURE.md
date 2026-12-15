@@ -1,35 +1,33 @@
 # Архитектура KAGEYOMI
 
-Продукт называется KAGEYOMI. Технические идентификаторы — пространства имён `YomiLite.*`, проекты `YomiLite.*.csproj`, решение `YOMI-Lite.slnx` и репозиторий — пока сохраняют прежнее имя до отдельного согласования.
-
 ## 1. Структура решения
 
 ```text
-YOMI-Lite/
-├── YOMI-Lite.slnx
+KAGEYOMI/
+├── KAGEYOMI.slnx
 ├── global.json
 ├── .github/workflows/ci.yml
 ├── docs/
 │   ├── GAME_DESIGN.md           # Правила игры
 │   └── ARCHITECTURE.md          # Этот документ
 ├── src/
-│   ├── YomiLite.Core/           # Чистая игровая модель и симуляция
-│   ├── YomiLite.Rendering/      # Отображение состояний и анимаций
-│   └── YomiLite.App/            # Avalonia, MVVM, навигация, управление матчем
+│   ├── Kageyomi.Core/           # Чистая игровая модель и симуляция
+│   ├── Kageyomi.Rendering/      # Отображение состояний и анимаций
+│   └── Kageyomi.App/            # Avalonia, MVVM, навигация, управление матчем
 └── tests/
-    ├── YomiLite.Core.Tests/     # Проверки правил и симуляции
-    └── YomiLite.App.Tests/      # Интеграция Core/Rendering и локальные решения
+    ├── Kageyomi.Core.Tests/     # Проверки правил и симуляции
+    └── Kageyomi.App.Tests/      # Интеграция Core/Rendering и локальные решения
 ```
 
 Существующие проекты и ссылки уже проверены по репозиторию:
 
 ```mermaid
 flowchart TD
-    App["YomiLite.App<br/>Avalonia + ReactiveUI"] --> Core["YomiLite.Core<br/>Детерминированный движок"]
-    App --> Rendering["YomiLite.Rendering<br/>Отрисовка и анимации"]
+    App["Kageyomi.App<br/>Avalonia + ReactiveUI"] --> Core["Kageyomi.Core<br/>Детерминированный движок"]
+    App --> Rendering["Kageyomi.Rendering<br/>Отрисовка и анимации"]
     Rendering --> Core
-    TestsCore["YomiLite.Core.Tests<br/>xUnit"] --> Core
-    TestsApp["YomiLite.App.Tests<br/>xUnit"] --> App
+    TestsCore["Kageyomi.Core.Tests<br/>xUnit"] --> Core
+    TestsApp["Kageyomi.App.Tests<br/>xUnit"] --> App
 ```
 
 **Запрещённые зависимости:** `Core` от Avalonia, ReactiveUI, `App` или `Rendering`; `Rendering` от `App`; `Core` от тестового проекта.
@@ -213,7 +211,7 @@ MatchRecord
 
 ## 9. Интерфейс и интеграция
 
-В `YomiLite.App`:
+В `Kageyomi.App`:
 
 ```text
 App.axaml / MainWindow
@@ -291,7 +289,7 @@ App.axaml / MainWindow
 
 ### 9.2. Сессии матча и LAN (предлагаемый контракт)
 
-Сохраняем четыре существующих проекта. Для начала транспорт и реализацию сессий размещаем в отдельном каталоге `App/Multiplayer`; при необходимости позже выделим библиотеку `YomiLite.Networking`. Ни Core, ни Rendering не зависят от сокетов. `MatchCoordinator` использует общий контракт сессии, а не отдельный игровой цикл на каждый режим.
+Сохраняем четыре существующих проекта. Для начала транспорт и реализацию сессий размещаем в отдельном каталоге `App/Multiplayer`; при необходимости позже выделим библиотеку `Kageyomi.Networking`. Ни Core, ни Rendering не зависят от сокетов. `MatchCoordinator` использует общий контракт сессии, а не отдельный игровой цикл на каждый режим.
 
 | Компонент | Ответственность |
 |---|---|
@@ -388,7 +386,7 @@ App.axaml / MainWindow
 | LAN: отключение и версия | Понятная ошибка; матч не продолжает симуляцию по фиктивной команде |
 | Временные границы боя | Симуляция не зацикливается и корректно определяет конец матча |
 
-В GitHub Actions остаются сборка и `dotnet test` для всего решения. Позже — адресные тесты соответствующих приёмов; при дальнейшем расширении тестов графики (анимации, эффекты, автокадрирование) целесообразно выделить отдельный проект `tests/YomiLite.Rendering.Tests`, сохранив текущие компактные интеграционные проверки сцены в `YomiLite.App.Tests`.
+В GitHub Actions остаются сборка и `dotnet test` для всего решения. Позже — адресные тесты соответствующих приёмов; при дальнейшем расширении тестов графики (анимации, эффекты, автокадрирование) целесообразно выделить отдельный проект `tests/Kageyomi.Rendering.Tests`, сохранив текущие компактные интеграционные проверки сцены в `Kageyomi.App.Tests`.
 
 ## 13. Границы и вопросы для фиксации в GDD
 

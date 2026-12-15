@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image, PngImagePlugin
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ASSETS = REPO_ROOT / "src" / "YomiLite.App" / "Assets"
+DEFAULT_ASSETS = REPO_ROOT / "src" / "Kageyomi.App" / "Assets"
 DEFAULT_BACKUP = REPO_ROOT / "design-workspace" / "asset-source"
 DEFAULT_MANIFEST = REPO_ROOT / "tools" / "assets" / "runtime-assets.manifest.json"
 

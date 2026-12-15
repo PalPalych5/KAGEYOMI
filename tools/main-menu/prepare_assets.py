@@ -6,7 +6,7 @@
 Запуск из корня репозитория:
     uv run tools/main-menu/prepare_assets.py \
         --source-dir design-workspace/main-menu/source \
-        --output-dir src/YomiLite.App/Assets/MainMenu \
+        --output-dir src/Kageyomi.App/Assets/MainMenu \
         --diagnostics-dir design-workspace/main-menu/diagnostics
 
 Исходники не изменяются. Все пути относительны к корню репозитория (или задаются аргументами CLI).
@@ -24,7 +24,7 @@ from scipy import ndimage as ndi
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SRC = REPO_ROOT / "design-workspace" / "main-menu" / "source"
 DIAG = REPO_ROOT / "design-workspace" / "main-menu" / "diagnostics"
-OUT = REPO_ROOT / "src" / "YomiLite.App" / "Assets" / "MainMenu"
+OUT = REPO_ROOT / "src" / "Kageyomi.App" / "Assets" / "MainMenu"
 INK = (20, 16, 14)
 CANVAS = (1672, 941)  # единая система координат = эталонный пейзаж
 META: dict = {"canvas": {"width": CANVAS[0], "height": CANVAS[1],

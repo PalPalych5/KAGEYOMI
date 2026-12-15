@@ -10,7 +10,7 @@
 uv run tools/branding/prepare_app_icon.py --preview-dir artifacts/branding
 ```
 
-Скрипт записывает многокадровый `src/YomiLite.App/Assets/AppIcon.ico` с размерами **16, 24, 32, 48, 64, 128 и 256 px**, а в каталог превью — `app_icon_256.png` и контактный лист `app_icon_preview.png` для проверки читаемости на светлом и тёмном фоне.
+Скрипт записывает многокадровый `src/Kageyomi.App/Assets/AppIcon.ico` с размерами **16, 24, 32, 48, 64, 128 и 256 px**, а в каталог превью — `app_icon_256.png` и контактный лист `app_icon_preview.png` для проверки читаемости на светлом и тёмном фоне.
 
 ## Требования
 
@@ -18,7 +18,7 @@ uv run tools/branding/prepare_app_icon.py --preview-dir artifacts/branding
 - Зависимости PEP 723: `pillow==12.3.0`, `numpy==2.3.5`.
 - Локальные исходники (не входят в репозиторий):
   - `design-workspace/branding/source/KAGEYOMI-K-mark.png` — утверждённый знак K;
-  - `src/YomiLite.App/Assets/Ui/Paper/washi_sheet_settings.png` — лист васи, уже есть в репозитории.
+  - `src/Kageyomi.App/Assets/Ui/Paper/washi_sheet_settings.png` — лист васи, уже есть в репозитории.
 
 Пути к знаку, листу васи и выходному ICO можно переопределить аргументами `--sign`, `--paper` и `--output`. Исходные файлы не изменяются.
 

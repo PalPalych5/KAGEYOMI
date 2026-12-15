@@ -1,6 +1,6 @@
 # Подготовка графических ресурсов главного меню KAGEYOMI
 
-Воспроизводимый пайплайн обработки утверждённых художественных материалов направления **Japanese Ink & Washi Minimalism** в игровые ресурсы `src/YomiLite.App/Assets/MainMenu/`.
+Воспроизводимый пайплайн обработки утверждённых художественных материалов направления **Japanese Ink & Washi Minimalism** в игровые ресурсы `src/Kageyomi.App/Assets/MainMenu/`.
 
 ## Требования
 
@@ -18,7 +18,7 @@
 ```bash
 uv run tools/main-menu/prepare_assets.py \
   --source-dir design-workspace/main-menu/source \
-  --output-dir src/YomiLite.App/Assets/MainMenu \
+  --output-dir src/Kageyomi.App/Assets/MainMenu \
   --diagnostics-dir design-workspace/main-menu/diagnostics
 ```
 
