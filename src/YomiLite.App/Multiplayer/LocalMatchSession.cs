@@ -56,6 +56,7 @@ internal sealed class LocalMatchSession
     public bool IsResolving { get; private set; }
 
     public bool IsHandoff =>
+        !IsFinished &&
         !IsResolving &&
         _decisions is { IsHandoff: true };
 
@@ -203,8 +204,12 @@ internal sealed class LocalMatchSession
 
             var finalSnapshot = resolved.FinalSnapshot;
 
-            var nextDecisions = CreateDecisionCollection(
-                finalSnapshot.ActiveDecisionWindow);
+            // Решения собраны в порядке Prompts. Последний участник держал
+            // управление перед расчётом. Не меняем порядок следующего окна Core.
+            var nextDecisions = finalSnapshot.MatchStatus == MatchStatus.Finished
+                ? null
+                : CreateDecisionCollection(finalSnapshot.ActiveDecisionWindow,
+                    choices[choices.Count - 1].PlayerId);
 
             // Публикуем результат только после успешного расчёта.
             _state = result.State;
@@ -221,7 +226,7 @@ internal sealed class LocalMatchSession
 
     private static
         LocalDecisionCollection<PlayerId, DecisionChoice>?
-        CreateDecisionCollection(DecisionWindow? window)
+        CreateDecisionCollection(DecisionWindow? window, PlayerId? previousPlayer = null)
     {
         if (window is null)
             return null;
@@ -232,7 +237,9 @@ internal sealed class LocalMatchSession
                 "Core вернул пустое окно решений.");
         }
 
+        bool requiresHandoff = previousPlayer.HasValue &&
+            previousPlayer.Value != window.Prompts[0].PlayerId;
         return new LocalDecisionCollection<PlayerId, DecisionChoice>(
-            window.Prompts.Select(prompt => prompt.PlayerId));
+            window.Prompts.Select(prompt => prompt.PlayerId), requiresHandoff);
     }
 }

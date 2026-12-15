@@ -95,6 +95,13 @@ public sealed class LocalMatchSessionTests
 
         Assert.Equal(4, secondTurn.FrameSnapshots.Count);
         Assert.Equal(10, session.Snapshot.FrameIndex);
+        Assert.True(session.IsHandoff);
+        Assert.Equal(PlayerId.Player1, session.NextPlayer);
+        Assert.Null(session.ActivePlayer);
+        Assert.False(session.CanSubmit);
+        Assert.False(session.CanResolve);
+        Assert.False(Submit(session, PlayerId.Player1, DecisionChoice.StartMove("wait")).IsValid);
+        Assert.True(session.AcceptHandoff());
         Assert.Equal(PlayerId.Player1, session.ActivePlayer);
     }
 
@@ -133,6 +140,8 @@ public sealed class LocalMatchSessionTests
             DecisionChoice.StartMove("wait")).IsValid);
 
         await session.ResolveAsync();
+        Assert.True(session.IsHandoff);
+        Assert.True(session.AcceptHandoff());
 
         var outdated = session.SubmitChoice(
             initialWindow.TurnIndex,

@@ -94,8 +94,27 @@ public sealed class LocalMatchIntegrationTests
                 Assert.Equal(reference.FrameIndex, battle.Frame);
                 Assert.Equal(reference.TurnIndex, battle.Turn);
                 Assert.False(battle.IsTurnRunning);
+                var next = reference.PendingDecisionWindow!.Prompts[0].PlayerId;
+                var last = window.Prompts[window.Prompts.Count - 1].PlayerId;
+                bool mustTransfer = last != next;
+                Assert.Equal(mustTransfer, battle.IsHandoff);
+                Assert.Equal(!mustTransfer, battle.CanEdit);
+                if (mustTransfer)
+                {
+                    Assert.True(battle.CanAcceptHandoff);
+                    Assert.Equal(next == PlayerId.Player2, battle.HandoffToSecondPlayer);
+                    Assert.NotNull(battle.HandoffMessage);
+                    Assert.False(battle.CanLockIn);
+                    var beforeHandoff = battle.Snapshot;
+                    int countBeforeHandoff = published.Count;
+                    battle.AcceptHandoff();
+                    Assert.Same(beforeHandoff, battle.Snapshot);
+                    Assert.Equal(countBeforeHandoff, published.Count);
+                }
                 Assert.False(battle.IsHandoff);
                 Assert.True(battle.CanEdit);
+                Assert.Equal(next == PlayerId.Player1, battle.IsBlueActive);
+                Assert.Equal(next == PlayerId.Player2, battle.IsRedActive);
                 Assert.Equal(reference.PendingDecisionWindow!.Prompts.Select(p => p.PlayerId).ToArray(),
                     battle.Snapshot.ActiveDecisionWindow!.Prompts.Select(p => p.PlayerId).ToArray());
             }
@@ -140,6 +159,12 @@ public sealed class LocalMatchIntegrationTests
                 await SubmitWait(battle);
                 Assert.Null(battle.TurnError);
                 Assert.Equal(6 * (i + 1), battle.Frame);
+                Assert.True(battle.IsHandoff);
+                Assert.False(battle.HandoffToSecondPlayer);
+                Assert.False(battle.CanEdit);
+                Assert.True(battle.CanAcceptHandoff);
+                battle.AcceptHandoff();
+                Assert.True(battle.IsBlueActive);
             }
             Assert.Equal(60, battle.Frame);
             Assert.Equal(11, battle.Turn);
