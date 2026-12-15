@@ -76,6 +76,8 @@ public partial class BattleView : UserControl
 
     public event EventHandler<RoutedEventArgs>? MenuRequested;
 
+    internal void ReleaseArenaLayers() => BattleScene.EnvironmentLayers = [];
+
     private void UpdateLayoutForWidth(double width)
     {
         if (width <= 0) return;

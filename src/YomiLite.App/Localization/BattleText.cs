@@ -22,7 +22,6 @@ public static class BattleText
     public const string ClearStep = "Очистить направление и дистанцию";
     public const string HandoffTo = "Передайте управление: {0}";
     public const string AcceptHandoff = "Начать выбор";
-    public const string DemoWindowComplete = "Выборы собраны.";
     public const string Intensity = "Интенсивность";
     public const string LockIn = "Подтвердить";
     public const string Health = "{0} / {1}";

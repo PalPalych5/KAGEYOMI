@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -27,7 +28,20 @@ public sealed class InkMeter : ProgressBar
     public static readonly StyledProperty<InkStyleSet> StyleSetProperty =
         AvaloniaProperty.Register<InkMeter, InkStyleSet>(nameof(StyleSet), InkStyleSet.Ink);
 
+    // Растры HUD декодируются один раз. Словарь заполняется фоновой предзагрузкой при входе в бой,
+    // чтобы первый кадр боя с текущим оформлением не декодировал PNG.
     private static readonly Dictionary<string, Bitmap> Images = new();
+    private static readonly object ImagesLock = new();
+
+    // Растры, которые HUD реально запрашивает в текущих ветках Render (оба цвета и все индикаторы).
+    // Резервные burst_ink_* не включены: ветка InkGauge.Burst обрабатывается super_matte-растрами.
+    private static readonly string[] HudImageNames =
+    [
+        "hb_empty", "hb_blue", "hb_red", "hb_outline",
+        "super_matte_empty", "super_matte_blue", "super_matte_red",
+        "cancel_ink_blue", "cancel_ink_red", "cancel_ink_empty",
+        "air_ink_blue", "air_ink_red", "air_ink_empty",
+    ];
 
     static InkMeter() => AffectsRender<InkMeter>(GaugeProperty, RedProperty, StyleSetProperty, ValueProperty, MaximumProperty);
 
@@ -49,11 +63,33 @@ public sealed class InkMeter : ProgressBar
         set => SetValue(StyleSetProperty, value);
     }
 
-    private static Bitmap ImageFor(string name)
+    /// <summary>Фоновая подготовка всех растров HUD до первого кадра боя (вызывается из загрузчика боевой сцены).</summary>
+    internal static void Preload(CancellationToken token)
     {
-        if (Images.TryGetValue(name, out var image)) return image;
-        using var stream = AssetLoader.Open(new Uri($"avares://YomiLite.App/Assets/ShadowInk/Hud/Washi/{name}.png"));
-        return Images[name] = new Bitmap(stream);
+        foreach (var name in HudImageNames)
+            ImageFor(name, token);
+    }
+
+    internal static void DisposeImages()
+    {
+        lock (ImagesLock)
+        {
+            foreach (var bitmap in Images.Values)
+                bitmap.Dispose();
+            Images.Clear();
+        }
+    }
+
+    private static Bitmap ImageFor(string name, CancellationToken token = default)
+    {
+        lock (ImagesLock)
+        {
+            // Closed отменяет подготовку до DisposeImages под тем же замком.
+            token.ThrowIfCancellationRequested();
+            if (Images.TryGetValue(name, out var image)) return image;
+            using var stream = AssetLoader.Open(new Uri($"avares://YomiLite.App/Assets/ShadowInk/Hud/Washi/{name}.png"));
+            return Images[name] = new Bitmap(stream);
+        }
     }
 
     public override void Render(DrawingContext context)
@@ -109,10 +145,9 @@ public sealed class InkMeter : ProgressBar
 
         var (full, emptyCell, count) = Gauge switch
         {
-            InkGauge.Burst => (ImageFor($"burst_{set}_{color}"), ImageFor($"burst_{set}_empty"), 4),
             InkGauge.Cancel => (ImageFor($"cancel_{set}_{color}"), ImageFor($"cancel_{set}_empty"), Math.Max(1, (int)Maximum)),
             InkGauge.Air => (ImageFor($"air_{set}_{color}"), ImageFor($"air_{set}_empty"), Math.Max(1, (int)Maximum)),
-            _ => (ImageFor($"burst_{set}_{color}"), ImageFor($"burst_{set}_empty"), 1)
+            _ => throw new ArgumentOutOfRangeException(nameof(Gauge))
         };
 
         double filled = Maximum > 0 ? Math.Clamp(Value / Maximum, 0, 1) * count : 0;

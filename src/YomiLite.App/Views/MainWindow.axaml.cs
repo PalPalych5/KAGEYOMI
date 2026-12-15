@@ -1,9 +1,12 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using YomiLite.App.ViewModels;
 using YomiLite.App.Views.MainMenu;
 using YomiLite.App.Views.Ui;
@@ -21,10 +24,23 @@ public partial class MainWindow : Window
     private readonly ExclusiveHighlightGroup _confirmHighlight;
     private Action? _pendingNavigation;
     private Control? _resumeFocus;
+    private MainViewModel? _model;
+    private BattleView? _battleView;
+    private bool _settingsAssetsLoaded;
+    private bool _pauseAssetsLoaded;
+    private bool _confirmAssetsLoaded;
+    private CancellationTokenSource? _preparation;
+    private bool _isClosed;
 
     public MainWindow()
     {
         InitializeComponent();
+        BattleLoadingOverlay.PointerPressed += (_, e) =>
+        {
+            if (_preparation is null)
+                HidePreparation();
+            e.Handled = true;
+        };
         _pauseMenuButtons =
         [
             ContinueBattle,
@@ -69,11 +85,7 @@ public partial class MainWindow : Window
         {
             if (DataContext is MainViewModel model) model.ShowActionNames = !model.ShowActionNames;
         };
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is MainViewModel model)
-                ApplyDisplayMode(model.DisplayMode);
-        };
+        DataContextChanged += (_, _) => AttachModel();
         Opened += (_, _) =>
         {
             PropertyChanged += (_, change) =>
@@ -91,15 +103,78 @@ public partial class MainWindow : Window
             };
 
             if (DataContext is MainViewModel { HasBattle: true })
-                BattleScreen.Focus();
+                Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
             else
                 MainMenu.FocusLocalMatch();
         };
         Closed += (_, _) =>
         {
-            if (DataContext is MainViewModel model) model.StopCurrentMatch();
+            _isClosed = true;
+            DetachModel();
+
+            if (_battleView is not null)
+            {
+                _battleView.MenuRequested -= OnBattleMenu;
+                _battleView.ReleaseArenaLayers();
+                _battleView = null;
+            }
+
             MainMenu.SceneControl.DisposeResources();
+            SakuraArena.DisposeLoaded();
+            InkMeter.DisposeImages();
         };
+    }
+
+    internal BattleView? BattleScreen => BattleHost.Content as BattleView;
+
+    private void DetachModel()
+    {
+        CancelPreparation();
+        if (_model is not null)
+        {
+            _model.StopCurrentMatch();
+            _model.PropertyChanged -= OnModelPropertyChanged;
+            _model = null;
+        }
+
+        SyncBattleContent();
+    }
+
+    private void AttachModel()
+    {
+        DetachModel();
+        if (_isClosed || DataContext is not MainViewModel model)
+            return;
+
+        _model = model;
+        model.PropertyChanged += OnModelPropertyChanged;
+        ApplyDisplayMode(model.DisplayMode);
+        SyncBattleContent();
+    }
+
+    private void OnModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.Battle))
+            SyncBattleContent();
+    }
+
+    private void SyncBattleContent()
+    {
+        var battle = _model?.Battle;
+        if (battle is null)
+        {
+            if (_battleView is not null)
+                _battleView.DataContext = null;
+            BattleHost.Content = null;
+            return;
+        }
+
+        if (_battleView is null)
+            throw new InvalidOperationException("Battle started before scene preparation.");
+
+        _battleView.DataContext = battle;
+        if (!ReferenceEquals(BattleHost.Content, _battleView))
+            BattleHost.Content = _battleView;
     }
 
     private void ChangeDisplayMode(int direction)
@@ -121,18 +196,76 @@ public partial class MainWindow : Window
         };
     }
 
-    private void OnStartLocal(object? sender, RoutedEventArgs e)
+    private async void OnStartLocal(object? sender, RoutedEventArgs e) => await StartLocalAsync();
+
+    internal async Task StartLocalAsync()
     {
-        if (DataContext is MainViewModel model)
+        if (_isClosed || BattleLoadingOverlay.IsVisible || DataContext is not MainViewModel { IsMainMenuVisible: true } model)
+            return;
+
+        if (_battleView is null)
         {
-            model.StartLocal();
-            BattleScreen.Focus();
+            using var request = new CancellationTokenSource();
+            _preparation = request;
+            BattleLoadingText.Text = "Подготовка боя…";
+            BattleLoadingOverlay.IsVisible = true;
+            MainMenu.IsEnabled = false;
+            BattleLoadingOverlay.Focus();
+            try
+            {
+                var token = request.Token;
+                await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() => InkMeter.Preload(token), token));
+                if (token.IsCancellationRequested)
+                    return;
+
+                _battleView = new BattleView();
+                _battleView.MenuRequested += OnBattleMenu;
+            }
+            catch (Exception error)
+            {
+                if (!request.IsCancellationRequested)
+                {
+                    System.Diagnostics.Trace.TraceError($"Battle preparation failed: {error}");
+                    BattleLoadingText.Text = "Ошибка загрузки боя. Esc — в меню";
+                }
+                return;
+            }
+            finally
+            {
+                if (ReferenceEquals(_preparation, request))
+                    _preparation = null;
+            }
         }
+
+        model.StartLocal();
+        HidePreparation();
+        Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
+    }
+
+    internal void CancelPreparation()
+    {
+        if (_preparation is not null)
+        {
+            _preparation.Cancel();
+            SakuraArena.CancelPendingLoad();
+            _preparation = null;
+        }
+        if (!_isClosed && BattleLoadingOverlay.IsVisible)
+            HidePreparation();
+    }
+
+    private void HidePreparation()
+    {
+        BattleLoadingOverlay.IsVisible = false;
+        MainMenu.IsEnabled = true;
+        if (_model?.IsMainMenuVisible == true)
+            MainMenu.FocusLocalMatch();
     }
 
     private void OnSettings(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel model) return;
+        EnsureSettingsAssets();
         model.IsSettingsOpen = true;
         _settingsHighlight.FocusSilently(DisplaySelector);
     }
@@ -152,6 +285,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainViewModel { HasBattle: true } model)
         {
+            EnsurePauseAssets();
             _resumeFocus = FocusManager?.GetFocusedElement() as Control;
             model.IsBattleMenuOpen = true;
             _pauseHighlight.FocusSilently(ContinueBattle);
@@ -166,9 +300,9 @@ public partial class MainWindow : Window
             _pauseHighlight.Reset();
             _confirmHighlight.Reset();
             if (model.Battle?.IsHandoff == true)
-                BattleScreen.FindControl<Button>("HandoffButton")?.Focus();
+                BattleScreen?.FindControl<Button>("HandoffButton")?.Focus();
             else if (_resumeFocus is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } target || !target.Focus())
-                BattleScreen.Focus();
+                BattleScreen?.Focus();
             _resumeFocus = null;
         }
     }
@@ -236,6 +370,7 @@ public partial class MainWindow : Window
         double actionHeight,
         Action action)
     {
+        EnsureConfirmAssets();
         _pendingNavigation = action;
         PauseItems.IsVisible = false;
         _pauseHighlight.Reset();
@@ -259,6 +394,41 @@ public partial class MainWindow : Window
         _pauseHighlight.FocusSilently(ContinueBattle);
     }
 
+    /// <summary>
+    /// Тяжёлые растры диалогов загружаются при первом открытии экрана, а не при старте приложения.
+    /// После загрузки ресурсы остаются в словаре на весь сеанс — повторного декодирования нет.
+    /// </summary>
+    private void EnsureSettingsAssets()
+    {
+        if (_settingsAssetsLoaded) return;
+        Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
+        Resources["SettingsSheet"] = WashiUiAssets.SettingsSheet;
+        Resources["TitleSettings"] = WashiUiAssets.TitleSettings;
+        Resources["ActionBack"] = WashiUiAssets.ActionBack;
+        _settingsAssetsLoaded = true;
+    }
+
+    private void EnsurePauseAssets()
+    {
+        if (_pauseAssetsLoaded) return;
+        Resources["PauseSheet"] = WashiUiAssets.PauseSheet;
+        Resources["TitlePause"] = WashiUiAssets.TitlePause;
+        Resources["TitleSettings"] = WashiUiAssets.TitleSettings;
+        Resources["ActionContinue"] = WashiUiAssets.ActionContinue;
+        Resources["ActionRestart"] = WashiUiAssets.ActionRestart;
+        Resources["ActionMainMenu"] = WashiUiAssets.ActionMainMenu;
+        Resources["ActionExit"] = WashiUiAssets.ActionExit;
+        _pauseAssetsLoaded = true;
+    }
+
+    private void EnsureConfirmAssets()
+    {
+        if (_confirmAssetsLoaded) return;
+        Resources["ConfirmSheet"] = WashiUiAssets.ConfirmSheet;
+        Resources["ActionCancel"] = WashiUiAssets.ActionCancel;
+        _confirmAssetsLoaded = true;
+    }
+
     private void OnAcceptNavigation(object? sender, RoutedEventArgs e)
     {
         var action = _pendingNavigation;
@@ -268,6 +438,14 @@ public partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (BattleLoadingOverlay.IsVisible)
+        {
+            if (e.Key == Key.Escape)
+                CancelPreparation();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _pendingNavigation is not null)
         {
             OnCancelNavigation(this, e);

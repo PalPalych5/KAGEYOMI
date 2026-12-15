@@ -12,7 +12,6 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Avalonia.VisualTree;
 using SkiaSharp;
 using YomiLite.App.ViewModels;
 using YomiLite.App.Views;
@@ -302,10 +301,10 @@ internal static partial class BattlePerformanceBenchmark
         if (window.DataContext is not MainViewModel mainVm)
             throw new InvalidOperationException("MainViewModel not found.");
 
-        mainVm.StartLocal();
+        await window.StartLocalAsync();
         await PumpFramesAsync(window, 8);
 
-        var battleView = window.FindControl<BattleView>("BattleScreen")
+        var battleView = window.BattleScreen
             ?? throw new InvalidOperationException("BattleScreen not found.");
         var battleScene = battleView.FindControl<BattleSceneControl>("BattleScene")
             ?? throw new InvalidOperationException("BattleScene not found.");
@@ -789,10 +788,10 @@ internal static partial class BattlePerformanceBenchmark
                 cycle++;
                 mainVm.ReturnToMenu();
                 await PumpFramesAsync(window, 4);
-                mainVm.StartLocal();
+                await window.StartLocalAsync();
                 await PumpFramesAsync(window, 4);
 
-                var bv = window.FindControl<BattleView>("BattleScreen");
+                var bv = window.BattleScreen;
                 var sc = bv?.FindControl<BattleSceneControl>("BattleScene");
                 if (sc is null) continue;
 
@@ -848,10 +847,10 @@ internal static partial class BattlePerformanceBenchmark
             {
                 mainVm.ReturnToMenu();
                 await PumpFramesAsync(window, 4);
-                mainVm.StartLocal();
+                await window.StartLocalAsync();
                 await PumpFramesAsync(window, 4);
 
-                var bv = window.FindControl<BattleView>("BattleScreen");
+                var bv = window.BattleScreen;
                 var sc = bv?.FindControl<BattleSceneControl>("BattleScene");
                 if (sc is not null)
                 {
@@ -869,7 +868,7 @@ internal static partial class BattlePerformanceBenchmark
             }
 
             var soakStart = sw.Elapsed.TotalSeconds;
-            var bv2 = window.FindControl<BattleView>("BattleScreen");
+            var bv2 = window.BattleScreen;
             var sc2 = bv2?.FindControl<BattleSceneControl>("BattleScene");
             var k = 0;
             while (sw.Elapsed.TotalSeconds - soakStart < 15.0 && sc2 is not null)

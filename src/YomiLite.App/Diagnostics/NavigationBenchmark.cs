@@ -27,7 +27,6 @@ internal static partial class BattlePerformanceBenchmark
         using var process = Process.GetCurrentProcess();
         var model = (MainViewModel)window.DataContext!;
         var menu = window.GetVisualDescendants().OfType<MainMenuSceneControl>().Single();
-        var scene = window.FindControl<BattleView>("BattleScreen")!.FindControl<BattleSceneControl>("BattleScene")!;
         var probe = new RenderBackendProbe
         {
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
@@ -50,6 +49,8 @@ internal static partial class BattlePerformanceBenchmark
             probe.StartRecording();
             if (interact)
             {
+                var scene = window.BattleScreen?.FindControl<BattleSceneControl>("BattleScene")
+                    ?? throw new InvalidOperationException("Battle scene not found.");
                 var vm = model.Battle!;
                 var actions = vm.ActionGroups.SelectMany(g => g.Options).Where(a => a.IsAvailable).ToArray();
                 var i = 0;
@@ -86,7 +87,7 @@ internal static partial class BattlePerformanceBenchmark
         async Task Switch(bool battle, int cycle)
         {
             var start = Stopwatch.GetTimestamp();
-            if (battle) model.StartLocal();
+            if (battle) await window.StartLocalAsync();
             else
             {
                 retired.Add(new WeakReference(model.Battle!));
@@ -94,7 +95,7 @@ internal static partial class BattlePerformanceBenchmark
             }
             // Время до новой операции датчика после навигации. Вывод на дисплей не измеряется.
             var end = await probe.SampleNextDrawAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            if (scene.IsEffectivelyVisible != battle || menu.IsEffectivelyVisible == battle)
+            if ((window.BattleScreen?.IsEffectivelyVisible == true) != battle || menu.IsEffectivelyVisible == battle)
                 throw new InvalidOperationException("Unexpected scene visibility");
             log.WriteLine(JsonSerializer.Serialize(new { cycle, battle, ms = Stopwatch.GetElapsedTime(start, end).TotalMilliseconds }));
         }

@@ -184,7 +184,7 @@ internal static class MainMenuCapture
             report.AppendLine($"InitialActiveLoopCount={scene.ActiveAnimationLoopCount}");
 
             // 1. Бой -> пауза
-            model.StartLocal();
+            await window.StartLocalAsync();
             await WaitFrames(4);
             var tB0 = scene.Clock.TotalSeconds;
             var pB0 = scene.PetalsPositionSignature;
@@ -211,7 +211,7 @@ internal static class MainMenuCapture
             var allResumed = true;
             for (var i = 0; i < 20; i++)
             {
-                model.StartLocal();
+                await window.StartLocalAsync();
                 await WaitFrames(1);
                 if (scene.ActiveAnimationLoopCount != 0) allResumed = false;
                 model.ReturnToMenu();
@@ -373,7 +373,7 @@ internal static class MainMenuCapture
             var maxLoops = 0;
             for (var c = 1; c <= 20; c++)
             {
-                model.StartLocal();
+                await window.StartLocalAsync();
                 await WaitFrames(1);
                 model.ReturnToMenu();
                 await WaitFrames(2);
@@ -479,7 +479,7 @@ internal static class MainMenuCapture
                 var allPaused = true;
                 for (var i = 0; i < 20; i++)
                 {
-                    model.StartLocal();
+                    await window.StartLocalAsync();
                     await WaitFrames(1);
                     if (scene.ActiveAnimationLoopCount != 0) allPaused = false;
                     model.ReturnToMenu();
@@ -631,7 +631,7 @@ internal static class MainMenuCapture
                 await WaitFrames(1);
                 SaveShot(window, Path.Combine(navFrames, $"f_{n++:D4}.png"), 1280, 720);
             }
-            model.StartLocal();
+            await window.StartLocalAsync();
             for (var i = 0; i < 24; i++)
             {
                 await WaitFrames(1);
