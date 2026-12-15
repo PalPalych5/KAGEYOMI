@@ -83,18 +83,22 @@ public sealed class FighterRenderer
         bool isPlayerOne,
         StepPose? stepPose = null)
     {
+        var fighter = new RenderFighter(x, y, facing, poseKind, fromPose, poseBlend,
+            walkFrame, animationProgress) { StepPose = stepPose };
+        Draw(context, in transform, in fighter, isPlayerOne);
+    }
+
+    internal void Draw(DrawingContext context, in CoordinateTransform transform,
+        in RenderFighter fighter, bool isPlayerOne)
+    {
         if (!transform.IsValid)
             return;
 
-        // Существующие FK/IK и выбор позы остаются без изменений.
-        SkeletonPose pose = stepPose is { } step
-            ? StepAnimation.ToSkeleton(in step)
-            : FighterPoses.Get(fromPose, poseKind, poseBlend, walkFrame, animationProgress);
-
+        SkeletonPose pose = FighterAnimationResolver.ResolvePose(in fighter);
         StreamGeometry geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose);
-        Point origin = transform.ToScreen(x, y);
+        Point origin = transform.ToScreen(fighter.X, fighter.Y);
         double scale = transform.Scale;
-        facing = facing < 0 ? -1 : 1;
+        int facing = fighter.Facing < 0 ? -1 : 1;
 
         // Локальная геометрия одинакова для обеих ориентаций и масштабов.
         using (context.PushTransform(new Matrix(scale * facing, 0, 0, -scale, origin.X, origin.Y)))

@@ -42,8 +42,6 @@ internal sealed class FighterLayer : Control
 
     private void DrawFighter(DrawingContext context, in RenderFighter fighter, bool isPlayerOne)
     {
-        _renderer.Draw(context, in _camera, fighter.X, fighter.Y, fighter.Facing,
-            fighter.Pose, fighter.FromPose, fighter.PoseBlend,
-            fighter.WalkFrame, fighter.AnimationProgress, isPlayerOne, fighter.StepPose);
+        _renderer.Draw(context, in _camera, in fighter, isPlayerOne);
     }
 }

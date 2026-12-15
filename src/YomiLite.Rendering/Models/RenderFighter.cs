@@ -1,3 +1,5 @@
+using YomiLite.Rendering.Animation;
+
 namespace YomiLite.Rendering.Models;
 
 /// <summary>
@@ -16,4 +18,7 @@ public readonly record struct RenderFighter(
 {
     /// <summary>Поза реального Step; null сохраняет прежний механизм анимации.</summary>
     public StepPose? StepPose { get; init; }
+
+    /// <summary>Готовая поза нового клипа, в локальных координатах скелета.</summary>
+    internal SkeletonPose? ResolvedPose { get; init; }
 }
