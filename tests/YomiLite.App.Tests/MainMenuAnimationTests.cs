@@ -39,16 +39,14 @@ public sealed class MainMenuAnimationTests
     }
 
     [Fact]
-    public void WindAndBranchSwayAreSmoothAndBounded()
+    public void WindIsSmoothAndBounded()
     {
         var cfg = MainMenuAnimationConfig.Default;
         for (var t = 0.0; t < 60.0; t += 0.25)
         {
             var wind = MainMenuAnimationClock.EvaluateWind(t, cfg);
-            var sway = MainMenuAnimationClock.EvaluateBranchSway(t);
             Assert.True(double.IsFinite(wind));
             Assert.True(Math.Abs(wind - cfg.WindBaseSpeed) <= cfg.WindGustAmplitude + 0.001);
-            Assert.True(Math.Abs(sway) <= 1.001);
         }
     }
 
@@ -93,11 +91,8 @@ public sealed class MainMenuAnimationTests
         var d = MainMenuAnimationConfig.Disabled;
         Assert.False(d.AnimationsEnabled);
         Assert.False(d.EnableClouds);
-        Assert.False(d.EnableMist);
         Assert.False(d.EnableWaterfalls);
         Assert.False(d.EnableLake);
-        Assert.False(d.EnableLantern);
-        Assert.False(d.EnableSakuraBranches);
         Assert.False(d.EnableSakuraPetals);
     }
 
@@ -123,28 +118,23 @@ public sealed class MainMenuAnimationTests
     {
         var staticOnly = MainMenuAnimationConfig.StaticOnly;
         Assert.True(staticOnly.AnimationsEnabled);
-        Assert.False(staticOnly.EnableClouds || staticOnly.EnableMist || staticOnly.EnableWaterfalls
-            || staticOnly.EnableLake || staticOnly.EnableLantern || staticOnly.EnableSakuraBranches
-            || staticOnly.EnableSakuraPetals);
+        Assert.False(staticOnly.EnableClouds || staticOnly.EnableWaterfalls
+            || staticOnly.EnableLake || staticOnly.EnableSakuraPetals);
+
+        var petals = MainMenuAnimationConfig.PetalsOnly;
+        Assert.True(petals.EnableSakuraPetals);
+        Assert.False(petals.EnableClouds || petals.EnableWaterfalls || petals.EnableLake);
+
+        var clouds = MainMenuAnimationConfig.CloudsOnly;
+        Assert.True(clouds.EnableClouds);
+        Assert.False(clouds.EnableWaterfalls || clouds.EnableLake || clouds.EnableSakuraPetals);
 
         var wf = MainMenuAnimationConfig.WaterfallsOnly;
         Assert.True(wf.EnableWaterfalls);
-        Assert.False(wf.EnableClouds || wf.EnableMist || wf.EnableLake || wf.EnableLantern
-            || wf.EnableSakuraBranches || wf.EnableSakuraPetals);
+        Assert.False(wf.EnableClouds || wf.EnableLake || wf.EnableSakuraPetals);
 
         var lake = MainMenuAnimationConfig.LakeOnly;
         Assert.True(lake.EnableLake);
-        Assert.False(lake.EnableClouds || lake.EnableMist || lake.EnableWaterfalls || lake.EnableLantern
-            || lake.EnableSakuraBranches || lake.EnableSakuraPetals);
-
-        var branches = MainMenuAnimationConfig.BranchesOnly;
-        Assert.True(branches.EnableSakuraBranches);
-        Assert.False(branches.EnableClouds || branches.EnableMist || branches.EnableWaterfalls
-            || branches.EnableLake || branches.EnableLantern || branches.EnableSakuraPetals);
-
-        var lantern = MainMenuAnimationConfig.LanternOnly;
-        Assert.True(lantern.EnableLantern);
-        Assert.False(lantern.EnableClouds || lantern.EnableMist || lantern.EnableWaterfalls
-            || lantern.EnableLake || lantern.EnableSakuraBranches || lantern.EnableSakuraPetals);
+        Assert.False(lake.EnableClouds || lake.EnableWaterfalls || lake.EnableSakuraPetals);
     }
 }

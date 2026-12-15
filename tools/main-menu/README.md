@@ -38,7 +38,6 @@ uv run tools/main-menu/prepare_assets.py \
 | Безоблачный закатный пейзаж | `Background/landscape_cloudless_aligned.png` |
 | Восстановленный фон без ветвей и облаков | `Background/landscape_restored_aligned.png` |
 | Облачные спрайты | `Environment/Clouds/cloud_01..06_*.png` |
-| Атмосферная дымка | `Environment/Fog/fog_01..06_*.png` |
 | Зацикленные текстуры струй водопадов | `Environment/Waterfalls/Loops/waterfall_soft_streaks_loop.png`, `waterfall_foam_loop.png`, `waterfall_fine_strands_loop.png` |
 | Отдельный слой ветвей сакуры | `Environment/Sakura/branches_foreground.png` |
 | Набор лепестков сакуры | `Environment/Sakura/Petals/petal_01..16.png` |
@@ -54,8 +53,6 @@ uv run tools/main-menu/prepare_assets.py \
 - `sky.png`, `clouds_visibility.png`
 - `waterfall_1_upper_center.png` .. `waterfall_6_lower_left.png`
 - `lake.png`
-- `lantern_glow.png`, `lantern_lit_architecture.png`
-- `branch_composite_mask.png`, `branch_deform.png`
-- `mist_far_ridges.png`, `mist_mid_valley.png`, `mist_waterfall_base.png`
+- `branch_composite_mask.png`
 
 Диагностические превью, контактные листы, аудит альфа-каналов сухой кисти (`33_calligraphy_alpha_audit.png`) и вспомогательная маска `sky_occluders.png` сохраняются только в `--diagnostics-dir`.

@@ -60,12 +60,10 @@ internal sealed class MainMenuSceneResources : IDisposable
     public const int CanvasHeight = 941;
     private const string Root = "avares://YomiLite.App/Assets/MainMenu/";
     private static readonly SKSamplingOptions LinearSampling = new(SKFilterMode.Linear, SKMipmapMode.None);
-    private static readonly SKSamplingOptions MipmapSampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     // --- Скомпилированные SkSL-эффекты ---
     public SKRuntimeEffect? WaterfallEffect { get; }
     public SKRuntimeEffect? LakeEffect { get; }
-    public SKRuntimeEffect? BranchEffect { get; }
 
     // --- Композитная база и ветви (immutable SKImage) ---
     public SKImage CompositeBase { get; }
@@ -75,24 +73,15 @@ internal sealed class MainMenuSceneResources : IDisposable
     // --- Компактные обрезанные маски Alpha8 ---
     public CroppedMask CloudsVisibilityMask { get; }
     public CroppedMask LakeMask { get; }
-    public CroppedMask MistFarMask { get; }
-    public CroppedMask MistMidMask { get; }
-    public CroppedMask MistBaseMask { get; }
-    public CroppedMask[] MistZoneMasks { get; }
-    public CroppedMask LanternGlowMask { get; }
-    public CroppedMask LanternArchMask { get; }
-    public CroppedMask BranchDeformMask { get; }
 
     // --- Спрайты и зацикленные текстуры ---
     public SKImage[] Clouds { get; }
-    public SKImage[] Fogs { get; }
     public SKImage[] WaterfallLoops { get; }
     public SKImage[] Petals { get; }
     public SKPoint[] PetalPivots { get; }
     public WaterfallFlowSpec[] Waterfalls { get; }
 
     public SKRuntimeEffectChildren? LakeChildren { get; }
-    public SKRuntimeEffectChildren? BranchChildren { get; }
     public SKRuntimeEffectChildren[]? WaterfallChildren { get; }
 
     private readonly List<IDisposable> _disposables = [];
@@ -167,39 +156,7 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         """;
 
-    // Единое мягкое угловое покачивание тонких ветвей без бегущей синусоидальной волны.
-    private static readonly string BranchSksl = """
-        uniform shader uBranches;
-        uniform shader uDeformMask;
-        uniform float2 uMaskOrigin;
-        uniform float2 uMaskSize;
-        uniform float2 uOffset;
-        uniform float2 uSize;
-        uniform float uSway;        // единое отклонение кроны (-1..+1) от модели ветра
-        uniform float uAmplitude;
-
-        half4 main(float2 coord) {
-            float2 mc = coord - uMaskOrigin;
-            float w = 0.0;
-            if (mc.x >= 0.0 && mc.y >= 0.0 && mc.x < uMaskSize.x && mc.y < uMaskSize.y)
-                w = uDeformMask.eval(mc).a;
-
-            // Ствол и основания крупных ветвей (w == 0) полностью неподвижны.
-            // Плавный изгиб (pow 1.25) делает покачивание тонких ветвей различимым без волны.
-            float bend = pow(max(w, 0.0), 1.25);
-            float shiftX = uSway * uAmplitude * bend;
-            float shiftY = uSway * uAmplitude * 0.30 * bend;
-
-            float2 local = coord - uOffset - float2(shiftX, shiftY);
-            if (local.x < 0.0 || local.y < 0.0 || local.x >= uSize.x || local.y >= uSize.y)
-                return half4(0.0);
-
-            return uBranches.eval(local);
-        }
-        """;
-
     public SKPaint Paint { get; }
-    public SKPaint AdditivePaint { get; }
     public SKPaint MaskPaint { get; }
 
     public MainMenuSceneResources()
@@ -207,24 +164,15 @@ internal sealed class MainMenuSceneResources : IDisposable
         try
         {
             Paint = Track(new SKPaint { IsAntialias = true });
-            AdditivePaint = Track(new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Screen });
             MaskPaint = Track(new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.DstIn });
 
             WaterfallEffect = CompileEffect(WaterfallSksl);
             LakeEffect = CompileEffect(LakeSksl);
-            BranchEffect = CompileEffect(BranchSksl);
 
             BranchesForeground = Track(LoadImage("Environment/Sakura/branches_foreground.png"));
 
             CloudsVisibilityMask = Track(LoadCroppedMask("Masks/clouds_visibility.png", createShader: false));
             LakeMask = Track(LoadCroppedMask("Masks/lake.png", createShader: true));
-            MistFarMask = Track(LoadCroppedMask("Masks/mist_far_ridges.png", createShader: false));
-            MistMidMask = Track(LoadCroppedMask("Masks/mist_mid_valley.png", createShader: false));
-            MistBaseMask = Track(LoadCroppedMask("Masks/mist_waterfall_base.png", createShader: false));
-            MistZoneMasks = [MistFarMask, MistMidMask, MistBaseMask];
-            LanternGlowMask = Track(LoadCroppedMask("Masks/lantern_glow.png", createShader: false));
-            LanternArchMask = Track(LoadCroppedMask("Masks/lantern_lit_architecture.png", createShader: false));
-            BranchDeformMask = Track(LoadCroppedMask("Masks/branch_deform.png", createShader: true));
 
             Clouds =
             [
@@ -234,16 +182,6 @@ internal sealed class MainMenuSceneResources : IDisposable
                 Track(LoadImage("Environment/Clouds/cloud_04_cumulus_group.png")),
                 Track(LoadImage("Environment/Clouds/cloud_05_streak_pink.png")),
                 Track(LoadImage("Environment/Clouds/cloud_06_wisps_lilac.png")),
-            ];
-
-            Fogs =
-            [
-                Track(LoadImage("Environment/Fog/fog_01_ridge_warm.png")),
-                Track(LoadImage("Environment/Fog/fog_02_bank_soft.png")),
-                Track(LoadImage("Environment/Fog/fog_03_ridge_cool.png")),
-                Track(LoadImage("Environment/Fog/fog_04_ridge_sunset.png")),
-                Track(LoadImage("Environment/Fog/fog_05_bank_heavy.png")),
-                Track(LoadImage("Environment/Fog/fog_06_veil_low.png")),
             ];
 
             WaterfallLoops =
@@ -271,14 +209,6 @@ internal sealed class MainMenuSceneResources : IDisposable
                 LakeChildren = Track(new SKRuntimeEffectChildren(LakeEffect));
                 LakeChildren["uBase"] = shader;
                 LakeChildren["uMask"] = LakeMask.Shader;
-            }
-
-            if (BranchEffect is not null)
-            {
-                var shader = Track(BranchesForeground.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, MipmapSampling));
-                BranchChildren = Track(new SKRuntimeEffectChildren(BranchEffect));
-                BranchChildren["uBranches"] = shader;
-                BranchChildren["uDeformMask"] = BranchDeformMask.Shader;
             }
 
             if (WaterfallEffect is not null)

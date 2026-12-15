@@ -86,7 +86,7 @@ ARENA_RULES = [
     # небо и передний план уже работают на пределе при максимальном зуме.
 ]
 
-# --- Меню: логотип, подписи, мазок, водопады, облака, туман, лепестки -----------
+# --- Меню: логотип, подписи, мазок, водопады, облака, лепестки ------------------
 # Исторические цели (2x от логического размера отрисовки). Не менять без повторной
 # визуальной приёмки: эти файлы уже прошли первую оптимизацию.
 MENU_LEGACY_RULES = [
@@ -102,11 +102,6 @@ MENU_LEGACY_RULES = [
     _legacy("MainMenu/Interface/Labels/label_5_how_to_play.png", "calligraphy", 448, 132, "подпись 66 px -> 2x"),
     _legacy("MainMenu/Interface/Labels/label_6_settings.png", "calligraphy", 448, 132, "подпись 66 px -> 2x"),
     _legacy("MainMenu/Interface/Labels/label_7_exit.png", "calligraphy", 251, 132, "подпись 66 px -> 2x"),
-    _legacy("MainMenu/Environment/Fog/fog_02_bank_soft.png", "fog", 917, 322, "дымка"),
-    _legacy("MainMenu/Environment/Fog/fog_03_ridge_cool.png", "fog", 934, 242, "дымка"),
-    _legacy("MainMenu/Environment/Fog/fog_04_ridge_sunset.png", "fog", 926, 272, "дымка"),
-    _legacy("MainMenu/Environment/Fog/fog_05_bank_heavy.png", "fog", 925, 315, "дымка"),
-    _legacy("MainMenu/Environment/Fog/fog_06_veil_low.png", "fog", 898, 210, "дымка"),
     _legacy("MainMenu/Environment/Clouds/cloud_01_stratus_violet.png", "clouds", 1194, 257, "облако"),
     _legacy("MainMenu/Environment/Clouds/cloud_02_stratus_glow.png", "clouds", 1185, 278, "облако"),
     _legacy("MainMenu/Environment/Clouds/cloud_04_cumulus_group.png", "clouds", 880, 112, "облако"),

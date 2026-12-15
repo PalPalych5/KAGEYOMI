@@ -95,62 +95,6 @@
     ]
    }
   ],
-  "fog": [
-   {
-    "file": "fog_01_ridge_warm.png",
-    "source_rect": [
-     0,
-     100,
-     941,
-     151
-    ]
-   },
-   {
-    "file": "fog_02_bank_soft.png",
-    "source_rect": [
-     11,
-     275,
-     917,
-     322
-    ]
-   },
-   {
-    "file": "fog_03_ridge_cool.png",
-    "source_rect": [
-     3,
-     609,
-     934,
-     242
-    ]
-   },
-   {
-    "file": "fog_04_ridge_sunset.png",
-    "source_rect": [
-     1,
-     851,
-     926,
-     272
-    ]
-   },
-   {
-    "file": "fog_05_bank_heavy.png",
-    "source_rect": [
-     10,
-     1123,
-     925,
-     315
-    ]
-   },
-   {
-    "file": "fog_06_veil_low.png",
-    "source_rect": [
-     27,
-     1438,
-     898,
-     210
-    ]
-   }
-  ],
   "waterfall_loops": [
    "Loops/waterfall_soft_streaks_loop.png",
    "Loops/waterfall_foam_loop.png",
@@ -354,7 +298,7 @@
    140
   ],
   "source": "extracted_from_reference_landscape",
-  "note": "Ствол у левого края (x<120) остаётся неподвижным; деформация — ветви, см. Masks/branch_deform.png"
+  "note": "Статический передний слой ветвей сакуры поверх облаков и дальнего плана лепестков"
  },
  "skyline_px": {
   "x_start": 360,
@@ -535,13 +479,7 @@
   "waterfall_5_lower_cascade": "waterfall_5_lower_cascade.png",
   "waterfall_6_lower_left": "waterfall_6_lower_left.png",
   "lake": "lake.png",
-  "lantern_glow": "lantern_glow.png",
-  "lantern_lit_architecture": "lantern_lit_architecture.png",
-  "branch_composite_mask": "branch_composite_mask.png",
-  "branch_deform": "branch_deform.png",
-  "mist_far_ridges": "mist_far_ridges.png",
-  "mist_mid_valley": "mist_mid_valley.png",
-  "mist_waterfall_base": "mist_waterfall_base.png"
+  "branch_composite_mask": "branch_composite_mask.png"
  },
  "waterfall_flow": {
   "waterfall_1_upper_center": {

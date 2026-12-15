@@ -356,11 +356,8 @@ internal static class MainMenuCapture
                 ("StaticOnly",     MainMenuAnimationConfig.StaticOnly,     10000),
                 ("PetalsOnly",     MainMenuAnimationConfig.PetalsOnly,     10000),
                 ("CloudsOnly",     MainMenuAnimationConfig.CloudsOnly,     10000),
-                ("MistOnly",       MainMenuAnimationConfig.MistOnly,       10000),
                 ("WaterfallsOnly", MainMenuAnimationConfig.WaterfallsOnly, 10000),
                 ("LakeOnly",       MainMenuAnimationConfig.LakeOnly,       10000),
-                ("LanternOnly",    MainMenuAnimationConfig.LanternOnly,    10000),
-                ("BranchesOnly",   MainMenuAnimationConfig.BranchesOnly,   10000),
                 ("Default(All)",   MainMenuAnimationConfig.Default,        30000),
             ];
 
