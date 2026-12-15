@@ -73,7 +73,7 @@
                             <views:SettingSelector x:Name="DisplaySelector" Label="Режим экрана"
                                                    Value="{Binding DisplayModeLabel}" />
                             <Border Classes="washi-divider" Margin="24,0" />
-                            <views:SettingSelector x:Name="ArenaGridSelector" Label="Сетка арены"
+                            <views:SettingSelector x:Name="ArenaGridSelector" Label="Разметка арены"
                                                    Value="{Binding ArenaGridLabel}" />
                             <Border Classes="washi-divider" Margin="24,0" />
                             <views:SettingSelector x:Name="ActionNamesSelector" Label="Подписи действий"

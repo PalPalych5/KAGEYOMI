@@ -3,6 +3,7 @@ using Xunit;
 using YomiLite.Rendering.Controls.Layers;
 using YomiLite.Rendering.Geometry;
 using YomiLite.Rendering.Models;
+using YomiLite.Rendering.Renderers;
 
 namespace YomiLite.App.Tests;
 
@@ -62,5 +63,39 @@ public sealed class EffectsAndArenaLayerTests
         layer.UpdateCamera(in camera, showGrid: false);
         layer.UpdateCamera(in camera, showGrid: true);
         layer.UpdateCamera(in camera, showGrid: false);
+    }
+
+    [Fact]
+    public void ArenaRendererShowsMinorTicksAtStandardZoom()
+    {
+        var defaultCam = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9);
+        var startCam = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9, zoom: CoordinateTransform.StartZoom);
+        var maxZoomCam = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9, zoom: CoordinateTransform.MaxZoom);
+
+        Assert.Equal((1d, true), ArenaRenderer.CalculateMarkerStep(in defaultCam));
+        Assert.Equal((1d, true), ArenaRenderer.CalculateMarkerStep(in startCam));
+        Assert.Equal((1d, true), ArenaRenderer.CalculateMarkerStep(in maxZoomCam));
+    }
+
+    [Fact]
+    public void ArenaRendererSuppressesMinorTicksWhenZoomedFarOut()
+    {
+        var farOutCam = CoordinateTransform.ForViewport(new Size(400, 300), -18, 18, 0, 9, zoom: 0.4);
+        Assert.True(farOutCam.Scale < 16);
+
+        var (step, showMinor) = ArenaRenderer.CalculateMarkerStep(in farOutCam);
+        Assert.False(showMinor);
+        Assert.True(step >= 5);
+        Assert.Equal(0d, step % 5);
+    }
+
+    [Fact]
+    public void SettingsLabelUsesArenaMarkersName()
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var xaml = File.ReadAllText(Path.Combine(repoRoot, "src", "YomiLite.App", "Views", "MainWindow.axaml"));
+
+        Assert.Contains("Label=\"Разметка арены\"", xaml);
+        Assert.DoesNotContain("Сетка арены", xaml);
     }
 }
