@@ -663,7 +663,7 @@ public sealed class ActionOption(string key, string name, string? iconKey,
         _ => DisplayName
     };
 
-    // Для 1080–1211 px плитки уже, чем в остальном medium-диапазоне:
+    // Для 1080–1215 px плитки уже, чем в остальном medium-диапазоне:
     // длинные однословные подписи не помещаются и переносятся по буквам.
     public string NarrowMediumDisplayName => Key switch
     {

@@ -388,7 +388,12 @@
                         <Image Grid.Column="3" Classes="divider" HorizontalAlignment="Left" />
                         <Image Grid.Column="3" Classes="divider" HorizontalAlignment="Right" />
                         <StackPanel Grid.Column="0" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="Реакция" Classes="caption" HorizontalAlignment="Center" />
+                            <Panel Classes="caption-slot caption-reaction" HorizontalAlignment="Center" AutomationProperties.Name="Реакция">
+                                <Panel Classes="category-title caption-brush caption-reaction">
+                                    <Image Classes="category-paper" Stretch="Fill" />
+                                    <TextBlock Classes="category-lettering caption-lettering" Text="Реакция" />
+                                </Panel>
+                            </Panel>
                             <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
                                          Classes.icons-only="{Binding !ShowActionNames}"
                                          Classes.inspect-only="{Binding !Burst.IsAvailable}"
@@ -411,7 +416,12 @@
                             </RadioButton>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="Восстановление" Classes="caption" HorizontalAlignment="Center" />
+                            <Panel Classes="caption-slot caption-recovery" HorizontalAlignment="Center" AutomationProperties.Name="Восстановление">
+                                <Panel Classes="category-title caption-brush caption-recovery">
+                                    <Image Classes="category-paper" Stretch="Fill" />
+                                    <TextBlock Classes="category-lettering caption-lettering" Text="Восстановление" />
+                                </Panel>
+                            </Panel>
                             <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center">
                                 <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
                                              Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"
@@ -454,7 +464,12 @@
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="Текущий приём" Classes="caption" HorizontalAlignment="Center" />
+                            <Panel Classes="caption-slot caption-action" HorizontalAlignment="Center" AutomationProperties.Name="Текущий приём">
+                                <Panel Classes="category-title caption-brush caption-action">
+                                    <Image Classes="category-paper" Stretch="Fill" />
+                                    <TextBlock Classes="category-lettering caption-lettering" Text="Текущий приём" />
+                                </Panel>
+                            </Panel>
                             <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center">
                                 <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action hold"
                                              Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"

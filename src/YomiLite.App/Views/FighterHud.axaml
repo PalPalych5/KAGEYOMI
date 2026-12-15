@@ -84,7 +84,7 @@
             <Setter Property="Height" Value="26" />
         </Style>
         <Style Selector="views|BattleView.hud-lg Grid.resources-row-4">
-            <Setter Property="ColumnSpacing" Value="10" />
+            <Setter Property="ColumnSpacing" Value="3" />
         </Style>
         <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="12" />
@@ -114,7 +114,7 @@
             <Setter Property="Height" Value="24" />
         </Style>
         <Style Selector="views|BattleView.hud-md Grid.resources-row-4">
-            <Setter Property="ColumnSpacing" Value="10" />
+            <Setter Property="ColumnSpacing" Value="6" />
         </Style>
         <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="11.5" />
@@ -174,8 +174,9 @@
             <views:InkMeter Gauge="Health" Value="{Binding Health, Mode=OneWay}" Maximum="{Binding MaxHealth, Mode=OneWay}"
                             AutomationProperties.Name="{Binding Name, StringFormat={x:Static loc:BattleText.HealthName}}" />
         </Grid>
-        <!-- 4-колоночный ряд ресурсов (>=880 логических px) -->
-        <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.30*,1.20*,0.78*,0.72*" Margin="2,4,2,0">
+        <!-- 4-колоночный ряд ресурсов (>=880 логических px). Колонки рассчитаны на «Всплеск 100%»
+             и «Супер 100%» (Lora Medium с tnum); небольшой зазор — запас под округление вёрстки. -->
+        <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.38*,1.19*,0.75*,0.68*" Margin="0,4,0,0">
             <StackPanel Classes="stat" HorizontalAlignment="Center"
                         ToolTip.Tip="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstValue}}">
                 <TextBlock Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />

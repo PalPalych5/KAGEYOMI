@@ -4,11 +4,6 @@
     <Style Selector="Border.deck TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
     </Style>
-    <Style Selector="TextBlock.caption">
-        <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="Foreground" Value="#DED9CD" />
-    </Style>
     <Style Selector="TextBlock.decision-title">
         <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
         <Setter Property="FontSize" Value="26" />
@@ -117,19 +112,19 @@
         <Setter Property="Source" Value="/Assets/Deck/move-paper.png" />
     </Style>
     <Style Selector="StackPanel.attack Panel.category-title">
-        <Setter Property="Width" Value="121" />
+        <Setter Property="Width" Value="115" />
     </Style>
     <Style Selector="StackPanel.attack TextBlock.category-lettering">
-        <Setter Property="Margin" Value="0,0,19,2" />
+        <Setter Property="Margin" Value="0,0,18,2" />
     </Style>
     <Style Selector="StackPanel.attack Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/attack-paper.png" />
     </Style>
     <Style Selector="StackPanel.defense Panel.category-title">
-        <Setter Property="Width" Value="117" />
+        <Setter Property="Width" Value="111" />
     </Style>
     <Style Selector="StackPanel.defense TextBlock.category-lettering">
-        <Setter Property="Margin" Value="0,0,19,2" />
+        <Setter Property="Margin" Value="0,0,18,2" />
     </Style>
     <Style Selector="StackPanel.defense Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/defense-paper.png" />
@@ -170,10 +165,6 @@
         <Setter Property="FontSize" Value="24" />
         <Setter Property="Margin" Value="4,0,14,2" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog TextBlock.caption">
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="LineHeight" Value="16" />
-    </Style>
     <Style Selector="views|BattleView.compact-catalog ListBox#MovementAxis ListBoxItem">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
@@ -191,10 +182,10 @@
         <Setter Property="Margin" Value="0,0,16,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog StackPanel.attack TextBlock.category-lettering">
-        <Setter Property="Margin" Value="0,0,19,2" />
+        <Setter Property="Margin" Value="0,0,18,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog StackPanel.defense TextBlock.category-lettering">
-        <Setter Property="Margin" Value="0,0,19,2" />
+        <Setter Property="Margin" Value="0,0,18,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog StackPanel.special TextBlock.category-lettering">
         <Setter Property="Margin" Value="0,0,4,2" />
@@ -228,9 +219,6 @@
         <Setter Property="FontSize" Value="11.5" />
         <Setter Property="LineHeight" Value="14.5" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog Grid.choices TextBlock.caption">
-        <Setter Property="FontSize" Value="11.5" />
-    </Style>
     <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name">
         <Setter Property="FontSize" Value="11" />
     </Style>
@@ -245,5 +233,88 @@
     </Style>
     <Style Selector="views|BattleView:not(.medium-catalog):not(.compact-catalog) RadioButton.battle-action TextBlock.action-name">
         <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <!-- Верхние заголовки Deck: те же кистевые мазки и шрифт, что у категорий,
+         но на 12,5% компактнее по высоте. Слот сохраняет прежние размеры группы
+         (высоту подписи 16 px и ширину плиток), поэтому карточки, индикаторы
+         и высота верхней панели не сдвигаются. -->
+    <Style Selector="Panel.caption-slot">
+        <Setter Property="Height" Value="16" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Panel.caption-slot.caption-reaction">
+        <Setter Property="Width" Value="72" />
+    </Style>
+    <Style Selector="Panel.caption-slot.caption-recovery">
+        <Setter Property="Width" Value="147" />
+    </Style>
+    <Style Selector="Panel.caption-slot.caption-action">
+        <Setter Property="Width" Value="169" />
+    </Style>
+    <Style Selector="Panel.caption-brush">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-reaction">
+        <Setter Property="Width" Value="80" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-recovery">
+        <Setter Property="Width" Value="146" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-action">
+        <Setter Property="Width" Value="144" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-reaction Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/super-paper.png" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-recovery Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/move-paper.png" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-action Image.category-paper">
+        <Setter Property="Source" Value="/Assets/Deck/defense-paper.png" />
+    </Style>
+    <Style Selector="Panel.caption-brush TextBlock.caption-lettering">
+        <Setter Property="FontSize" Value="17" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-reaction TextBlock.caption-lettering">
+        <Setter Property="Margin" Value="0,0,10,2" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-recovery TextBlock.caption-lettering">
+        <Setter Property="Margin" Value="0,0,16,2" />
+    </Style>
+    <Style Selector="Panel.caption-brush.caption-action TextBlock.caption-lettering">
+        <Setter Property="Margin" Value="0,0,23,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-slot.caption-reaction">
+        <Setter Property="Width" Value="57" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-slot.caption-recovery">
+        <Setter Property="Width" Value="117" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-slot.caption-action">
+        <Setter Property="Width" Value="136" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-reaction">
+        <Setter Property="Width" Value="60" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-recovery">
+        <Setter Property="Width" Value="118" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-action">
+        <Setter Property="Width" Value="124" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush TextBlock.caption-lettering">
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-reaction TextBlock.caption-lettering">
+        <Setter Property="Margin" Value="0,0,8,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-recovery TextBlock.caption-lettering">
+        <Setter Property="Margin" Value="0,0,14,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-action TextBlock.caption-lettering">
+        <Setter Property="Margin" Value="0,0,20,2" />
     </Style>
 </Styles>
