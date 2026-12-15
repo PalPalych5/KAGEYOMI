@@ -307,55 +307,49 @@ internal sealed class MainMenuSceneResources : IDisposable
 
     private static SKImage LoadCompositeBase()
     {
-        using var reference = DecodeBitmap("Background/menu_landscape.png");
-        using var cloudless = DecodeBitmap("Background/landscape_cloudless_aligned.png");
-        using var restored = DecodeBitmap("Background/landscape_restored_aligned.png");
-        using var skyMask = LoadCroppedMask("Masks/sky.png", createShader: false);
-        using var branchCompositeMask = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
-        return BuildCompositeBase(reference, cloudless, restored, skyMask, branchCompositeMask);
-    }
-
-    private static SKImage BuildCompositeBase(
-        SKBitmap reference,
-        SKBitmap cloudless,
-        SKBitmap restored,
-        CroppedMask skyMask,
-        CroppedMask branchCompositeMask)
-    {
+        // Исходные полноразмерные растры декодируются и освобождаются по одному:
+        // одновременно живёт не более одного источника + итоговая поверхность,
+        // а не три полноразмерных RGBA-копии сразу (пик загрузки меню).
         var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
         // 1. Оригинальный эталон (бумага васи слева остаётся 100% нетронутой).
-        canvas.DrawBitmap(reference, 0, 0);
+        using (var reference = DecodeBitmap("Background/menu_landscape.png"))
+        {
+            canvas.DrawBitmap(reference, 0, 0);
+            canvas.Flush();
+        }
 
-        // 2. Безоблачное закатное небо строго в пределах skyMask.Bounds.
+        using var skyMask = LoadCroppedMask("Masks/sky.png", createShader: false);
         if (!skyMask.Bounds.IsEmpty)
         {
+            using var cloudless = DecodeBitmap("Background/landscape_cloudless_aligned.png");
             using var layerPaint = new SKPaint();
             canvas.SaveLayer(skyMask.Bounds, layerPaint);
-            canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(skyMask.Bounds));
+            canvas.ClipRect(InnerMaskRect(skyMask.Bounds));
             canvas.DrawBitmap(cloudless, 0, 0);
             using var maskPaint = new SKPaint { BlendMode = SKBlendMode.DstIn };
             canvas.DrawImage(skyMask.Image, skyMask.Bounds, LinearSampling, maskPaint);
             canvas.Restore();
+            canvas.Flush();
         }
 
-        // 3. Локальная подложка из восстановленного фона строго в пределах branchCompositeMask.Bounds
-        //    (внутренний clip + прозрачная рамка в CroppedMask исключают 1px-шов при дробном масштабировании).
+        using var branchCompositeMask = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
         if (!branchCompositeMask.Bounds.IsEmpty)
         {
+            using var restored = DecodeBitmap("Background/landscape_restored_aligned.png");
             using var layerPaint = new SKPaint();
             canvas.SaveLayer(branchCompositeMask.Bounds, layerPaint);
-            canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(branchCompositeMask.Bounds));
+            canvas.ClipRect(InnerMaskRect(branchCompositeMask.Bounds));
             canvas.DrawBitmap(restored, 0, 0);
             using var maskPaint = new SKPaint { BlendMode = SKBlendMode.DstIn };
             canvas.DrawImage(branchCompositeMask.Image, branchCompositeMask.Bounds, LinearSampling, maskPaint);
             canvas.Restore();
+            canvas.Flush();
         }
 
-        canvas.Flush();
         return surface.Snapshot();
     }
 
