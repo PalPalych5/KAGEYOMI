@@ -98,4 +98,21 @@ public sealed class EffectsAndArenaLayerTests
         Assert.Contains("Label=\"Разметка арены\"", xaml);
         Assert.DoesNotContain("Сетка арены", xaml);
     }
+
+    [Fact]
+    public void BattleViewReservesActiveRibbonSlotAndCenterHudWidth()
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var xaml = File.ReadAllText(Path.Combine(repoRoot, "src", "YomiLite.App", "Views", "BattleView.axaml"));
+
+        Assert.Contains("x:Name=\"ActiveRibbonSlot\"", xaml);
+        Assert.Contains("Classes.ribbon-hidden=\"{Binding !CanEdit}\"", xaml);
+        Assert.DoesNotContain("Classes=\"active-ribbon\" HorizontalAlignment=\"Center\" Margin=\"0,-1,0,0\" IsVisible=\"{Binding CanEdit}\"", xaml);
+        Assert.Contains("Panel.active-ribbon.ribbon-hidden", xaml);
+        Assert.Contains("<Setter Property=\"Opacity\" Value=\"0\" />", xaml);
+        Assert.Contains("StackPanel.hud-center", xaml);
+        Assert.Contains("views|BattleView.hud-lg StackPanel.hud-center", xaml);
+        Assert.Contains("views|BattleView.hud-md StackPanel.hud-center", xaml);
+        Assert.Contains("views|BattleView.hud-sm StackPanel.hud-center", xaml);
+    }
 }
