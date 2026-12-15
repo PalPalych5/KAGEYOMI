@@ -16,8 +16,11 @@ public class BattleSceneControl : Grid
 
     private double _horizontalPan;
     private double _zoom = CoordinateTransform.StartZoom;
-    private bool _overview = true;
+    private bool _automatic = true;
     private CoordinateTransform _camera;
+
+    internal bool IsAutomaticCamera => _automatic;
+    internal CoordinateTransform Camera => _camera;
 
     // Предыдущая проекция именно Core, не демонстрационный Frame.
     // Храним между окнами решений; сбрасываем при разрыве последовательности.
@@ -44,19 +47,22 @@ public class BattleSceneControl : Grid
 
     public void PanBy(double screenDelta)
     {
-        if (!_camera.IsValid || !double.IsFinite(screenDelta))
+        if (!_camera.IsValid || !double.IsFinite(screenDelta) || screenDelta == 0)
             return;
 
+        _automatic = false;
         _horizontalPan -= screenDelta / _camera.Scale;
         UpdateCamera(Frame);
     }
 
     public void ZoomAt(double wheelDelta, double viewportX)
     {
-        if (!_camera.IsValid || !double.IsFinite(wheelDelta) || !double.IsFinite(viewportX))
+        if (!_camera.IsValid || !double.IsFinite(wheelDelta) || wheelDelta == 0 || !double.IsFinite(viewportX))
             return;
 
-        var minimum = CoordinateTransform.OverviewZoom(Bounds.Width, _camera.Scale / _zoom, _camera.ArenaWidth);
+        _automatic = false;
+        var minimum = Math.Min(_zoom, CoordinateTransform.OverviewZoom(
+            Bounds.Width, _camera.Scale / _zoom, _camera.ArenaWidth));
         var zoom = Math.Clamp(_zoom * Math.Pow(1.15, wheelDelta),
             minimum, CoordinateTransform.MaxZoom);
         if (zoom == _zoom)
@@ -64,7 +70,6 @@ public class BattleSceneControl : Grid
 
         var cursorOffset = viewportX - Bounds.Width / 2;
         _horizontalPan += cursorOffset / _camera.Scale * (1 - _zoom / zoom);
-        _overview = zoom == minimum;
         _zoom = zoom;
         UpdateCamera(Frame);
     }
@@ -72,7 +77,7 @@ public class BattleSceneControl : Grid
     public void ResetCamera()
     {
         _horizontalPan = 0;
-        _overview = true;
+        _automatic = true;
         _zoom = CoordinateTransform.StartZoom;
         UpdateCamera(Frame);
     }
@@ -188,7 +193,9 @@ public class BattleSceneControl : Grid
     private void UpdateLayers(in RenderFrame previous, in RenderFrame frame)
     {
         if (previous.WorldLeft != frame.WorldLeft || previous.WorldRight != frame.WorldRight ||
-            previous.WorldFloorY != frame.WorldFloorY || previous.ArenaHeight != frame.ArenaHeight)
+            previous.WorldFloorY != frame.WorldFloorY || previous.ArenaHeight != frame.ArenaHeight ||
+            (_automatic && (previous.Player1.X != frame.Player1.X || previous.Player1.Y != frame.Player1.Y ||
+                            previous.Player2.X != frame.Player2.X || previous.Player2.Y != frame.Player2.Y)))
         {
             UpdateCamera(frame);
         }
@@ -199,20 +206,17 @@ public class BattleSceneControl : Grid
 
     private void UpdateCamera(in RenderFrame frame)
     {
+        if (_automatic && AutomaticCamera.TryCalculate(Bounds.Size, in frame, out var target))
+        {
+            _zoom = target.Zoom;
+            _horizontalPan = target.Pan;
+        }
+
         _camera = CreateCamera(frame);
         if (_camera.IsValid)
         {
-            var minimum = CoordinateTransform.OverviewZoom(Bounds.Width, _camera.Scale / _zoom, frame.ArenaWidth);
-            if (_overview || _zoom < minimum)
-            {
-                _zoom = minimum;
-                _horizontalPan = 0;
-                _camera = CreateCamera(frame);
-            }
-
             var visibleWidth = Bounds.Width / _camera.Scale;
-            var arenaWidth = frame.ArenaWidth;
-            var limit = CoordinateTransform.PanLimit(arenaWidth, visibleWidth);
+            var limit = AutomaticCamera.PanLimit(frame.ArenaWidth, visibleWidth);
             var pan = Math.Clamp(_horizontalPan, -limit, limit);
             if (pan != _horizontalPan)
             {
