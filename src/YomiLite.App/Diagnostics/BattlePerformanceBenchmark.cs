@@ -894,7 +894,7 @@ internal static partial class BattlePerformanceBenchmark
         await File.WriteAllTextAsync(Path.Combine(options.OutputDir, "soak.json"), json, Encoding.UTF8);
 
         var sb = new StringBuilder();
-        sb.AppendLine("# YOMI-Lite Soak & Leak Test");
+        sb.AppendLine("# KAGEYOMI Soak & Leak Test");
         sb.AppendLine();
         sb.AppendLine("| Checkpoint | Elapsed (s) | WorkingSet (MB) | Private (MB) | GC Heap (MB) | Skia GPU Cache (MB) | Cache Count | Recent FPS | P95 ms | GPU Flush ms |");
         sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
@@ -1024,7 +1024,7 @@ internal static partial class BattlePerformanceBenchmark
     private static string FormatMarkdown(BenchmarkReport report)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(CultureInfo.InvariantCulture, $"# YOMI-Lite Performance Benchmark Report ({report.Label})");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"# KAGEYOMI Performance Benchmark Report ({report.Label})");
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Timestamp:** {report.TimestampUtc}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Build:** {report.BuildConfiguration} (.NET {report.DotNetVersion})");

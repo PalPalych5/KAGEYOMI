@@ -98,7 +98,7 @@
                 RenderTransformOrigin="0,0">
             <Image x:Name="Logo" IsHitTestVisible="False" Stretch="Uniform"
                    RenderOptions.BitmapInterpolationMode="HighQuality"
-                   AutomationProperties.Name="YOMI-Lite" />
+                   AutomationProperties.Name="KAGEYOMI" />
 
             <StackPanel x:Name="Items" Spacing="{x:Static mm:MainMenuLayout.RowSpacing}" KeyboardNavigation.TabNavigation="Cycle">
                 <Button x:Name="LocalMatch" Classes="ink-item" AutomationProperties.Name="Локальный матч">

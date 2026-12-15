@@ -678,9 +678,9 @@
  },
  "calligraphy_alpha_audit": {
   "logo": {
-   "nonzero_px": 213589,
-   "semi_transparent_pct": 99.79,
-   "mid_alpha_16_239_pct": 14.63
+   "nonzero_px": 31676,
+   "semi_transparent_pct": 60.51,
+   "mid_alpha_16_239_pct": 31.6
   },
   "hover_stroke": {
    "nonzero_px": 213139,

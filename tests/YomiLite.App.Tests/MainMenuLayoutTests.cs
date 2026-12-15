@@ -87,6 +87,12 @@ public sealed class MainMenuLayoutTests
     }
 
     [Fact]
+    public void LogoKeepsApprovedKageyomiAspectRatio()
+    {
+        Assert.Equal(660.0 / 195.0, MainMenuLayout.LogoWidth / MainMenuLayout.LogoHeight, 4);
+    }
+
+    [Fact]
     public void HoverStrokeAccommodatesLongestLabelAndLeavesVerticalBreathingRoom()
     {
         // Самая длинная надпись «Подключиться к матчу» имеет отношение сторон 1242 / 199.

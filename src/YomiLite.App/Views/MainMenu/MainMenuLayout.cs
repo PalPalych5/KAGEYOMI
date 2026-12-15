@@ -20,15 +20,16 @@ public static class MainMenuLayout
     public const double VirtualHeight = 1080.0;
     public const double LandscapeAspect = 1672.0 / 941.0;
 
-    // Положение и размер логотипа YOMI-Lite (эксперимент Этапа I.1: -6.5% от базового варианта, сохраняет пропорции 1600×508).
-    public const double LogoLeft = 108.0;
-    public const double LogoTop = 120.0;
-    public const double LogoWidth = 660.0;
-    public const double LogoHeight = 210.0;
+    // Положение и размер утверждённого логотипа KAGEYOMI: 572×169 (86,7% от 660×195,
+    // пропорции сохранены), с просветом от ветвей сакуры и ближе к списку пунктов.
+    public const double LogoLeft = 126.0;
+    public const double LogoTop = 155.0;
+    public const double LogoWidth = 572.0;
+    public const double LogoHeight = 169.0;
 
     // Вертикальная колонка навигации под логотипом на светлой бумаге васи.
-    public const double ItemsLeft = 140.0;
-    public const double ItemsTop = 394.0;
+    public const double ItemsLeft = 118.0;
+    public const double ItemsTop = 354.0;
     public const double RowHeight = 74.0;
     public const double RowSpacing = 4.0;
     public const double GlyphHeight = 66.0;

@@ -5,7 +5,7 @@
 #   "numpy==2.3.5",
 # ]
 # ///
-"""Подготовка runtime-ресурсов YOMI-Lite: правайзинг и lossless-оптимизация растров.
+"""Подготовка runtime-ресурсов KAGEYOMI: правайзинг и lossless-оптимизация растров.
 
 Правила подготовки, проверки и восстановления оригиналов описаны в README.md.
 """
@@ -90,7 +90,8 @@ ARENA_RULES = [
 # Исторические цели (2x от логического размера отрисовки). Не менять без повторной
 # визуальной приёмки: эти файлы уже прошли первую оптимизацию.
 MENU_LEGACY_RULES = [
-    _legacy("MainMenu/Interface/Logo/yomi_lite_logo.png", "calligraphy", 1320, 419, "логотип 660x210 -> 2x"),
+    _legacy("MainMenu/Interface/Logo/kageyomi_logo.png", "calligraphy", 1320, 390,
+            "утверждённый логотип KAGEYOMI 660x195, без апскейла"),
     _legacy("MainMenu/Environment/Waterfalls/Loops/waterfall_foam_loop.png", "waterfalls", 256, 358, "петля водопада"),
     _legacy("MainMenu/Environment/Waterfalls/Loops/waterfall_soft_streaks_loop.png", "waterfalls", 256, 388, "петля водопада"),
     _legacy("MainMenu/Environment/Waterfalls/Loops/waterfall_fine_strands_loop.png", "waterfalls", 256, 416, "петля водопада"),
@@ -823,7 +824,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="Правайзинг и lossless-оптимизация runtime-ресурсов YOMI-Lite")
+    parser = argparse.ArgumentParser(description="Правайзинг и lossless-оптимизация runtime-ресурсов KAGEYOMI")
     parser.add_argument("--assets-dir", type=Path, default=DEFAULT_ASSETS)
     parser.add_argument("--backup-dir", type=Path, default=DEFAULT_BACKUP)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)

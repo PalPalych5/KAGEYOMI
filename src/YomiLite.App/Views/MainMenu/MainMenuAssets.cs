@@ -13,7 +13,7 @@ internal static class MainMenuAssets
 {
     private const string Root = "avares://YomiLite.App/Assets/MainMenu/";
 
-    private static readonly Lazy<Bitmap> LogoValue = Load("Interface/Logo/yomi_lite_logo.png");
+    private static readonly Lazy<Bitmap> LogoValue = Load("Interface/Logo/kageyomi_logo.png");
 
     public static Bitmap Logo => LogoValue.Value;
     public static Bitmap HoverStroke => WashiUiAssets.HoverStroke;

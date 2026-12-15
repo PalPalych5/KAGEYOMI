@@ -1,4 +1,4 @@
-# Подготовка графических ресурсов главного меню YOMI-Lite
+# Подготовка графических ресурсов главного меню KAGEYOMI
 
 Воспроизводимый пайплайн обработки утверждённых художественных материалов направления **Japanese Ink & Washi Minimalism** в игровые ресурсы `src/YomiLite.App/Assets/MainMenu/`.
 
@@ -41,10 +41,12 @@ uv run tools/main-menu/prepare_assets.py \
 | Зацикленные текстуры струй водопадов | `Environment/Waterfalls/Loops/waterfall_soft_streaks_loop.png`, `waterfall_foam_loop.png`, `waterfall_fine_strands_loop.png` |
 | Отдельный слой ветвей сакуры | `Environment/Sakura/branches_foreground.png` |
 | Набор лепестков сакуры | `Environment/Sakura/Petals/petal_01..16.png` |
-| Каллиграфический логотип | `Interface/Logo/yomi_lite_logo.png` |
+| Каллиграфический логотип (утверждённый `KAGEYOMI-logo.png`) | `Interface/Logo/kageyomi_logo.png` |
 | Мазок наведения | `Interface/Brushes/hover_stroke.png` |
 
 Промежуточные листы текстур водопадов и озера, а также диагностические превью сохраняются только в `--diagnostics-dir` и не встраиваются в сборку приложения.
+
+Утверждённый логотип `KAGEYOMI-logo.png` копируется в `Interface/Logo/kageyomi_logo.png` без изменения пикселей: скрипт не перерисовывает, не перекрашивает и не масштабирует его. Старый `yomi_lite_logo.png` при запуске удаляется.
 
 ## Маски
 

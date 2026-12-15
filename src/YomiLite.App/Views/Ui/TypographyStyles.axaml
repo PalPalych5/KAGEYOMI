@@ -1,6 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Единая типографическая система YOMI-Lite:
+    <!-- Единая типографическая система KAGEYOMI:
          DisplayFont — Caveat (Bold 700 / Regular 400) для каллиграфических акцентов, меню, бумажных диалогов и имён;
          UiFont      — Lora (400–700, статические начертания) для боевого информационного текста, описаний и табличных чисел.
          Горизонтальный и нижний Padding у DisplayFont компенсируют фактические выносы глифов Caveat:

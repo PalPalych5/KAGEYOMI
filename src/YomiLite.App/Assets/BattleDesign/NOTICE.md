@@ -14,9 +14,9 @@
 
 - Пауза (`BattlePause`): `Pause Regular` из `@phosphor-icons/core` 2.1.1 (MIT) — см. [Phosphor/NOTICE.md](../Phosphor/NOTICE.md) и [Phosphor/LICENSE.txt](../Phosphor/LICENSE.txt).
 
-## 3. Проектная векторная геометрия YOMI-Lite
+## 3. Проектная векторная геометрия KAGEYOMI
 
 - Силуэты защиты — трассировка VTracer по предоставленному листу из девяти вариантов, сгенерированному в Google Gemini. Использованы варианты 2 (`high-block`, верхний блок), 4 (`low-block`, нижний блок) и 7 (`air-block`, воздушный блок).
-- Кастомные боевые силуэты (`step`, `dash`, `wait`, `jump`, `quick-strike`, `sweep`, `uppercut`, `air-strike`, `grab`, `dodge`, `getup`, `tech-roll`, `air-dash`, `energy-wave`) — векторная трассировка оригинальных игровых концептов проекта YOMI-Lite.
+- Кастомные боевые силуэты (`step`, `dash`, `wait`, `jump`, `quick-strike`, `sweep`, `uppercut`, `air-strike`, `grab`, `dodge`, `getup`, `tech-roll`, `air-dash`, `energy-wave`) — векторная трассировка оригинальных игровых концептов проекта KAGEYOMI.
 - Сильный удар (`heavy-strike`) — трассировка VTracer по варианту 5 предоставленного листа, сгенерированного в Google Gemini.
 - Символы «Продолжить» (`hold`) и «Отменить» (`free-cancel`) — проектная векторная геометрия.

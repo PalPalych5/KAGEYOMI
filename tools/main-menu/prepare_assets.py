@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["pillow", "numpy", "opencv-python-headless", "scipy"]
 # ///
-"""Подготовка ресурсов главного меню YOMI-Lite из утверждённых исходников.
+"""Подготовка ресурсов главного меню KAGEYOMI из утверждённых исходников.
 
 Запуск из корня репозитория:
     uv run tools/main-menu/prepare_assets.py \
@@ -13,6 +13,7 @@
 """
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import cv2
@@ -651,10 +652,13 @@ def masks(ref, branches):
 # ---------------------------------------------------------------- интерфейс
 def interface():
     ui = OUT / "Interface"
-    logo = clean_alpha(load("logo_source.png"), min_area=60)
-    logo, _ = crop(ink_recolor(logo), pad=8)
-    logo = resize(logo, 1600)
-    save(logo, ui / "Logo" / "yomi_lite_logo.png")
+    # Утверждённый логотип KAGEYOMI не перерисовывается и не перекрашивается:
+    # копируем исходник байт-в-байт, чтобы сохранить авторскую каллиграфию.
+    logo_path = ui / "Logo" / "kageyomi_logo.png"
+    logo_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SRC / "KAGEYOMI-logo.png", logo_path)
+    (ui / "Logo" / "yomi_lite_logo.png").unlink(missing_ok=True)
+    logo = np.asarray(Image.open(logo_path).convert("RGBA"))
     brush = clean_alpha(load("hover_brush_source.png"), min_area=60)
     brush, _ = crop(ink_recolor(brush), pad=6)
     brush = resize(brush, 1400)
@@ -691,7 +695,7 @@ def interface():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Подготовка ресурсов главного меню YOMI-Lite.")
+    parser = argparse.ArgumentParser(description="Подготовка ресурсов главного меню KAGEYOMI.")
     parser.add_argument("--source-dir", type=Path, default=SRC, help="Каталог с исходными изображениями.")
     parser.add_argument("--output-dir", type=Path, default=OUT, help="Каталог для игровых ресурсов.")
     parser.add_argument("--diagnostics-dir", type=Path, default=DIAG, help="Каталог для диагностических изображений.")

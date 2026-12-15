@@ -10,7 +10,7 @@ using SkiaSharp;
 namespace YomiLite.App.Views.MainMenu;
 
 /// <summary>
-/// Единый Skia-контрол живого природного окружения главного меню YOMI-Lite.
+/// Единый Skia-контрол живого природного окружения главного меню KAGEYOMI.
 /// Все слои и маски рисуются в единой координатной системе 1672×941, синхронно трансформируемой
 /// под <see cref="MainMenuLayout.Compute(Size).LandscapeRect"/>.
 /// </summary>

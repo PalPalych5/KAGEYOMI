@@ -39,7 +39,8 @@ public sealed class TypographyTests
         Assert.True(File.Exists(Path.Combine(assets, "Fonts", "Lora", "Lora-Bold.ttf")));
         Assert.False(File.Exists(Path.Combine(assets, "Fonts", "Lora", "Lora.ttf")));
         Assert.True(File.Exists(Path.Combine(assets, "Fonts", "Lora", "OFL.txt")));
-        Assert.True(File.Exists(Path.Combine(assets, "MainMenu", "Interface", "Logo", "yomi_lite_logo.png")));
+        Assert.True(File.Exists(Path.Combine(assets, "MainMenu", "Interface", "Logo", "kageyomi_logo.png")));
+        Assert.False(File.Exists(Path.Combine(assets, "MainMenu", "Interface", "Logo", "yomi_lite_logo.png")));
 
         Assert.False(Directory.Exists(Path.Combine(assets, "Fonts", "ElMessiri")));
         Assert.False(Directory.Exists(Path.Combine(assets, "Fonts", "Exo2")));

@@ -1022,25 +1022,15 @@
         "width": 1212
       }
     },
-    "MainMenu/Interface/Logo/yomi_lite_logo.png": {
-      "basis": "логотип 660x210 -> 2x",
+    "MainMenu/Interface/Logo/kageyomi_logo.png": {
+      "basis": "утверждённый логотип KAGEYOMI 660x195, исходник без обработки",
       "category": "calligraphy",
-      "lossless": {
-        "savedBytes": 29504,
-        "tool": "oxipng 10.2.1"
-      },
-      "original": {
-        "bytes": 260335,
-        "height": 508,
-        "sha256": "c3c796c81c7eea08a32cf981bce753fa04e58302f85acb63fd332df328ec1120",
-        "width": 1600
-      },
-      "resample": "straight",
+      "resample": null,
       "runtime": {
-        "bytes": 180081,
-        "height": 419,
-        "sha256": "4b0e0942d30e4de250781dc74ee23ee46fa6b9dd275e465683b8a7f47e20f7cb",
-        "width": 1320
+        "bytes": 68985,
+        "height": 195,
+        "sha256": "090ae8f9fa419779989f5e44d8cde5006488221cf5db2528d8754d5f908cf85b",
+        "width": 660
       }
     },
     "ShadowInk/Hud/Washi/btn_enso_clean.png": {
