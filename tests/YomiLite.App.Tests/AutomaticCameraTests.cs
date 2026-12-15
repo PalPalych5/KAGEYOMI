@@ -95,12 +95,13 @@ public sealed class AutomaticCameraTests
         scene.Measure(size);
         scene.Arrange(new Rect(size));
         Assert.True(scene.IsAutomaticCamera);
-        scene.Frame = Frame(7, 9) with { FrameIndex = 2 };
+        // Несмежный кадр: перемотка должна сразу установить камеру.
+        scene.Frame = Frame(7, 9) with { FrameIndex = 10 };
         Assert.Equal(size.Width / 2, scene.Camera.ToScreen(8, 0).X, 7);
         scene.PanBy(20);
         Assert.False(scene.IsAutomaticCamera);
         var manual = scene.Camera;
-        scene.Frame = Frame(-8, -6) with { FrameIndex = 3 };
+        scene.Frame = Frame(-8, -6) with { FrameIndex = 11 };
         Assert.Equal(manual.Left, scene.Camera.Left, 8);
         Assert.Equal(manual.Scale, scene.Camera.Scale, 8);
         scene.ResetCamera();

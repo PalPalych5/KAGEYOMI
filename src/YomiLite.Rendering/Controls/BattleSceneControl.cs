@@ -166,7 +166,7 @@ public class BattleSceneControl : Grid
         }
 
         if (change.Property == ShowGridProperty && _arenaLayer is not null)
-            UpdateCamera(Frame);
+            UpdateCamera(Frame, track: false);
 
         if (change.Property == FrameProperty &&
             _arenaLayer is not null &&
@@ -192,22 +192,29 @@ public class BattleSceneControl : Grid
 
     private void UpdateLayers(in RenderFrame previous, in RenderFrame frame)
     {
-        if (previous.WorldLeft != frame.WorldLeft || previous.WorldRight != frame.WorldRight ||
-            previous.WorldFloorY != frame.WorldFloorY || previous.ArenaHeight != frame.ArenaHeight ||
-            (_automatic && (previous.Player1.X != frame.Player1.X || previous.Player1.Y != frame.Player1.Y ||
-                            previous.Player2.X != frame.Player2.X || previous.Player2.Y != frame.Player2.Y)))
+        bool arenaChanged = previous.WorldLeft != frame.WorldLeft || previous.WorldRight != frame.WorldRight ||
+            previous.WorldFloorY != frame.WorldFloorY || previous.ArenaHeight != frame.ArenaHeight;
+        if (arenaChanged || _automatic)
         {
-            UpdateCamera(frame);
+            bool consecutive = !arenaChanged && (long)frame.FrameIndex == (long)previous.FrameIndex + 1;
+            // Даже неподвижные бойцы получают следующие кадры: камера должна
+            // успеть прийти к цели. При перемотке/сбросе истории сразу кадрируем заново.
+            UpdateCamera(frame, smooth: consecutive, skipUnchanged: !arenaChanged);
         }
 
         _fighterLayer.UpdateFrame(in frame);
         _effectsLayer.UpdateFrame(in frame);
     }
 
-    private void UpdateCamera(in RenderFrame frame)
+    private void UpdateCamera(in RenderFrame frame, bool smooth = false,
+        bool track = true, bool skipUnchanged = false)
     {
-        if (_automatic && AutomaticCamera.TryCalculate(Bounds.Size, in frame, out var target))
+        var previousCamera = _camera;
+        if (_automatic && track && AutomaticCamera.TryCalculate(Bounds.Size, in frame, out var target))
         {
+            if (smooth && _camera.IsValid)
+                target = AutomaticCamera.Advance(Bounds.Size, in frame,
+                    new CameraTarget(_horizontalPan, _zoom), target);
             _zoom = target.Zoom;
             _horizontalPan = target.Pan;
         }
@@ -224,6 +231,13 @@ public class BattleSceneControl : Grid
                 _camera = CreateCamera(frame);
             }
         }
+
+        // При установившейся камере не перерисовываем фон на каждом Wait.
+        // Изменение размера, сетки и ручное управление проходят без этой оптимизации.
+        if (skipUnchanged && previousCamera.IsValid && _camera.IsValid &&
+            previousCamera.Scale == _camera.Scale && previousCamera.Left == _camera.Left &&
+            previousCamera.GroundY == _camera.GroundY)
+            return;
 
         _environment.UpdateCamera(_camera, Bounds.Height, _zoom);
         _arenaLayer.UpdateCamera(_camera, ShowGrid);
