@@ -41,6 +41,9 @@
         <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
             <Setter Property="Text" Value="{Binding MediumDisplayName}" />
         </Style>
+        <Style Selector="views|BattleView.medium-catalog.narrow-medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+            <Setter Property="Text" Value="{Binding NarrowMediumDisplayName}" />
+        </Style>
         <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
             <Setter Property="Text" Value="{Binding CompactDisplayName}" />
         </Style>

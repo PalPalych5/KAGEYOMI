@@ -37,6 +37,7 @@ public partial class BattleView : UserControl
     private bool? _lastCompact;
     private bool? _lastCompactCatalog;
     private bool? _lastMediumCatalog;
+    private bool? _lastNarrowMediumCatalog;
 
     public BattleView()
     {
@@ -90,6 +91,10 @@ public partial class BattleView : UserControl
         if (!EnableResizeGuard || _lastCompactCatalog != compactCatalog) { _lastCompactCatalog = compactCatalog; Classes.Set("compact-catalog", compactCatalog); }
         var mediumCatalog = width >= 1080 && width < 1360;
         if (!EnableResizeGuard || _lastMediumCatalog != mediumCatalog) { _lastMediumCatalog = mediumCatalog; Classes.Set("medium-catalog", mediumCatalog); }
+        // До tile=67 (width<1212) длинные подписи «Ожидание»/«Уклонение» не помещаются надёжно:
+        // показываем сокращения, как в компактном каталоге.
+        var narrowMediumCatalog = mediumCatalog && width < 1212;
+        if (!EnableResizeGuard || _lastNarrowMediumCatalog != narrowMediumCatalog) { _lastNarrowMediumCatalog = narrowMediumCatalog; Classes.Set("narrow-medium-catalog", narrowMediumCatalog); }
 
         var hud = HudLayout.Compute(width);
         if (!EnableResizeGuard || _lastHudBreakpoint != hud.BreakpointClass)

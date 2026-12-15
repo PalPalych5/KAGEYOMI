@@ -97,9 +97,10 @@
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Margin" Value="2,1,2,2" />
     </Style>
+    <!-- Длина мазка уменьшена на ~4%, а подпись сдвинута к плотной части кисти (оптическое центрирование). -->
     <Style Selector="Panel.category-title">
         <Setter Property="Height" Value="32" />
-        <Setter Property="Width" Value="158" />
+        <Setter Property="Width" Value="152" />
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
     <Style Selector="TextBlock.category-lettering">
@@ -108,7 +109,7 @@
         <Setter Property="FontSize" Value="22" />
         <Setter Property="Foreground" Value="#18110D" />
         <Setter Property="Padding" Value="4,1,8,3" />
-        <Setter Property="Margin" Value="0,0,6,2" />
+        <Setter Property="Margin" Value="0,0,16,2" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -116,19 +117,19 @@
         <Setter Property="Source" Value="/Assets/Deck/move-paper.png" />
     </Style>
     <Style Selector="StackPanel.attack Panel.category-title">
-        <Setter Property="Width" Value="126" />
+        <Setter Property="Width" Value="121" />
     </Style>
     <Style Selector="StackPanel.attack TextBlock.category-lettering">
-        <Setter Property="Margin" Value="0,0,12,2" />
+        <Setter Property="Margin" Value="0,0,19,2" />
     </Style>
     <Style Selector="StackPanel.attack Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/attack-paper.png" />
     </Style>
     <Style Selector="StackPanel.defense Panel.category-title">
-        <Setter Property="Width" Value="122" />
+        <Setter Property="Width" Value="117" />
     </Style>
     <Style Selector="StackPanel.defense TextBlock.category-lettering">
-        <Setter Property="Margin" Value="0,0,6,2" />
+        <Setter Property="Margin" Value="0,0,19,2" />
     </Style>
     <Style Selector="StackPanel.defense Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/defense-paper.png" />
@@ -187,6 +188,15 @@
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.category-lettering">
         <Setter Property="FontSize" Value="20" />
+        <Setter Property="Margin" Value="0,0,16,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog StackPanel.attack TextBlock.category-lettering">
+        <Setter Property="Margin" Value="0,0,19,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog StackPanel.defense TextBlock.category-lettering">
+        <Setter Property="Margin" Value="0,0,19,2" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog StackPanel.special TextBlock.category-lettering">
         <Setter Property="Margin" Value="0,0,4,2" />
     </Style>
     <Style Selector="RadioButton.battle-action.expand-label">

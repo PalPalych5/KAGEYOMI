@@ -173,13 +173,20 @@ public sealed class TypographyTests
             }
         }
 
+        // Полные названия должны оставаться во всплывающих подсказках, даже если плитка показывает сокращение.
+        Assert.StartsWith("Ожидание", options.Single(o => o.Key == "wait").Tooltip);
+        Assert.StartsWith("Уклонение", options.Single(o => o.Key == "dodge").Tooltip);
+
         // Реальные ширины плиток BattleView.UpdateLayoutForWidth:
-        // wide (1600px -> actionWidth=1192): tile=66, super=98
-        // medium (1280px -> actionWidth=1192): tile=67, super=87
-        // compact (800px -> actionWidth=776): tile=41, super=61, expanded=52
+        // wide (>=1360px -> actionWidth=1192): tile=66, super=98
+        // medium (>=1212px -> actionWidth=1188): tile=67, super=87 (минимальная ширина medium с полными подписями)
+        // narrow-medium (1080px -> actionWidth=1056): tile=58, super=78 (худший случай для 1080–1211px)
+        // compact (800px -> actionWidth=776): tile=41, super=61, expanded=52 (на 1–2 px уже фактических)
         CheckMode("wide", o => o.DisplayName, fontSize: 11f, baseTileWidth: 66f, superTileWidth: 98f, expandedTileWidth: 66f);
         CheckMode("medium", o => o.MediumDisplayName, fontSize: 11f, baseTileWidth: 67f, superTileWidth: 87f, expandedTileWidth: 67f);
-        CheckMode("compact", o => o.CompactDisplayName, fontSize: 9.5f, baseTileWidth: 41f, superTileWidth: 61f, expandedTileWidth: 52f);
+        CheckMode("narrow-medium", o => o.NarrowMediumDisplayName, fontSize: 11f, baseTileWidth: 58f, superTileWidth: 78f, expandedTileWidth: 58f);
+        CheckMode("compact", o => o.ExpandCompactLabel ? o.DisplayName : o.CompactDisplayName,
+            fontSize: 9.5f, baseTileWidth: 41f, superTileWidth: 61f, expandedTileWidth: 52f);
     }
 
     [Fact]
