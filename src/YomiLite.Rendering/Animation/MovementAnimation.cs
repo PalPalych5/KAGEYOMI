@@ -86,7 +86,7 @@ internal static class MovementAnimation
     private static int FacingSign(FighterSnapshot fighter) =>
         fighter.Facing == FacingDirection.Left ? -1 : 1;
 
-    private static MovementVisualContext DirectionContext(FighterSnapshot fighter,
+    internal static MovementVisualContext DirectionContext(FighterSnapshot fighter,
         ActionAnimationTime time, RenderFighter? previous)
     {
         int local = LocalDirection(fighter, time, previous);

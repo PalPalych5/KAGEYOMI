@@ -29,6 +29,13 @@ internal static class FighterAnimationResolver
                 ResolvedPose = attackPose };
         }
 
+        if (DefenseAnimation.TrySample(fighter, time, previous, frameIndex,
+            out var defensePose, out var defenseMovement))
+        {
+            return result with { Pose = FighterPoseKind.Block, FromPose = FighterPoseKind.Block,
+                ResolvedPose = defensePose, MovementContext = defenseMovement };
+        }
+
         if (MovementAnimation.TrySample(fighter, time, previous, frameIndex,
             out var pose, out var kind, out var movement))
         {
