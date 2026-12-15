@@ -167,6 +167,14 @@ public sealed class FramePlaybackControllerTests
 
         Assert.Equal(Enumerable.Range(1, 10), frames.Select(f => f.FrameIndex));
         Assert.Same(session.Snapshot, frames[^1]);
+        Assert.True(session.IsHandoff);
+        Assert.False(session.CanSubmit);
+        Assert.Null(session.ActivePlayer);
+        Assert.Equal(PlayerId.Player1, session.NextPlayer);
+
+        Assert.True(session.AcceptHandoff());
+        Assert.False(session.IsHandoff);
+        Assert.True(session.CanSubmit);
         Assert.Equal(PlayerId.Player1, session.ActivePlayer);
     }
 }
