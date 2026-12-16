@@ -716,9 +716,10 @@
                                FontSize="36"
                                Foreground="#F3E2C2"
                                Text="{Binding HandoffMessage}"
+                               ToolTip.Tip="{Binding HandoffMessage}"
                                TextTrimming="CharacterEllipsis"
                                TextAlignment="Center"
-                               MaxWidth="640"
+                               Margin="24,0"
                                HorizontalAlignment="Center"
                                AutomationProperties.Name="{Binding HandoffMessage}" />
                     <Button x:Name="HandoffButton" BorderBrush="Transparent" FocusAdorner="{x:Null}" Theme="{StaticResource DeckConfirm}" Width="184" Height="52"

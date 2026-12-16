@@ -166,7 +166,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public bool IsPauseVisible => IsBattleMenuOpen && !IsSettingsOpen;
 
-    public void StartLocal()
+    internal void StartPreparedLocal()
     {
         Battle = new BattleViewModel { ShowActionNames = ShowActionNames };
         IsBattleMenuOpen = false;

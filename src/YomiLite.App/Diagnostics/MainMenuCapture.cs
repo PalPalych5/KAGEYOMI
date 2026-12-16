@@ -162,14 +162,17 @@ internal static class MainMenuCapture
             var wf0 = RenderToBytes(menu, 1672, 941);
             for (var s = 0; s < 36; s++) scene.StepDeterministic(1.0 / 24.0);
             var wf1 = RenderToBytes(menu, 1672, 941);
+            var allMoving = true;
             for (var wfIdx = 0; wfIdx < wfRes.Waterfalls.Length; wfIdx++)
             {
                 var wf = wfRes.Waterfalls[wfIdx];
                 var diff = ComputeMeanAbsDiff(wf0, wf1, 1672, wf.Mask.Bounds);
+                var moving = diff > 0.2;
+                allMoving &= moving;
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "{0,-28} bounds=({1:F0},{2:F0},{3:F0},{4:F0})  meanAbsDiff={5:F3}  moving={6}",
                     wf.Name, wf.Mask.Bounds.Left, wf.Mask.Bounds.Top, wf.Mask.Bounds.Width, wf.Mask.Bounds.Height,
-                    diff, diff > 0.2));
+                    diff, moving));
             }
 
             scene.Config = MainMenuAnimationConfig.Default;
@@ -181,6 +184,8 @@ internal static class MainMenuCapture
             SaveShot(menu, Path.Combine(dir, "1920x820_ultrawide.png"), 1920, 820);
 
             scene.ReleaseDeterministicMode();
+            if (!allMoving)
+                throw new InvalidOperationException("Waterfall motion check failed.");
             report.AppendLine("Status=OK");
         }
         catch (Exception ex)
@@ -225,7 +230,8 @@ internal static class MainMenuCapture
             await WaitFrames(2);
             var tB1 = scene.Clock.TotalSeconds;
             var pB1 = scene.PetalsPositionSignature;
-            report.AppendLine($"AnimationPausedWhileBattleVisible={(Math.Abs(tB1 - tB0) < 0.0001 && Math.Abs(pB1 - pB0) < 0.0001)} (dt={tB1 - tB0:F5}s, loopCount={loopsInBattle})");
+            var pausedInBattle = Math.Abs(tB1 - tB0) < 0.0001 && Math.Abs(pB1 - pB0) < 0.0001;
+            report.AppendLine($"AnimationPausedWhileBattleVisible={pausedInBattle} (dt={tB1 - tB0:F5}s, loopCount={loopsInBattle})");
 
             // 2. Возвращение из боя -> возобновление (проверяем и время, и координаты лепестков)
             model.ReturnToMenu();
@@ -236,7 +242,8 @@ internal static class MainMenuCapture
             await WaitFrames(4);
             var tR1 = scene.Clock.TotalSeconds;
             var pR1 = scene.PetalsPositionSignature;
-            report.AppendLine($"AnimationResumedAfterBattle={(tR1 > tR0 + 0.05 && Math.Abs(pR1 - pR0) > 0.1)} (dt={tR1 - tR0:F3}s, petalDelta={Math.Abs(pR1 - pR0):F2}, loopCount={scene.ActiveAnimationLoopCount})");
+            var resumedAfterBattle = tR1 > tR0 + 0.05 && Math.Abs(pR1 - pR0) > 0.1;
+            report.AppendLine($"AnimationResumedAfterBattle={resumedAfterBattle} (dt={tR1 - tR0:F3}s, petalDelta={Math.Abs(pR1 - pR0):F2}, loopCount={scene.ActiveAnimationLoopCount})");
 
             // 3. 20 последовательных циклов входа и выхода из боя
             var maxLoops = 0;
@@ -255,7 +262,8 @@ internal static class MainMenuCapture
             await Task.Delay(250);
             await WaitFrames(2);
             var t20_1 = scene.Clock.TotalSeconds;
-            report.AppendLine($"After20BattleCyclesResumed={(allResumed && t20_1 > t20_0 + 0.05)} (dt={t20_1 - t20_0:F3}s, maxLoopCount={maxLoops})");
+            var resumedAfterCycles = allResumed && t20_1 > t20_0 + 0.05;
+            report.AppendLine($"After20BattleCyclesResumed={resumedAfterCycles} (dt={t20_1 - t20_0:F3}s, maxLoopCount={maxLoops})");
 
             // 4. Настройки и обратно
             model.IsSettingsOpen = true;
@@ -266,7 +274,8 @@ internal static class MainMenuCapture
             await Task.Delay(250);
             await WaitFrames(2);
             var tS1 = scene.Clock.TotalSeconds;
-            report.AppendLine($"AnimationResumedAfterSettings={(tS1 > tS0 + 0.05)} (dt={tS1 - tS0:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
+            var resumedAfterSettings = tS1 > tS0 + 0.05;
+            report.AppendLine($"AnimationResumedAfterSettings={resumedAfterSettings} (dt={tS1 - tS0:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
 
             // 5. Сворачивание и восстановление окна
             window.WindowState = WindowState.Minimized;
@@ -280,9 +289,15 @@ internal static class MainMenuCapture
             await Task.Delay(300);
             await WaitFrames(4);
             var tM3 = scene.Clock.TotalSeconds;
-            report.AppendLine($"AnimationPausedMinimized={(Math.Abs(tM1 - tM0) < 0.0001)} (dt={tM1 - tM0:F5}s)");
-            report.AppendLine($"AnimationResumedAfterMinimize={(tM3 > tM2 + 0.05)} (dt={tM3 - tM2:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
+            var pausedMinimized = Math.Abs(tM1 - tM0) < 0.0001;
+            report.AppendLine($"AnimationPausedMinimized={pausedMinimized} (dt={tM1 - tM0:F5}s)");
+            var resumedAfterMinimize = tM3 > tM2 + 0.05;
+            report.AppendLine($"AnimationResumedAfterMinimize={resumedAfterMinimize} (dt={tM3 - tM2:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
             report.AppendLine($"ActiveAnimationLoopCount={scene.ActiveAnimationLoopCount}");
+
+            if (!pausedInBattle || !resumedAfterBattle || !resumedAfterCycles ||
+                !resumedAfterSettings || !pausedMinimized || !resumedAfterMinimize)
+                throw new InvalidOperationException("Menu animation lifecycle check failed.");
 
             // 30-секундный замер производительности после прогрева
             report.AppendLine();
@@ -605,6 +620,7 @@ internal static class MainMenuCapture
             // 6. Проверка жизненного цикла (20 циклов бой<->меню) в Windowed, Maximized и Fullscreen
             // с реальным замером времени, движения лепестков и числа отрисованных кадров за 2 с.
             report.AppendLine();
+            var allModesPassed = true;
             report.AppendLine("=== BATTLE-RETURN LIFECYCLE (20 cycles per display mode) ===");
             foreach (var (modeName, modeState) in new[] { ("Windowed", WindowState.Normal), ("Maximized", WindowState.Maximized), ("Fullscreen", WindowState.FullScreen) })
             {
@@ -635,9 +651,11 @@ internal static class MainMenuCapture
                 scene.FrameRendered = null;
                 var dt = scene.Clock.TotalSeconds - t0;
                 var dp = Math.Abs(scene.PetalsPositionSignature - p0);
+                var resumed = dt > 0.3 && dp > 1.0 && frames > 10;
+                allModesPassed &= allPaused && resumed;
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "{0,-10}: pausedInBattle={1}  resumed={2}  dt={3:F3}s  petalDelta={4:F2}  frames={5}  loop={6}  maxLoop={7}",
-                    modeName, allPaused, dt > 0.3 && dp > 1.0 && frames > 10, dt, dp, frames, scene.ActiveAnimationLoopCount, maxLoops));
+                    modeName, allPaused, resumed, dt, dp, frames, scene.ActiveAnimationLoopCount, maxLoops));
             }
 
             // 7. Сворачивание и восстановление приложения.
@@ -649,7 +667,11 @@ internal static class MainMenuCapture
             await Task.Delay(350);
             await WaitFrames(3);
             var tm1 = scene.Clock.TotalSeconds;
-            report.AppendLine($"MinimizeRestore_Resumed={tm1 > tm0 + 0.05} (dt={tm1 - tm0:F3}s, loop={scene.ActiveAnimationLoopCount})");
+            var resumedAfterRestore = tm1 > tm0 + 0.05;
+            report.AppendLine($"MinimizeRestore_Resumed={resumedAfterRestore} (dt={tm1 - tm0:F3}s, loop={scene.ActiveAnimationLoopCount})");
+
+            if (!allModesPassed || !resumedAfterRestore)
+                throw new InvalidOperationException("Menu animation lifecycle check failed.");
 
             // 8. Быстрый контрольный замер в Maximized (15 с) для подтверждения сохранения FPS.
             report.AppendLine();

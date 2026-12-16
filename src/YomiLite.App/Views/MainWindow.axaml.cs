@@ -202,7 +202,7 @@ public partial class MainWindow : Window
 
     private async void OnStartLocal(object? sender, RoutedEventArgs e) => await StartLocalAsync();
 
-    internal async Task StartLocalAsync()
+    public async Task StartLocalAsync()
     {
         if (_isClosed || BattleLoadingOverlay.IsVisible || DataContext is not MainViewModel { IsMainMenuVisible: true } model)
             return;
@@ -241,7 +241,7 @@ public partial class MainWindow : Window
             }
         }
 
-        model.StartLocal();
+        model.StartPreparedLocal();
         HidePreparation();
         Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
     }
