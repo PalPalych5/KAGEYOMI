@@ -18,6 +18,12 @@ public readonly record struct RenderFrame(
     RenderImpact? Impact = null
 )
 {
+    /// <summary>Неизменяемый набор активных эффектов из событий Core; null при отсутствии.</summary>
+    public RenderCombatEffects? CombatEffects { get; init; }
+
+    /// <summary>Снаряды, существующие в текущем снимке Core; null при отсутствии.</summary>
+    public RenderProjectiles? Projectiles { get; init; }
+
     public double ArenaWidth =>
         WorldRight - WorldLeft;
 }
