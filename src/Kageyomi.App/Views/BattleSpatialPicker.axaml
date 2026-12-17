@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Kageyomi.App.Views.BattleSpatialPicker"
+             HorizontalAlignment="Left">
+    <UserControl.Styles>
+        <Style Selector="RadioButton.spatial-node">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="2">
+                        <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Name="Ink" Background="#100F0D">
+                                <Border.OpacityMask>
+                                    <ImageBrush Source="/Assets/Deck/Controls/dot.png" Stretch="Fill" />
+                                </Border.OpacityMask>
+                            </Border>
+                            <Image Name="SnapPoint" Source="/Assets/Deck/Controls/dot.png" Stretch="Fill" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.spatial-node /template/ Border#Ink">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+        </Style>
+        <Style Selector="RadioButton.spatial-node /template/ Image#SnapPoint">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="Opacity" Value="0.62" />
+        </Style>
+        <Style Selector="RadioButton.radial">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <!-- Дуге прыжка нужен тёмный ореол. В режиме DI он обрезал бы линию. -->
+        <Style Selector="RadioButton.radial /template/ Border#Ink">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="RadioButton.radial:not(:checked) /template/ Image#SnapPoint">
+            <Setter Property="Width" Value="4.5" />
+            <Setter Property="Height" Value="4.5" />
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="RadioButton.spatial-node:pointerover /template/ Image#SnapPoint">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="RadioButton.spatial-node:checked /template/ Border#Ink">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+        </Style>
+        <Style Selector="RadioButton.spatial-node:checked /template/ Image#SnapPoint">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="RadioButton.spatial-node:focus-visible">
+            <Setter Property="BorderBrush" Value="#ABA79E" />
+        </Style>
+    </UserControl.Styles>
+
+    <Canvas x:Name="Positions" Background="Transparent" KeyboardNavigation.TabNavigation="Once">
+        <Image x:Name="CompassRing" Opacity="0.82" Source="/Assets/Deck/Controls/compass.png" Stretch="Fill"
+               RenderOptions.BitmapInterpolationMode="HighQuality" IsHitTestVisible="False" />
+        <Image x:Name="JumpGate" Source="/Assets/Deck/Controls/arc.png" Stretch="Fill" IsHitTestVisible="False" />
+        <Image x:Name="Vector" Source="/Assets/Deck/Controls/line.png" Height="1.8" Stretch="Fill"
+               RenderTransformOrigin="0%,50%" IsHitTestVisible="False" />
+    </Canvas>
+</UserControl>

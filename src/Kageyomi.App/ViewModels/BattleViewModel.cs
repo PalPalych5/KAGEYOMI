@@ -1,0 +1,720 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reactive;
+using System.Threading;
+using System.Threading.Tasks;
+using ReactiveUI;
+using Kageyomi.App.Localization;
+using Kageyomi.App.Models;
+using Kageyomi.App.Multiplayer;
+using Kageyomi.Core;
+
+namespace Kageyomi.App.ViewModels;
+
+public sealed class BattleViewModel : ViewModelBase
+{
+    private readonly Func<LocalMatchSession> _createSession;
+    private readonly Func<FramePlaybackController> _createPlayback;
+    private LocalMatchSession _session;
+    private FramePlaybackController _playback;
+    private CancellationTokenSource? _turnCancellation;
+    private bool _isPaused;
+    private bool _stopped;
+    private string? _turnError;
+    private FrameSnapshot _snapshot;
+    private BattleHudState _hud;
+    private ActionOption? _inspectedAction;
+    private MovementPosition? _selectedPosition;
+    private IReadOnlyList<ActionGroup> _actionGroups = Array.Empty<ActionGroup>();
+    private IReadOnlyList<ActionOption> _contextActions = Array.Empty<ActionOption>();
+    private IReadOnlyList<MovementPosition> _movementPositions;
+    private string? _submissionError;
+
+    private SpatialOption? _spatialSelection;
+    private bool _armCancel;
+    private bool _showActionNames = true;
+    private string _playerOneName = BattleText.PlayerOne;
+    private string _playerTwoName = BattleText.PlayerTwo;
+
+    public BattleViewModel() : this(() => new LocalMatchSession(),
+        () => new FramePlaybackController()) { }
+
+    internal BattleViewModel(Func<LocalMatchSession> createSession,
+        Func<FramePlaybackController> createPlayback)
+    {
+        _createSession = createSession;
+        _createPlayback = createPlayback;
+        _session = _createSession();
+        _playback = _createPlayback();
+        _snapshot = _session.Snapshot;
+        _hud = BattleHudState.FromSnapshot(_snapshot);
+        _movementPositions = GetMovementPositions();
+        _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
+        _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
+
+        LockInCommand = ReactiveCommand.CreateFromTask(
+            LockInAsync,
+            this.WhenAnyValue(vm => vm.CanLockIn));
+        SelectActionCommand = ReactiveCommand.Create<ActionOption>(SelectAction);
+        AcceptHandoffCommand = ReactiveCommand.Create(
+            AcceptHandoff,
+            this.WhenAnyValue(vm => vm.CanAcceptHandoff));
+        RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
+    }
+
+    public FrameSnapshot Snapshot => _snapshot;
+
+    public bool ShowActionNames
+    {
+        get => _showActionNames;
+        set => this.RaiseAndSetIfChanged(ref _showActionNames, value);
+    }
+
+    public FighterHudDisplay BlueFighter => _hud.BlueFighter;
+    public FighterHudDisplay RedFighter => _hud.RedFighter;
+    public string Timer => _hud.Timer;
+    public int Turn => _hud.Turn;
+    public int Frame => _hud.Frame;
+
+    public string PlayerOneName
+    {
+        get => _playerOneName;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? BattleText.PlayerOne : value;
+            if (_playerOneName == normalized) return;
+            this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
+            PublishSnapshot(_snapshot);
+            this.RaisePropertyChanged(nameof(CurrentPlayer));
+            this.RaisePropertyChanged(nameof(HandoffMessage));
+            this.RaisePropertyChanged(nameof(TerminalStatus));
+        }
+    }
+
+    public string PlayerTwoName
+    {
+        get => _playerTwoName;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? BattleText.PlayerTwo : value;
+            if (_playerTwoName == normalized) return;
+            this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
+            PublishSnapshot(_snapshot);
+            this.RaisePropertyChanged(nameof(CurrentPlayer));
+            this.RaisePropertyChanged(nameof(HandoffMessage));
+            this.RaisePropertyChanged(nameof(TerminalStatus));
+        }
+    }
+
+    /// <summary>Публикует один и тот же кадр для сцены и HUD.</summary>
+    private void PublishSnapshot(FrameSnapshot snapshot)
+    {
+        var previous = _hud;
+        var next = BattleHudState.FromSnapshot(snapshot, _playerOneName, _playerTwoName);
+        bool blueChanged = previous.BlueFighter != next.BlueFighter;
+        bool redChanged = previous.RedFighter != next.RedFighter;
+
+        // Обновляем обе модели до уведомлений, чтобы обработчики видели
+        // согласованные данные, в том числе при перезапуске.
+        // Сохраняем ссылки на неизменившиеся модели HUD.
+        _hud = next with
+        {
+            BlueFighter = blueChanged ? next.BlueFighter : previous.BlueFighter,
+            RedFighter = redChanged ? next.RedFighter : previous.RedFighter
+        };
+        bool snapshotChanged = !Equals(_snapshot, snapshot);
+        _snapshot = snapshot;
+
+        if (snapshotChanged) this.RaisePropertyChanged(nameof(Snapshot));
+        if (blueChanged) this.RaisePropertyChanged(nameof(BlueFighter));
+        if (redChanged) this.RaisePropertyChanged(nameof(RedFighter));
+        if (previous.Timer != next.Timer) this.RaisePropertyChanged(nameof(Timer));
+        if (previous.Turn != next.Turn) this.RaisePropertyChanged(nameof(Turn));
+        if (previous.Frame != next.Frame) this.RaisePropertyChanged(nameof(Frame));
+        if (blueChanged || redChanged) this.RaisePropertyChanged(nameof(CancelMarkHelp));
+    }
+
+    private PlayerDecisionPrompt? ActivePrompt =>
+        HasDecisionInput && _session.ActivePlayer is { } player
+            ? _session.CurrentWindow?.GetPrompt(player)
+            : null;
+
+    private FighterSnapshot ActiveFighter =>
+        _session.ActivePlayer == PlayerId.Player2
+            ? Snapshot.Player2
+            : Snapshot.Player1;
+
+    private string GetPlayerName(PlayerId player) =>
+        player == PlayerId.Player1
+            ? _playerOneName
+            : _playerTwoName;
+
+    public string CurrentPlayer =>
+        CanEdit && _session.ActivePlayer is { } player
+            ? GetPlayerName(player)
+            : string.Empty;
+
+    public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
+    public bool IsBlueActive => CanEdit && !IsSecondPlayer;
+    public bool IsRedActive => CanEdit && IsSecondPlayer;
+    public bool IsHandoff => !_stopped && !IsTurnRunning && TurnError is null && _session.IsHandoff;
+    public bool CanAcceptHandoff => !_isPaused && IsHandoff;
+    public bool HandoffToSecondPlayer => IsHandoff && _session.NextPlayer == PlayerId.Player2;
+    public string? HandoffMessage =>
+        IsHandoff && _session.NextPlayer is { } player
+            ? string.Format(BattleText.HandoffTo, GetPlayerName(player))
+            : null;
+
+    public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;
+
+    public ReactiveCommand<ActionOption, Unit> SelectActionCommand { get; }
+    public ReactiveCommand<Unit, Unit> LockInCommand { get; }
+    public ReactiveCommand<Unit, Unit> AcceptHandoffCommand { get; }
+    public ReactiveCommand<Unit, Unit> RestartMatchCommand { get; }
+
+    public ActionOption? InspectedAction => _inspectedAction;
+    public ActionOption? SelectedAction => InspectedAction is { IsAvailable: true } action ? action : null;
+    public IReadOnlyList<ActionOption> ContextActions => _contextActions;
+    public ActionOption Di => FindContextAction(BattleActionCatalog.Di);
+    public ActionOption Burst => FindContextAction(BattleActionCatalog.Burst);
+    public ActionOption Hold => FindContextAction(BattleActionCatalog.Hold);
+    public ActionOption FreeCancel => FindContextAction(BattleActionCatalog.FreeCancel);
+    public ActionOption Getup => FindContextAction(BattleActionCatalog.Getup);
+    public ActionOption TechRoll => FindContextAction(BattleActionCatalog.TechRoll);
+
+    private ActionOption FindContextAction(string key) => ContextActions.Single(action => action.Key == key);
+
+    public DirectionOption? SelectedDirection => SelectedPosition?.Direction;
+    public IntensityOption? SelectedIntensity => SelectedPosition?.Intensity;
+    public IReadOnlyList<MovementPosition> MovementPositions => _movementPositions;
+    public string LeftDirection => _movementPositions[0].Direction!.Name;
+    public string RightDirection => _movementPositions[^1].Direction!.Name;
+
+    public MovementPosition? SelectedPosition
+    {
+        get => _selectedPosition;
+        set
+        {
+            if (!CanEdit || !ShowParameters || value == _selectedPosition ||
+                (value is not null && !MovementPositions.Contains(value)))
+            {
+                return;
+            }
+
+            SetPosition(value);
+        }
+    }
+
+    private void SetPosition(MovementPosition? position)
+    {
+        this.RaiseAndSetIfChanged(ref _selectedPosition, position, nameof(SelectedPosition));
+        this.RaisePropertyChanged(nameof(SelectedDirection));
+        this.RaisePropertyChanged(nameof(SelectedIntensity));
+        RefreshDecisionPreview();
+    }
+
+    public bool ShowJump => InspectedAction?.Picker == PickerKind.Jump;
+    public bool ShowDi => InspectedAction?.Picker == PickerKind.Di;
+    public bool ShowHint => !ShowParameters && !ShowJump && !ShowDi && ParameterHint is not null;
+    public bool CanArmCancel => InspectedAction?.CanArmCancel == true;
+    public bool HasParameters => ShowParameters || ShowJump || ShowHint || CanArmCancel;
+    public IReadOnlyList<SpatialOption> JumpOptions => BattleParameters.Jump;
+    public IReadOnlyList<SpatialOption> DiOptions => BattleParameters.Di;
+    public SpatialOption DiSelection
+    {
+        get => ShowDi && SpatialSelection is { } option ? option : BattleParameters.Di[4];
+        set
+        {
+            if (!CanEdit || !BattleParameters.Di.Contains(value)) return;
+            SelectAction(Di);
+            SpatialSelection = value;
+        }
+    }
+
+    public string CancelMarkHelp =>
+        $"Отметка приёма позволяет отменить его позже в разрешённом окне. Заряд тратится при выборе отмены. " +
+        $"При продолжении приёма или отсутствии окна заряд сохраняется. Зарядов: {(IsSecondPlayer ? RedFighter : BlueFighter).FreeCancels}.";
+
+    public SpatialOption? SpatialSelection
+    {
+        get => _spatialSelection;
+        set
+        {
+            if (!CanEdit || value == _spatialSelection || (value is not null && !(ShowDi ? DiOptions.Contains(value) : ShowJump && JumpOptions.Contains(value)))) return;
+            this.RaiseAndSetIfChanged(ref _spatialSelection, value);
+            RefreshDecisionPreview();
+        }
+    }
+
+    public bool ArmCancel
+    {
+        get => _armCancel;
+        set
+        {
+            if (value && !CanArmCancel) return;
+            this.RaiseAndSetIfChanged(ref _armCancel, value);
+            RefreshDecisionPreview();
+        }
+    }
+
+    public bool IsTurnRunning => _turnCancellation is not null;
+    public bool IsMatchFinished => !_stopped && !IsTurnRunning &&
+        Snapshot.MatchStatus == MatchStatus.Finished;
+    public string? TurnError => _turnError;
+
+    public bool ShowTerminalStatus => !_stopped &&
+        (IsMatchFinished || TurnError is not null);
+    public bool ShowResolutionStatus => !_stopped && !ShowTerminalStatus &&
+        (IsTurnRunning || _session.CanResolve);
+    public bool IsConfirmed => ShowResolutionStatus || ShowTerminalStatus;
+
+    public string TerminalStatus => TurnError ?? (IsMatchFinished
+        ? FormatOutcome(Snapshot.Outcome)
+        : string.Empty);
+
+    private string FormatOutcome(MatchOutcome outcome)
+    {
+        if (outcome.Type == MatchOutcomeType.Draw)
+            return "Ничья.";
+
+        if (outcome.Winner is not { } winner)
+            return "Матч завершён.";
+
+        string reason = outcome.Type switch
+        {
+            MatchOutcomeType.Knockout => "Нокаут",
+            MatchOutcomeType.TimeoutWin => "Время вышло",
+            _ => "Матч завершён"
+        };
+        return $"{reason}. Победил {GetPlayerName(winner)}.";
+    }
+
+    private bool HasDecisionInput => !_stopped && !IsTurnRunning &&
+        TurnError is null && _session.CanSubmit;
+    public bool CanEdit => !_isPaused && HasDecisionInput;
+
+    private DecisionChoice? BuildDecision() =>
+        BattleDecisionAdapter.CreateDecision(
+            SelectedAction,
+            SelectedPosition,
+            ActiveFighter.Facing,
+            ArmCancel);
+
+    public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
+
+    public string ConfirmationHelp =>
+        _submissionError ??
+        InspectedAction?.AvailabilityText ??
+        (CanLockIn
+            ? "Подтвердить выбор."
+            : InspectedAction is null
+                ? "Выберите действие."
+                : "Выберите допустимые параметры.");
+
+    public bool HasSelectedAction => InspectedAction is not null;
+    public string CurrentActionLabel => InspectedAction?.Name ?? "Выберите действие";
+    public string? DecisionDescription => InspectedAction?.Description;
+    public string DecisionSummary => ShowTerminalStatus
+        ? TerminalStatus
+        : IsTurnRunning
+            ? "Расчёт и воспроизведение хода."
+            : IsConfirmed
+                ? "Выборы собраны."
+                : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
+            SpatialSelection?.Name, ArmCancel ? "Отмена отмечена" : null }.OfType<string>());
+    public string? ParameterSummary => ShowParameters && SelectedDirection is not null
+        ? $"{SelectedDirection.Name} · {SelectedIntensity!.Name}"
+        : SpatialSelection?.Name;
+    public bool ShowParameters => InspectedAction?.UsesMovementParameters == true;
+    public string? ParameterHint => InspectedAction?.ParameterHint;
+
+    public bool CancelCurrentSelection()
+    {
+        if (!CanEdit || !HasSelectedAction)
+            return false;
+
+        SelectAction(null);
+        return true;
+    }
+
+    internal void SelectAction(ActionOption? action)
+    {
+        if (InspectedAction == action || (action is not null &&
+            (!CanEdit || (!ActionGroups.Any(group => group.Options.Contains(action)) && !ContextActions.Contains(action)))))
+            return;
+
+        if (InspectedAction is not null)
+            InspectedAction.IsSelected = false;
+
+        this.RaiseAndSetIfChanged(ref _inspectedAction, action, nameof(InspectedAction));
+        this.RaisePropertyChanged(nameof(SelectedAction));
+        this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
+        this.RaisePropertyChanged(nameof(SelectedDirection));
+        this.RaisePropertyChanged(nameof(SelectedIntensity));
+        this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
+        this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+
+        if (action is not null)
+        {
+            action.IsSelected = true;
+        }
+
+        this.RaisePropertyChanged(nameof(ShowParameters));
+        this.RaisePropertyChanged(nameof(ParameterHint));
+        this.RaisePropertyChanged(nameof(ShowJump));
+        this.RaisePropertyChanged(nameof(ShowDi));
+        this.RaisePropertyChanged(nameof(ShowHint));
+        this.RaisePropertyChanged(nameof(CanArmCancel));
+        this.RaisePropertyChanged(nameof(HasParameters));
+        RefreshDecisionPreview();
+    }
+
+    private void RefreshDecisionPreview()
+    {
+        _submissionError = null;
+        this.RaisePropertyChanged(nameof(CanLockIn));
+        this.RaisePropertyChanged(nameof(ConfirmationHelp));
+        this.RaisePropertyChanged(nameof(DecisionSummary));
+        this.RaisePropertyChanged(nameof(ParameterSummary));
+        this.RaisePropertyChanged(nameof(DiSelection));
+        this.RaisePropertyChanged(nameof(DecisionDescription));
+        this.RaisePropertyChanged(nameof(HasSelectedAction));
+        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+    }
+
+    internal async Task LockInAsync()
+    {
+        if (!CanLockIn ||
+            _session.ActivePlayer is not { } player ||
+            _session.CurrentWindow is not { } window ||
+            BuildDecision() is not { } choice)
+        {
+            return;
+        }
+
+        var result = _session.SubmitChoice(
+            window.TurnIndex,
+            window.FrameIndex,
+            player,
+            choice);
+
+        if (!result.IsValid)
+        {
+            _submissionError = result.ErrorMessage;
+            this.RaisePropertyChanged(nameof(ConfirmationHelp));
+            return;
+        }
+
+        _submissionError = null;
+        SelectAction(null);
+
+        if (_session.CanResolve)
+        {
+            await ResolveTurnAsync();
+        }
+        else
+        {
+            LoadPlayerOptions();
+            RefreshWindow();
+        }
+    }
+
+    private async Task ResolveTurnAsync()
+    {
+        // Владелец операции привязан к конкретной сессии и проигрывателю.
+        // После перезапуска или выхода старый результат не попадёт в UI.
+        var session = _session;
+        var playback = _playback;
+        var cancellation = new CancellationTokenSource();
+        _turnCancellation = cancellation;
+        var token = cancellation.Token;
+
+        Task<ResolvedMatchTurn>? resolution = null;
+        try
+        {
+            RefreshWindow();
+            resolution = session.ResolveAsync(token);
+            // Core пока не принимает CancellationToken. При завершении
+            // сессии прекращаем ожидание и не блокируем команды нового матча.
+            var turn = await resolution.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+
+            await playback.PlayAsync(turn.FrameSnapshots,
+                frame =>
+                {
+                    if (ReferenceEquals(_turnCancellation, cancellation) &&
+                        !token.IsCancellationRequested)
+                    {
+                        PublishSnapshot(frame);
+                    }
+                }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Сессия была заменена или завершена владельцем.
+            // Изолированный расчёт может ещё завершаться на рабочем потоке.
+            // Наблюдаем возможную ошибку, не публикуя его результат.
+            if (resolution is not null)
+                _ = ObserveAbandonedResolutionAsync(resolution);
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Ошибка расчёта/воспроизведения хода: {0}", error);
+            if (ReferenceEquals(_turnCancellation, cancellation))
+            {
+                // Не позволяем играть из состояния, которое могло разойтись
+                // с последним показанным кадром. Требуется перезапуск матча.
+                _turnError = "Ошибка расчёта или воспроизведения. Перезапустите матч.";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_turnCancellation, cancellation))
+            {
+                _turnCancellation = null;
+                LoadPlayerOptions();
+                RefreshWindow();
+            }
+
+            cancellation.Dispose();
+        }
+    }
+
+    private static async Task ObserveAbandonedResolutionAsync(Task resolution)
+    {
+        try { await resolution; }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            Trace.TraceError("Ошибка отменённого расчёта: {0}", error);
+        }
+    }
+
+    internal void SetPlaybackPaused(bool paused)
+    {
+        if (_stopped || _isPaused == paused) return;
+        _isPaused = paused;
+        _playback.SetPaused(paused);
+        RefreshWindow();
+    }
+
+    private void CancelTurn()
+    {
+        // CTS освобождается только владельцем незавершённой операции.
+        var cancellation = _turnCancellation;
+        _turnCancellation = null;
+        cancellation?.Cancel();
+    }
+
+    internal void Stop()
+    {
+        if (_stopped) return;
+        _stopped = true;
+        CancelTurn();
+        SelectAction(null);
+        LoadPlayerOptions();
+        RefreshWindow();
+    }
+
+    internal void AcceptHandoff()
+    {
+        if (CanAcceptHandoff && _session.AcceptHandoff())
+        {
+            LoadPlayerOptions();
+            RefreshWindow();
+        }
+    }
+
+    internal void RestartMatch()
+    {
+        if (_stopped) return;
+
+        CancelTurn();
+        SelectAction(null);
+        _session = _createSession();
+        _playback = _createPlayback();
+        _playback.SetPaused(_isPaused);
+        _turnError = null;
+
+        PublishSnapshot(_session.Snapshot);
+
+        _submissionError = null;
+        LoadPlayerOptions();
+        RefreshWindow();
+    }
+
+    private IReadOnlyList<MovementPosition> GetMovementPositions() =>
+        BattleParameters.MovementPositions(
+            ActiveFighter.Facing == FacingDirection.Right);
+
+    private void LoadPlayerOptions()
+    {
+        _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
+        _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
+
+        this.RaisePropertyChanged(nameof(ActionGroups));
+        this.RaisePropertyChanged(nameof(ContextActions));
+        this.RaisePropertyChanged(nameof(Di));
+        this.RaisePropertyChanged(nameof(Burst));
+        this.RaisePropertyChanged(nameof(Hold));
+        this.RaisePropertyChanged(nameof(FreeCancel));
+        this.RaisePropertyChanged(nameof(Getup));
+        this.RaisePropertyChanged(nameof(TechRoll));
+
+        this.RaiseAndSetIfChanged(ref _movementPositions,
+            GetMovementPositions(), nameof(MovementPositions));
+        this.RaisePropertyChanged(nameof(LeftDirection));
+        this.RaisePropertyChanged(nameof(RightDirection));
+    }
+
+    private void RefreshWindow()
+    {
+        this.RaisePropertyChanged(nameof(IsTurnRunning));
+        this.RaisePropertyChanged(nameof(IsMatchFinished));
+        this.RaisePropertyChanged(nameof(TurnError));
+        this.RaisePropertyChanged(nameof(ShowTerminalStatus));
+        this.RaisePropertyChanged(nameof(ShowResolutionStatus));
+        this.RaisePropertyChanged(nameof(TerminalStatus));
+        this.RaisePropertyChanged(nameof(CurrentPlayer));
+        this.RaisePropertyChanged(nameof(IsSecondPlayer));
+        this.RaisePropertyChanged(nameof(CancelMarkHelp));
+        this.RaisePropertyChanged(nameof(IsHandoff));
+        this.RaisePropertyChanged(nameof(CanAcceptHandoff));
+        this.RaisePropertyChanged(nameof(HandoffMessage));
+        this.RaisePropertyChanged(nameof(HandoffToSecondPlayer));
+        this.RaisePropertyChanged(nameof(IsConfirmed));
+        this.RaisePropertyChanged(nameof(CanEdit));
+        this.RaisePropertyChanged(nameof(IsBlueActive));
+        this.RaisePropertyChanged(nameof(IsRedActive));
+        RefreshDecisionPreview();
+    }
+}
+
+public enum ActionGroupRole { Movement, Attack, Defense, Special }
+
+public sealed record ActionGroup(string Name, IReadOnlyList<ActionOption> Options, ActionGroupRole Role = ActionGroupRole.Movement)
+{
+    public bool IsAttack => Role == ActionGroupRole.Attack;
+    public bool IsDefense => Role == ActionGroupRole.Defense;
+    public bool IsSpecial => Role == ActionGroupRole.Special;
+}
+
+public sealed record MovementPosition(DirectionOption? Direction, IntensityOption? Intensity, bool PointsLeft = false)
+{
+    public string Name => Direction is null
+        ? BattleText.ClearStep
+        : $"{Direction.Name} · {Intensity!.Name}";
+
+    public bool IsNeutral => Direction is null;
+
+    public string MarkerKey => IsNeutral ? "neutral" : $"distance-{Intensity!.Level}";
+
+    public override string ToString() => Name;
+}
+
+public sealed record DirectionOption(string Name)
+{
+    public override string ToString() => Name;
+}
+
+public sealed record IntensityOption(string Name, int Level)
+{
+    public override string ToString() => Name;
+}
+
+public enum PickerKind { None, Distance, Jump, Di, Pending }
+
+public sealed class ActionOption(string key, string name, string? iconKey,
+    string description, string? parameterHint = null, string? unavailableReason = null,
+    string? frameDetails = null, string? resourceCost = null, PickerKind picker = PickerKind.None,
+    bool canArmCancel = false, bool implemented = true) : ReactiveObject
+{
+    private bool _isSelected;
+
+    internal AvailableChoice? CoreChoice { get; init; }
+
+    public string Key { get; } = key;
+    public string Name { get; } = name;
+    public string? IconKey { get; } = iconKey;
+    public bool ExpandCompactLabel => Key is "jump";
+    public bool NeedsWideTile => Key is "energy-wave" or "hold";
+
+    public string DisplayName => Key switch
+    {
+        "air-dash" => "Возд.\nрывок",
+        "air-strike" => "Возд.\nудар",
+        "air-block" => "Возд.\nблок",
+        "quick-strike" => "Быстрый\nудар",
+        "heavy-strike" => "Сильный\nудар",
+        "high-block" => "Верхний\nблок",
+        "low-block" => "Нижний\nблок",
+        "energy-wave" => "Энерго-\nволна",
+        _ => Name
+    };
+
+    public string MediumDisplayName => Key switch
+    {
+        "quick-strike" => "Быстр.\nудар",
+        "heavy-strike" => "Сильн.\nудар",
+        "high-block" => "Верх.\nблок",
+        "low-block" => "Ниж.\nблок",
+        _ => DisplayName
+    };
+
+    // Для 1080–1215 px плитки уже, чем в остальном medium-диапазоне:
+    // длинные однословные подписи не помещаются и переносятся по буквам.
+    public string NarrowMediumDisplayName => Key switch
+    {
+        "wait" => "Ожид.",
+        "dodge" => "Уклон.",
+        "sweep" => "Подс.",
+        "uppercut" => "Аппер.",
+        _ => MediumDisplayName
+    };
+
+    public string CompactDisplayName => Key switch
+    {
+        "jump" => "Прыж.",
+        "air-dash" => "Возд.\nрывок",
+        "wait" => "Ждать",
+        "quick-strike" => "Быстр.\nудар",
+        "heavy-strike" => "Сильн.\nудар",
+        "sweep" => "Подс.",
+        "uppercut" => "Аппер.",
+        "air-strike" => "Возд.\nудар",
+        "high-block" => "Верх.\nблок",
+        "low-block" => "Ниж.\nблок",
+        "air-block" => "Возд.\nблок",
+        "dodge" => "Уклон",
+        "energy-wave" => "Энерго-\nволна",
+        _ => DisplayName
+    };
+    public bool HasIcon => IconKey is not null;
+    public string Description { get; } = description;
+    public bool IsImplemented { get; } = implemented;
+    public bool IsAvailable => IsImplemented && UnavailableReason is null;
+    public string? AvailabilityText =>
+        UnavailableReason ??
+        (!IsImplemented ? "Действие пока не реализовано." : null);
+    public string? UnavailableReason { get; } = unavailableReason;
+    public string? TooltipParameters => UsesMovementParameters ? BattleText.StepParameters : null;
+    public string? FrameDetails { get; } = frameDetails;
+    public string? ResourceCost { get; } = resourceCost;
+    public bool HasFrameDetails => !string.IsNullOrWhiteSpace(FrameDetails);
+    public bool HasResourceCost => !string.IsNullOrWhiteSpace(ResourceCost);
+    public string Tooltip => string.Join("\n",
+        new[] { Name, Description, TooltipParameters, FrameDetails, ResourceCost, AvailabilityText }
+            .Where(line => !string.IsNullOrWhiteSpace(line)));
+    public PickerKind Picker { get; } = picker;
+    public bool UsesMovementParameters => Picker == PickerKind.Distance;
+    public bool CanArmCancel { get; } = canArmCancel;
+    public string? ParameterHint { get; } = parameterHint;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        internal set => this.RaiseAndSetIfChanged(ref _isSelected, value);
+    }
+}

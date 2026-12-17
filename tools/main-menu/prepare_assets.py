@@ -1,18 +1,19 @@
 # /// script
 # dependencies = ["pillow", "numpy", "opencv-python-headless", "scipy"]
 # ///
-"""Подготовка ресурсов главного меню YOMI-Lite из утверждённых исходников.
+"""Подготовка ресурсов главного меню KAGEYOMI из утверждённых исходников.
 
 Запуск из корня репозитория:
     uv run tools/main-menu/prepare_assets.py \
         --source-dir design-workspace/main-menu/source \
-        --output-dir src/YomiLite.App/Assets/MainMenu \
+        --output-dir src/Kageyomi.App/Assets/MainMenu \
         --diagnostics-dir design-workspace/main-menu/diagnostics
 
 Исходники не изменяются. Все пути относительны к корню репозитория (или задаются аргументами CLI).
 """
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import cv2
@@ -23,7 +24,7 @@ from scipy import ndimage as ndi
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SRC = REPO_ROOT / "design-workspace" / "main-menu" / "source"
 DIAG = REPO_ROOT / "design-workspace" / "main-menu" / "diagnostics"
-OUT = REPO_ROOT / "src" / "YomiLite.App" / "Assets" / "MainMenu"
+OUT = REPO_ROOT / "src" / "Kageyomi.App" / "Assets" / "MainMenu"
 INK = (20, 16, 14)
 CANVAS = (1672, 941)  # единая система координат = эталонный пейзаж
 META: dict = {"canvas": {"width": CANVAS[0], "height": CANVAS[1],
@@ -651,10 +652,13 @@ def masks(ref, branches):
 # ---------------------------------------------------------------- интерфейс
 def interface():
     ui = OUT / "Interface"
-    logo = clean_alpha(load("logo_source.png"), min_area=60)
-    logo, _ = crop(ink_recolor(logo), pad=8)
-    logo = resize(logo, 1600)
-    save(logo, ui / "Logo" / "yomi_lite_logo.png")
+    # Утверждённый логотип KAGEYOMI не перерисовывается и не перекрашивается:
+    # копируем исходник байт-в-байт, чтобы сохранить авторскую каллиграфию.
+    logo_path = ui / "Logo" / "kageyomi_logo.png"
+    logo_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SRC / "KAGEYOMI-logo.png", logo_path)
+    (ui / "Logo" / "yomi_lite_logo.png").unlink(missing_ok=True)
+    logo = np.asarray(Image.open(logo_path).convert("RGBA"))
     brush = clean_alpha(load("hover_brush_source.png"), min_area=60)
     brush, _ = crop(ink_recolor(brush), pad=6)
     brush = resize(brush, 1400)
@@ -691,7 +695,7 @@ def interface():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Подготовка ресурсов главного меню YOMI-Lite.")
+    parser = argparse.ArgumentParser(description="Подготовка ресурсов главного меню KAGEYOMI.")
     parser.add_argument("--source-dir", type=Path, default=SRC, help="Каталог с исходными изображениями.")
     parser.add_argument("--output-dir", type=Path, default=OUT, help="Каталог для игровых ресурсов.")
     parser.add_argument("--diagnostics-dir", type=Path, default=DIAG, help="Каталог для диагностических изображений.")
