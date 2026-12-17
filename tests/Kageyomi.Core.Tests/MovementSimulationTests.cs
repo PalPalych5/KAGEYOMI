@@ -261,5 +261,252 @@ namespace Kageyomi.Core.Tests
             Assert.True(s.Player1.Position.Y >= state.Arena.FloorY);
          });
       }
+      [Fact]
+      public void AirborneWait_ResetsStateFrameToZeroOnLanding()
+      {
+         var state = _simulator.CreateInitialState();
+         state.Player1.Position = new IntVector2(-1500, 200);
+         state.Player1.Grounded = false;
+         state.Player1.Velocity = new IntVector2(0, -50);
+
+         state.PendingDecisionWindow = new DecisionWindow(
+             state.TurnIndex,
+             state.FrameIndex,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(state, PlayerId.Player1)),
+                state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
+             });
+
+         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+
+         // Кадр 1 (Y = 150, vy = -75): Jump, StateFrame = 1
+         Assert.False(result.FrameSnapshots[0].Player1.Grounded);
+         Assert.Equal(FighterAnimationState.Jump, result.FrameSnapshots[0].Player1.AnimationState);
+         Assert.Equal(1, result.FrameSnapshots[0].Player1.StateFrame);
+
+         // Кадр 2 (Y = 75, vy = -100): всё ещё в воздухе, StateFrame = 2
+         Assert.False(result.FrameSnapshots[1].Player1.Grounded);
+         Assert.Equal(FighterAnimationState.Jump, result.FrameSnapshots[1].Player1.AnimationState);
+         Assert.Equal(2, result.FrameSnapshots[1].Player1.StateFrame);
+
+         // Кадр 3 (75 - 100 <= 0 -> Y = 0): приземление во время Wait -> переход Jump -> Idle сбрасывает StateFrame в 0
+         Assert.True(result.FrameSnapshots[2].Player1.Grounded);
+         Assert.Equal(FighterAnimationState.Idle, result.FrameSnapshots[2].Player1.AnimationState);
+         Assert.Equal(0, result.FrameSnapshots[2].Player1.StateFrame);
+
+         // Кадр 4: продолжение Wait на земле -> StateFrame увеличивается до 1
+         Assert.Equal(FighterAnimationState.Idle, result.FrameSnapshots[3].Player1.AnimationState);
+         Assert.Equal(1, result.FrameSnapshots[3].Player1.StateFrame);
+      }
+
+      [Fact]
+      public void Freefall_ResetsStateFrameToZeroOnLanding_WhenPredictStopAtNextDecisionIsFalse()
+      {
+         var state = _simulator.CreateInitialState();
+         state.Player1.Position = new IntVector2(-1500, 400);
+         state.Player1.Grounded = false;
+         state.Player1.AirOptionsRemaining = 1;
+
+         state.PendingDecisionWindow = new DecisionWindow(
+             state.TurnIndex,
+             state.FrameIndex,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(state, PlayerId.Player1)),
+                state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
+             });
+
+         // Кадры 1..13: AirDash (13f), на кадре 13 завершается на Y=250 (vy=-100),
+         // кадры 14..15: свободное падение (CurrentMoveId == null), кадр 16: приземление
+         var prediction = _simulator.Predict(new PredictionRequest
+         {
+            BaseState = state,
+            HypotheticalChoices = new[]
+            {
+               new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward)),
+               new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+            },
+            FrameLimit = 18,
+            StopAtNextDecision = false
+         });
+
+         // Кадры 14 и 15 (индексы 13, 14): свободное падение без активного приёма
+         Assert.Null(prediction.FrameSnapshots[13].Player1.CurrentActionId);
+         Assert.Equal(FighterAnimationState.Jump, prediction.FrameSnapshots[13].Player1.AnimationState);
+         Assert.Equal(1, prediction.FrameSnapshots[13].Player1.StateFrame);
+
+         Assert.Null(prediction.FrameSnapshots[14].Player1.CurrentActionId);
+         Assert.Equal(FighterAnimationState.Jump, prediction.FrameSnapshots[14].Player1.AnimationState);
+         Assert.Equal(2, prediction.FrameSnapshots[14].Player1.StateFrame);
+
+         // Кадр 16 (индекс 15): приземление в свободном падении сбрасывает StateFrame в 0
+         Assert.True(prediction.FrameSnapshots[15].Player1.Grounded);
+         Assert.Null(prediction.FrameSnapshots[15].Player1.CurrentActionId);
+         Assert.Equal(FighterAnimationState.Idle, prediction.FrameSnapshots[15].Player1.AnimationState);
+         Assert.Equal(0, prediction.FrameSnapshots[15].Player1.StateFrame);
+
+         // Кадр 17 (индекс 16): на земле в Idle -> StateFrame = 1
+         Assert.Equal(FighterAnimationState.Idle, prediction.FrameSnapshots[16].Player1.AnimationState);
+         Assert.Equal(1, prediction.FrameSnapshots[16].Player1.StateFrame);
+      }
+
+      [Fact]
+      public void Predict_AccountsForEarlyLandingOfAirDash_InFrameAdvantageP1()
+      {
+         var state = _simulator.CreateInitialState();
+         state.Player1.Position = new IntVector2(-1500, 30);
+         state.Player1.Grounded = false;
+         state.Player1.AirOptionsRemaining = 1;
+
+         state.PendingDecisionWindow = new DecisionWindow(
+             state.TurnIndex,
+             state.FrameIndex,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(state, PlayerId.Player1)),
+                state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
+             });
+
+         var choices = new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward)),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         };
+
+         var prediction = _simulator.Predict(new PredictionRequest
+         {
+            BaseState = state,
+            HypotheticalChoices = choices
+         });
+
+         // На кадре 6 P2 закончил Wait; у P1 номинально осталось 7 кадров AirDash, но он приземлится уже через 6 (на кадре 12)
+         Assert.Equal(-6, prediction.FrameAdvantageP1);
+
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state, choices);
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+
+         Assert.Equal(6, turn2.FrameSnapshots.Count);
+         Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+      }
+
+      [Fact]
+      public void Movement_DashJumpAndAirDash_AreDeterministicAndMatchPredict()
+      {
+         static void AssertMatchesPredict(IGameSimulator sim, GameState s, PlayerChoice[] choices)
+         {
+            var pred = sim.Predict(new PredictionRequest { BaseState = s, HypotheticalChoices = choices });
+            var actual = sim.ApplyChoicesAndSimulate(s, choices);
+
+            Assert.Equal(actual.FrameSnapshots.Count, pred.FrameSnapshots.Count);
+            for (int i = 0; i < actual.FrameSnapshots.Count; i++)
+            {
+               Assert.Equal(actual.FrameSnapshots[i].Player1.Position, pred.FrameSnapshots[i].Player1.Position);
+               Assert.Equal(actual.FrameSnapshots[i].Player2.Position, pred.FrameSnapshots[i].Player2.Position);
+               Assert.Equal(actual.FrameSnapshots[i].Player1.Velocity, pred.FrameSnapshots[i].Player1.Velocity);
+               Assert.Equal(actual.FrameSnapshots[i].Player2.Velocity, pred.FrameSnapshots[i].Player2.Velocity);
+               Assert.Equal(actual.FrameSnapshots[i].Player1.AnimationState, pred.FrameSnapshots[i].Player1.AnimationState);
+               Assert.Equal(actual.FrameSnapshots[i].Player1.StateFrame, pred.FrameSnapshots[i].Player1.StateFrame);
+            }
+         }
+
+         // Dash
+         var s0 = _simulator.CreateInitialState();
+         var dashChoices = new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("dash", MoveDirection.Forward, MoveIntensity.High)),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("dash", MoveDirection.Backward, MoveIntensity.Low))
+         };
+         AssertMatchesPredict(_simulator, s0, dashChoices);
+
+         // Jump
+         var jumpChoices = new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High)),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         };
+         AssertMatchesPredict(_simulator, s0, jumpChoices);
+
+         var jumpTurn1 = _simulator.ApplyChoicesAndSimulate(s0, jumpChoices);
+         var jumpTurn2 = _simulator.ApplyChoicesAndSimulate(jumpTurn1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+
+         // AirDash в воздухе
+         var airChoices = new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Backward)),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         };
+         AssertMatchesPredict(_simulator, jumpTurn2.State, airChoices);
+      }
+
+      [Fact]
+      public void AerialCollisions_SymmetricPushboxInMidAir_AndSlideOffGroundedOpponent()
+      {
+         // 1. Встречный прыжок при перекрытии по высоте симметрично разводит бойцов в воздухе
+         var airMeet = _simulator.CreateInitialState();
+         airMeet.Player1.Position = new IntVector2(-800, 0);
+         airMeet.Player2.Position = new IntVector2(800, 0);
+
+         var airResult = _simulator.ApplyChoicesAndSimulate(airMeet, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High)),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High))
+         });
+
+         Assert.All(airResult.FrameSnapshots, snap =>
+         {
+            Assert.True(snap.Player1.Position.X < snap.Player2.Position.X);
+            Assert.True(snap.Player2.Position.X - snap.Player1.Position.X >= SimulationConstants.FighterPushboxHalfWidth * 2);
+         });
+         Assert.Equal(-SimulationConstants.FighterPushboxHalfWidth, airResult.State.Player1.Position.X);
+         Assert.Equal(SimulationConstants.FighterPushboxHalfWidth, airResult.State.Player2.Position.X);
+
+         // 2. Падающий сверху боец при снижении в зону pushbox сдвигается в сторону и не приземляется внутрь соперника
+         var dropState = _simulator.CreateInitialState();
+         dropState.Player1.Position = new IntVector2(0, 2100);
+         dropState.Player1.Grounded = false;
+         dropState.Player1.Velocity = new IntVector2(0, -150);
+         dropState.Player2.Position = new IntVector2(100, 0);
+
+         dropState.PendingDecisionWindow = new DecisionWindow(
+             dropState.TurnIndex,
+             dropState.FrameIndex,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(dropState, PlayerId.Player1)),
+                dropState.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
+             });
+
+         var dropResult = _simulator.ApplyChoicesAndSimulate(dropState, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+
+         Assert.True(dropResult.State.Player1.Position.X < dropResult.State.Player2.Position.X);
+         Assert.True(dropResult.State.Player2.Position.X - dropResult.State.Player1.Position.X >= SimulationConstants.FighterPushboxHalfWidth * 2);
+      }
    }
 }

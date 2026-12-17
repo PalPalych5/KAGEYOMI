@@ -61,7 +61,10 @@ namespace Kageyomi.Core
          get => _resourceDeltas;
          init => _resourceDeltas = ImmutableHelpers.Freeze(value);
       }
-
+      /// <summary>
+      /// Разница в кадрах до следующей готовности (положительное значение — преимущество Player1).
+      /// Учитывает досрочное завершение воздушных приёмов при приземлении без учёта возможных будущих вмешательств соперника.
+      /// </summary>
       public int? FrameAdvantageP1 { get; init; }
       /// <summary>
       /// True только при StopAtNextDecision == true, если до достижения FrameLimit не удалось дойти

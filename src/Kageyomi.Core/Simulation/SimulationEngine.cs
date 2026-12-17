@@ -365,6 +365,10 @@ namespace Kageyomi.Core
 
             var frameEvents = new List<CombatEvent>();
 
+            // 0. Фиксируем состояние анимации ДО шага физики (чтобы приземление корректно сбрасывало StateFrame)
+            var p1PrevAnim = GetCurrentAnimationState(state.Player1, state.Outcome);
+            var p2PrevAnim = GetCurrentAnimationState(state.Player2, state.Outcome);
+
             // 1. Расчёт скоростей текущего кадра
             UpdateFighterMotionIntent(state.Player1);
             UpdateFighterMotionIntent(state.Player2);
@@ -373,8 +377,8 @@ namespace Kageyomi.Core
             ArenaPhysics.StepMovementAndCollisions(state);
 
             // 3. Продвижение счётчиков кадров и обновление Facing
-            AdvanceFighterFrame(state.Player1, state.Outcome);
-            AdvanceFighterFrame(state.Player2, state.Outcome);
+            AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim);
+            AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim);
             ArenaPhysics.UpdateFacingDirections(state);
 
             // 4. Проверка завершения матча по времени
@@ -636,11 +640,24 @@ namespace Kageyomi.Core
          _ => 0
       };
 
-      private void AdvanceFighterFrame(FighterState fighter, MatchOutcome outcome)
+      private FighterAnimationState GetCurrentAnimationState(FighterState fighter, MatchOutcome outcome)
+      {
+         var action = fighter.CurrentMoveId is not null
+             ? _catalog.GetById(fighter.CurrentMoveId)
+             : null;
+
+         return SnapshotMapper.ResolveAnimationState(fighter, action, outcome);
+      }
+
+      private void AdvanceFighterFrame(
+          FighterState fighter,
+          MatchOutcome outcome,
+          FighterAnimationState previousAnim)
       {
          if (fighter.CurrentMoveId is null)
          {
-            fighter.StateFrame++;
+            var nextIdleAnim = GetCurrentAnimationState(fighter, outcome);
+            fighter.StateFrame = nextIdleAnim == previousAnim ? fighter.StateFrame + 1 : 0;
             return;
          }
 
@@ -660,7 +677,6 @@ namespace Kageyomi.Core
             return;
          }
 
-         var previousAnim = SnapshotMapper.ResolveAnimationState(fighter, action, outcome);
          fighter.MoveFrame++;
 
          if (fighter.MoveFrame >= action.TotalFrames)
@@ -734,8 +750,8 @@ namespace Kageyomi.Core
          if (state.MatchStatus == MatchStatus.Finished || state.PendingDecisionWindow is null)
             return null;
 
-         int? p1Remaining = GetRemainingBusyFrames(state.Player1);
-         int? p2Remaining = GetRemainingBusyFrames(state.Player2);
+         int? p1Remaining = GetRemainingBusyFrames(state.Player1, state.Arena);
+         int? p2Remaining = GetRemainingBusyFrames(state.Player2, state.Arena);
 
          if (p1Remaining is null || p2Remaining is null)
             return null;
@@ -743,7 +759,7 @@ namespace Kageyomi.Core
          return p2Remaining.Value - p1Remaining.Value;
       }
 
-      private int? GetRemainingBusyFrames(FighterState fighter)
+      private int? GetRemainingBusyFrames(FighterState fighter, ArenaState arena)
       {
          if (fighter.IsReadyForNewMove)
             return 0;
@@ -751,13 +767,48 @@ namespace Kageyomi.Core
          if (fighter.CurrentMoveId is not null)
          {
             var action = _catalog.GetById(fighter.CurrentMoveId);
-            return action is null ? null : Math.Max(0, action.TotalFrames - fighter.MoveFrame);
+            return action is null ? null : SimulateFramesUntilMoveEnds(fighter, action, arena);
          }
 
          if (fighter.IsKnockedDown)
             return fighter.KnockdownFrames;
 
          return Math.Max(fighter.HitstunFrames, fighter.BlockstunFrames);
+      }
+
+      private static int SimulateFramesUntilMoveEnds(
+          FighterState fighter,
+          ActionDefinition action,
+          ArenaState arena)
+      {
+         int nominalRemaining = Math.Max(0, action.TotalFrames - fighter.MoveFrame);
+         bool canCancelOnLanding = !action.AllowedStates.HasFlag(AllowedFighterState.Ground) || action.Id == "jump";
+         if (!canCancelOnLanding || fighter.Grounded)
+            return nominalRemaining;
+
+         int y = fighter.Position.Y;
+         int vy = fighter.Velocity.Y;
+         int moveFrame = fighter.MoveFrame;
+
+         for (int elapsed = 1; elapsed <= nominalRemaining; elapsed++)
+         {
+            bool isAirDashHover = action.Id == "air_dash" &&
+                ResolveMovePhase(action, moveFrame) is MovePhase.Startup or MovePhase.Active;
+
+            int stepVy = isAirDashHover ? 0 : vy;
+            int nextY = y + stepVy;
+            if (nextY <= arena.FloorY)
+               return elapsed;
+
+            y = nextY;
+            vy = isAirDashHover
+                ? 0
+                : Math.Max(SimulationConstants.MaxFallSpeedPerFrame, stepVy - SimulationConstants.GravityPerFrame);
+
+            moveFrame++;
+         }
+
+         return nominalRemaining;
       }
 
       private static void ResolveTimeout(GameState state, List<CombatEvent> frameEvents)
