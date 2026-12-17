@@ -59,7 +59,16 @@ public partial class BattleView : UserControl
             if (_cameraPointer == e.Pointer)
                 _cameraPointer = null;
         };
-        DataContextChanged += (_, _) => ResetCameraAndPendingInput();
+        DataContextChanged += (_, _) =>
+        {
+            CloseReplay(restoreFocus: false);
+            ResetCameraAndPendingInput();
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            if (ReplayHost.Content is ReplayView view)
+                view.Stop();
+        };
         MovementAxis.AddHandler(PointerPressedEvent, BeginMovementDrag, RoutingStrategies.Tunnel);
         MovementAxis.AddHandler(PointerMovedEvent, DragMovement, RoutingStrategies.Tunnel);
         MovementAxis.AddHandler(PointerReleasedEvent, EndMovementDrag, RoutingStrategies.Tunnel);
@@ -77,7 +86,43 @@ public partial class BattleView : UserControl
 
     public event EventHandler<RoutedEventArgs>? MenuRequested;
 
-    internal void ReleaseArenaLayers() => BattleScene.EnvironmentLayers = [];
+    internal void ReleaseArenaLayers()
+    {
+        CloseReplay(restoreFocus: false);
+        BattleScene.EnvironmentLayers = [];
+    }
+
+    private void OnWatchReplay(object? sender, RoutedEventArgs e)
+    {
+        if (ReplayHost.Content is not null ||
+            DataContext is not BattleViewModel battle ||
+            battle.CreateReplay() is not { } model)
+            return;
+
+        CloseTooltips();
+        var view = new ReplayView { DataContext = model };
+        view.CloseRequested += OnCloseReplay;
+        ReplayHost.Content = view;
+        BattleContent.IsVisible = false;
+        ReplayHost.IsVisible = true;
+        view.Focus();
+    }
+
+    private void OnCloseReplay(object? sender, RoutedEventArgs e) => CloseReplay(restoreFocus: true);
+
+    private void CloseReplay(bool restoreFocus)
+    {
+        if (ReplayHost.Content is not ReplayView view)
+            return;
+
+        view.CloseRequested -= OnCloseReplay;
+        view.Stop();
+        ReplayHost.IsVisible = false;
+        ReplayHost.Content = null;
+        BattleContent.IsVisible = true;
+        if (restoreFocus)
+            WatchReplayButton.Focus();
+    }
 
     private void UpdateLayoutForWidth(double width)
     {
@@ -311,6 +356,13 @@ public partial class BattleView : UserControl
     {
         if (e.Key != Key.Escape)
             return;
+
+        if (ReplayHost.IsVisible)
+        {
+            CloseReplay(restoreFocus: true);
+            e.Handled = true;
+            return;
+        }
 
         _confirmOnSpaceRelease = false;
         var closedTooltip = CloseTooltips();

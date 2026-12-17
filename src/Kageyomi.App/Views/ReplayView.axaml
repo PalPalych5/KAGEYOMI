@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kageyomi.App.ViewModels"
+             xmlns:views="using:Kageyomi.App.Views"
+             xmlns:rendering="using:Kageyomi.Rendering.Controls"
+             x:Class="Kageyomi.App.Views.ReplayView"
+             x:DataType="vm:ReplayViewModel" x:CompileBindings="True"
+             Focusable="True" KeyboardNavigation.TabNavigation="Cycle"
+             Background="{DynamicResource Battlefield}"
+             FontFamily="{DynamicResource UiFont}"
+             Foreground="{DynamicResource BattleText}">
+    <UserControl.Styles>
+        <Style Selector="Button.replay-button">
+            <Setter Property="Theme" Value="{StaticResource DeckConfirm}" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="MinWidth" Value="108" />
+            <Setter Property="Foreground" Value="#221914" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
+        <Border Padding="26,8,26,22">
+            <Border.Background>
+                <ImageBrush Source="/Assets/ShadowInk/Hud/Washi/washi_center_final.png" Stretch="Fill" />
+            </Border.Background>
+            <Grid ColumnDefinitions="*,120,*" ColumnSpacing="10">
+                <views:FighterHud Classes="player-one" DataContext="{Binding BlueFighter}" />
+                <StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" TextElement.Foreground="#221914">
+                    <TextBlock Text="Повтор" Classes="typo-display" FontSize="26" HorizontalAlignment="Center"/>
+                    <Grid Width="70" Height="70">
+                        <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" />
+                        <TextBlock Text="{Binding Timer}" FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding Turn, StringFormat='Ход {0}'}" HorizontalAlignment="Center" />
+                </StackPanel>
+                <views:FighterHud Grid.Column="2" Classes="player-two" DataContext="{Binding RedFighter}" />
+            </Grid>
+        </Border>
+
+        <rendering:BattleSceneControl Grid.Row="1" x:Name="ReplayScene" ClipToBounds="True" Background="Transparent"
+                                      Frame="{Binding VisualFrame, Mode=OneWay}"
+                                      ShowGrid="{DynamicResource BattleShowArenaGrid}" />
+
+        <Border Grid.Row="2" Background="#0B0B09" Padding="18,12,18,16">
+            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                    <TextBlock Text="{Binding FrameLabel}" VerticalAlignment="Center" />
+                    <Slider Grid.Column="1" x:Name="Timeline"
+                            Minimum="0" Maximum="{Binding LastPosition}"
+                            Value="{Binding SeekPosition, Mode=TwoWay}"
+                            IsEnabled="{Binding CanSeek}"
+                            TickFrequency="1" IsSnapToTickEnabled="True"
+                            AutomationProperties.Name="Перемотка по кадрам" />
+                </Grid>
+                <TextBlock Grid.Row="1" Text="{Binding EventText}" ToolTip.Tip="{Binding EventText}"
+                           MinHeight="20" TextTrimming="CharacterEllipsis" Foreground="#E8C994" />
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Button Classes="replay-button" Click="OnRestart">
+                        <TextBlock Text="С начала" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Button Classes="replay-button" MinWidth="155" IsEnabled="{Binding CanPlay}" Click="OnPlayPause">
+                            <TextBlock Text="{Binding PlayPauseLabel}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <ComboBox SelectedIndex="{Binding SpeedIndex, Mode=TwoWay}" MinWidth="82"
+                                  VerticalAlignment="Center" AutomationProperties.Name="Скорость повтора">
+                            <ComboBoxItem Content="0,5×" />
+                            <ComboBoxItem Content="1×" />
+                            <ComboBoxItem Content="2×" />
+                        </ComboBox>
+                        <Button Classes="replay-button" Click="OnResetCamera" ToolTip.Tip="Сброс камеры. Перетаскивание и колесо мыши — управление камерой.">
+                            <TextBlock Text="Камера" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="replay-button" Click="OnClose">
+                        <TextBlock Text="Назад" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

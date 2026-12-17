@@ -264,6 +264,14 @@ public sealed class BattleViewModel : ViewModelBase
         Snapshot.MatchStatus == MatchStatus.Finished;
     public string? TurnError => _turnError;
 
+    public bool CanWatchReplay => IsMatchFinished && TurnError is null &&
+        _session.CompletedRecord is not null;
+
+    internal ReplayViewModel? CreateReplay() =>
+        CanWatchReplay && _session.CompletedRecord is { } record
+            ? new ReplayViewModel(record, PlayerOneName, PlayerTwoName)
+            : null;
+
     public bool ShowTerminalStatus => !_stopped &&
         (IsMatchFinished || TurnError is not null);
     public bool ShowResolutionStatus => !_stopped && !ShowTerminalStatus &&
@@ -573,6 +581,7 @@ public sealed class BattleViewModel : ViewModelBase
     {
         this.RaisePropertyChanged(nameof(IsTurnRunning));
         this.RaisePropertyChanged(nameof(IsMatchFinished));
+        this.RaisePropertyChanged(nameof(CanWatchReplay));
         this.RaisePropertyChanged(nameof(TurnError));
         this.RaisePropertyChanged(nameof(ShowTerminalStatus));
         this.RaisePropertyChanged(nameof(ShowResolutionStatus));
