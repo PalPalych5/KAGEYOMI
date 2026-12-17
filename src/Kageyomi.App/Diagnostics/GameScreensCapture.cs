@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
@@ -11,11 +12,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
+using Kageyomi.App.Views.Screens;
 using Kageyomi.Core;
 
 namespace Kageyomi.App.Diagnostics;
@@ -171,17 +174,89 @@ internal static class GameScreensCapture
             report.AppendLine($"LocalSetupFocus={FocusedLabel()}");
             await SaveSizesAsync(window, dir, "local_setup");
 
+            // Стресс-проверка нестандартных пропорций: широкое короткое и квадратное окно.
+            await ResizeAndWait(window, 1200, 600);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "local_setup_1200x600.png"));
+            await ResizeAndWait(window, 800, 800);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "local_setup_800x800.png"));
+
+            // Дополнительные размеры: типовое окно 1120×760 и реальное maximized-окно среды.
+            await ResizeAndWait(window, 1120, 760);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "local_setup_1120x760.png"));
+            window.WindowState = WindowState.Maximized;
+            await WaitFrames(5);
+            Shot(window, Path.Combine(dir, "local_setup_maximized.png"));
+            report.AppendLine($"LocalSetupMaximized={window.ClientSize.Width:F0}x{window.ClientSize.Height:F0}");
+            window.WindowState = WindowState.Normal;
+            await ResizeAndWait(window, 1280, 720);
+
+            // Проверяем клавиатурный фокус кнопки, наведение и нажатие (псевдоклассы
+            // выставляются диагностикой без реального указателя; на обычном запуске
+            // их ведёт сам Avalonia).
+            var startButton = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "StartMatchButton");
+            if (!startButton.Focus(NavigationMethod.Tab))
+                throw new InvalidOperationException("Start button did not accept keyboard focus.");
+            await WaitFrames(3);
+            Shot(window, Path.Combine(dir, "local_setup_start_focus_1280x720.png"));
+
+            // Возвращаем фокус в первое поле, чтобы hover/pressed кнопки были сняты
+            // без наложенной рамки focus-visible.
+            var oneInput = window.GetVisualDescendants().OfType<TextBox>()
+                .Single(textBox => textBox.Name == "PlayerOneInput");
+            oneInput.Focus(NavigationMethod.Tab);
+            oneInput.SelectAll();
+            await WaitFrames(3);
+
+            var hoverSet = TrySetPseudoClass(startButton, ":pointerover", true);
+            if (hoverSet)
+            {
+                await WaitFrames(2);
+                Shot(window, Path.Combine(dir, "local_setup_start_hover_1280x720.png"));
+                TrySetPseudoClass(startButton, ":pressed", true);
+                await WaitFrames(2);
+                Shot(window, Path.Combine(dir, "local_setup_start_pressed_1280x720.png"));
+                TrySetPseudoClass(startButton, ":pressed", false);
+                TrySetPseudoClass(startButton, ":pointerover", false);
+                await WaitFrames(2);
+            }
+
+            var twoField = window.GetVisualDescendants().OfType<Grid>()
+                .Single(grid => grid.Name == "PlayerTwoField");
+            if (TrySetPseudoClass(twoField, ":pointerover", true))
+            {
+                await WaitFrames(2);
+                Shot(window, Path.Combine(dir, "local_setup_field_hover_1280x720.png"));
+                TrySetPseudoClass(twoField, ":pointerover", false);
+            }
+
+            oneInput.Focus(NavigationMethod.Tab);
+            oneInput.SelectAll();
+            await WaitFrames(3);
+            report.AppendLine($"LocalSetupStates=Focus,Hover,Pressed,FieldHover; PseudoSupported={hoverSet}");
+
             await ResizeAndWait(window, 1280, 720);
             model.MatchSetup.PlayerOneName = "Александр Македонский";
             model.MatchSetup.PlayerTwoName = "Самурай";
             await WaitFrames(2);
             Shot(window, Path.Combine(dir, "local_setup_validation_1280x720.png"));
             report.AppendLine($"ValidationAfterLongName={model.MatchSetup.ValidationMessage ?? "none"}");
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "local_setup_validation_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
 
             model.MatchSetup.PlayerOneName = LongOne;
             model.MatchSetup.PlayerTwoName = LongTwo;
             await WaitFrames(2);
             Shot(window, Path.Combine(dir, "local_setup_long_names_1280x720.png"));
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "local_setup_long_names_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
 
             model.MatchSetup.PlayerOneName = "Ая";
             model.MatchSetup.PlayerTwoName = "Рэн";
@@ -448,6 +523,10 @@ internal static class GameScreensCapture
                 throw new InvalidOperationException("Exit confirmation did not close.");
             report.AppendLine("MenuExitConfirm=OK");
 
+            report.AppendLine($"SetupAssetDecodes={MatchSetupAssets.DecodeCount}");
+            if (MatchSetupAssets.DecodeCount != 5)
+                throw new InvalidOperationException(
+                    $"Setup textures were decoded {MatchSetupAssets.DecodeCount} times; expected exactly 5 (one per asset).");
             report.AppendLine("Status=OK");
         }
         finally
@@ -502,6 +581,32 @@ internal static class GameScreensCapture
 #pragma warning disable CS0618
         bitmap.Save(path);
 #pragma warning restore CS0618
+    }
+
+    private static bool TrySetPseudoClass(Control control, string pseudoClass, bool value)
+    {
+        try
+        {
+            var property = typeof(StyledElement).GetProperty("PseudoClasses",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            var collection = property?.GetValue(control);
+            if (collection is null)
+                return false;
+
+            // Set() — extension-метод над IPseudoClasses; вызываем Add/Remove напрямую.
+            var pseudoInterface = collection.GetType().GetInterfaces()
+                .FirstOrDefault(type => type.Name == "IPseudoClasses");
+            var method = pseudoInterface?.GetMethod(value ? "Add" : "Remove", [typeof(string)]);
+            if (method is null)
+                return false;
+
+            method.Invoke(collection, [pseudoClass]);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static async Task WaitFrames(int count)

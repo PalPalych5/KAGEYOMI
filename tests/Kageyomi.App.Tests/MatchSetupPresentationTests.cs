@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
@@ -14,10 +14,10 @@ using Xunit;
 namespace Kageyomi.App.Tests;
 
 /// <summary>
-/// Презентационные гарантии экрана подготовки локального матча (Issue #44, второй проход):
-/// свободная композиция на васи без карточек, две колонки с деликатным вертикальным мазком,
-/// поля washi-input (Lora 23, полная ширина), сдержанные кнопки 46/27, одна подсказка и
-/// зарезервированная строка ошибки. Поведение и тексты тренировочного режима сохраняются.
+/// Финальный экран подготовки локального матча по утверждённому концепту:
+/// крупный заголовок, два имя-мазка слева/справа от бойцов, большие кнопки в
+/// нижних углах, кистевая фокусировка без рамки, читаемая типографика.
+/// Старая нижняя полоса из четырёх элементов и дублирующие подписи отсутствуют.
 /// </summary>
 public sealed class MatchSetupPresentationTests
 {
@@ -25,29 +25,52 @@ public sealed class MatchSetupPresentationTests
     private static readonly string Root = FindRepoRoot();
     private static readonly string ViewPath = Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupView.axaml");
     private static readonly string CodePath = Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupView.axaml.cs");
-
-    private static readonly string[] ExpectedSharedClasses =
-    [
-        "typo-eyebrow", "typo-page-title", "typo-reading", "typo-label", "typo-caption",
-        "typo-action", "washi-input", "washi-underline", "washi-divider", "washi-btn",
-        "washi-underline-btn", "highlighted"
-    ];
+    private static readonly string AssetsCodePath = Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupAssets.cs");
+    private static readonly string AssetDir = Path.Combine(Root, "src", "Kageyomi.App", "Assets", "Screens", "MatchSetup");
 
     // --- Тексты и модель ---
 
     [Fact]
-    public void LocalCopy_MatchesSecondPassBrief()
+    public void LocalCopy_MatchesFinalBrief()
     {
         var vm = new MatchSetupViewModel();
 
         Assert.False(vm.IsTraining);
-        Assert.Equal("ЛОКАЛЬНЫЙ МАТЧ", vm.Eyebrow);
+        Assert.True(vm.IsLocal);
         Assert.Equal("Подготовка к бою", vm.Title);
         Assert.Equal("Начать бой", vm.PrimaryActionLabel);
-        Assert.Equal(
-            "Два бойца за одним экраном. После выбора первого управление перейдёт второму.",
-            vm.Subtitle);
-        Assert.DoesNotContain(";", vm.Subtitle);
+        Assert.Equal("Игрок 1", vm.PlayerOneName);
+        Assert.Equal("Игрок 2", vm.PlayerTwoName);
+        Assert.True(vm.CanStart);
+        Assert.False(vm.HasValidationError);
+        Assert.Null(vm.ValidationMessage);
+    }
+
+    [Fact]
+    public void RemovedLabelsAreGoneFromModelAndView()
+    {
+        var xaml = File.ReadAllText(ViewPath);
+        var type = typeof(MatchSetupViewModel);
+
+        foreach (var removedProperty in new[]
+                 {
+                     "Eyebrow", "Subtitle", "ModeNote", "PlayerOneLabel", "PlayerTwoLabel",
+                     "PlayerOneColorName", "PlayerTwoColorName", "PlayerOneColorHex", "PlayerTwoColorHex",
+                     "ColorsNote", "NameHint"
+                 })
+        {
+            Assert.Null(type.GetProperty(removedProperty));
+        }
+
+        foreach (var removedCopy in new[]
+                 {
+                     "Лазурь", "Киноварь", "Локальный матч", "ЛОКАЛЬНЫЙ МАТЧ", "ЛОКАЛЬНЫЙ",
+                     "ИГРОК 1 ·", "ИГРОК 2 ·", "До 20 символов", "Цветовые метки",
+                     "Два бойца за одним экраном", "Один человек управляет"
+                 })
+        {
+            Assert.DoesNotContain(removedCopy, xaml, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -56,73 +79,11 @@ public sealed class MatchSetupPresentationTests
         var vm = new MatchSetupViewModel(MatchMode.Training);
 
         Assert.True(vm.IsTraining);
-        Assert.Equal("СВОБОДНАЯ ТРЕНИРОВКА", vm.Eyebrow);
-        Assert.Equal("Тренировка", vm.Title);
-        Assert.Equal("Начать тренировку", vm.PrimaryActionLabel);
-        Assert.False(string.IsNullOrWhiteSpace(vm.ModeNote));
-        Assert.StartsWith("Один человек управляет обоими бойцами.", vm.Subtitle);
-        Assert.Equal("Игрок 1", vm.PlayerOneName);
-        Assert.Equal("Игрок 2", vm.PlayerTwoName);
-    }
-
-    [Fact]
-    public void ModeSwitch_UpdatesLocalizedCopyAndKeepsTrainingFallback()
-    {
-        var vm = new MatchSetupViewModel();
-        var raised = new List<string?>();
-        vm.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
-
-        vm.Mode = MatchMode.Training;
-
-        Assert.True(vm.IsTraining);
         Assert.False(vm.IsLocal);
         Assert.Equal("Тренировка", vm.Title);
         Assert.Equal("Начать тренировку", vm.PrimaryActionLabel);
-        Assert.Contains(nameof(MatchSetupViewModel.Title), raised);
-        Assert.Contains(nameof(MatchSetupViewModel.PrimaryActionLabel), raised);
-        Assert.Contains(nameof(MatchSetupViewModel.Subtitle), raised);
-        Assert.Contains(nameof(MatchSetupViewModel.Eyebrow), raised);
-        Assert.Contains(nameof(MatchSetupViewModel.ModeNote), raised);
-
-        vm.Mode = MatchMode.Local;
-
-        Assert.True(vm.IsLocal);
-        Assert.Equal("Подготовка к бою", vm.Title);
-        Assert.Equal("Начать бой", vm.PrimaryActionLabel);
-        Assert.Equal(
-            "Два бойца за одним экраном. После выбора первого управление перейдёт второму.",
-            vm.Subtitle);
-    }
-
-    [Fact]
-    public void PlayerLabels_CombineNumberAndColourForBothColumns()
-    {
-        var vm = new MatchSetupViewModel();
-
-        Assert.Equal("ИГРОК 1 · ЛАЗУРЬ", vm.PlayerOneLabel);
-        Assert.Equal("ИГРОК 2 · КИНОВАРЬ", vm.PlayerTwoLabel);
-        Assert.Equal("#539EC9", vm.PlayerOneColorHex);
-        Assert.Equal("#CD4634", vm.PlayerTwoColorHex);
-
-        // Цветовые метки сторон остаются в модели для совместимости, даже если не выводятся отдельной строкой.
-        Assert.Equal("Лазурь", vm.PlayerOneColorName);
-        Assert.Equal("Киноварь", vm.PlayerTwoColorName);
-        Assert.False(string.IsNullOrWhiteSpace(vm.ColorsNote));
-    }
-
-    [Fact]
-    public void NameHint_MentionsMaxLengthAndBothActualDefaultNames()
-    {
-        var vm = new MatchSetupViewModel();
-        var config = vm.BuildConfiguration();
-
-        Assert.Equal(20, MatchSetupViewModel.MaxNameLength);
-        Assert.Contains("До 20 символов", vm.NameHint);
-        Assert.Contains("пустое имя", vm.NameHint);
-        Assert.Contains($"«{BattleText.PlayerOne}»", vm.NameHint);
-        Assert.Contains($"«{BattleText.PlayerTwo}»", vm.NameHint);
-        Assert.Equal(BattleText.PlayerOne, config.PlayerOneName);
-        Assert.Equal(BattleText.PlayerTwo, config.PlayerTwoName);
+        Assert.Equal("Игрок 1", vm.PlayerOneName);
+        Assert.Equal("Игрок 2", vm.PlayerTwoName);
     }
 
     [Fact]
@@ -141,7 +102,6 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains(nameof(MatchSetupViewModel.HasValidationError), raised);
         Assert.Contains(nameof(MatchSetupViewModel.CanStart), raised);
 
-        // Ровно 20 символов (включая пробелы по краям, которые обрезаются) — допустимо.
         vm.PlayerOneName = "  " + new string('я', MatchSetupViewModel.MaxNameLength) + "  ";
         Assert.True(vm.CanStart);
         Assert.False(vm.HasValidationError);
@@ -149,7 +109,6 @@ public sealed class MatchSetupPresentationTests
 
         vm.PlayerOneName = "Ая";
         vm.PlayerTwoName = new string('р', MatchSetupViewModel.MaxNameLength + 1);
-
         Assert.False(vm.CanStart);
         Assert.Equal("Имя второго бойца длиннее 20 символов.", vm.ValidationMessage);
 
@@ -158,33 +117,325 @@ public sealed class MatchSetupPresentationTests
         Assert.Null(vm.ValidationMessage);
     }
 
-    // --- Композиция листа ---
+    [Fact]
+    public void BuildConfiguration_TrimsAndFallsBackToDefaultNames()
+    {
+        var vm = new MatchSetupViewModel
+        {
+            PlayerOneName = "   ",
+            PlayerTwoName = "  Самурай  "
+        };
+
+        var config = vm.BuildConfiguration();
+
+        Assert.Equal(BattleText.PlayerOne, config.PlayerOneName);
+        Assert.Equal("Самурай", config.PlayerTwoName);
+        Assert.True(vm.CanStart);
+    }
+
+    // --- Концепт: живопись, заголовок, поля у бойцов, угловые кнопки ---
 
     [Fact]
-    public void View_DoesNotReintroduceLegacyScreenClassesOrDuplicateNotes()
+    public void View_UsesSinglePaintingAndFourIndependentBrushesNeverSpriteSheet()
     {
-        var xaml = File.ReadAllText(ViewPath);
-        var doc = XDocument.Parse(xaml);
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var images = doc.Descendants().Where(e => e.Name.LocalName == "Image").ToArray();
 
-        var classTokens = doc.Descendants()
-            .SelectMany(e => Classes(e))
-            .Distinct()
-            .ToArray();
+        Assert.Equal(5, images.Length);
+        Assert.Equal("{x:Static screens:MatchSetupAssets.Background}", Attribute(Named(doc, "BackgroundImage"), "Source"));
 
-        Assert.DoesNotContain(classTokens, token => token.StartsWith("screen-", StringComparison.Ordinal));
-        Assert.DoesNotContain("screen-", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("WashiScreenStyles", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("ModeNote", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("ColorsNote", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("Цветовая метка", xaml, StringComparison.Ordinal);
+        var brushSources = images.Where(e => Classes(e).Contains("brush-surface")).Select(e => Attribute(e, "Source")).ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "{x:Static screens:MatchSetupAssets.InputPlayerOne}",
+                "{x:Static screens:MatchSetupAssets.InputPlayerTwo}",
+                "{x:Static screens:MatchSetupAssets.ButtonBack}",
+                "{x:Static screens:MatchSetupAssets.ButtonStart}"
+            },
+            brushSources);
 
-        // Используются только общие классы типографики и васи из брифа.
-        foreach (var expected in ExpectedSharedClasses)
-            Assert.Contains(expected, classTokens);
+        var all = File.ReadAllText(ViewPath) + File.ReadAllText(CodePath) + File.ReadAllText(AssetsCodePath);
+        Assert.DoesNotContain("kageyomi_brush_sprite_sheet", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("sprite_sheet", all, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void View_LocalStylesOnlyCoverScreenSpecificDotAndBrush()
+    public void View_RemovesUnifiedBottomBandAndPlacesInteractiveElementsOnStage()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var xaml = File.ReadAllText(ViewPath);
+        var canvas = doc.Descendants().Single(e => e.Name.LocalName == "Canvas");
+
+        Assert.Equal("StageCanvas", Attribute(canvas, Xaml + "Name"));
+        Assert.Equal("1920", Attribute(canvas, "Width"));
+        Assert.Equal("1080", Attribute(canvas, "Height"));
+        Assert.Equal(
+            new[] { "PlayerOneField", "PlayerTwoField", "BackFromSetup", "StartMatchButton" },
+            canvas.Elements().Select(e => Attribute(e, Xaml + "Name")).ToArray());
+
+        Assert.DoesNotContain("BottomBand", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("bottom-band", xaml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Canvas Width=\"1400\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Canvas Width=\"1920\" Height=\"138\"", xaml, StringComparison.Ordinal);
+
+        // В XAML — базовые координаты концепта 16:9; дальше их уточняет MatchSetupLayout.
+        var one = Named(doc, "PlayerOneField");
+        var two = Named(doc, "PlayerTwoField");
+        var back = Named(doc, "BackFromSetup");
+        var start = Named(doc, "StartMatchButton");
+
+        Assert.Equal("60", Attribute(one, "Canvas.Left"));
+        Assert.Equal("560", Attribute(one, "Canvas.Top"));
+        Assert.Equal("430", Attribute(one, "Width"));
+        Assert.Equal("80", Attribute(one, "Height"));
+        Assert.Equal("1430", Attribute(two, "Canvas.Left"));
+        Assert.Equal("560", Attribute(two, "Canvas.Top"));
+        Assert.Equal("430", Attribute(two, "Width"));
+        Assert.Equal("80", Attribute(two, "Height"));
+
+        Assert.Equal("40", Attribute(back, "Canvas.Left"));
+        Assert.Equal("942", Attribute(back, "Canvas.Top"));
+        Assert.Equal("360", Attribute(back, "Width"));
+        Assert.Equal("88", Attribute(back, "Height"));
+        Assert.Equal("1520", Attribute(start, "Canvas.Left"));
+        Assert.Equal("942", Attribute(start, "Canvas.Top"));
+        Assert.Equal("360", Attribute(start, "Width"));
+        Assert.Equal("88", Attribute(start, "Height"));
+    }
+
+    [Fact]
+    public void View_StageUsesWarmBackdropAndSingleCoordinateSystem()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var viewbox = doc.Descendants().Single(e => e.Name.LocalName == "Viewbox");
+        var stage = doc.Descendants().Single(e =>
+            e.Name.LocalName == "Grid" && Attribute(e, "Width") == "1920" && Attribute(e, "Height") == "1080");
+
+        Assert.Equal("StageViewbox", Attribute(viewbox, Xaml + "Name"));
+        Assert.Equal("Fill", Attribute(viewbox, "Stretch"));
+        Assert.Equal("Center", Attribute(viewbox, "HorizontalAlignment"));
+        Assert.Equal("Center", Attribute(viewbox, "VerticalAlignment"));
+        Assert.Equal("True", Attribute(stage, "ClipToBounds"));
+        Assert.Equal("True", Attribute(doc.Root!, "ClipToBounds"));
+        Assert.Equal("#EFE6D3", Attribute(doc.Root!, "Background"));
+
+        // Все интерактивные элементы и фон — в одной сцене 1920×1080;
+        // нижней полосы/второй сцены с четырьмя элементами нет.
+        Assert.Single(doc.Descendants(), e => e.Name.LocalName == "Canvas");
+        Assert.Null(doc.Descendants().FirstOrDefault(e => Attribute(e, Xaml + "Name") == "BottomBand"));
+    }
+
+    [Fact]
+    public void View_TitleIsLargerAndExpressiveWithSingleBrushUnderline()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var xaml = File.ReadAllText(ViewPath);
+        var title = Named(doc, "SetupTitle");
+        var header = title.Parent!;
+
+        Assert.Equal("StackPanel", header.Name.LocalName);
+        Assert.Equal("Center", Attribute(header, "HorizontalAlignment"));
+        Assert.Equal("Top", Attribute(header, "VerticalAlignment"));
+        Assert.Equal("0,42,0,0", Attribute(header, "Margin"));
+        Assert.Equal(
+            new string?[] { "SetupTitle", "TitleUnderline", "ValidationPlate" },
+            header.Elements().Select(e => Attribute(e, Xaml + "Name")).ToArray());
+
+        Assert.Contains("typo-display", Classes(title));
+        Assert.Contains("setup-title", Classes(title));
+        Assert.Equal("{Binding Title}", Attribute(title, "Text"));
+        Assert.Equal("Center", Attribute(title, "HorizontalAlignment"));
+        Assert.Equal("1", Attribute(title, "AutomationProperties.HeadingLevel"));
+
+        var titleStyle = StyleSetters(doc, "TextBlock.setup-title");
+        Assert.Equal("{DynamicResource DisplayFont}", titleStyle["FontFamily"]);
+        Assert.Equal("136", titleStyle["FontSize"]);
+        Assert.Equal("{DynamicResource WashiInk}", titleStyle["Foreground"]);
+
+        var underline = Named(doc, "TitleUnderline");
+        Assert.Contains("washi-underline", Classes(underline));
+        Assert.Equal("360", Attribute(underline, "Width"));
+        Assert.Equal("5", Attribute(underline, "Height"));
+        Assert.Equal("0,-18,0,0", Attribute(underline, "Margin"));
+
+        // Заголовок стал крупнее прежних 104; подчёркивание — шире и толще.
+        Assert.True(double.Parse(titleStyle["FontSize"], System.Globalization.CultureInfo.InvariantCulture) >= 130.0);
+        Assert.DoesNotContain("typo-eyebrow", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Eyebrow", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void View_OnlyFourTextElementsExistAndNoLabelsAboveFields()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var texts = doc.Descendants().Where(e => e.Name.LocalName == "TextBlock").ToArray();
+
+        Assert.Equal(4, texts.Length);
+        var values = texts.Select(e => Attribute(e, "Text")).ToArray();
+        Assert.Contains("{Binding Title}", values);
+        Assert.Contains("{Binding PrimaryActionLabel}", values);
+        Assert.Contains("{Binding ValidationMessage}", values);
+        Assert.Contains("Назад", values);
+
+        foreach (var fieldName in new[] { "PlayerOneField", "PlayerTwoField" })
+        {
+            var grid = Named(doc, fieldName);
+            Assert.Equal(
+                new[] { "Image", "Border", "TextBox" },
+                grid.Elements().Select(e => e.Name.LocalName).ToArray());
+            Assert.DoesNotContain(grid.Elements(), e => e.Name.LocalName == "TextBlock");
+            Assert.DoesNotContain(grid.Descendants(), e => e.Name.LocalName == "TextBlock");
+        }
+    }
+
+    [Fact]
+    public void View_FieldsUseTightBrushBackgroundReadableLoraAndAccessibility()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var fields = doc.Descendants().Where(e => e.Name.LocalName == "TextBox").ToArray();
+        Assert.Equal(2, fields.Length);
+
+        CheckField(fields[0], "PlayerOneInput", "PlayerOneName", "Игрок 1", "Имя первого бойца", "PlayerOneField");
+        CheckField(fields[1], "PlayerTwoInput", "PlayerTwoName", "Игрок 2", "Имя второго бойца", "PlayerTwoField");
+
+        static void CheckField(XElement field, string name, string bindingName, string placeholder,
+            string automationName, string gridName)
+        {
+            Assert.Equal(name, Attribute(field, Xaml + "Name"));
+            Assert.Equal(gridName, Attribute(field.Parent!, Xaml + "Name"));
+            Assert.Contains("brush-field-input", Classes(field));
+            Assert.Equal("20", Attribute(field, "MaxLength"));
+            Assert.Equal(placeholder, Attribute(field, "PlaceholderText"));
+            Assert.Equal(automationName, Attribute(field, "AutomationProperties.Name"));
+            Assert.Equal($"{{Binding {bindingName}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}}", Attribute(field, "Text"));
+        }
+
+        var style = StyleSetters(doc, "TextBox.brush-field-input");
+        Assert.Equal("{DynamicResource UiFont}", style["FontFamily"]);
+        Assert.Equal("32", style["FontSize"]);
+        Assert.Equal("SemiBold", style["FontWeight"]);
+        Assert.Equal("#FFFFFF", style["Foreground"]);
+        Assert.Equal("#FFFFFF", style["CaretBrush"]);
+        Assert.Equal("#99F3E2C2", style["SelectionBrush"]);
+        Assert.Equal("#18110D", style["SelectionForegroundBrush"]);
+        Assert.Equal("Transparent", style["Background"]);
+        Assert.Equal("0", style["BorderThickness"]);
+        Assert.Equal("{x:Null}", style["FocusAdorner"]);
+
+        var border = StyleSetters(doc, "TextBox.brush-field-input /template/ Border#PART_BorderElement");
+        Assert.Equal("Transparent", border["Background"]);
+        Assert.Equal("0", border["BorderThickness"]);
+
+        var xaml = File.ReadAllText(ViewPath);
+        Assert.DoesNotContain("washi-input", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("DisplayFont", style["FontFamily"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void View_ButtonsAreLargeBrushControlsWithReadableCaveatLabels()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var back = Named(doc, "BackFromSetup");
+        var start = Named(doc, "StartMatchButton");
+
+        Assert.Equal("Button", back.Name.LocalName);
+        Assert.Equal("Button", start.Name.LocalName);
+        Assert.Contains("brush-button", Classes(back));
+        Assert.Contains("brush-button", Classes(start));
+        Assert.Equal("OnBack", Attribute(back, "Click"));
+        Assert.Equal("OnStart", Attribute(start, "Click"));
+        Assert.Equal("Назад к главному меню", Attribute(back, "AutomationProperties.Name"));
+        Assert.Equal("{Binding CanStart}", Attribute(start, "IsEnabled"));
+        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "AutomationProperties.Name"));
+        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "ToolTip.Tip"));
+
+        foreach (var (button, literal) in new[] { (back, "Назад"), (start, "{Binding PrimaryActionLabel}") })
+        {
+            var grid = button.Elements().Single();
+            Assert.Equal("Grid", grid.Name.LocalName);
+            Assert.Equal("360", Attribute(grid, "Width"));
+            Assert.Equal("88", Attribute(grid, "Height"));
+            Assert.Equal(
+                new[] { "Image", "Border", "TextBlock" },
+                grid.Elements().Select(e => e.Name.LocalName).ToArray());
+
+            var label = grid.Elements().Single(e => e.Name.LocalName == "TextBlock");
+            Assert.Equal(literal, Attribute(label, "Text"));
+            Assert.Contains("typo-display", Classes(label));
+            Assert.Contains("brush-button-label", Classes(label));
+        }
+
+        var labelStyle = StyleSetters(doc, "TextBlock.brush-button-label");
+        Assert.Equal("{DynamicResource DisplayFont}", labelStyle["FontFamily"]);
+        Assert.Equal("56", labelStyle["FontSize"]);
+        Assert.Equal("Bold", labelStyle["FontWeight"]);
+        Assert.Equal("#FFF9EE", labelStyle["Foreground"]);
+
+        var xaml = File.ReadAllText(ViewPath);
+        var code = File.ReadAllText(CodePath);
+        Assert.DoesNotContain("washi-btn", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("WashiStroke", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("WashiStroke", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("PrimaryStroke", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-underline-btn", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void View_FocusIsABrushMarkUnderTheLabelNotARoundedFrame()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var xaml = File.ReadAllText(ViewPath);
+
+        // Стандартные скруглённые рамки фокуса и halo-подложки удалены.
+        Assert.DoesNotContain("brush-focus-ring", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("field-focus-ring", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("field-ring", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("brush-halo", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("BorderBrush\" Value=\"#F3E2C2", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("CornerRadius=\"12\"", xaml, StringComparison.Ordinal);
+
+        // Фокус/наведение — короткая светлая кистевая черта, использующая
+        // существующий горизонтальный мазок как маску (не новый ресурс).
+        var mark = StyleSetters(doc, "Border.focus-mark");
+        Assert.Equal("#FFF9EE", mark["Background"]);
+        Assert.Contains("/Assets/Deck/horizontal.png", xaml, StringComparison.Ordinal);
+        Assert.Contains("Border.focus-mark", xaml, StringComparison.Ordinal);
+
+        var buttonMark = Named(doc, "StartMatchButton").Descendants()
+            .Single(e => e.Name.LocalName == "Border" && Classes(e).Contains("focus-mark"));
+        Assert.Equal("170", Attribute(buttonMark, "Width"));
+        Assert.Equal("5", Attribute(buttonMark, "Height"));
+        Assert.Equal("0,0,0,12", Attribute(buttonMark, "Margin"));
+        Assert.Equal("Center", Attribute(buttonMark, "HorizontalAlignment"));
+        Assert.Equal("Bottom", Attribute(buttonMark, "VerticalAlignment"));
+
+        var backMark = Named(doc, "BackFromSetup").Descendants()
+            .Single(e => e.Name.LocalName == "Border" && Classes(e).Contains("focus-mark"));
+        Assert.Equal("170", Attribute(backMark, "Width"));
+        Assert.Equal("5", Attribute(backMark, "Height"));
+
+        Assert.NotNull(Named(doc, "PlayerOneFocusMark"));
+        Assert.NotNull(Named(doc, "PlayerTwoFocusMark"));
+        Assert.Equal(3, Named(doc, "PlayerOneField").Elements().Count());
+
+        var code = File.ReadAllText(CodePath);
+        Assert.Contains("focusMark.Width = Math.Max(72.0, rect.Width * 0.42);", code);
+        Assert.Contains("focusMark.Height = Math.Max(3.5, rect.Height * 0.06);", code);
+        Assert.Contains("focusMark.Margin = new Thickness(0, 0, 0, Math.Max(8.0, rect.Height * 0.18));", code);
+
+        // В XAML не осталось скруглённых рамок фокуса: единственный ненулевой
+        // CornerRadius — 2 у небольшой бумажной плашки ошибки.
+        var corners = doc.Descendants()
+            .Select(e => Attribute(e, "CornerRadius"))
+            .Where(v => v is not null)
+            .Select(v => double.Parse(v!, System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.All(corners, c => Assert.True(c <= 2.0, $"Неожиданный CornerRadius={c}."));
+    }
+
+    [Fact]
+    public void View_ProvidesSimpleStatesWithoutAnimationOrNewDependencies()
     {
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
         var selectors = doc.Descendants()
@@ -192,277 +443,72 @@ public sealed class MatchSetupPresentationTests
             .Select(e => (string)e.Attribute("Selector")!)
             .ToArray();
 
-        Assert.Equal(new[] { "Border.setup-brush", "Border.setup-dot" }, selectors.OrderBy(s => s, StringComparer.Ordinal).ToArray());
-        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "StyleInclude");
+        foreach (var required in new[]
+                 {
+                     "Button.brush-button:pointerover Border.focus-mark",
+                     "Button.brush-button:pressed Border.focus-mark",
+                     "Button.brush-button:focus-visible Border.focus-mark",
+                     "Button.brush-button:disabled Border.focus-mark",
+                     "Button.brush-button:pressed Image.brush-surface",
+                     "Button.brush-button:disabled Image.brush-surface",
+                     "Button.brush-button:pointerover TextBlock.brush-button-label",
+                     "Button.brush-button:focus-visible TextBlock.brush-button-label",
+                     "Button.brush-button:pressed TextBlock.brush-button-label",
+                     "Button.brush-button:disabled TextBlock.brush-button-label",
+                     "Grid.brush-field:pointerover Border.focus-mark",
+                     "Grid.brush-field.field-focused Border.focus-mark",
+                     "TextBox.brush-field-input:focus /template/ Border#PART_BorderElement"
+                 })
+        {
+            Assert.Contains(required, selectors);
+        }
 
-        // Никаких локальных переопределений типографики, полей и кнопок — только общие стили.
         var xaml = File.ReadAllText(ViewPath);
-        Assert.DoesNotContain("DisplayFont", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("Caveat", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("typo-button", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("FontFamily", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("FontSize=\"30\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("FontSize=\"32\"", xaml, StringComparison.Ordinal);
+        var code = File.ReadAllText(CodePath);
+        Assert.DoesNotContain("Transition", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Animation", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("KeyFrame", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Shader", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Parallax", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("DoubleAnimation", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("DispatcherTimer", code, StringComparison.Ordinal);
+
+        // Не добавлялись новые пакеты.
+        var csproj = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Kageyomi.App.csproj"));
+        Assert.DoesNotContain("SkiaSharp.Extended", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("Avalonia.Headless", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("LiveCharts", csproj, StringComparison.Ordinal);
     }
 
+    // --- Код-behind: расчёт компоновки, фокус, клавиатура ---
+
     [Fact]
-    public void View_KeepsBriefContentFields()
+    public void CodeBehind_AppliesConceptLayoutFromMatchSetupLayout()
     {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-        var sheet = doc.Descendants().Single(e => e.Name.LocalName == "Grid" && Attribute(e, "Width") == "900" && Attribute(e, "Height") == "600");
+        var code = File.ReadAllText(CodePath);
 
-        var content = sheet.Elements().Single(e => e.Name.LocalName == "Grid" && e.Attribute("RowDefinitions") is not null);
+        Assert.Contains("SizeChanged += (_, _) => FitStage();", code);
+        Assert.Contains("var metrics = MatchSetupLayout.Compute(Bounds.Size);", code);
+        Assert.Contains("StageViewbox.Width = metrics.StageWidth;", code);
+        Assert.Contains("StageViewbox.Height = metrics.StageHeight;", code);
+        Assert.Contains("TitleBlock.Margin = new Thickness(0, metrics.TitleTop, 0, 0);", code);
+        Assert.Contains("SetupTitle.FontSize = metrics.TitleFontSize;", code);
+        Assert.Contains("TitleUnderline.Width = metrics.UnderlineWidth;", code);
+        Assert.Contains("ApplyField(PlayerOneField, PlayerOneInput, PlayerOneFocusMark, metrics.LeftField,", code);
+        Assert.Contains("ApplyField(PlayerTwoField, PlayerTwoInput, PlayerTwoFocusMark, metrics.RightField,", code);
+        Assert.Contains("ApplyButton(BackFromSetup, metrics.BackButton);", code);
+        Assert.Contains("ApplyButton(StartMatchButton, metrics.StartButton);", code);
+        Assert.Contains("Canvas.SetLeft(field, rect.X);", code);
+        Assert.Contains("Canvas.SetTop(field, rect.Y);", code);
 
-        Assert.Equal("Auto,*,Auto,Auto", Attribute(content, "RowDefinitions"));
-        Assert.Equal("54,40,54,32", Attribute(content, "Margin"));
+        // Старой логики общей нижней полосы/cover-масштаба с bandScale нет.
+        Assert.DoesNotContain("BottomBand", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("bandScale", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("StageWidth = 1920", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void View_HeaderIsCenteredAndUsesSharedTypeScale()
-    {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-
-        var eyebrow = Named(doc, "SetupEyebrow");
-        var title = Named(doc, "SetupTitle");
-        var subtitle = Named(doc, "SetupSubtitle");
-
-        Assert.Equal(new[] { "typo-eyebrow" }, Classes(eyebrow));
-        Assert.Equal("{Binding Eyebrow}", Attribute(eyebrow, "Text"));
-        Assert.Equal("Center", Attribute(eyebrow, "HorizontalAlignment"));
-
-        Assert.Equal(new[] { "typo-page-title" }, Classes(title));
-        Assert.Equal("{Binding Title}", Attribute(title, "Text"));
-        Assert.Equal("1", Attribute(title, "AutomationProperties.HeadingLevel"));
-        Assert.Equal("Center", Attribute(title, "HorizontalAlignment"));
-
-        Assert.Equal(new[] { "typo-reading" }, Classes(subtitle));
-        Assert.Equal("{Binding Subtitle}", Attribute(subtitle, "Text"));
-        Assert.Equal("15", Attribute(subtitle, "FontSize"));
-        Assert.Equal("Center", Attribute(subtitle, "TextAlignment"));
-        Assert.True(double.Parse(Attribute(subtitle, "MaxWidth")!, CultureInfo.InvariantCulture) <= 720);
-
-        var header = title.Parent!;
-        Assert.Equal("StackPanel", header.Name.LocalName);
-        Assert.Equal("Center", Attribute(header, "HorizontalAlignment"));
-        Assert.Equal(
-            new string?[] { "SetupEyebrow", "SetupTitle", null, "SetupSubtitle" },
-            header.Elements().Select(e => NamedName(e)).ToArray());
-
-        var underline = header.Elements().Single(e => e.Name.LocalName == "Border");
-        Assert.Equal(new[] { "washi-underline" }, Classes(underline));
-        Assert.Equal("220", Attribute(underline, "Width"));
-        Assert.Equal("Center", Attribute(underline, "HorizontalAlignment"));
-
-        // Заголовок расположен в первой строке сетки контента.
-        Assert.Equal("0", Attribute(header, "Grid.Row") ?? "0");
-    }
-
-    [Fact]
-    public void View_ColumnsAreFreeTwoEqualColumnsSeparatedByVerticalInkBrush()
-    {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-
-        var columns = doc.Descendants().Single(e =>
-            e.Name.LocalName == "Grid" && Attribute(e, "ColumnDefinitions") == "*,Auto,*");
-
-        var children = columns.Elements().ToArray();
-        Assert.Equal(3, children.Length);
-
-        var left = children[0];
-        var brush = children[1];
-        var right = children[2];
-
-        Assert.Equal("StackPanel", left.Name.LocalName);
-        Assert.Equal("2", Attribute(right, "Grid.Column"));
-        Assert.Equal(new[] { "StackPanel", "TextBox" }, left.Elements().Select(e => e.Name.LocalName).ToArray());
-        Assert.Equal(new[] { "StackPanel", "TextBox" }, right.Elements().Select(e => e.Name.LocalName).ToArray());
-
-        // Колонки симметричны: одинаковая структура, ширина задаётся звёздами, отдельных Width нет.
-        Assert.Equal("Center", Attribute(left, "VerticalAlignment"));
-        Assert.Equal("Center", Attribute(right, "VerticalAlignment"));
-        Assert.Null(left.Attribute("Width"));
-        Assert.Null(right.Attribute("Width"));
-
-        Assert.Equal("Border", brush.Name.LocalName);
-        Assert.Equal("1", Attribute(brush, "Grid.Column"));
-        Assert.Contains("setup-brush", Classes(brush));
-
-        // Мазок: 10×150, Opacity 0.28–0.40, тушевая заливка и альфа vertical.png как маска
-        // (сам PNG светлый и на бумаге без маски не читался бы).
-        var brushStyle = doc.Descendants().Single(e => e.Name.LocalName == "Style" && Attribute(e, "Selector") == "Border.setup-brush");
-        var setters = brushStyle.Elements().Where(e => e.Name.LocalName == "Setter")
-            .ToDictionary(e => (string)e.Attribute("Property")!, e => e);
-
-        Assert.Equal("10", AttributeValue(setters["Width"]));
-        Assert.Equal("150", AttributeValue(setters["Height"]));
-        var opacity = double.Parse(AttributeValue(setters["Opacity"])!, CultureInfo.InvariantCulture);
-        Assert.InRange(opacity, 0.28, 0.40);
-        Assert.Equal("{DynamicResource WashiInk}", AttributeValue(setters["Background"]));
-        Assert.Equal("False", AttributeValue(setters["IsHitTestVisible"]));
-
-        var maskBrush = setters["OpacityMask"].Descendants().Single(e => e.Name.LocalName == "ImageBrush");
-        Assert.Equal("/Assets/Deck/vertical.png", (string?)maskBrush.Attribute("Source"));
-        Assert.Equal("Fill", (string?)maskBrush.Attribute("Stretch"));
-    }
-
-    [Fact]
-    public void View_ColumnLabelsCarryColourDotAndNoCardsAroundFields()
-    {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-        var columns = doc.Descendants().Single(e =>
-            e.Name.LocalName == "Grid" && Attribute(e, "ColumnDefinitions") == "*,Auto,*");
-        var children = columns.Elements().ToArray();
-
-        CheckColumn(children[0], "PlayerOneLabel", "PlayerOneColorHex");
-        CheckColumn(children[2], "PlayerTwoLabel", "PlayerTwoColorHex");
-
-        static void CheckColumn(XElement column, string labelBinding, string colourBinding)
-        {
-            var labelRow = column.Elements().First();
-            Assert.Equal("StackPanel", labelRow.Name.LocalName);
-            Assert.Equal("Horizontal", Attribute(labelRow, "Orientation"));
-
-            var dot = labelRow.Elements().First();
-            Assert.Equal("Border", dot.Name.LocalName);
-            Assert.Contains("setup-dot", Classes(dot));
-            Assert.Equal($"{{Binding {colourBinding}}}", Attribute(dot, "Background"));
-
-            var label = labelRow.Elements().Last();
-            Assert.Equal("TextBlock", label.Name.LocalName);
-            Assert.Contains("typo-eyebrow", Classes(label));
-            Assert.Equal($"{{Binding {labelBinding}}}", Attribute(label, "Text"));
-            Assert.Equal("{DynamicResource WashiInkSecondary}", Attribute(label, "Foreground"));
-
-            // Никаких карточек/подложек: колонка состоит только из строки подписи и поля.
-            Assert.Equal(2, column.Elements().Count());
-            Assert.DoesNotContain(column.Descendants(), e => e.Name.LocalName == "Border" && Classes(e).Any(c => c.StartsWith("screen-", StringComparison.Ordinal)));
-        }
-    }
-
-    [Fact]
-    public void View_NameFieldsUseWashiInputFullWidthLoraAndPreserveAccessibility()
-    {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-        var fields = doc.Descendants().Where(e => e.Name.LocalName == "TextBox").ToArray();
-
-        Assert.Equal(2, fields.Length);
-        CheckField(fields[0], "PlayerOneInput", "PlayerOneName", "Игрок 1", "Имя первого бойца");
-        CheckField(fields[1], "PlayerTwoInput", "PlayerTwoName", "Игрок 2", "Имя второго бойца");
-
-        static void CheckField(XElement field, string name, string bindingName, string placeholder, string automationName)
-        {
-            Assert.Equal(name, Attribute(field, Xaml + "Name"));
-            Assert.Contains("washi-input", Classes(field));
-            Assert.Equal("20", Attribute(field, "MaxLength"));
-            Assert.Equal(placeholder, Attribute(field, "PlaceholderText"));
-            Assert.Equal(automationName, Attribute(field, "AutomationProperties.Name"));
-            Assert.Equal($"{{Binding {bindingName}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}}", Attribute(field, "Text"));
-
-            // Шрифт (Lora 23), высота и линия приходят из общего TextBox.washi-input, не задаются локально.
-            Assert.Null(field.Attribute("FontFamily"));
-            Assert.Null(field.Attribute("FontSize"));
-            Assert.Null(field.Attribute("Width"));
-            Assert.Null(field.Attribute("HorizontalAlignment"));
-        }
-    }
-
-    [Fact]
-    public void View_ReservesSingleMessageRowForHintOrValidationError()
-    {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-
-        var hint = Named(doc, "NameHintText");
-        var error = Named(doc, "ValidationMessageText");
-
-        Assert.Contains("typo-caption", Classes(hint));
-        Assert.Equal("{Binding NameHint}", Attribute(hint, "Text"));
-        Assert.Equal("{Binding !HasValidationError}", Attribute(hint, "IsVisible"));
-        Assert.Equal("{DynamicResource WashiInkMuted}", Attribute(hint, "Foreground"));
-        Assert.Equal("Center", Attribute(hint, "TextAlignment"));
-
-        Assert.Contains("typo-label", Classes(error));
-        Assert.Equal("13", Attribute(error, "FontSize"));
-        Assert.Equal("{Binding ValidationMessage}", Attribute(error, "Text"));
-        Assert.Equal("{Binding HasValidationError}", Attribute(error, "IsVisible"));
-        Assert.Equal("{DynamicResource WashiVermilion}", Attribute(error, "Foreground"));
-        Assert.Equal("Center", Attribute(error, "TextAlignment"));
-
-        // Обе строки лежат в одной ячейке фиксированной высоты: подсказка сменяется ошибкой без сдвига.
-        var messageGrid = hint.Parent!;
-        Assert.Same(error.Parent, messageGrid);
-        Assert.Equal("Grid", messageGrid.Name.LocalName);
-        Assert.Equal("22", Attribute(messageGrid, "Height"));
-        Assert.Equal(2, messageGrid.Elements().Count());
-
-        // Строка ошибки/подсказки одна; в колонках нет собственных сообщений и переключаемой видимости.
-        Assert.Single(doc.Descendants(), e => Attribute(e, "Text") == "{Binding ValidationMessage}");
-        Assert.Single(doc.Descendants(), e => Attribute(e, "Text") == "{Binding NameHint}");
-        Assert.Single(doc.Descendants(), e => Attribute(e, "IsVisible") == "{Binding HasValidationError}");
-
-        var columns = doc.Descendants().Single(e =>
-            e.Name.LocalName == "Grid" && Attribute(e, "ColumnDefinitions") == "*,Auto,*");
-        var columnChildren = columns.Elements().Where(e => e.Name.LocalName == "StackPanel");
-        Assert.All(columnChildren, column => Assert.DoesNotContain(column.Descendants(), e => e.Attribute("IsVisible") is not null));
-
-        // Подсказка/ошибка отделены от колонок тонким кистевым разделителем.
-        var messageBlock = messageGrid.Parent!;
-        Assert.Equal("StackPanel", messageBlock.Name.LocalName);
-        var divider = messageBlock.Elements().First();
-        Assert.Equal("Border", divider.Name.LocalName);
-        Assert.Contains("washi-divider", Classes(divider));
-    }
-
-    [Fact]
-    public void View_ActionRowKeepsBackAndPrimaryActionWithRestrainedTypography()
-    {
-        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
-
-        var back = Named(doc, "BackFromSetup");
-        var start = Named(doc, "StartMatchButton");
-
-        Assert.Equal(new[] { "washi-underline-btn" }, Classes(back));
-        Assert.Equal("OnBack", Attribute(back, "Click"));
-        Assert.Equal("Left", Attribute(back, "HorizontalAlignment"));
-        Assert.Equal("Назад к главному меню", Attribute(back, "AutomationProperties.Name"));
-        Assert.Equal("Назад", Attribute(back.Elements().Single(), "Text"));
-        Assert.Equal(new[] { "typo-action" }, Classes(back.Elements().Single()));
-
-        Assert.Equal(new[] { "washi-btn", "highlighted" }, Classes(start));
-        Assert.Equal("OnStart", Attribute(start, "Click"));
-        Assert.Equal("Right", Attribute(start, "HorizontalAlignment"));
-        Assert.Equal("2", Attribute(start, "Grid.Column"));
-        Assert.Equal("{Binding CanStart}", Attribute(start, "IsEnabled"));
-        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "AutomationProperties.Name"));
-        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "ToolTip.Tip"));
-
-        // WashiStroke.AttachToButton работает только с TextBlock в качестве прямого Content кнопки.
-        var label = Assert.IsType<XElement>(start.Elements().Single());
-        Assert.Equal("TextBlock", label.Name.LocalName);
-        Assert.Equal(new[] { "typo-action" }, Classes(label));
-        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(label, "Text"));
-
-        // Сдержанные габариты: без старых Height=56/MinWidth=236 и подписей 30–32.
-        Assert.Null(start.Attribute("Height"));
-        Assert.Null(back.Attribute("Height"));
-        var startMinWidth = double.Parse(Attribute(start, "MinWidth")!, CultureInfo.InvariantCulture);
-        Assert.InRange(startMinWidth, 190, 240);
-
-        var actions = start.Parent!;
-        Assert.Equal(back.Parent, actions);
-        Assert.Equal("Grid", actions.Name.LocalName);
-        Assert.Equal("Auto,*,Auto", Attribute(actions, "ColumnDefinitions"));
-
-        // Нижний ряд поднят внутренним отступом над рваной кромкой листа: у правого края
-        // она выше, и мазок главного действия не должен с ней сливаться.
-        var margin = ParseNumbers(Attribute(actions, "Margin")!);
-        Assert.Equal(4, margin.Length);
-        Assert.True(margin[3] >= 16, $"Ожидался нижний внутренний отступ ряда действий ≥ 16, получено {margin[3]}.");
-    }
-
-    // --- Код-behind: фокус, клавиатура и мазок ---
-
-    [Fact]
-    public void View_KeepsControlNamesFocusAndKeyboardContract()
+    public void CodeBehind_TracksFieldFocusForBrushUnderlineAndKeyboardContract()
     {
         var code = File.ReadAllText(CodePath);
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
@@ -471,6 +517,15 @@ public sealed class MatchSetupPresentationTests
         Assert.NotNull(Named(doc, "PlayerTwoInput"));
         Assert.NotNull(Named(doc, "StartMatchButton"));
         Assert.NotNull(Named(doc, "BackFromSetup"));
+        Assert.NotNull(Named(doc, "SetupTitle"));
+        Assert.NotNull(Named(doc, "ValidationMessageText"));
+
+        Assert.Contains("PlayerOneInput.GotFocus", code);
+        Assert.Contains("PlayerOneInput.LostFocus", code);
+        Assert.Contains("PlayerTwoInput.GotFocus", code);
+        Assert.Contains("PlayerTwoInput.LostFocus", code);
+        Assert.Contains("PlayerOneField.Classes.Set(\"field-focused\", true)", code);
+        Assert.Contains("PlayerTwoField.Classes.Set(\"field-focused\", true)", code);
 
         Assert.Contains("public event EventHandler<RoutedEventArgs>? StartRequested;", code);
         Assert.Contains("public event EventHandler<RoutedEventArgs>? BackRequested;", code);
@@ -478,115 +533,117 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("PlayerOneInput.Focus(NavigationMethod.Tab)", code);
         Assert.Contains("PlayerOneInput.SelectAll()", code);
         Assert.Contains("DispatcherPriority.Loaded", code);
-
         Assert.Contains("e.Key == Key.Escape", code);
-        Assert.Contains("BackRequested?.Invoke(this, new RoutedEventArgs())", code);
         Assert.Contains("e.Key == Key.Enter", code);
         Assert.Contains("DataContext is MatchSetupViewModel { CanStart: true }", code);
         Assert.Contains("StartRequested?.Invoke(this, new RoutedEventArgs())", code);
+        Assert.Contains("BackRequested?.Invoke(this, new RoutedEventArgs())", code);
         Assert.Contains("private void OnStart(", code);
         Assert.Contains("private void OnBack(", code);
         Assert.Contains("private void RequestStart()", code);
     }
 
-    [Fact]
-    public void CodeBehind_AttachesRestrained46StrokeToPrimaryAction()
-    {
-        var code = File.ReadAllText(CodePath);
-        var call = AttachCall(code);
-
-        Assert.Contains("WashiStroke.AttachToButton(", call);
-        Assert.Contains("StartMatchButton", call);
-        Assert.Contains("height: PrimaryStrokeHeight", call);
-        Assert.Contains("widthFactor: PrimaryStrokeWidthFactor", call);
-        Assert.Contains("minHorizontalPadding: PrimaryStrokeMinHorizontalPadding", call);
-        Assert.Contains("maxHorizontalPadding: PrimaryStrokeMaxHorizontalPadding", call);
-        Assert.Contains("rightShiftFraction: PrimaryStrokeRightShiftFraction", call);
-        Assert.Contains("verticalOffset: PrimaryStrokeVerticalOffset", call);
-
-        Assert.Equal(46.0, MatchSetupView.PrimaryStrokeHeight);
-        Assert.Equal(1.34, MatchSetupView.PrimaryStrokeWidthFactor);
-        Assert.Equal(38.0, MatchSetupView.PrimaryStrokeMinHorizontalPadding);
-        Assert.Equal(88.0, MatchSetupView.PrimaryStrokeMaxHorizontalPadding);
-        Assert.Equal(0.035, MatchSetupView.PrimaryStrokeRightShiftFraction);
-        Assert.Equal(3.0, MatchSetupView.PrimaryStrokeVerticalOffset);
-
-        // Мазок только у главного действия: «Назад» остаётся тонким подчёркиванием.
-        var attachStart = code.IndexOf("WashiStroke.AttachToButton(", StringComparison.Ordinal);
-        var attachEnd = code.IndexOf(");", attachStart, StringComparison.Ordinal);
-        Assert.DoesNotContain("BackFromSetup", code[attachStart..attachEnd]);
-    }
-
-    // --- Общие токены, на которые опирается экран ---
+    // --- Текстуры: обрезка по видимым границам, оптимизация, кэш ---
 
     [Fact]
-    public void SharedTokens_ProvideLoraInputAndRestrainedTypeScale()
+    public void Assets_AreCroppedToVisibleBrushBoundsAndOptimized()
     {
-        var typography = XDocument.Parse(File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Ui", "TypographyStyles.axaml")));
-        var washi = XDocument.Parse(File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Ui", "WashiUiStyles.axaml")));
+        using var background = SKBitmap.Decode(Path.Combine(AssetDir, "local_setup_background.jpg"));
+        Assert.NotNull(background);
+        Assert.Equal(1920, background.Width);
+        Assert.Equal(1080, background.Height);
+        Assert.Equal(255, background.GetPixel(0, 0).Alpha);
 
-        var eyebrow = SharedSetters(typography, "TextBlock.typo-eyebrow");
-        Assert.Equal("{DynamicResource UiFont}", SetterValue(eyebrow, "FontFamily"));
-        Assert.Equal(12.5, double.Parse(SetterValue(eyebrow, "FontSize"), CultureInfo.InvariantCulture));
-
-        var pageTitle = SharedSetters(typography, "TextBlock.typo-page-title");
-        Assert.Equal("{DynamicResource DisplayFont}", SetterValue(pageTitle, "FontFamily"));
-        Assert.Equal(42, double.Parse(SetterValue(pageTitle, "FontSize"), CultureInfo.InvariantCulture));
-
-        var action = SharedSetters(typography, "TextBlock.typo-action");
-        Assert.Equal("{DynamicResource DisplayFont}", SetterValue(action, "FontFamily"));
-        Assert.Equal(27, double.Parse(SetterValue(action, "FontSize"), CultureInfo.InvariantCulture));
-
-        Assert.Equal("{DynamicResource UiFont}", SetterValue(SharedSetters(typography, "TextBlock.typo-reading"), "FontFamily"));
-        Assert.Equal("{DynamicResource UiFont}", SetterValue(SharedSetters(typography, "TextBlock.typo-label"), "FontFamily"));
-        Assert.Equal("{DynamicResource UiFont}", SetterValue(SharedSetters(typography, "TextBlock.typo-caption"), "FontFamily"));
-
-        var underline = SharedSetters(washi, "Border.washi-underline");
-        Assert.Equal(3, double.Parse(SetterValue(underline, "Height"), CultureInfo.InvariantCulture));
-        var divider = SharedSetters(washi, "Border.washi-divider");
-        Assert.Equal(2, double.Parse(SetterValue(divider, "Height"), CultureInfo.InvariantCulture));
-
-        // Поля ввода — Lora 23 Medium, без каллиграфии; высота ≥ 46 и только нижняя линия.
-        var input = SharedSetters(washi, "TextBox.washi-input");
-        Assert.Equal("{DynamicResource UiFont}", SetterValue(input, "FontFamily"));
-        Assert.Equal(23, double.Parse(SetterValue(input, "FontSize"), CultureInfo.InvariantCulture));
-        Assert.Equal("Medium", SetterValue(input, "FontWeight"));
-        Assert.True(double.Parse(SetterValue(input, "MinHeight"), CultureInfo.InvariantCulture) >= 46);
-        Assert.Equal("0,0,0,2", SetterValue(input, "BorderThickness"));
-        Assert.Equal("Transparent", SetterValue(input, "Background"));
-        Assert.Equal("{DynamicResource WashiVermilion}", SetterValue(SharedSetters(washi, "TextBox.washi-input:focus /template/ Border#PART_BorderElement"), "BorderBrush"));
-
-        // Старый washi-input из WashiScreenStyles (Caveat 30) не должен перекрывать общий стиль.
-        var legacyPath = Path.Combine(Root, "src", "Kageyomi.App", "Views", "Ui", "WashiScreenStyles.axaml");
-        if (File.Exists(legacyPath))
-            Assert.DoesNotContain("TextBox.washi-input", File.ReadAllText(legacyPath), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void MaxLengthNames_FitInsideColumnAtLoraMedium23()
-    {
-        using var typeface = SKTypeface.FromFile(Path.Combine(Root, "src", "Kageyomi.App", "Assets", "Fonts", "Lora", "Lora-Medium.ttf"));
-        Assert.NotNull(typeface);
-        using var font = new SKFont(typeface!, 23f);
-
-        // Сетка контента 792 = 357 + (10 + 34 + 34) + 357; внутри поля остаётся 357 − (2 + 4) = 351.
-        var innerWidth = (792.0 - (10.0 + 34.0 * 2.0)) / 2.0 - (2.0 + 4.0);
-
-        string[] names =
-        [
-            "Александр Македонски", // 20 символов
-            "Красный Самурай 2026", // 20 символов
-            "Константин Великий",   // 18 символов
-            "Александр Македонск",  // 19 символов (capture long-names)
-            "Красный Самурай 01"    // 18 символов (capture long-names)
-        ];
-
-        foreach (var name in names)
+        // Кнопки показываются 360×88, поля — 430×80 design-px; текстуры обрезаны
+        // по фактическим alpha-границам мазка (+2–3 px запаса на бахрому), поэтому
+        // прямоугольник PNG почти совпадает с видимым мазком.
+        var expected = new Dictionary<string, (int Width, int Height, int MinAlpha, int MaxAlpha)>
         {
-            Assert.True(name.Length <= MatchSetupViewModel.MaxNameLength, $"'{name}' длиннее лимита.");
-            var width = font.MeasureText(name);
-            Assert.True(width <= innerWidth, $"'{name}' ({width:F1} px) не помещается в поле {innerWidth:F1} px.");
+            ["brush_button_back.png"] = (400, 98, 29_000, 32_000),
+            ["brush_button_start.png"] = (400, 98, 29_000, 32_000),
+            ["brush_input_player1.png"] = (516, 96, 36_000, 39_000),
+            ["brush_input_player2.png"] = (516, 96, 36_000, 39_000)
+        };
+
+        var hashes = new HashSet<string>(StringComparer.Ordinal);
+        long totalBytes = 0;
+        foreach (var (file, spec) in expected)
+        {
+            var path = Path.Combine(AssetDir, file);
+            totalBytes += new FileInfo(path).Length;
+            using var bitmap = SKBitmap.Decode(path);
+            Assert.NotNull(bitmap);
+            Assert.Equal(spec.Width, bitmap.Width);
+            Assert.Equal(spec.Height, bitmap.Height);
+            Assert.Equal(0, bitmap.GetPixel(0, 0).Alpha);
+            Assert.Equal(0, bitmap.GetPixel(bitmap.Width - 1, bitmap.Height - 1).Alpha);
+
+            var minX = int.MaxValue;
+            var minY = int.MaxValue;
+            var maxX = -1;
+            var maxY = -1;
+            var alphaPixels = 0;
+            for (var y = 0; y < bitmap.Height; y++)
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                if (bitmap.GetPixel(x, y).Alpha <= 5) continue;
+                alphaPixels++;
+                minX = Math.Min(minX, x);
+                maxX = Math.Max(maxX, x);
+                minY = Math.Min(minY, y);
+                maxY = Math.Max(maxY, y);
+            }
+
+            Assert.InRange(alphaPixels, spec.MinAlpha, spec.MaxAlpha);
+            // Обрезка по видимым границам: прозрачных полей не больше 6 px с каждой стороны.
+            Assert.True(minX <= 3 && minY <= 3, $"{file}: слишком большое прозрачное поле слева/сверху ({minX},{minY}).");
+            Assert.True(bitmap.Width - 1 - maxX <= 3 && bitmap.Height - 1 - maxY <= 3,
+                $"{file}: слишком большое прозрачное поле справа/снизу.");
+            Assert.True((maxX - minX + 1) >= bitmap.Width - 5);
+            Assert.True((maxY - minY + 1) >= bitmap.Height - 5);
+
+            hashes.Add(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
         }
+
+        Assert.Equal(expected.Count, hashes.Count);
+        totalBytes += new FileInfo(Path.Combine(AssetDir, "local_setup_background.jpg")).Length;
+        Assert.InRange(totalBytes, 800_000, 900_000); // ≈825 КБ всего (было ≈1.87 МБ)
+    }
+
+    [Fact]
+    public void Assets_AreDecodedOnceCachedAndReleasedOnWindowClose()
+    {
+        var assets = File.ReadAllText(AssetsCodePath);
+        var window = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "MainWindow.axaml.cs"));
+
+        Assert.Contains("private static readonly object Gate = new();", assets);
+        Assert.Contains("internal static int DecodeCount { get; private set; }", assets);
+        Assert.Contains("lock (Gate)", assets);
+        Assert.Contains("if (slot is null)", assets);
+        Assert.Contains("AssetLoader.Open(new Uri(Root + file))", assets);
+        Assert.Contains("slot = new Bitmap(stream);", assets);
+        Assert.Contains("DecodeCount++;", assets);
+        Assert.Contains("internal static void Dispose()", assets);
+        Assert.Contains("_background?.Dispose();", assets);
+        Assert.Contains("DecodeCount = 0;", assets);
+        Assert.Contains("MatchSetupAssets.Dispose();", window);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(assets, @"new Bitmap\(stream\)"));
+
+        foreach (var property in new[] { "Background", "ButtonBack", "ButtonStart", "InputPlayerOne", "InputPlayerTwo" })
+            Assert.Contains($"public static Bitmap {property} => Get(", assets);
+
+        // В приложении только пять файлов: фон и четыре независимых мазка.
+        var files = Directory.GetFiles(AssetDir).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "brush_button_back.png",
+                "brush_button_start.png",
+                "brush_input_player1.png",
+                "brush_input_player2.png",
+                "local_setup_background.jpg"
+            },
+            files);
     }
 
     // --- Вспомогательные методы ---
@@ -603,31 +660,13 @@ public sealed class MatchSetupPresentationTests
 
     private static string? Attribute(XElement element, XName name) => element.Attribute(name)?.Value;
 
-    private static string? AttributeValue(XElement setter) => setter.Attribute("Value")?.Value;
-
     private static string[] Classes(XElement element) =>
         (Attribute(element, "Classes") ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     private static XElement Named(XDocument doc, string name) =>
         doc.Descendants().Single(e => Attribute(e, Xaml + "Name") == name);
 
-    private static string? NamedName(XElement element) => Attribute(element, Xaml + "Name");
-
-    private static double[] ParseNumbers(string value) =>
-        value.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => double.Parse(part.Trim(), CultureInfo.InvariantCulture))
-            .ToArray();
-
-    private static string AttachCall(string code)
-    {
-        var start = code.IndexOf("WashiStroke.AttachToButton(", StringComparison.Ordinal);
-        Assert.True(start >= 0, "Вызов WashiStroke.AttachToButton не найден.");
-        var end = code.IndexOf(");", start, StringComparison.Ordinal);
-        Assert.True(end > start, "Не удалось выделить вызов WashiStroke.AttachToButton.");
-        return code[start..(end + 2)];
-    }
-
-    private static Dictionary<string, string> SharedSetters(XDocument doc, string selector)
+    private static Dictionary<string, string> StyleSetters(XDocument doc, string selector)
     {
         var style = doc.Descendants().Single(e =>
             e.Name.LocalName == "Style" && Attribute(e, "Selector") == selector);
@@ -635,9 +674,4 @@ public sealed class MatchSetupPresentationTests
             .Where(e => e.Name.LocalName == "Setter" && e.Attribute("Value") is not null)
             .ToDictionary(e => (string)e.Attribute("Property")!, e => (string)e.Attribute("Value")!);
     }
-
-    private static string SetterValue(Dictionary<string, string> setters, string property) =>
-        setters.TryGetValue(property, out var value)
-            ? value
-            : throw new Xunit.Sdk.XunitException($"Сеттер '{property}' не найден в общем стиле.");
 }

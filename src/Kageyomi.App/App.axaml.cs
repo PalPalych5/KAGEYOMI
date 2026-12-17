@@ -23,7 +23,8 @@ public partial class App : Application
             // чтобы не влиять на пользовательский settings.json и не наследовать состояние прошлых прогонов.
             var isDiagnostics = Diagnostics.BattlePerformanceBenchmark.CurrentOptions is not null
                 || Diagnostics.MainMenuCapture.IsActive
-                || Diagnostics.GameScreensCapture.IsActive;
+                || Diagnostics.GameScreensCapture.IsActive
+                || Diagnostics.SetupMemoryBenchmark.IsActive;
             MainViewModel model;
             if (isDiagnostics)
             {
@@ -48,6 +49,7 @@ public partial class App : Application
                 Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
             Diagnostics.MainMenuCapture.Attach(window, model);
             Diagnostics.GameScreensCapture.Attach(window, model);
+            Diagnostics.SetupMemoryBenchmark.Attach(window, model);
             desktop.MainWindow = window;
         }
 

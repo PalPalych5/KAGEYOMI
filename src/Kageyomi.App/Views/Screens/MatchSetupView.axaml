@@ -1,166 +1,305 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Kageyomi.App.ViewModels"
+             xmlns:screens="using:Kageyomi.App.Views.Screens"
              x:Class="Kageyomi.App.Views.Screens.MatchSetupView"
              x:DataType="vm:MatchSetupViewModel"
              x:CompileBindings="True"
              Focusable="True"
              KeyboardNavigation.TabNavigation="Cycle"
-             Background="#18110D">
-    <!-- Подготовка локального матча: один лист васи, свободная композиция без карточек и рамок.
-         Общие стили (typo-*, washi-*) подключает MainWindow; локально — только специфика экрана. -->
+             ClipToBounds="True"
+             Background="#EFE6D3">
+    <!-- Подготовка локального матча по утверждённому концепту: живопись с бойцами
+         как единый фон; крупный заголовок сверху; два имени-мазка строго слева и справа
+         от бойцов; крупные кнопки в нижних углах. Нижней полосы и дублирующих подписей нет.
+         Позиции, размеры и шрифты полей/кнопок задаёт MatchSetupLayout в координатах 1920×1080;
+         фон и интерфейс масштабируются вместе. Кистевые текстуры обрезаны по видимым
+         alpha-границам мазков. -->
     <UserControl.Styles>
-        <!-- Цветная точка участника: маленький маркер без подложки. -->
-        <Style Selector="Border.setup-dot">
-            <Setter Property="Width" Value="9" />
-            <Setter Property="Height" Value="9" />
-            <Setter Property="CornerRadius" Value="4.5" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style Selector="TextBlock.setup-title">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="136" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Padding" Value="8,0,16,0" />
+        </Style>
+
+        <Style Selector="TextBlock.setup-validation">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#7A2418" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxWidth" Value="780" />
+        </Style>
+
+        <Style Selector="Border.setup-validation-plate">
+            <Setter Property="Background" Value="#E6F7F0E2" />
+            <Setter Property="Padding" Value="12,3" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Деликатный вертикальный мазок между колонками. vertical.png — светлая кисть
-             для тёмных панелей, поэтому на бумаге берём её альфу как маску и заливаем
-             тушью — тот же приём, что у washi-underline и washi-divider. -->
-        <Style Selector="Border.setup-brush">
-            <Setter Property="Width" Value="10" />
-            <Setter Property="Height" Value="150" />
-            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Opacity" Value="0.34" />
+        <!-- Кистевые поверхности: без прямоугольных подложек и рамок. -->
+        <Style Selector="Image.brush-surface">
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+
+        <!-- Фокус/наведение — короткая светлая кистевая черта под подписью
+             (существующий horizontal.png как маска), а не прямоугольная рамка. -->
+        <Style Selector="Border.focus-mark">
+            <Setter Property="Background" Value="#FFF9EE" />
+            <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="OpacityMask">
-                <ImageBrush Source="/Assets/Deck/vertical.png" Stretch="Fill" />
+                <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
             </Setter>
+        </Style>
+
+        <!-- Кнопка-мазок: собственный шаблон без прямоугольного хрома. -->
+        <Style Selector="Button.brush-button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button.brush-button Image.brush-surface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- Тема Fluent подкрашивает ContentPresenter у нажатой/наведённой кнопки;
+             для кистевой кнопки фон обязан оставаться прозрачным. -->
+        <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.brush-button:pressed Image.brush-surface">
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled Image.brush-surface">
+            <Setter Property="Opacity" Value="0.28" />
+        </Style>
+
+        <Style Selector="Button.brush-button:pointerover Border.focus-mark">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <Style Selector="Button.brush-button:pressed Border.focus-mark">
+            <Setter Property="Opacity" Value="0.62" />
+        </Style>
+        <Style Selector="Button.brush-button:focus-visible Border.focus-mark">
+            <Setter Property="Opacity" Value="0.96" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled Border.focus-mark">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+
+        <Style Selector="TextBlock.brush-button-label">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="56" />
+            <Setter Property="Foreground" Value="#FFF9EE" />
+            <Setter Property="Padding" Value="4,0,10,2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.brush-button:focus-visible TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.brush-button:pressed TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#4A3D34" />
+            <Setter Property="Opacity" Value="0.94" />
+        </Style>
+
+        <!-- Поле имени: кисть — фон, поверх неё прозрачный TextBox с читаемой Lora.
+             Тёплый белый текст на плотном центре мазка, тёмная тушь на светлом
+             выделении — контраст проверяется в заключительном отчёте. -->
+        <Style Selector="TextBox.brush-field-input">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="CaretBrush" Value="#FFFFFF" />
+            <Setter Property="SelectionBrush" Value="#99F3E2C2" />
+            <Setter Property="SelectionForegroundBrush" Value="#18110D" />
+            <Setter Property="PlaceholderForeground" Value="#E6FFFFFF" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Cursor" Value="IBeam" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <Style Selector="Grid.brush-field Image.brush-surface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Grid.brush-field:pointerover Border.focus-mark">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <Style Selector="Grid.brush-field.field-focused Border.focus-mark">
+            <Setter Property="Opacity" Value="0.96" />
         </Style>
     </UserControl.Styles>
 
-    <Grid>
-        <!-- Полноэкранный тёмный фон суми-э, как у меню, настроек, паузы и боя. -->
-        <Image Source="/Assets/Ui/Background/sumie_dark_backdrop.png"
-               Stretch="UniformToFill"
-               IsHitTestVisible="False"
-               RenderOptions.BitmapInterpolationMode="HighQuality" />
-
-        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="24"
+    <Grid ClipToBounds="True" Background="#EFE6D3">
+        <Viewbox x:Name="StageViewbox"
+                 Stretch="Fill"
                  HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Grid Width="900" Height="600">
-                <Image Source="/Assets/Ui/Paper/washi_sheet_confirm.png"
+            <Grid Width="1920" Height="1080" ClipToBounds="True">
+                <Image x:Name="BackgroundImage"
+                       Source="{x:Static screens:MatchSetupAssets.Background}"
                        Stretch="Fill"
                        IsHitTestVisible="False"
                        RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="54,40,54,32">
-                    <!-- Заголовок: контекст, название, кистевое подчёркивание и одна короткая строка. -->
-                    <StackPanel HorizontalAlignment="Center">
-                        <TextBlock x:Name="SetupEyebrow"
-                                   Classes="typo-eyebrow"
-                                   Text="{Binding Eyebrow}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock x:Name="SetupTitle"
-                                   Classes="typo-page-title"
-                                   Text="{Binding Title}"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,-4,0,-2"
-                                   AutomationProperties.HeadingLevel="1" />
-                        <Border Classes="washi-underline"
-                                Width="220"
-                                Margin="0,2,0,0"
-                                HorizontalAlignment="Center" />
-                        <TextBlock x:Name="SetupSubtitle"
-                                   Classes="typo-reading"
-                                   FontSize="15"
-                                   LineHeight="21"
-                                   Text="{Binding Subtitle}"
-                                   TextAlignment="Center"
-                                   HorizontalAlignment="Center"
-                                   MaxWidth="700"
-                                   Margin="0,10,0,0" />
-                    </StackPanel>
-
-                    <!-- Два равноправных участника: свободные колонки без карточек, между ними мазок. -->
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" VerticalAlignment="Center">
-                        <StackPanel Grid.Column="0" Spacing="9" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
-                                <Border Classes="setup-dot" Background="{Binding PlayerOneColorHex}" />
-                                <TextBlock Classes="typo-eyebrow"
-                                           Foreground="{DynamicResource WashiInkSecondary}"
-                                           Text="{Binding PlayerOneLabel}" />
-                            </StackPanel>
-                            <TextBox x:Name="PlayerOneInput"
-                                     Classes="washi-input"
-                                     Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="Игрок 1"
-                                     MaxLength="20"
-                                     AutomationProperties.Name="Имя первого бойца" />
-                        </StackPanel>
-
-                        <Border Grid.Column="1" Classes="setup-brush" Margin="34,0" />
-
-                        <StackPanel Grid.Column="2" Spacing="9" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
-                                <Border Classes="setup-dot" Background="{Binding PlayerTwoColorHex}" />
-                                <TextBlock Classes="typo-eyebrow"
-                                           Foreground="{DynamicResource WashiInkSecondary}"
-                                           Text="{Binding PlayerTwoLabel}" />
-                            </StackPanel>
-                            <TextBox x:Name="PlayerTwoInput"
-                                     Classes="washi-input"
-                                     Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="Игрок 2"
-                                     MaxLength="20"
-                                     AutomationProperties.Name="Имя второго бойца" />
-                        </StackPanel>
+                <!-- Поля имён и кнопки лежат на живописи без общей нижней полосы. -->
+                <Canvas x:Name="StageCanvas" Width="1920" Height="1080">
+                    <Grid x:Name="PlayerOneField" Classes="brush-field"
+                          Canvas.Left="60" Canvas.Top="560" Width="430" Height="80"
+                          Background="Transparent">
+                        <Image Source="{x:Static screens:MatchSetupAssets.InputPlayerOne}"
+                               Classes="brush-surface" Stretch="Fill"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Border x:Name="PlayerOneFocusMark" Classes="focus-mark"
+                                Width="140" Height="4" Margin="0,0,0,9"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                        <TextBox x:Name="PlayerOneInput"
+                                 Classes="brush-field-input"
+                                 Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="Игрок 1"
+                                 MaxLength="20"
+                                 AutomationProperties.Name="Имя первого бойца" />
                     </Grid>
 
-                    <!-- Тонкий разделитель и зарезервированная строка: подсказка сменяется ошибкой,
-                         не сдвигая колонки и нижний ряд. -->
-                    <StackPanel Grid.Row="2" Margin="0,12,0,0">
-                        <Border Classes="washi-divider" />
-                        <Grid Height="22" Margin="0,7,0,0">
-                            <TextBlock x:Name="NameHintText"
-                                       Classes="typo-caption"
-                                       Foreground="{DynamicResource WashiInkMuted}"
-                                       Text="{Binding NameHint}"
-                                       TextAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding !HasValidationError}" />
-                            <TextBlock x:Name="ValidationMessageText"
-                                       Classes="typo-label"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource WashiVermilion}"
-                                       Text="{Binding ValidationMessage}"
-                                       TextAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding HasValidationError}" />
+                    <Grid x:Name="PlayerTwoField" Classes="brush-field"
+                          Canvas.Left="1430" Canvas.Top="560" Width="430" Height="80"
+                          Background="Transparent">
+                        <Image Source="{x:Static screens:MatchSetupAssets.InputPlayerTwo}"
+                               Classes="brush-surface" Stretch="Fill"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Border x:Name="PlayerTwoFocusMark" Classes="focus-mark"
+                                Width="140" Height="4" Margin="0,0,0,9"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                        <TextBox x:Name="PlayerTwoInput"
+                                 Classes="brush-field-input"
+                                 Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="Игрок 2"
+                                 MaxLength="20"
+                                 AutomationProperties.Name="Имя второго бойца" />
+                    </Grid>
+
+                    <Button x:Name="BackFromSetup"
+                            Classes="brush-button back-button"
+                            Canvas.Left="40" Canvas.Top="942"
+                            Width="360" Height="88"
+                            Click="OnBack"
+                            AutomationProperties.Name="Назад к главному меню">
+                        <Grid Width="360" Height="88"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
+                                   Classes="brush-surface" Stretch="Fill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Border Classes="focus-mark"
+                                    Width="170" Height="5" Margin="0,0,0,12"
+                                    HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                            <TextBlock Classes="typo-display brush-button-label" Text="Назад" />
                         </Grid>
-                    </StackPanel>
+                    </Button>
 
-                    <!-- Действия: сдержанное «Назад» слева, главное действие на мазке справа.
-                         Нижний внутренний отступ поднимает ряд над рваной кромкой листа:
-                         у правого края она выше, и мазок главного действия иначе с ней сливается. -->
-                    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,18">
-                        <Button x:Name="BackFromSetup"
-                                Classes="washi-underline-btn"
-                                MinWidth="168"
-                                HorizontalAlignment="Left"
-                                Click="OnBack"
-                                AutomationProperties.Name="Назад к главному меню">
-                            <TextBlock Classes="typo-action" Text="Назад" />
-                        </Button>
+                    <Button x:Name="StartMatchButton"
+                            Classes="brush-button start-button"
+                            Canvas.Left="1520" Canvas.Top="942"
+                            Width="360" Height="88"
+                            IsEnabled="{Binding CanStart}"
+                            Click="OnStart"
+                            AutomationProperties.Name="{Binding PrimaryActionLabel}"
+                            ToolTip.Tip="{Binding PrimaryActionLabel}">
+                        <Grid Width="360" Height="88"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
+                                   Classes="brush-surface" Stretch="Fill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Border Classes="focus-mark"
+                                    Width="170" Height="5" Margin="0,0,0,12"
+                                    HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                            <TextBlock Classes="typo-display brush-button-label"
+                                       Text="{Binding PrimaryActionLabel}" />
+                        </Grid>
+                    </Button>
+                </Canvas>
 
-                        <Button Grid.Column="2"
-                                x:Name="StartMatchButton"
-                                Classes="washi-btn highlighted"
-                                MinWidth="208"
-                                HorizontalAlignment="Right"
-                                IsEnabled="{Binding CanStart}"
-                                Click="OnStart"
-                                AutomationProperties.Name="{Binding PrimaryActionLabel}"
-                                ToolTip.Tip="{Binding PrimaryActionLabel}">
-                            <TextBlock Classes="typo-action" Text="{Binding PrimaryActionLabel}" />
-                        </Button>
-                    </Grid>
-                </Grid>
+                <!-- Заголовок: только название; ошибка валидации показывается под ним. -->
+                <StackPanel x:Name="TitleBlock"
+                            HorizontalAlignment="Center" VerticalAlignment="Top"
+                            Margin="0,42,0,0">
+                    <TextBlock x:Name="SetupTitle"
+                               Classes="typo-display setup-title"
+                               Text="{Binding Title}"
+                               HorizontalAlignment="Center"
+                               AutomationProperties.HeadingLevel="1" />
+                    <Border x:Name="TitleUnderline"
+                            Classes="washi-underline"
+                            Width="360" Height="5" Opacity="0.62"
+                            HorizontalAlignment="Center" Margin="0,-18,0,0" />
+                    <Border x:Name="ValidationPlate"
+                            Classes="setup-validation-plate"
+                            IsVisible="{Binding HasValidationError}"
+                            Margin="0,12,0,0">
+                        <TextBlock x:Name="ValidationMessageText"
+                                   Classes="typo-label setup-validation"
+                                   Text="{Binding ValidationMessage}"
+                                   HorizontalAlignment="Center" />
+                    </Border>
+                </StackPanel>
             </Grid>
         </Viewbox>
     </Grid>

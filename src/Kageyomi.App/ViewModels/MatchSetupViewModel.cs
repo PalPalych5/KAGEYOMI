@@ -35,17 +35,8 @@ public sealed class MatchSetupViewModel : ViewModelBase
 
     public bool IsTraining => Mode == MatchMode.Training;
     public bool IsLocal => Mode == MatchMode.Local;
-    public string Eyebrow => IsTraining ? "СВОБОДНАЯ ТРЕНИРОВКА" : "ЛОКАЛЬНЫЙ МАТЧ";
     public string Title => IsTraining ? "Тренировка" : "Подготовка к бою";
     public string PrimaryActionLabel => IsTraining ? "Начать тренировку" : "Начать бой";
-    public string Subtitle => IsTraining
-        ? "Один человек управляет обоими бойцами. Экран передачи управления не появляется — можно сразу переходить ко второму выбору."
-        : "Два бойца за одним экраном. После выбора первого управление перейдёт второму.";
-    // ModeNote и ColorsNote остаются в модели для совместимости и технических сценариев,
-    // но на экране подготовки не дублируются: цвет уже указан в подписи колонки.
-    public string ModeNote => IsTraining
-        ? "Свободная тренировка использует те же правила боя и доступные действия, что и локальный матч."
-        : "Оба участника равноправны: одинаковые характеристики, действия и ресурсы.";
 
     public string PlayerOneName
     {
@@ -69,15 +60,6 @@ public sealed class MatchSetupViewModel : ViewModelBase
         }
     }
 
-    public string PlayerOneColorName => "Лазурь";
-    public string PlayerTwoColorName => "Киноварь";
-    public string PlayerOneLabel => $"ИГРОК 1 · {PlayerOneColorName.ToUpperInvariant()}";
-    public string PlayerTwoLabel => $"ИГРОК 2 · {PlayerTwoColorName.ToUpperInvariant()}";
-    public string PlayerOneColorHex => "#539EC9";
-    public string PlayerTwoColorHex => "#CD4634";
-    public string ColorsNote => "Цветовые метки сторон сохраняются во всех экранах: лазурь — первый боец, киноварь — второй.";
-    public string NameHint =>
-        $"До {MaxNameLength} символов · пустое имя заменится на «{BattleText.PlayerOne}» или «{BattleText.PlayerTwo}».";
     public string? ValidationMessage => _validationMessage;
     public bool HasValidationError => _validationMessage is not null;
     public bool CanStart => _validationMessage is null;
@@ -104,10 +86,7 @@ public sealed class MatchSetupViewModel : ViewModelBase
     {
         this.RaisePropertyChanged(nameof(IsTraining));
         this.RaisePropertyChanged(nameof(IsLocal));
-        this.RaisePropertyChanged(nameof(Eyebrow));
         this.RaisePropertyChanged(nameof(Title));
         this.RaisePropertyChanged(nameof(PrimaryActionLabel));
-        this.RaisePropertyChanged(nameof(Subtitle));
-        this.RaisePropertyChanged(nameof(ModeNote));
     }
 }
