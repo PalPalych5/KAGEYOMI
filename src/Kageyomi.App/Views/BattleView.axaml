@@ -301,7 +301,8 @@
         <StyleInclude Source="ShadowInk.axaml" />
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
+    <Panel>
+    <Grid x:Name="BattleContent" RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
         <!-- Фон продолжается под наложенными панелями. Только строка 1 служит областью просмотра камеры. -->
         <Decorator x:Name="EnvironmentHost" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False" />
         <!-- Область просмотра камеры не зависит от наложенного интерфейса. -->
@@ -702,6 +703,12 @@
                                Foreground="#F3E2C2"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />
+                    <Button x:Name="WatchReplayButton" IsVisible="{Binding CanWatchReplay}"
+                            Click="OnWatchReplay" Theme="{StaticResource DeckConfirm}"
+                            HorizontalAlignment="Center" Width="244" Height="48">
+                        <TextBlock Classes="deck-confirm-text" Text="Смотреть повтор"
+                                   FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
                     <TextBlock Classes="typo-body"
                                Text="Через меню можно начать новый матч или выйти."
                                FontSize="15"
@@ -740,4 +747,7 @@
             </Panel>
         </Border>
     </Grid>
+    <ContentControl x:Name="ReplayHost" IsVisible="False"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </Panel>
 </UserControl>
