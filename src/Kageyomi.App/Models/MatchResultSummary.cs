@@ -25,6 +25,9 @@ public enum MatchResultReason
 /// <summary>Строка статистики матча для экрана результатов.</summary>
 public sealed record ResultStat(string Label, string Value)
 {
+    /// <summary>Подпись прописными для типографической строки показателя: «ХОДОВ», «КАДРОВ», «ДЛИТЕЛЬНОСТЬ».</summary>
+    public string Caption => Label.ToUpperInvariant();
+
     /// <summary>Подпись и значение одной строкой, например «Ходов: 12».</summary>
     public string Text => $"{Label}: {Value}";
 }

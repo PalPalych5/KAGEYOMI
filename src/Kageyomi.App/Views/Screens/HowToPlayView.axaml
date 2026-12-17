@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Kageyomi.App.ViewModels"
              xmlns:models="using:Kageyomi.App.Models"
-             xmlns:ui="using:Kageyomi.App.Views.Ui"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
@@ -17,13 +16,13 @@
     </Design.DataContext>
 
     <UserControl.Styles>
-        <!-- Пункт списка разделов: номер, название, кистевой мазок у активного раздела
-             и заметная киноварная рамка клавиатурного фокуса. -->
+        <!-- Оглавление рукописи: без рамок и карточек. Выбранный раздел отмечен
+             киноварным номером и кистевым подчёркиванием, клавиатурный фокус
+             показывает тот же мазок ярче, а наведение — приглушённо. -->
         <Style Selector="Button.section-item">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="12,6,10,9" />
-            <Setter Property="MinHeight" Value="46" />
+            <Setter Property="Padding" Value="8,4,8,7" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -36,26 +35,18 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel Background="Transparent" ClipToBounds="False">
-                        <Border Name="PART_Hover"
-                                Background="#1418110D"
-                                CornerRadius="4"
+                        <Border Name="PART_Underline"
+                                Height="3"
+                                VerticalAlignment="Bottom"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,0,2,1"
+                                Background="{DynamicResource WashiInk}"
                                 Opacity="0"
-                                IsHitTestVisible="False" />
-                        <Image Name="PART_ActiveStroke"
-                               Source="{x:Static ui:WashiUiAssets.HoverStroke}"
-                               Stretch="Fill"
-                               Height="7"
-                               VerticalAlignment="Bottom"
-                               Margin="10,0,12,3"
-                               Opacity="0"
-                               IsHitTestVisible="False"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        <Border Name="PART_Focus"
-                                BorderBrush="{DynamicResource WashiVermilion}"
-                                BorderThickness="2"
-                                CornerRadius="4"
-                                Opacity="0"
-                                IsHitTestVisible="False" />
+                                IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                            </Border.OpacityMask>
+                        </Border>
                         <ContentPresenter Name="PART_ContentPresenter"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -67,18 +58,15 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="Button.section-item:pointerover /template/ Border#PART_Hover">
-            <Setter Property="Opacity" Value="0.7" />
+        <Style Selector="Button.section-item:pointerover /template/ Border#PART_Underline">
+            <Setter Property="Opacity" Value="0.32" />
         </Style>
-        <Style Selector="Button.section-item.active /template/ Image#PART_ActiveStroke">
-            <Setter Property="Opacity" Value="0.95" />
+        <Style Selector="Button.section-item.active /template/ Border#PART_Underline">
+            <Setter Property="Opacity" Value="0.86" />
         </Style>
-        <Style Selector="Button.section-item:pointerover.active /template/ Image#PART_ActiveStroke">
+        <Style Selector="Button.section-item:focus-visible /template/ Border#PART_Underline">
             <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.section-item:focus-visible /template/ Border#PART_Focus,
-                         Button.section-item.keyboard-focus /template/ Border#PART_Focus">
-            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource WashiVermilion}" />
         </Style>
         <Style Selector="Button.section-item:pressed">
             <Setter Property="Opacity" Value="0.86" />
@@ -93,88 +81,38 @@
             <Setter Property="Margin" Value="0,7,0,0" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
-        <Style Selector="Button.section-item:pointerover TextBlock.section-index, Button.section-item.active TextBlock.section-index">
+        <Style Selector="Button.section-item:pointerover TextBlock.section-index">
+            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
+        </Style>
+        <Style Selector="Button.section-item.active TextBlock.section-index">
             <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
         </Style>
 
-        <Style Selector="TextBlock.section-title">
+        <Style Selector="TextBlock.section-link">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="25" />
+            <Setter Property="FontSize" Value="24" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Padding" Value="0,0,4,2" />
         </Style>
 
-        <!-- Правая колонка: заголовок раздела, вступление, темы и постоянная оговорка о честности подсказок. -->
+        <!-- Служебные подписи страницы: номер раздела, подсказка и короткий лид. -->
         <Style Selector="TextBlock.howto-progress">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="1.1" />
+            <Setter Property="LetterSpacing" Value="1.2" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
         </Style>
-        <Style Selector="TextBlock.howto-section-title">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="38" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Style Selector="TextBlock.howto-hint">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="LineHeight" Value="16" />
+            <Setter Property="LetterSpacing" Value="0.2" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Padding" Value="0,0,10,3" />
-            <Setter Property="Margin" Value="0,-3,0,0" />
         </Style>
         <Style Selector="TextBlock.howto-lead">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="14.5" />
-            <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="LineHeight" Value="21" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="TextBlock.entry-title">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="24" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Padding" Value="0,0,6,1" />
-        </Style>
-        <Style Selector="TextBlock.entry-body">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="LineHeight" Value="22" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="TextBlock.howto-note">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="LineHeight" Value="17" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="TextBlock.howto-pager-label">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="24" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Padding" Value="4,0,8,3" />
-        </Style>
-
-        <!-- Основная кнопка «Назад»: мазок появляется при наведении; фокус с клавиатуры
-             показывает штатный washi-btn:focus-visible из WashiUiStyles. -->
-        <Style Selector="Button.back-button:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
-        </Style>
-        <Style Selector="Button.back-button:pointerover TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
-        </Style>
-        <Style Selector="Button.back-button:pointerover /template/ Image#PART_Stroke">
-            <Setter Property="Opacity" Value="0.94" />
-        </Style>
-        <Style Selector="Button.back-button:pressed">
-            <Setter Property="Opacity" Value="0.86" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
         </Style>
     </UserControl.Styles>
 
@@ -194,161 +132,194 @@
                        IsHitTestVisible="False"
                        RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                <!-- Верхний отступ увеличен: подписи не должны попадать на рваный тёмный край листа.
-                     Нижний отступ прежний, чтобы кнопки «Назад» и pager оставались внутри бумаги на 800×600. -->
-                <Grid RowDefinitions="*,Auto" ColumnDefinitions="212,*" ColumnSpacing="28"
-                      Margin="48,42,48,26"
+                <!-- Поля рукописи 54, 40, 54, 32: шапка, тело и нижний ряд. -->
+                <Grid RowDefinitions="Auto,*,Auto"
+                      Margin="54,40,54,32"
                       KeyboardNavigation.TabNavigation="Cycle">
 
-                    <!-- ЛЕВАЯ КОЛОНКА: название экрана и разделы. -->
-                    <Grid Grid.Row="0" Grid.Column="0" RowDefinitions="Auto,Auto,*">
-                        <StackPanel>
-                            <TextBlock Classes="screen-eyebrow"
-                                       Text="{x:Static models:HowToPlayContent.Eyebrow}" />
-                            <TextBlock x:Name="ScreenTitle"
-                                       Classes="screen-title"
-                                       Text="{x:Static models:HowToPlayContent.ScreenTitle}"
-                                       FontSize="44"
-                                       TextAlignment="Left"
-                                       HorizontalAlignment="Left"
-                                       Margin="-8,-3,0,-4"
-                                       AutomationProperties.Name="Как играть"
-                                       AutomationProperties.HeadingLevel="1" />
-                            <Border Classes="screen-rule" Width="196"
-                                    HorizontalAlignment="Left" Margin="2,2,0,10" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Row="1" Classes="screen-eyebrow"
-                                   Text="{x:Static models:HowToPlayContent.SectionsCaption}"
-                                   FontSize="11.5" Margin="13,0,0,5" />
-
-                        <ItemsControl Grid.Row="2" x:Name="SectionList"
-                                      ItemsSource="{Binding Sections}"
-                                      AutomationProperties.Name="Разделы справочника"
-                                      KeyboardNavigation.TabNavigation="Continue">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Spacing="1" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:HowToPlaySection">
-                                    <Button Classes="section-item"
-                                            Click="OnSectionClick"
-                                            AutomationProperties.Name="{Binding Title}"
-                                            AutomationProperties.AutomationId="{Binding AutomationId}"
-                                            AutomationProperties.HelpText="Открыть раздел">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                            <TextBlock Classes="section-index" Text="{Binding Number}" />
-                                            <TextBlock Grid.Column="1" Classes="section-title" Text="{Binding Title}" />
-                                        </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                    <!-- ШАПКА: eyebrow и заголовок страницы слева, номер раздела справа на той же линии. -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto"
+                          Margin="0,0,0,12">
+                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
+                                   Classes="typo-eyebrow"
+                                   Text="{x:Static models:HowToPlayContent.Eyebrow}" />
+                        <TextBlock Grid.Row="1" Grid.Column="0"
+                                   x:Name="ScreenTitle"
+                                   Classes="typo-page-title"
+                                   Text="{x:Static models:HowToPlayContent.ScreenTitle}"
+                                   Margin="-8,-3,0,-5"
+                                   HorizontalAlignment="Left"
+                                   AutomationProperties.Name="Как играть"
+                                   AutomationProperties.HeadingLevel="1" />
+                        <TextBlock Grid.Row="1" Grid.Column="1"
+                                   Classes="typo-caption howto-progress"
+                                   Text="{Binding ProgressLabel}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,3,4,0" />
+                        <Border Grid.Row="2" Grid.ColumnSpan="2"
+                                Classes="washi-underline"
+                                Width="220"
+                                HorizontalAlignment="Left"
+                                Margin="2,1,0,0"
+                                Opacity="0.55" />
                     </Grid>
 
-                    <!-- ПРАВАЯ КОЛОНКА: выбранный раздел и прокручиваемый список тем. -->
-                    <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*,Auto">
-                        <StackPanel>
-                            <TextBlock Classes="howto-progress"
-                                       Text="{Binding ProgressLabel}"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       Margin="0,2,0,0" />
-                            <TextBlock x:Name="TopicHeading"
-                                       Classes="howto-section-title"
-                                       Text="{Binding SelectedSection.Title}"
-                                       AutomationProperties.Name="{Binding SelectedSection.Title}"
-                                       AutomationProperties.HeadingLevel="2" />
-                            <Border Classes="screen-rule" Width="58"
-                                    HorizontalAlignment="Left" Margin="1,0,0,5" />
-                            <TextBlock Classes="howto-lead" Text="{Binding SelectedSection.Lead}" />
-                        </StackPanel>
+                    <!-- ТЕЛО: оглавление, вертикальный мазок, прокручиваемый текст раздела. -->
+                    <Grid Grid.Row="1" ColumnDefinitions="216,Auto,*">
 
-                        <ScrollViewer Grid.Row="1" x:Name="TopicScroll"
-                                      Margin="0,8,0,0"
-                                      VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      KeyboardNavigation.IsTabStop="False"
-                                      AutomationProperties.Name="Темы раздела">
-                            <ItemsControl x:Name="TopicList"
-                                          ItemsSource="{Binding SelectedSection.Entries}"
-                                          Margin="0,0,10,0">
+                        <!-- Левое оглавление остаётся на месте при прокрутке текста. -->
+                        <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*">
+                            <TextBlock Grid.Row="0"
+                                       Classes="typo-eyebrow"
+                                       Text="{x:Static models:HowToPlayContent.ContentsCaption}"
+                                       FontSize="11"
+                                       LetterSpacing="1.8"
+                                       Margin="7,1,0,6" />
+
+                            <ItemsControl Grid.Row="1"
+                                          x:Name="SectionList"
+                                          ItemsSource="{Binding Sections}"
+                                          AutomationProperties.Name="Разделы справочника"
+                                          KeyboardNavigation.TabNavigation="Continue">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:HowToPlayEntry">
-                                        <StackPanel Margin="0,0,0,12" Spacing="0">
+                                    <DataTemplate x:DataType="models:HowToPlaySection">
+                                        <Button Classes="section-item"
+                                                Click="OnSectionClick"
+                                                AutomationProperties.Name="{Binding Title}"
+                                                AutomationProperties.AutomationId="{Binding AutomationId}"
+                                                AutomationProperties.HelpText="Открыть раздел">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                                <Border Width="10" Height="2"
-                                                        Background="{DynamicResource WashiVermilion}"
-                                                        Opacity="0.82"
-                                                        VerticalAlignment="Center"
-                                                        Margin="0,5,0,0" />
-                                                <TextBlock Grid.Column="1" Classes="entry-title"
-                                                           Text="{Binding Title}"
-                                                           AutomationProperties.Name="{Binding Title}"
-                                                           AutomationProperties.HeadingLevel="3" />
+                                                <TextBlock Classes="section-index" Text="{Binding Number}" />
+                                                <TextBlock Grid.Column="1"
+                                                           Classes="section-link"
+                                                           Text="{Binding Title}" />
                                             </Grid>
-                                            <TextBlock Classes="entry-body"
-                                                       Text="{Binding Text}"
-                                                       Margin="18,0,0,0" />
-                                        </StackPanel>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </ScrollViewer>
 
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8"
-                                    Margin="0,8,0,0" VerticalAlignment="Center">
-                            <Border Width="5" Height="5" CornerRadius="2.5"
-                                    Background="{DynamicResource WashiVermilion}"
-                                    VerticalAlignment="Center" />
-                            <TextBlock Classes="howto-note"
-                                       Text="{x:Static models:HowToPlayContent.HonestyNote}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
+                            <TextBlock Grid.Row="2"
+                                       Classes="typo-caption howto-hint"
+                                       Text="{x:Static models:HowToPlayContent.NavigationHint}"
+                                       Margin="7,13,0,0"
+                                       VerticalAlignment="Top" />
+                        </Grid>
+
+                        <!-- Вертикальный мазок отделяет оглавление от текста.
+                             Deck/vertical.png — светлая кремовая кисть для тёмного фона,
+                             поэтому на бумаге она используется как маска для тушевого слоя. -->
+                        <Border Grid.Column="1"
+                                Width="9"
+                                Height="176"
+                                Margin="20,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource WashiInk}"
+                                Opacity="0.34"
+                                IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <ImageBrush Source="/Assets/Deck/vertical.png" Stretch="Fill" />
+                            </Border.OpacityMask>
+                        </Border>
+
+                        <!-- Правая колонка: заголовок раздела и лид закреплены, темы прокручиваются. -->
+                        <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                            <StackPanel Grid.Row="0">
+                                <TextBlock x:Name="TopicHeading"
+                                           Classes="typo-section-title"
+                                           Text="{Binding SelectedSection.Title}"
+                                           AutomationProperties.Name="{Binding SelectedSection.Title}"
+                                           AutomationProperties.HeadingLevel="2"
+                                           Margin="0,-2,0,0" />
+                                <Border Classes="washi-divider"
+                                        Width="64"
+                                        HorizontalAlignment="Left"
+                                        Margin="4,4,0,7"
+                                        Opacity="0.46" />
+                                <TextBlock Classes="typo-reading howto-lead"
+                                           Text="{Binding SelectedSection.Lead}" />
+                            </StackPanel>
+
+                            <ScrollViewer Grid.Row="1"
+                                          x:Name="TopicScroll"
+                                          Margin="0,8,0,0"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          KeyboardNavigation.IsTabStop="False"
+                                          AutomationProperties.Name="Темы раздела">
+                                <ItemsControl x:Name="TopicList"
+                                              ItemsSource="{Binding SelectedSection.Entries}"
+                                              Margin="0,0,12,6">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:HowToPlayEntry">
+                                            <StackPanel Margin="0,0,0,15">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                    <Border Width="11"
+                                                            Height="2"
+                                                            Background="{DynamicResource WashiVermilion}"
+                                                            Opacity="0.82"
+                                                            VerticalAlignment="Center"
+                                                            Margin="0,5,0,0" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Classes="typo-topic-title"
+                                                               Text="{Binding Title}"
+                                                               AutomationProperties.Name="{Binding Title}"
+                                                               AutomationProperties.HeadingLevel="3" />
+                                                </Grid>
+                                                <TextBlock Classes="typo-reading"
+                                                           Text="{Binding Text}"
+                                                           Margin="19,1,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
                     </Grid>
 
-                    <!-- НИЖНЯЯ ПАНЕЛЬ: возврат в меню, подсказка и переключатели разделов. -->
-                    <Grid Grid.Row="1" Grid.ColumnSpan="2"
-                          ColumnDefinitions="Auto,*,Auto"
-                          Margin="0,10,0,0">
-                        <Button x:Name="BackFromHowToPlay"
-                                Classes="washi-btn back-button"
-                                MinWidth="164" Height="56" MinHeight="56" MaxHeight="56"
-                                HorizontalAlignment="Left" VerticalAlignment="Center"
+                    <!-- НИЖНИЙ РЯД: один ряд кистевых кнопок — возврат в меню и перелистывание разделов. -->
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+                        <Button Grid.Column="0"
+                                x:Name="BackFromHowToPlay"
+                                Classes="washi-underline-btn"
+                                MinWidth="168"
+                                Padding="18,0"
+                                HorizontalAlignment="Left"
                                 Click="OnBack"
                                 ToolTip.Tip="Вернуться в главное меню"
                                 AutomationProperties.Name="Назад в меню">
-                            <TextBlock Classes="typo-button" Text="Назад" FontSize="30" />
+                            <TextBlock Classes="typo-action" Text="Назад" />
                         </Button>
 
-                        <TextBlock Grid.Column="1" Classes="screen-caption"
-                                   Text="Стрелки — разделы · Esc — назад"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Margin="8,0" TextAlignment="Center" />
-
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Spacing="8"
                                     VerticalAlignment="Center">
                             <Button x:Name="PreviousSectionButton"
                                     Classes="washi-underline-btn"
-                                    MinWidth="168" Height="48" MinHeight="48" MaxHeight="48"
-                                    Padding="12,0"
+                                    MinWidth="168"
+                                    Padding="18,0"
                                     IsEnabled="{Binding CanGoPrevious}"
                                     Click="OnPreviousSection"
                                     ToolTip.Tip="Предыдущий раздел"
                                     AutomationProperties.Name="Предыдущий раздел">
-                                <TextBlock Classes="howto-pager-label" Text="Предыдущий" />
+                                <TextBlock Classes="typo-action" Text="Предыдущий" />
                             </Button>
                             <Button x:Name="NextSectionButton"
                                     Classes="washi-underline-btn"
-                                    MinWidth="168" Height="48" MinHeight="48" MaxHeight="48"
-                                    Padding="12,0"
+                                    MinWidth="168"
+                                    Padding="18,0"
                                     IsEnabled="{Binding CanGoNext}"
                                     Click="OnNextSection"
                                     ToolTip.Tip="Следующий раздел"
                                     AutomationProperties.Name="Следующий раздел">
-                                <TextBlock Classes="howto-pager-label" Text="Следующий" />
+                                <TextBlock Classes="typo-action" Text="Следующий" />
                             </Button>
                         </StackPanel>
                     </Grid>

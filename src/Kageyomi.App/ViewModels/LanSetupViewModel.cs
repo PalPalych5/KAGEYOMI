@@ -15,7 +15,7 @@ public sealed class LanSetupViewModel : ViewModelBase
 {
     public const string TransportNoticeTitleText = "Сетевой модуль ещё не подключён";
     public const string TransportNoticeBodyText =
-        "Создание и подключение к LAN-матчу станут доступны после подключения сетевой подсистемы.";
+        "Создание и подключение матча по сети появятся после подключения сетевой подсистемы.";
 
     private readonly bool _transportAvailable;
     private readonly string _defaultPlayerName;
@@ -78,19 +78,19 @@ public sealed class LanSetupViewModel : ViewModelBase
                 return LanSetupRules.NormalizeLocalAddresses(provided);
             });
 
-            _title = "Создать матч по сети";
+            _title = "Создать матч";
             _actionLabel = "Создать матч";
             _roleLabel = "Хост";
-            _roleDescription = "Вы — хост. Второй игрок подключится к вам по адресу из списка справа.";
-            _eyebrow = "СЕТЕВОЙ МАТЧ · ХОСТ";
+            _roleDescription = "Вы создаёте матч. Передайте второму игроку адрес и порт.";
+            _eyebrow = "СЕТЕВОЙ МАТЧ";
         }
         else
         {
-            _title = "Подключиться к матчу";
+            _title = "Подключиться";
             _actionLabel = "Подключиться";
             _roleLabel = "Гость";
-            _roleDescription = "Вы — гость. Введите IPv4-адрес компьютера, на котором создан матч.";
-            _eyebrow = "СЕТЕВОЙ МАТЧ · ГОСТЬ";
+            _roleDescription = "Введите адрес и порт хоста.";
+            _eyebrow = "СЕТЕВОЙ МАТЧ";
         }
     }
 
@@ -110,7 +110,7 @@ public sealed class LanSetupViewModel : ViewModelBase
 
     public string Eyebrow => _eyebrow;
 
-    /// <summary>Название режима: «Создать матч по сети» или «Подключиться к матчу».</summary>
+    /// <summary>Заголовок экрана: «Создать матч» для хоста или «Подключиться» для гостя.</summary>
     public string Title => _title;
 
     /// <summary>Подпись основной кнопки действия.</summary>
@@ -258,8 +258,7 @@ public sealed class LanSetupViewModel : ViewModelBase
 
             if (!_transportAvailable)
             {
-                return "Сетевой модуль ещё не подключён. Создание и подключение к LAN-матчу станут доступны " +
-                       "после подключения сетевой подсистемы.";
+                return $"{TransportNoticeTitleText} {TransportNoticeBodyText}";
             }
 
             return ValidationMessage is { } error

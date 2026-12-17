@@ -248,4 +248,40 @@
     <Style Selector="Button.washi-underline-btn:focus-visible /template/ Border#PART_Underline">
         <Setter Property="Opacity" Value="0.78" />
     </Style>
+
+    <!-- Поле ввода на бумаге васи: без прямоугольной подложки, с тонкой тушевой
+         линией и читаемым набором Lora. Каллиграфия остаётся заголовкам и именам
+         в HUD/результатах, а вводимый пользователем текст набирается Lora. -->
+    <Style Selector="TextBox.washi-input">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WashiInk}" />
+        <Setter Property="BorderThickness" Value="0,0,0,2" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="2,5,4,5" />
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="23" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource WashiInk}" />
+        <Setter Property="SelectionBrush" Value="#55923526" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource WashiInk}" />
+        <Setter Property="PlaceholderForeground" Value="#99655A4F" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="TextBox.washi-input /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WashiInk}" />
+        <Setter Property="BorderThickness" Value="0,0,0,2" />
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="TextBox.washi-input:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WashiInkSecondary}" />
+    </Style>
+    <Style Selector="TextBox.washi-input:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WashiVermilion}" />
+        <Setter Property="BorderThickness" Value="0,0,0,2.5" />
+    </Style>
 </Styles>

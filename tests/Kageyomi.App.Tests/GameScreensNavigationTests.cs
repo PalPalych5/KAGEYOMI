@@ -156,7 +156,7 @@ public sealed class GameScreensNavigationTests : IDisposable
     }
 
     [Fact]
-    public void AllMainMenuEntriesAreEnabledAndWiredToNavigationHandlers()
+    public void AllSixMainMenuEntriesAreEnabledAndWiredToNavigationHandlers()
     {
         var root = FindRepoRoot();
         var xaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainMenu", "MainMenuView.axaml"));
@@ -164,13 +164,13 @@ public sealed class GameScreensNavigationTests : IDisposable
         var window = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainWindow.axaml"));
 
         Assert.DoesNotContain("IsEnabled=\"False\"", xaml);
-        foreach (var name in new[] { "LocalMatch", "HostMatchButton", "JoinMatchButton", "TrainingButton", "HowToPlayButton", "SettingsButton", "ExitButton" })
+        foreach (var name in new[] { "LocalMatch", "HostMatchButton", "JoinMatchButton", "HowToPlayButton", "SettingsButton", "ExitButton" })
             Assert.Contains($"x:Name=\"{name}\"", xaml);
 
         foreach (var handler in new[]
                  {
                      "StartLocalRequested", "HostMatchRequested", "JoinMatchRequested",
-                     "TrainingRequested", "HowToPlayRequested", "SettingsRequested", "ExitRequested"
+                     "HowToPlayRequested", "SettingsRequested", "ExitRequested"
                  })
         {
             Assert.Contains(handler, code);
@@ -178,7 +178,32 @@ public sealed class GameScreensNavigationTests : IDisposable
         }
 
         Assert.Contains("_enabledItems =", code);
-        Assert.Contains("HostMatchButton, JoinMatchButton, TrainingButton, HowToPlayButton", code);
+        Assert.Contains("HostMatchButton, JoinMatchButton, HowToPlayButton", code);
+        Assert.Equal(6, Kageyomi.App.Views.MainMenu.MainMenuLayout.ItemCount);
+    }
+
+    [Fact]
+    public void TrainingIsExcludedFromUserNavigationButInfrastructureRemains()
+    {
+        var root = FindRepoRoot();
+        var menuXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainMenu", "MainMenuView.axaml"));
+        var menuCode = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainMenu", "MainMenuView.axaml.cs"));
+        var windowXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainWindow.axaml"));
+        var windowCode = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainWindow.axaml.cs"));
+
+        Assert.DoesNotContain("TrainingButton", menuXaml);
+        Assert.DoesNotContain("TrainingRequested", menuCode);
+        Assert.DoesNotContain("TrainingRequested", windowXaml);
+        Assert.DoesNotContain("OnOpenTraining", windowCode);
+        Assert.Equal(6, Kageyomi.App.Views.MainMenu.MainMenuLayout.ItemCount);
+
+        // Техническая инфраструктура тренировки сохранена для будущего полноценного режима.
+        var model = new MainViewModel(_settingsPath);
+        Assert.True(model.OpenMatchSetup(training: true));
+        Assert.Equal(AppScreen.TrainingSetup, model.CurrentScreen);
+        Assert.True(model.MatchSetup.IsTraining);
+        var config = model.MatchSetup.BuildConfiguration();
+        Assert.True(config.IsTraining);
     }
 
     [Fact]

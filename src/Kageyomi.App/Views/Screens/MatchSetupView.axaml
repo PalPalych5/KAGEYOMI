@@ -5,8 +5,37 @@
              x:DataType="vm:MatchSetupViewModel"
              x:CompileBindings="True"
              Focusable="True"
+             KeyboardNavigation.TabNavigation="Cycle"
              Background="#18110D">
+    <!-- Подготовка локального матча: один лист васи, свободная композиция без карточек и рамок.
+         Общие стили (typo-*, washi-*) подключает MainWindow; локально — только специфика экрана. -->
+    <UserControl.Styles>
+        <!-- Цветная точка участника: маленький маркер без подложки. -->
+        <Style Selector="Border.setup-dot">
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="9" />
+            <Setter Property="CornerRadius" Value="4.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+
+        <!-- Деликатный вертикальный мазок между колонками. vertical.png — светлая кисть
+             для тёмных панелей, поэтому на бумаге берём её альфу как маску и заливаем
+             тушью — тот же приём, что у washi-underline и washi-divider. -->
+        <Style Selector="Border.setup-brush">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="150" />
+            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
+            <Setter Property="Opacity" Value="0.34" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="OpacityMask">
+                <ImageBrush Source="/Assets/Deck/vertical.png" Stretch="Fill" />
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
     <Grid>
+        <!-- Полноэкранный тёмный фон суми-э, как у меню, настроек, паузы и боя. -->
         <Image Source="/Assets/Ui/Background/sumie_dark_backdrop.png"
                Stretch="UniformToFill"
                IsHitTestVisible="False"
@@ -20,117 +49,116 @@
                        IsHitTestVisible="False"
                        RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                <Grid RowDefinitions="Auto,*,Auto" Margin="50,38,50,26">
+                <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="54,40,54,32">
+                    <!-- Заголовок: контекст, название, кистевое подчёркивание и одна короткая строка. -->
                     <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Classes="screen-eyebrow"
+                        <TextBlock x:Name="SetupEyebrow"
+                                   Classes="typo-eyebrow"
                                    Text="{Binding Eyebrow}"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Classes="screen-title"
+                        <TextBlock x:Name="SetupTitle"
+                                   Classes="typo-page-title"
                                    Text="{Binding Title}"
                                    HorizontalAlignment="Center"
-                                   Margin="0,-3,0,-3" />
-                        <Border Classes="screen-rule" Width="300" Margin="0,2,0,8"
+                                   Margin="0,-4,0,-2"
+                                   AutomationProperties.HeadingLevel="1" />
+                        <Border Classes="washi-underline"
+                                Width="220"
+                                Margin="0,2,0,0"
                                 HorizontalAlignment="Center" />
-                        <TextBlock Classes="screen-subtitle"
+                        <TextBlock x:Name="SetupSubtitle"
+                                   Classes="typo-reading"
+                                   FontSize="15"
+                                   LineHeight="21"
                                    Text="{Binding Subtitle}"
-                                   MaxWidth="710"
-                                   HorizontalAlignment="Center" />
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   MaxWidth="700"
+                                   Margin="0,10,0,0" />
                     </StackPanel>
 
-                    <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="4,14,4,6">
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="26">
-                            <Border Classes="screen-inset" Padding="22,14,22,14">
-                                <Grid RowDefinitions="Auto,Auto,Auto,*">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Border Classes="screen-swatch" Background="{Binding PlayerOneColorHex}" />
-                                        <TextBlock Classes="screen-eyebrow" Text="ИГРОК 1" VerticalAlignment="Center" />
-                                        <TextBlock Classes="screen-caption"
-                                                   Text="{Binding PlayerOneColorName}"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Row="1" Classes="screen-heading" Text="Имя бойца"
-                                               Margin="0,5,0,0" />
-                                    <TextBox Grid.Row="2" x:Name="PlayerOneInput"
-                                             Classes="washi-input"
-                                             Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             PlaceholderText="Игрок 1"
-                                             MaxLength="20"
-                                             AutomationProperties.Name="Имя первого бойца"
-                                             Margin="0,0,0,2" />
-                                    <TextBlock Grid.Row="3" Classes="screen-caption"
-                                               Text="Цветовая метка: лазурь"
-                                               VerticalAlignment="Bottom" />
-                                </Grid>
-                            </Border>
+                    <!-- Два равноправных участника: свободные колонки без карточек, между ними мазок. -->
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="0" Spacing="9" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                                <Border Classes="setup-dot" Background="{Binding PlayerOneColorHex}" />
+                                <TextBlock Classes="typo-eyebrow"
+                                           Foreground="{DynamicResource WashiInkSecondary}"
+                                           Text="{Binding PlayerOneLabel}" />
+                            </StackPanel>
+                            <TextBox x:Name="PlayerOneInput"
+                                     Classes="washi-input"
+                                     Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     PlaceholderText="Игрок 1"
+                                     MaxLength="20"
+                                     AutomationProperties.Name="Имя первого бойца" />
+                        </StackPanel>
 
-                            <Border Grid.Column="1" Classes="screen-inset" Padding="22,14,22,14">
-                                <Grid RowDefinitions="Auto,Auto,Auto,*">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Border Classes="screen-swatch" Background="{Binding PlayerTwoColorHex}" />
-                                        <TextBlock Classes="screen-eyebrow" Text="ИГРОК 2" VerticalAlignment="Center" />
-                                        <TextBlock Classes="screen-caption"
-                                                   Text="{Binding PlayerTwoColorName}"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Row="1" Classes="screen-heading" Text="Имя бойца"
-                                               Margin="0,5,0,0" />
-                                    <TextBox Grid.Row="2" x:Name="PlayerTwoInput"
-                                             Classes="washi-input"
-                                             Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             PlaceholderText="Игрок 2"
-                                             MaxLength="20"
-                                             AutomationProperties.Name="Имя второго бойца"
-                                             Margin="0,0,0,2" />
-                                    <TextBlock Grid.Row="3" Classes="screen-caption"
-                                               Text="Цветовая метка: киноварь"
-                                               VerticalAlignment="Bottom" />
-                                </Grid>
-                            </Border>
-                        </Grid>
+                        <Border Grid.Column="1" Classes="setup-brush" Margin="34,0" />
 
-                        <StackPanel Grid.Row="1" Spacing="2" Margin="4,10,4,0">
-                            <TextBlock Classes="screen-caption" Text="{Binding ModeNote}"
-                                       TextAlignment="Center" HorizontalAlignment="Center" />
-                            <TextBlock Classes="screen-caption" Text="{Binding ColorsNote}"
-                                       TextAlignment="Center" HorizontalAlignment="Center"
-                                       Opacity="0.86" />
+                        <StackPanel Grid.Column="2" Spacing="9" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                                <Border Classes="setup-dot" Background="{Binding PlayerTwoColorHex}" />
+                                <TextBlock Classes="typo-eyebrow"
+                                           Foreground="{DynamicResource WashiInkSecondary}"
+                                           Text="{Binding PlayerTwoLabel}" />
+                            </StackPanel>
+                            <TextBox x:Name="PlayerTwoInput"
+                                     Classes="washi-input"
+                                     Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     PlaceholderText="Игрок 2"
+                                     MaxLength="20"
+                                     AutomationProperties.Name="Имя второго бойца" />
                         </StackPanel>
                     </Grid>
 
-                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="7">
-                        <TextBlock Grid.Row="0" Classes="screen-caption"
-                                   Text="{Binding NameHint}"
-                                   IsVisible="{Binding !HasValidationError}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Grid.Row="0" Classes="screen-note"
-                                   Text="{Binding ValidationMessage}"
-                                   IsVisible="{Binding HasValidationError}"
-                                   HorizontalAlignment="Center" />
-
-                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
-                            <Button x:Name="BackFromSetup"
-                                    Classes="washi-underline-btn"
-                                    MinWidth="150"
-                                    HorizontalAlignment="Left"
-                                    Click="OnBack"
-                                    AutomationProperties.Name="Назад к главному меню">
-                                <TextBlock Classes="typo-button" Text="Назад" FontSize="27" />
-                            </Button>
-
-                            <Button Grid.Column="2" x:Name="StartMatchButton"
-                                    Classes="washi-btn highlighted"
-                                    MinWidth="236"
-                                    Height="56"
-                                    HorizontalAlignment="Right"
-                                    IsEnabled="{Binding CanStart}"
-                                    Click="OnStart"
-                                    AutomationProperties.Name="{Binding PrimaryActionLabel}"
-                                    ToolTip.Tip="{Binding PrimaryActionLabel}">
-                                <TextBlock Classes="typo-button"
-                                           Text="{Binding PrimaryActionLabel}"
-                                           FontSize="30" />
-                            </Button>
+                    <!-- Тонкий разделитель и зарезервированная строка: подсказка сменяется ошибкой,
+                         не сдвигая колонки и нижний ряд. -->
+                    <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                        <Border Classes="washi-divider" />
+                        <Grid Height="22" Margin="0,7,0,0">
+                            <TextBlock x:Name="NameHintText"
+                                       Classes="typo-caption"
+                                       Foreground="{DynamicResource WashiInkMuted}"
+                                       Text="{Binding NameHint}"
+                                       TextAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding !HasValidationError}" />
+                            <TextBlock x:Name="ValidationMessageText"
+                                       Classes="typo-label"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource WashiVermilion}"
+                                       Text="{Binding ValidationMessage}"
+                                       TextAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding HasValidationError}" />
                         </Grid>
+                    </StackPanel>
+
+                    <!-- Действия: сдержанное «Назад» слева, главное действие на мазке справа.
+                         Нижний внутренний отступ поднимает ряд над рваной кромкой листа:
+                         у правого края она выше, и мазок главного действия иначе с ней сливается. -->
+                    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,18">
+                        <Button x:Name="BackFromSetup"
+                                Classes="washi-underline-btn"
+                                MinWidth="168"
+                                HorizontalAlignment="Left"
+                                Click="OnBack"
+                                AutomationProperties.Name="Назад к главному меню">
+                            <TextBlock Classes="typo-action" Text="Назад" />
+                        </Button>
+
+                        <Button Grid.Column="2"
+                                x:Name="StartMatchButton"
+                                Classes="washi-btn highlighted"
+                                MinWidth="208"
+                                HorizontalAlignment="Right"
+                                IsEnabled="{Binding CanStart}"
+                                Click="OnStart"
+                                AutomationProperties.Name="{Binding PrimaryActionLabel}"
+                                ToolTip.Tip="{Binding PrimaryActionLabel}">
+                            <TextBlock Classes="typo-action" Text="{Binding PrimaryActionLabel}" />
+                        </Button>
                     </Grid>
                 </Grid>
             </Grid>

@@ -18,16 +18,16 @@ public partial class ResultsView : UserControl
     public ResultsView()
     {
         InitializeComponent();
-        // Кистевой мазок под главным действием: пропорционально надписи «Реванш»
-        // с запасом по бокам и небольшим сдвигом вправо для компенсации хвоста кисти.
+        // Мазок только у главного действия «Реванш»: высота 46, пропорционально
+        // надписи Caveat 27 с запасом по бокам и небольшим сдвигом вправо под хвост кисти.
         WashiStroke.AttachToButton(
             RematchButton,
-            height: 56.0,
-            widthFactor: 1.5,
-            minHorizontalPadding: 64.0,
-            maxHorizontalPadding: 150.0,
-            rightShiftFraction: 0.045,
-            verticalOffset: 4.0);
+            height: 46.0,
+            widthFactor: 1.34,
+            minHorizontalPadding: 38.0,
+            maxHorizontalPadding: 88.0,
+            rightShiftFraction: 0.035,
+            verticalOffset: 3.0);
     }
 
     /// <summary>Пользователь выбрал реванш.</summary>

@@ -234,6 +234,20 @@
         <Style Selector="views|BattleView.hud-sm TextBlock.active-ribbon-text">
             <Setter Property="FontSize" Value="17.5" />
         </Style>
+        <!-- Длинное имя не должно обрезаться посреди слова: в ленте выбора оно
+             показывается без глагола «выбирает» и с чуть меньшим кеглем. -->
+        <Style Selector="TextBlock.active-ribbon-text.long-name">
+            <Setter Property="FontSize" Value="20" />
+        </Style>
+        <Style Selector="views|BattleView.hud-lg TextBlock.active-ribbon-text.long-name">
+            <Setter Property="FontSize" Value="19" />
+        </Style>
+        <Style Selector="views|BattleView.hud-md TextBlock.active-ribbon-text.long-name">
+            <Setter Property="FontSize" Value="17" />
+        </Style>
+        <Style Selector="views|BattleView.hud-sm TextBlock.active-ribbon-text.long-name">
+            <Setter Property="FontSize" Value="15" />
+        </Style>
         <Style Selector="views|BattleView.hud-sm TextBlock.turn-meta-text">
             <Setter Property="FontSize" Value="12" />
         </Style>
@@ -334,8 +348,9 @@
                             <Image Source="/Assets/ShadowInk/Hud/Washi/ribbon_slim_red.png" Stretch="Fill" IsVisible="{Binding IsRedActive}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                             <Border Padding="20,1,20,3">
                                 <TextBlock Classes="active-ribbon-text"
-                                           Text="{Binding ActivePlayerLabel}"
-                                           ToolTip.Tip="{Binding CurrentPlayer}"
+                                           Classes.long-name="{Binding HasLongActivePlayerName}"
+                                           Text="{Binding ActiveRibbonText}"
+                                           ToolTip.Tip="{Binding ActivePlayerLabel}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            AutomationProperties.Name="{Binding ActivePlayerLabel}" />
                             </Border>

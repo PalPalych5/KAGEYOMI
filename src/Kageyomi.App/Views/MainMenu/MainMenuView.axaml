@@ -110,9 +110,6 @@
                 <Button x:Name="JoinMatchButton" Classes="ink-item" AutomationProperties.Name="Подключиться к матчу">
                     <TextBlock Classes="typo-menu-item" Text="Подключиться к матчу" />
                 </Button>
-                <Button x:Name="TrainingButton" Classes="ink-item" AutomationProperties.Name="Тренировка">
-                    <TextBlock Classes="typo-menu-item" Text="Тренировка" />
-                </Button>
                 <Button x:Name="HowToPlayButton" Classes="ink-item" AutomationProperties.Name="Как играть">
                     <TextBlock Classes="typo-menu-item" Text="Как играть" />
                 </Button>

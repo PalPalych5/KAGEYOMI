@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using Avalonia;
@@ -11,36 +10,16 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
-using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views.Screens;
 
 public partial class HowToPlayView : UserControl
 {
-    private const string KeyboardFocusClass = "keyboard-focus";
-
-    private readonly HashSet<Button> _keyboardFocusTracked = [];
     private HowToPlayViewModel? _viewModel;
 
     public HowToPlayView()
     {
         InitializeComponent();
-
-        // Клавиатурный фокус показываем явно (кистевой мазок / подчёркивание / рамка),
-        // не полагаясь только на :focus-visible: мышь фокус не подсвечивает.
-        EnsureKeyboardFocusClass(BackFromHowToPlay, "highlighted");
-        EnsureKeyboardFocusClass(PreviousSectionButton, "highlighted");
-        EnsureKeyboardFocusClass(NextSectionButton, "highlighted");
-
-        // Основная кнопка «Назад»: тот же пропорциональный мазок, что и у основных кнопок MainWindow.
-        WashiStroke.AttachToButton(
-            BackFromHowToPlay,
-            height: 56.0,
-            widthFactor: 1.5,
-            minHorizontalPadding: 64.0,
-            maxHorizontalPadding: 150.0,
-            rightShiftFraction: 0.045,
-            verticalOffset: 4.0);
 
         DataContextChanged += (_, _) => AttachViewModel();
         AttachedToVisualTree += (_, _) =>
@@ -235,7 +214,6 @@ public partial class HowToPlayView : UserControl
             var isActive = model is not null && index == model.SelectedIndex;
             buttons[index].Classes.Set("active", isActive);
             AutomationProperties.SetHelpText(buttons[index], isActive ? "Текущий раздел" : "Открыть раздел");
-            EnsureKeyboardFocusClass(buttons[index], KeyboardFocusClass);
         }
 
         return model is null || buttons.Length == model.SectionCount;
@@ -243,23 +221,6 @@ public partial class HowToPlayView : UserControl
 
     private Button[] GetSectionButtons() =>
         SectionList.GetVisualDescendants().OfType<Button>().ToArray();
-
-    /// <summary>
-    /// Добавляет кнопке класс, который включается только при фокусе с клавиатуры
-    /// (Tab или стрелки) и снимается при потере фокуса. Мышиный фокус класс не получает.
-    /// </summary>
-    private void EnsureKeyboardFocusClass(Button button, string className)
-    {
-        if (!_keyboardFocusTracked.Add(button))
-            return;
-
-        button.GotFocus += (_, args) =>
-        {
-            if (args.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional)
-                button.Classes.Set(className, true);
-        };
-        button.LostFocus += (_, _) => button.Classes.Set(className, false);
-    }
 
     private bool FocusSectionButton(int index, NavigationMethod method = NavigationMethod.Tab)
     {

@@ -16,7 +16,6 @@ public partial class MainMenuView : UserControl
     public event EventHandler<RoutedEventArgs>? StartLocalRequested;
     public event EventHandler<RoutedEventArgs>? HostMatchRequested;
     public event EventHandler<RoutedEventArgs>? JoinMatchRequested;
-    public event EventHandler<RoutedEventArgs>? TrainingRequested;
     public event EventHandler<RoutedEventArgs>? HowToPlayRequested;
     public event EventHandler<RoutedEventArgs>? SettingsRequested;
     public event EventHandler<RoutedEventArgs>? ExitRequested;
@@ -42,11 +41,11 @@ public partial class MainMenuView : UserControl
         Canvas.SetLeft(Items, MainMenuLayout.ItemsLeft);
         Canvas.SetTop(Items, MainMenuLayout.ItemsTop);
 
-        // Пропорциональные размеры кистевого мазка для всех 7 пунктов,
+        // Пропорциональные размеры кистевого мазка для всех 6 пунктов,
         // чтобы плотное тело hover_stroke.png (~75% ширины) всегда полностью охватывало текст.
         Button[] allItems =
         [
-            LocalMatch, HostMatchButton, JoinMatchButton, TrainingButton, HowToPlayButton, SettingsButton, ExitButton
+            LocalMatch, HostMatchButton, JoinMatchButton, HowToPlayButton, SettingsButton, ExitButton
         ];
         foreach (var item in allItems)
         {
@@ -62,7 +61,7 @@ public partial class MainMenuView : UserControl
 
         _enabledItems =
         [
-            LocalMatch, HostMatchButton, JoinMatchButton, TrainingButton, HowToPlayButton, SettingsButton, ExitButton
+            LocalMatch, HostMatchButton, JoinMatchButton, HowToPlayButton, SettingsButton, ExitButton
         ];
 
         foreach (var item in _enabledItems)
@@ -111,7 +110,6 @@ public partial class MainMenuView : UserControl
         LocalMatch.Click += (s, e) => StartLocalRequested?.Invoke(s, e);
         HostMatchButton.Click += (s, e) => HostMatchRequested?.Invoke(s, e);
         JoinMatchButton.Click += (s, e) => JoinMatchRequested?.Invoke(s, e);
-        TrainingButton.Click += (s, e) => TrainingRequested?.Invoke(s, e);
         HowToPlayButton.Click += (s, e) => HowToPlayRequested?.Invoke(s, e);
         SettingsButton.Click += (s, e) => SettingsRequested?.Invoke(s, e);
         ExitButton.Click += (s, e) => ExitRequested?.Invoke(s, e);
@@ -135,7 +133,6 @@ public partial class MainMenuView : UserControl
 
     public void FocusHostMatch() => FocusItem(HostMatchButton);
     public void FocusJoinMatch() => FocusItem(JoinMatchButton);
-    public void FocusTraining() => FocusItem(TrainingButton);
     public void FocusHowToPlay() => FocusItem(HowToPlayButton);
 
     public void FocusSettings()

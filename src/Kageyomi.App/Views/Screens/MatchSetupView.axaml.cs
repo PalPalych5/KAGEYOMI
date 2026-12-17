@@ -10,17 +10,26 @@ namespace Kageyomi.App.Views.Screens;
 
 public partial class MatchSetupView : UserControl
 {
+    // Сдержанный кистевой мазок главного действия: высота 46, чуть шире подписи,
+    // с небольшим смещением вправо и вниз, чтобы мазок не выглядел «кнопкой-плашкой».
+    public const double PrimaryStrokeHeight = 46.0;
+    public const double PrimaryStrokeWidthFactor = 1.34;
+    public const double PrimaryStrokeMinHorizontalPadding = 38.0;
+    public const double PrimaryStrokeMaxHorizontalPadding = 88.0;
+    public const double PrimaryStrokeRightShiftFraction = 0.035;
+    public const double PrimaryStrokeVerticalOffset = 3.0;
+
     public MatchSetupView()
     {
         InitializeComponent();
         WashiStroke.AttachToButton(
             StartMatchButton,
-            height: 62.0,
-            widthFactor: 1.5,
-            minHorizontalPadding: 64.0,
-            maxHorizontalPadding: 150.0,
-            rightShiftFraction: 0.045,
-            verticalOffset: 4.0);
+            height: PrimaryStrokeHeight,
+            widthFactor: PrimaryStrokeWidthFactor,
+            minHorizontalPadding: PrimaryStrokeMinHorizontalPadding,
+            maxHorizontalPadding: PrimaryStrokeMaxHorizontalPadding,
+            rightShiftFraction: PrimaryStrokeRightShiftFraction,
+            verticalOffset: PrimaryStrokeVerticalOffset);
     }
 
     public event EventHandler<RoutedEventArgs>? StartRequested;

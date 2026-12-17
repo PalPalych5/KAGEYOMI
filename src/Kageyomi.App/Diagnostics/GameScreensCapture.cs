@@ -27,6 +27,9 @@ namespace Kageyomi.App.Diagnostics;
 /// </summary>
 internal static class GameScreensCapture
 {
+    private const string LongOne = "Александр Македонск";
+    private const string LongTwo = "Красный Самурай 01";
+
     public static string? OutputDirectory { get; private set; }
     public static bool IsActive => !string.IsNullOrWhiteSpace(OutputDirectory);
 
@@ -78,6 +81,21 @@ internal static class GameScreensCapture
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
 
+        Button FindAutomationButton(string automationName)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => AutomationProperties.GetName(b) == automationName);
+            return button ?? throw new InvalidOperationException($"Button '{automationName}' not found.");
+        }
+
+        void ClickAutomation(string automationName)
+        {
+            var button = FindAutomationButton(automationName);
+            if (!button.IsEffectivelyEnabled)
+                throw new InvalidOperationException($"Button '{automationName}' is disabled.");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
         async Task WaitUntil(Func<bool> condition, string description, int timeoutMilliseconds = 20000)
         {
             var clock = Stopwatch.StartNew();
@@ -100,20 +118,53 @@ internal static class GameScreensCapture
                 : focused.Name ?? focused.GetType().Name;
         }
 
-        try
+        async Task OpenLocalSetupAsync()
         {
-            window.WindowState = WindowState.Normal;
-            await ResizeAndWait(window, 1280, 720);
-            await WaitFrames(4);
-            report.AppendLine($"Screen={model.CurrentScreen} MenuVisible={model.IsMainMenuVisible}");
-            Shot(window, Path.Combine(dir, "menu_1280x720.png"));
-
             Click("LocalMatch");
             await WaitFrames(4);
             await Task.Delay(120);
             await WaitFrames(2);
             if (model.CurrentScreen != AppScreen.LocalSetup)
                 throw new InvalidOperationException("Local setup did not open.");
+        }
+
+        async Task StartShortLocalAsync()
+        {
+            await OpenLocalSetupAsync();
+            model.MatchSetup.PlayerOneName = "Ая";
+            model.MatchSetup.PlayerTwoName = "Рэн";
+            await WaitFrames(2);
+            await window.StartLocalAsync(model.MatchSetup.BuildConfiguration(), timeLimitFrames: 6);
+            await WaitFrames(4);
+            if (model.Battle is not { } battle || model.CurrentScreen != AppScreen.Battle)
+                throw new InvalidOperationException("Short local battle did not start.");
+            await SubmitWaitAsync(battle);
+            await WaitUntil(() => battle.IsHandoff, "передача управления второму бойцу");
+            var handoffButton = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(button => button.Name == "HandoffButton");
+            if (handoffButton is not { IsEffectivelyEnabled: true })
+                throw new InvalidOperationException("Handoff button must be enabled for the local match.");
+            battle.AcceptHandoff();
+            await WaitFrames(3);
+            if (!battle.IsRedActive || battle.CurrentPlayer != "Рэн")
+                throw new InvalidOperationException("Local handoff did not switch to the second fighter.");
+            await SubmitWaitAsync(battle);
+        }
+
+        try
+        {
+            window.WindowState = WindowState.Normal;
+            await ResizeAndWait(window, 1280, 720);
+            await WaitFrames(4);
+            var menuButtons = window.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.Classes.Contains("ink-item")).ToList();
+            var trainingInMenu = menuButtons.Any(button => button.Name == "TrainingButton");
+            if (menuButtons.Count != 6 || trainingInMenu)
+                throw new InvalidOperationException($"Expected 6 menu items without training; got {menuButtons.Count}, training={trainingInMenu}.");
+            report.AppendLine($"Screen={model.CurrentScreen} MenuVisible={model.IsMainMenuVisible} MenuItems={menuButtons.Count} TrainingInMenu={trainingInMenu}");
+            Shot(window, Path.Combine(dir, "menu_1280x720.png"));
+
+            await OpenLocalSetupAsync();
             report.AppendLine($"Screen={model.CurrentScreen} SetupVisible={model.IsContentScreenVisible}");
             if (FocusedLabel() != "Имя первого бойца")
                 throw new InvalidOperationException($"Unexpected initial focus in setup: {FocusedLabel()}.");
@@ -124,8 +175,13 @@ internal static class GameScreensCapture
             model.MatchSetup.PlayerOneName = "Александр Македонский";
             model.MatchSetup.PlayerTwoName = "Самурай";
             await WaitFrames(2);
-            Shot(window, Path.Combine(dir, "local_setup_names_1280x720.png"));
+            Shot(window, Path.Combine(dir, "local_setup_validation_1280x720.png"));
             report.AppendLine($"ValidationAfterLongName={model.MatchSetup.ValidationMessage ?? "none"}");
+
+            model.MatchSetup.PlayerOneName = LongOne;
+            model.MatchSetup.PlayerTwoName = LongTwo;
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "local_setup_long_names_1280x720.png"));
 
             model.MatchSetup.PlayerOneName = "Ая";
             model.MatchSetup.PlayerTwoName = "Рэн";
@@ -136,29 +192,144 @@ internal static class GameScreensCapture
             await WaitFrames(5);
             if (model.Battle is not { } localBattle || model.CurrentScreen != AppScreen.Battle)
                 throw new InvalidOperationException("Local match did not start from setup.");
-            if (localBattle.PlayerOneName != "Ая" || localBattle.PlayerTwoName != "Рэн")
-                throw new InvalidOperationException("Participant names were not passed to the battle.");
-            report.AppendLine($"LocalBattleStarted={model.CurrentScreen} P1={localBattle.PlayerOneName} P2={localBattle.PlayerTwoName}");
+            if (localBattle.PlayerOneName != "Ая" || localBattle.PlayerTwoName != "Рэн" ||
+                localBattle.BlueFighter.Name != "Ая" || localBattle.RedFighter.Name != "Рэн")
+                throw new InvalidOperationException("Participant names were not passed consistently to the battle HUD.");
+            report.AppendLine($"LocalBattleStarted={model.CurrentScreen} P1={localBattle.PlayerOneName} P2={localBattle.PlayerTwoName} HUD={localBattle.BlueFighter.Name}/{localBattle.RedFighter.Name}");
             Shot(window, Path.Combine(dir, "battle_local_1280x720.png"));
+
+            await SubmitWaitAsync(localBattle);
+            await WaitUntil(() => localBattle.IsHandoff, "передача управления в локальном матче");
+            await WaitFrames(4);
+            await Task.Delay(100);
+            if (localBattle.HandoffMessage != "Передайте управление: Рэн")
+                throw new InvalidOperationException($"Unexpected handoff message: {localBattle.HandoffMessage}");
+            report.AppendLine($"LocalHandoff={localBattle.HandoffMessage}");
+            Shot(window, Path.Combine(dir, "battle_local_handoff_1280x720.png"));
+            localBattle.AcceptHandoff();
+            await WaitFrames(4);
+            if (!localBattle.IsRedActive || localBattle.CurrentPlayer != "Рэн" ||
+                localBattle.ActivePlayerLabel != "Рэн выбирает")
+                throw new InvalidOperationException("Local handoff did not show the second participant's name.");
+            report.AppendLine($"LocalHandoffActive={localBattle.ActivePlayerLabel}");
             model.ReturnToMenu();
             await WaitFrames(5);
             if (model.CurrentScreen != AppScreen.MainMenu || model.HasBattle)
                 throw new InvalidOperationException("Return to menu after local battle failed.");
 
-            Click("TrainingButton");
+            // Короткий локальный матч: проверяем автоматический переход к результатам,
+            // реванш на той же сессии и отсутствие экрана передачи управления.
+            await StartShortLocalAsync();
+            await WaitUntil(() => model.CurrentScreen == AppScreen.Results, "автоматический экран результатов");
             await WaitFrames(4);
-            if (model.CurrentScreen != AppScreen.TrainingSetup)
-                throw new InvalidOperationException("Training setup did not open.");
-            report.AppendLine($"Screen={model.CurrentScreen} Training={model.MatchSetup.IsTraining}");
-            Shot(window, Path.Combine(dir, "training_setup_1280x720.png"));
+            await Task.Delay(150);
+            await WaitFrames(2);
+            if (model.Results is not { } drawResults || !drawResults.IsDraw || drawResults.IsTraining)
+                throw new InvalidOperationException("Expected local draw results after timeout.");
+            if (FocusedLabel() != "Реванш")
+                throw new InvalidOperationException($"Unexpected results focus: {FocusedLabel()}.");
+            report.AppendLine($"ResultsFocus={FocusedLabel()}");
+            var replayButton = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(button => button.Name == "ReplayButton");
+            if (replayButton is { IsVisible: true })
+                throw new InvalidOperationException("Replay must stay hidden until PR #53 is integrated.");
+            report.AppendLine($"AutoResults={model.CurrentScreen} Draw={drawResults.IsDraw} Training={drawResults.IsTraining}");
+            Shot(window, Path.Combine(dir, "results_draw_1280x720.png"));
+            await SaveSizesAsync(window, dir, "results_draw");
+            await ResizeAndWait(window, 1280, 720);
 
+            Click("MainMenuButton");
+            await WaitFrames(5);
+            if (model.CurrentScreen != AppScreen.MainMenu || model.HasBattle)
+                throw new InvalidOperationException("Results -> main menu failed.");
+            Shot(window, Path.Combine(dir, "menu_after_results_1280x720.png"));
+
+            // Второй короткий матч нужен только для визуальной проверки победного экрана:
+            // на текущей develop атаки ещё не подключены, поэтому бой заканчивается по времени.
+            await StartShortLocalAsync();
+            await WaitUntil(() => model.CurrentScreen == AppScreen.Results, "результаты перед проверкой победы");
+            await WaitFrames(4);
+            var finalSnapshot = model.Battle!.Snapshot;
+            var victorySnapshot = finalSnapshot with
+            {
+                Outcome = MatchOutcome.Knockout(PlayerId.Player1),
+                Player1 = finalSnapshot.Player1 with { Health = 42 },
+                Player2 = finalSnapshot.Player2 with { Health = 0 }
+            };
+            model.ShowResults(new ResultsViewModel(victorySnapshot, "Ая", "Рэн", isTraining: false));
+            await WaitFrames(4);
+            var victory = model.Results!;
+            if (!victory.PlayerOneWon || victory.OutcomeTitle != "Победа")
+                throw new InvalidOperationException("Synthetic victory results are not formatted as a win.");
+            report.AppendLine($"VictoryResults={victory.OutcomeTitle} Winner={victory.WinnerName} Reason={victory.ReasonText}");
+            Shot(window, Path.Combine(dir, "results_victory_1280x720.png"));
             await ResizeAndWait(window, 800, 600);
             await WaitFrames(2);
-            Shot(window, Path.Combine(dir, "training_setup_800x600.png"));
-
+            Shot(window, Path.Combine(dir, "results_victory_800x600.png"));
+            await ResizeAndWait(window, 1024, 768);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "results_victory_1024x768.png"));
+            await ResizeAndWait(window, 1366, 768);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "results_victory_1366x768.png"));
             await ResizeAndWait(window, 1280, 720);
-            Click("BackFromSetup");
+
+            Click("RematchButton");
+            await WaitFrames(6);
+            if (model.CurrentScreen != AppScreen.Battle || model.Battle is not { Frame: 0, IsTraining: false } rematch ||
+                rematch.PlayerOneName != "Ая" || rematch.PlayerTwoName != "Рэн" ||
+                rematch.BlueFighter.Name != "Ая" || rematch.RedFighter.Name != "Рэн")
+                throw new InvalidOperationException("Rematch did not restart the local session with consistent names.");
+            report.AppendLine($"Rematch=OK Frame={rematch.Frame} Training={rematch.IsTraining} HUD={rematch.BlueFighter.Name}/{rematch.RedFighter.Name}");
+            Shot(window, Path.Combine(dir, "battle_rematch_1280x720.png"));
+            await SubmitWaitAsync(rematch);
+            await WaitUntil(() => rematch.IsHandoff, "передача управления после реванша");
+            if (rematch.HandoffMessage != "Передайте управление: Рэн")
+                throw new InvalidOperationException("Rematch handoff lost participant names.");
+            report.AppendLine($"RematchHandoff={rematch.HandoffMessage}");
+            model.ReturnToMenu();
+            await WaitFrames(5);
+
+            // Длинные имена в HUD: проверяем и читаемость, и отсутствие переполнения на 1280 и 800.
+            await OpenLocalSetupAsync();
+            model.MatchSetup.PlayerOneName = LongOne;
+            model.MatchSetup.PlayerTwoName = LongTwo;
+            await WaitFrames(2);
+            await window.StartLocalAsync(model.MatchSetup.BuildConfiguration(), timeLimitFrames: 6);
+            await WaitFrames(5);
+            if (model.Battle is not { } longBattle || longBattle.BlueFighter.Name != LongOne || longBattle.RedFighter.Name != LongTwo)
+                throw new InvalidOperationException("Long participant names were not preserved in the HUD.");
+            report.AppendLine($"LongNamesHud={longBattle.BlueFighter.Name}/{longBattle.RedFighter.Name}");
+            Shot(window, Path.Combine(dir, "battle_long_names_1280x720.png"));
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(3);
+            Shot(window, Path.Combine(dir, "battle_long_names_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
+            await SubmitWaitAsync(longBattle);
+            await WaitUntil(() => longBattle.IsHandoff, "передача управления с длинными именами");
             await WaitFrames(4);
+            await Task.Delay(80);
+            if (longBattle.HandoffMessage != $"Передайте управление: {LongTwo}")
+                throw new InvalidOperationException("Long-name handoff message lost participant names.");
+            report.AppendLine($"LongNamesHandoff={longBattle.HandoffMessage}");
+            Shot(window, Path.Combine(dir, "battle_long_names_handoff_1280x720.png"));
+            longBattle.AcceptHandoff();
+            await WaitFrames(3);
+            await SubmitWaitAsync(longBattle);
+            await WaitUntil(() => model.CurrentScreen == AppScreen.Results, "результаты с длинными именами");
+            await WaitFrames(4);
+            await Task.Delay(100);
+            if (model.Results is not { } longResults || longResults.PlayerOneName != LongOne || longResults.PlayerTwoName != LongTwo)
+                throw new InvalidOperationException("Long participant names were not preserved in the results.");
+            report.AppendLine($"LongNamesResults={longResults.PlayerOneName}/{longResults.PlayerTwoName}");
+            Shot(window, Path.Combine(dir, "results_long_names_1280x720.png"));
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(3);
+            Shot(window, Path.Combine(dir, "results_long_names_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
+            Click("MainMenuButton");
+            await WaitFrames(5);
+
             Click("HowToPlayButton");
             await WaitFrames(4);
             await Task.Delay(150);
@@ -180,12 +351,37 @@ internal static class GameScreensCapture
             await WaitFrames(3);
             // Синтетический ClickEvent не перемещает фокус; для приёмочного снимка
             // ставим его на активный раздел так, как это сделал бы Tab/стрелки.
-            window.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(button => AutomationProperties.GetName(button) == "Движение")
-                ?.Focus(NavigationMethod.Tab);
+            FindAutomationButton("Движение").Focus(NavigationMethod.Tab);
             await WaitFrames(2);
             report.AppendLine($"HowToPlaySection={model.HowToPlay.SelectedIndex}");
             Shot(window, Path.Combine(dir, "how_to_play_section2_1280x720.png"));
+
+            ClickAutomation("Ресурсы и продвинутые механики");
+            await WaitFrames(4);
+            FindAutomationButton("Ресурсы и продвинутые механики").Focus(NavigationMethod.Tab);
+            await WaitFrames(2);
+            if (model.HowToPlay.SelectedIndex != 3)
+                throw new InvalidOperationException("Long-titled guide section did not open.");
+            Shot(window, Path.Combine(dir, "how_to_play_section4_1280x720.png"));
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "how_to_play_section4_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
+            var topicScroll = window.GetVisualDescendants().OfType<ScrollViewer>()
+                .FirstOrDefault(scroll => scroll.Name == "TopicScroll");
+            if (topicScroll is not null)
+            {
+                topicScroll.Offset = new Vector(0, 260);
+                await WaitFrames(3);
+                Shot(window, Path.Combine(dir, "how_to_play_section4_scrolled_1280x720.png"));
+            }
+            report.AppendLine($"HowToPlayLongSection=OK Scroll={(topicScroll is not null ? "present" : "none")}");
+            FindAutomationButton("Управление").Focus(NavigationMethod.Tab);
+            await WaitFrames(3);
+            if (model.HowToPlay.SelectedIndex != 3)
+                throw new InvalidOperationException("Focusing a non-selected guide section changed the selection.");
+            report.AppendLine($"HowToPlayFocusOther={FocusedLabel()} Selected={model.HowToPlay.SelectedIndex}");
+            Shot(window, Path.Combine(dir, "how_to_play_focus_other_1280x720.png"));
             Click("BackFromHowToPlay");
             await WaitFrames(4);
             if (model.CurrentScreen != AppScreen.MainMenu)
@@ -221,12 +417,20 @@ internal static class GameScreensCapture
             if (FocusedLabel() != "Имя бойца")
                 throw new InvalidOperationException($"Unexpected LAN join focus: {FocusedLabel()}.");
             Shot(window, Path.Combine(dir, "lan_join_1280x720.png"));
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "lan_join_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
             model.LanJoinSetup.HostAddress = "999.1.1.1";
             await WaitFrames(3);
             if (!model.LanJoinSetup.HasAddressError || model.LanJoinSetup.CanStart)
                 throw new InvalidOperationException("LAN join did not validate the IPv4 address.");
             report.AppendLine($"LanJoinValidation={model.LanJoinSetup.AddressError}");
             Shot(window, Path.Combine(dir, "lan_join_invalid_1280x720.png"));
+            await ResizeAndWait(window, 800, 600);
+            await WaitFrames(2);
+            Shot(window, Path.Combine(dir, "lan_join_invalid_800x600.png"));
+            await ResizeAndWait(window, 1280, 720);
             Click("BackFromLan");
             await WaitFrames(4);
             if (model.CurrentScreen != AppScreen.MainMenu)
@@ -243,92 +447,6 @@ internal static class GameScreensCapture
             if (confirm.IsVisible)
                 throw new InvalidOperationException("Exit confirmation did not close.");
             report.AppendLine("MenuExitConfirm=OK");
-
-            // Короткая тренировка: проверяем автоматический переход к результатам,
-            // реванш на той же сессии и отсутствие экрана передачи управления.
-            Click("TrainingButton");
-            await WaitFrames(4);
-            model.MatchSetup.PlayerOneName = "Ая";
-            model.MatchSetup.PlayerTwoName = "Рэн";
-            await window.StartLocalAsync(model.MatchSetup.BuildConfiguration(), timeLimitFrames: 6);
-            await WaitFrames(4);
-            if (model.Battle is not { IsTraining: true } trainingBattle || model.CurrentScreen != AppScreen.Battle)
-                throw new InvalidOperationException("Short training battle did not start.");
-            await SubmitWaitAsync(trainingBattle);
-            await SubmitWaitAsync(trainingBattle);
-            await WaitUntil(() => model.CurrentScreen == AppScreen.Results, "автоматический экран результатов");
-            await WaitFrames(4);
-            await Task.Delay(150);
-            await WaitFrames(2);
-            if (model.Results is not { } drawResults || !drawResults.IsDraw)
-                throw new InvalidOperationException("Expected draw results after timeout.");
-            if (FocusedLabel() != "Реванш")
-                throw new InvalidOperationException($"Unexpected results focus: {FocusedLabel()}.");
-            report.AppendLine($"ResultsFocus={FocusedLabel()}");
-            var replayButton = window.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(button => button.Name == "ReplayButton");
-            if (replayButton is { IsVisible: true })
-                throw new InvalidOperationException("Replay must stay hidden until PR #53 is integrated.");
-            report.AppendLine($"AutoResults={model.CurrentScreen} Draw={drawResults.IsDraw} Training={drawResults.IsTraining}");
-            Shot(window, Path.Combine(dir, "results_training_draw_1280x720.png"));
-            await SaveSizesAsync(window, dir, "results_training_draw");
-            await ResizeAndWait(window, 1280, 720);
-
-            Click("MainMenuButton");
-            await WaitFrames(5);
-            if (model.CurrentScreen != AppScreen.MainMenu || model.HasBattle)
-                throw new InvalidOperationException("Results -> main menu failed.");
-            Shot(window, Path.Combine(dir, "menu_after_results_1280x720.png"));
-
-            // Второй короткий матч нужен только для визуальной проверки победного экрана:
-            // на текущей develop атаки ещё не подключены, поэтому бой заканчивается по времени.
-            Click("TrainingButton");
-            await WaitFrames(4);
-            await window.StartLocalAsync(model.MatchSetup.BuildConfiguration(), timeLimitFrames: 6);
-            await WaitFrames(4);
-            await SubmitWaitAsync(model.Battle!);
-            await SubmitWaitAsync(model.Battle!);
-            await WaitUntil(() => model.CurrentScreen == AppScreen.Results, "результаты перед проверкой победы");
-            await WaitFrames(4);
-            var finalSnapshot = model.Battle!.Snapshot;
-            var victorySnapshot = finalSnapshot with
-            {
-                Outcome = MatchOutcome.Knockout(PlayerId.Player1),
-                Player1 = finalSnapshot.Player1 with { Health = 42 },
-                Player2 = finalSnapshot.Player2 with { Health = 0 }
-            };
-            model.ShowResults(new ResultsViewModel(victorySnapshot, "Ая", "Рэн", isTraining: false));
-            await WaitFrames(4);
-            var victory = model.Results!;
-            if (!victory.PlayerOneWon || victory.OutcomeTitle != "Победа")
-                throw new InvalidOperationException("Synthetic victory results are not formatted as a win.");
-            report.AppendLine($"VictoryResults={victory.OutcomeTitle} Winner={victory.WinnerName} Reason={victory.ReasonText}");
-            Shot(window, Path.Combine(dir, "results_victory_1280x720.png"));
-            await ResizeAndWait(window, 800, 600);
-            await WaitFrames(2);
-            Shot(window, Path.Combine(dir, "results_victory_800x600.png"));
-            await ResizeAndWait(window, 1366, 768);
-            await WaitFrames(2);
-            Shot(window, Path.Combine(dir, "results_victory_1366x768.png"));
-            await ResizeAndWait(window, 1280, 720);
-
-            Click("RematchButton");
-            await WaitFrames(6);
-            if (model.CurrentScreen != AppScreen.Battle || model.Battle is not { Frame: 0, IsTraining: true } rematch ||
-                rematch.PlayerOneName != "Ая" || rematch.PlayerTwoName != "Рэн")
-                throw new InvalidOperationException("Rematch did not restart the training session.");
-            report.AppendLine($"Rematch=OK Frame={rematch.Frame} Training={rematch.IsTraining}");
-            Shot(window, Path.Combine(dir, "training_battle_rematch_1280x720.png"));
-
-            await SubmitWaitAsync(rematch);
-            await WaitFrames(4);
-            if (rematch.IsHandoff || !rematch.IsRedActive || rematch.HandoffMessage is not null ||
-                !rematch.ActivePlayerLabel.StartsWith("Тренировка", StringComparison.Ordinal))
-                throw new InvalidOperationException("Training did not auto-advance to the second fighter.");
-            report.AppendLine($"TrainingAutoAdvance=OK Active={rematch.ActivePlayerLabel}");
-            Shot(window, Path.Combine(dir, "training_battle_second_choice_1280x720.png"));
-            model.ReturnToMenu();
-            await WaitFrames(5);
 
             report.AppendLine("Status=OK");
         }

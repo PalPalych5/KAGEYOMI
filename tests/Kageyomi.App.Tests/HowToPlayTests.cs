@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
@@ -39,6 +40,27 @@ public sealed class HowToPlayTests
 
     private static void ContainsFragment(string haystack, string fragment) =>
         Assert.Contains(fragment, haystack, StringComparison.OrdinalIgnoreCase);
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KAGEYOMI.slnx")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
 
     [Fact]
     public void ContentHasSixRequiredSectionsInOrder()
@@ -147,14 +169,41 @@ public sealed class HowToPlayTests
         ContainsFragment(text, "результат");
         ContainsFragment(text, "Начать выбор");
 
-        // Тренировка и результаты уже доступны из меню/после матча — контент должен это отражать.
-        ContainsFragment(text, "доступна из главного меню");
-        ContainsFragment(text, "Начать тренировку");
+        // Свободная тренировка временно исключена из пользовательского меню:
+        // справочник не обещает её как доступный пункт.
+        ContainsFragment(text, "временно скрыта");
+        ContainsFragment(text, "пункта в главном меню нет");
+        ContainsFragment(text, "отдельным сценарием");
+        ContainsFragment(text, "локальный матч");
+
+        // Экран результатов подключён и показывает итог, реванш и возврат в меню.
         ContainsFragment(text, "экран результатов");
         ContainsFragment(text, "Реванш");
         ContainsFragment(text, "равном здоровье");
         ContainsFragment(text, "Ничья по времени");
         ContainsFragment(text, "В фазе выбора");
+    }
+
+    [Fact]
+    public void TrainingIsNotPromisedAsAnAvailableMenuItem()
+    {
+        var allText = AllText();
+
+        ContainsFragment(allText, "тренировка временно скрыта");
+        ContainsFragment(allText, "пункта в главном меню нет");
+        ContainsFragment(allText, "отдельным сценарием");
+
+        foreach (var staleClaim in new[]
+                 {
+                     "доступна из главного меню",
+                     "Начать тренировку",
+                     "нажмите «Начать тренировку»",
+                     "выберите имена и нажмите",
+                     "тренировка доступна",
+                 })
+        {
+            Assert.DoesNotContain(staleClaim, allText, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]
@@ -253,8 +302,9 @@ public sealed class HowToPlayTests
         // Честный статус: подсистемы подключаются отдельно, кнопок ещё нет.
         ContainsFragment(text, "отдельно");
         ContainsFragment(text, "ещё не подключены");
-        ContainsFragment(text, "кнопок для них");
-        ContainsFragment(text, "нет");
+        ContainsFragment(text, "на боевом экране нет кнопок прогноза и повтора");
+        ContainsFragment(text, "экран результатов пока не предлагает");
+        ContainsFragment(text, "просмотр записи");
         ContainsFragment(text, "Экран результатов подключён");
 
         foreach (var falseClaim in new[]
@@ -277,11 +327,69 @@ public sealed class HowToPlayTests
         ContainsFragment(allText, "Недоступное действие");
         ContainsFragment(allText, "ещё подключается к ядру");
         ContainsFragment(allText, "не всё описанное уже доступно в бою");
+        ContainsFragment(allText, "ещё не подключены");
+    }
 
-        Assert.False(string.IsNullOrWhiteSpace(HowToPlayContent.HonestyNote));
-        ContainsFragment(HowToPlayContent.HonestyNote, "причину");
-        ContainsFragment(HowToPlayContent.HonestyNote, "ядру");
-        ContainsFragment(HowToPlayContent.HonestyNote, "Недоступные действия");
+    [Fact]
+    public void PageConstantsProvideManuscriptHeaderCaptionAndNavigationHint()
+    {
+        Assert.Equal("СПРАВОЧНИК БОЙЦА", HowToPlayContent.Eyebrow);
+        Assert.Equal("Как играть", HowToPlayContent.ScreenTitle);
+        Assert.Equal("ОГЛАВЛЕНИЕ", HowToPlayContent.ContentsCaption);
+        Assert.Equal("Стрелки — разделы · Esc — назад", HowToPlayContent.NavigationHint);
+    }
+
+    [Fact]
+    public void ViewKeepsDiagnosticsContractAndManuscriptFocusWithoutFrames()
+    {
+        var root = FindRepoRoot();
+        var xamlPath = Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "HowToPlayView.axaml");
+        var codePath = Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "HowToPlayView.axaml.cs");
+        var xaml = File.ReadAllText(xamlPath);
+        var code = File.ReadAllText(codePath);
+
+        // Имена и AutomationProperties, по которым работают диагностика и навигация.
+        foreach (var name in new[] { "BackFromHowToPlay", "PreviousSectionButton", "NextSectionButton", "TopicScroll", "SectionList", "TopicList" })
+            Assert.Contains($"x:Name=\"{name}\"", xaml);
+
+        Assert.Contains("AutomationProperties.Name=\"{Binding Title}\"", xaml);
+        Assert.Contains("AutomationProperties.HelpText", xaml);
+        Assert.Contains("AutomationProperties.HeadingLevel=\"1\"", xaml);
+        Assert.Contains("AutomationProperties.HeadingLevel=\"2\"", xaml);
+        Assert.Contains("AutomationProperties.HeadingLevel=\"3\"", xaml);
+        Assert.Contains("IsEnabled=\"{Binding CanGoPrevious}\"", xaml);
+        Assert.Contains("IsEnabled=\"{Binding CanGoNext}\"", xaml);
+        Assert.Contains("OnSectionClick", xaml);
+        Assert.Contains("OnBack", xaml);
+        Assert.Contains("OnPreviousSection", xaml);
+        Assert.Contains("OnNextSection", xaml);
+
+        // Единая типографическая система и кистевые элементы вместо screen-* и рамок.
+        foreach (var styleClass in new[]
+                 {
+                     "typo-eyebrow", "typo-page-title", "typo-section-title", "typo-topic-title",
+                     "typo-reading", "typo-caption", "typo-action", "washi-underline", "washi-divider",
+                     "washi-underline-btn",
+                 })
+        {
+            Assert.Contains(styleClass, xaml);
+        }
+
+        Assert.DoesNotContain("screen-", xaml);
+        Assert.DoesNotContain("WashiScreenStyles", xaml);
+        Assert.DoesNotContain("PART_Focus", xaml);
+        Assert.DoesNotContain("keyboard-focus", xaml);
+        Assert.DoesNotContain("WashiStroke.AttachToButton", code);
+        Assert.DoesNotContain("screen-", code);
+
+        // Прокручивается только текст раздела: один ScrollViewer с именем TopicScroll.
+        Assert.Equal(1, CountOccurrences(xaml, "<ScrollViewer"));
+        Assert.Equal(1, CountOccurrences(xaml, "x:Name=\"TopicScroll\""));
+        Assert.Contains("VerticalScrollBarVisibility=\"Auto\"", xaml);
+
+        // Нижний ряд: возврат и перелистывание — общие кистевые кнопки-подчёркивания.
+        Assert.Equal(3, CountOccurrences(xaml, "Classes=\"washi-underline-btn\""));
+        Assert.DoesNotContain("washi-btn ", xaml);
     }
 
     [Fact]

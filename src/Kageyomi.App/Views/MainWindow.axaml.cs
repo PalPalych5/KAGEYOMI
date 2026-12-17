@@ -16,7 +16,7 @@ namespace Kageyomi.App.Views;
 
 public partial class MainWindow : Window
 {
-    private enum MenuFocusTarget { Local, Host, Join, Training, HowToPlay, Settings, Exit }
+    private enum MenuFocusTarget { Local, Host, Join, HowToPlay, Settings, Exit }
 
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
     private readonly Button[] _pauseMenuButtons;
@@ -388,7 +388,6 @@ public partial class MainWindow : Window
         {
             case MenuFocusTarget.Host: MainMenu.FocusHostMatch(); break;
             case MenuFocusTarget.Join: MainMenu.FocusJoinMatch(); break;
-            case MenuFocusTarget.Training: MainMenu.FocusTraining(); break;
             case MenuFocusTarget.HowToPlay: MainMenu.FocusHowToPlay(); break;
             case MenuFocusTarget.Settings: MainMenu.FocusSettings(); break;
             case MenuFocusTarget.Exit: MainMenu.FocusExit(); break;
@@ -416,8 +415,6 @@ public partial class MainWindow : Window
     }
 
     private void OnStartLocal(object? sender, RoutedEventArgs e) => OpenMatchSetup(training: false, MenuFocusTarget.Local);
-    private void OnOpenTraining(object? sender, RoutedEventArgs e) => OpenMatchSetup(training: true, MenuFocusTarget.Training);
-
     private void OnOpenLanHost(object? sender, RoutedEventArgs e) => OpenLanScreen(host: true);
     private void OnOpenLanJoin(object? sender, RoutedEventArgs e) => OpenLanScreen(host: false);
 

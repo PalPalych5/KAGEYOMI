@@ -20,15 +20,15 @@ public partial class LanSetupView : UserControl
     {
         InitializeComponent();
 
-        // Пропорции мазка под основной кнопкой: высота 56 и компенсация правого хвоста кисти.
+        // Пропорции мазка под основной кнопкой: высота 46 и компенсация правого хвоста кисти.
         WashiStroke.AttachToButton(
             StartLanButton,
-            height: 56.0,
-            widthFactor: 1.5,
-            minHorizontalPadding: 64.0,
-            maxHorizontalPadding: 150.0,
-            rightShiftFraction: 0.045,
-            verticalOffset: 4.0);
+            height: 46.0,
+            widthFactor: 1.34,
+            minHorizontalPadding: 38.0,
+            maxHorizontalPadding: 88.0,
+            rightShiftFraction: 0.035,
+            verticalOffset: 3.0);
     }
 
     /// <summary>Запрос возврата: кнопка «Назад» или необработанный Esc.</summary>

@@ -35,6 +35,9 @@ public sealed class ResultsViewModel : ViewModelBase
     /// <summary>Надпись-контекст: «Локальный матч» или «Тренировка».</summary>
     public string Eyebrow => Summary.Eyebrow;
 
+    /// <summary>Надпись-контекст прописными для набора над исходом: «ЛОКАЛЬНЫЙ МАТЧ» или «ТРЕНИРОВКА».</summary>
+    public string EyebrowCaption => Summary.Eyebrow.ToUpperInvariant();
+
     /// <summary>Крупный заголовок исхода: «Победа» или «Ничья».</summary>
     public string OutcomeTitle => Summary.OutcomeTitle;
 
@@ -46,6 +49,9 @@ public sealed class ResultsViewModel : ViewModelBase
 
     /// <summary>Причина завершения: «Нокаут», «Время вышло» или «Ничья по времени».</summary>
     public string ReasonText => Summary.ReasonText;
+
+    /// <summary>Причина завершения прописными для сдержанной подписи под исходом: «НОКАУТ» и т. п.</summary>
+    public string ReasonCaption => Summary.ReasonText.ToUpperInvariant();
 
     public string PlayerOneName => Summary.PlayerOneName;
 

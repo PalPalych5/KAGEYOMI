@@ -32,10 +32,11 @@ public sealed class LanSetupTests
         Assert.Equal(LanSetupMode.Host, vm.Mode);
         Assert.True(vm.IsHost);
         Assert.False(vm.IsJoin);
-        Assert.Equal("Создать матч по сети", vm.Title);
+        Assert.Equal("СЕТЕВОЙ МАТЧ", vm.Eyebrow);
+        Assert.Equal("Создать матч", vm.Title);
         Assert.Equal("Создать матч", vm.ActionLabel);
         Assert.Equal("Хост", vm.RoleLabel);
-        Assert.Contains("хост", vm.RoleDescription, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Вы создаёте матч. Передайте второму игроку адрес и порт.", vm.RoleDescription);
         Assert.Equal("Игрок 1", vm.PlayerName);
         Assert.Equal("Игрок 1", vm.DefaultPlayerName);
         Assert.Equal("7777", vm.PortText);
@@ -56,9 +57,11 @@ public sealed class LanSetupTests
         Assert.Equal(LanSetupMode.Join, vm.Mode);
         Assert.True(vm.IsJoin);
         Assert.False(vm.IsHost);
-        Assert.Equal("Подключиться к матчу", vm.Title);
+        Assert.Equal("СЕТЕВОЙ МАТЧ", vm.Eyebrow);
+        Assert.Equal("Подключиться", vm.Title);
         Assert.Equal("Подключиться", vm.ActionLabel);
         Assert.Equal("Гость", vm.RoleLabel);
+        Assert.Equal("Введите адрес и порт хоста.", vm.RoleDescription);
         Assert.Equal("Игрок 2", vm.PlayerName);
         Assert.Equal("Игрок 2", vm.DefaultPlayerName);
         Assert.Equal("7777", vm.PortText);
@@ -78,13 +81,16 @@ public sealed class LanSetupTests
         var vm = CreateHost();
 
         Assert.Equal("Сетевой модуль ещё не подключён", vm.TransportNoticeTitle);
-        Assert.Contains("LAN-матчу", vm.TransportNoticeBody);
+        Assert.Equal(
+            "Создание и подключение матча по сети появятся после подключения сетевой подсистемы.",
+            vm.TransportNoticeBody);
         Assert.Contains("после подключения сетевой подсистемы", vm.TransportNoticeBody);
         Assert.DoesNotContain("Issue", vm.TransportNoticeBody);
         Assert.DoesNotContain("#35", vm.TransportNoticeBody);
 
         var reason = vm.StartDisabledReason;
         Assert.NotNull(reason);
+        Assert.Equal($"{vm.TransportNoticeTitle} {vm.TransportNoticeBody}", reason);
         Assert.Contains("Сетевой модуль ещё не подключён", reason);
         Assert.Contains("после подключения сетевой подсистемы", reason);
         Assert.DoesNotContain("Issue", reason);

@@ -56,7 +56,7 @@ public sealed class BattleViewModel : ViewModelBase
         _session = _createSession();
         _playback = _createPlayback();
         _snapshot = _session.Snapshot;
-        _hud = BattleHudState.FromSnapshot(_snapshot);
+        _hud = BattleHudState.FromSnapshot(_snapshot, _playerOneName, _playerTwoName);
         _movementPositions = GetMovementPositions();
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
@@ -98,6 +98,8 @@ public sealed class BattleViewModel : ViewModelBase
             PublishSnapshot(_snapshot);
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
+            this.RaisePropertyChanged(nameof(ActiveRibbonText));
+            this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
             this.RaisePropertyChanged(nameof(HandoffMessage));
             this.RaisePropertyChanged(nameof(TerminalStatus));
         }
@@ -114,6 +116,8 @@ public sealed class BattleViewModel : ViewModelBase
             PublishSnapshot(_snapshot);
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
+            this.RaisePropertyChanged(nameof(ActiveRibbonText));
+            this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
             this.RaisePropertyChanged(nameof(HandoffMessage));
             this.RaisePropertyChanged(nameof(TerminalStatus));
         }
@@ -177,6 +181,26 @@ public sealed class BattleViewModel : ViewModelBase
                 ? $"Тренировка · {GetPlayerName(player)}"
                 : string.Format(BattleText.ActiveFighter, GetPlayerName(player))
             : string.Empty;
+
+    /// <summary>
+    /// Текст кистевой ленты выбора. Короткое имя сохраняет фразу «… выбирает»,
+    /// длинное показывается целиком без глагола, чтобы не обрезаться посреди имени.
+    /// </summary>
+    public string ActiveRibbonText
+    {
+        get
+        {
+            if (!CanEdit || _session.ActivePlayer is not { } player)
+                return string.Empty;
+
+            var name = GetPlayerName(player);
+            return IsTraining || name.Length <= 12
+                ? ActivePlayerLabel
+                : name;
+        }
+    }
+
+    public bool HasLongActivePlayerName => ActiveRibbonText.Length > 16;
 
     public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
@@ -601,6 +625,8 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(TerminalStatus));
         this.RaisePropertyChanged(nameof(CurrentPlayer));
         this.RaisePropertyChanged(nameof(ActivePlayerLabel));
+        this.RaisePropertyChanged(nameof(ActiveRibbonText));
+        this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
         this.RaisePropertyChanged(nameof(IsSecondPlayer));
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
         this.RaisePropertyChanged(nameof(IsHandoff));

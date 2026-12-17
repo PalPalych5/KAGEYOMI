@@ -21,7 +21,6 @@
 
     <Window.Styles>
         <StyleInclude Source="Ui/WashiUiStyles.axaml" />
-        <StyleInclude Source="Ui/WashiScreenStyles.axaml" />
     </Window.Styles>
 
     <Grid Background="{DynamicResource Battlefield}" TextElement.FontFamily="{StaticResource UiFont}">
@@ -29,7 +28,6 @@
                          StartLocalRequested="OnStartLocal"
                          HostMatchRequested="OnOpenLanHost"
                          JoinMatchRequested="OnOpenLanJoin"
-                         TrainingRequested="OnOpenTraining"
                          HowToPlayRequested="OnOpenHowToPlay"
                          SettingsRequested="OnSettings"
                          ExitRequested="OnExit" />
