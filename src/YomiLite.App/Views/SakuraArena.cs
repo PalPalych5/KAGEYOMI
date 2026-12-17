@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -11,6 +13,9 @@ using YomiLite.Rendering.Models;
 
 namespace YomiLite.App.Views;
 
+/// <summary>
+/// Загружает слои Sakura при первом входе в бой и хранит их до закрытия окна.
+/// </summary>
 internal static class SakuraArena
 {
     // Исходный диапазон 3456 px включает оба ствола. Дополнительные пиксели покрывают только запас по краям.
@@ -24,37 +29,190 @@ internal static class SakuraArena
     internal static int? RuntimeMaxLayerWidth { get; set; }
     internal static bool TrimTransparentMargins { get; set; } = true;
 
-    public static IReadOnlyList<ArenaPlane> Layers { get; } = BuildLayers();
+    private static readonly object Gate = new();
+    private static IReadOnlyList<ArenaPlane>? _layers;
+    private static Task<IReadOnlyList<ArenaPlane>>? _loadTask;
+    private static CancellationTokenSource? _loadCts;
+    private static int _loadGeneration;
 
-    private static IReadOnlyList<ArenaPlane> BuildLayers() => Array.AsReadOnly<ArenaPlane>(
-    [
-        Load("01_sky.jpg", new(new Point(.5, .99), 1.012, .012, 0, 0), isOpaque: true),
-        Load("02_fuji.png", new(new Point(.5, .93), .62, .03, 1, .06, MinimumAnchorY: .66)),
-        Load("03_hills.png", Shore),
-        Load("05_lake.png", Shore),
-        Load("04_cliffs_temples.png", Shore),
-        // Строка 1671 начинает сплошной силуэт. Стволы обрамляют игровую область ±18.
-        Load("06_foreground.png", Foreground, new SolidColorBrush(Color.FromRgb(11, 11, 9)))
-    ]);
+    /// <summary>
+    /// Подмена декодирования для тестов жизненного цикла без графического контекста.
+    /// </summary>
+    internal static Func<CancellationToken, IReadOnlyList<ArenaPlane>>? LoadOverrideForTests { get; set; }
 
-    internal static IReadOnlyList<ArenaPlane> BuildCustomLayers(bool trimTransparent, int? maxWidth)
+    /// <summary>true, если тяжёлые растры арены уже подготовлены и доступны без ожидания.</summary>
+    internal static bool IsPrepared => Volatile.Read(ref _layers) is not null;
+
+    /// <summary>Подготовленные слои. До вызова <see cref="PrepareAsync"/> доступ невозможен намеренно.</summary>
+    internal static IReadOnlyList<ArenaPlane> Layers => Volatile.Read(ref _layers)
+        ?? throw new InvalidOperationException("Arena layers are requested before preparation.");
+
+    /// <summary>
+    /// Единственная точка подготовки растров арены. Декодирование, обрезка и масштабирование
+    /// выполняются в фоне; повторные вызовы возвращают тот же результат без повторной загрузки.
+    /// Отмена <paramref name="cancellationToken"/> прекращает только ожидание, не повреждая
+    /// общий кэш; незавершённая загрузка отменяется отдельно через <see cref="CancelPendingLoad"/>.
+    /// </summary>
+    internal static Task<IReadOnlyList<ArenaPlane>> PrepareAsync(CancellationToken cancellationToken)
     {
-        var prevTrim = TrimTransparentMargins;
-        var prevMax = RuntimeMaxLayerWidth;
-        try
+        Task<IReadOnlyList<ArenaPlane>> task;
+        lock (Gate)
         {
-            TrimTransparentMargins = trimTransparent;
-            RuntimeMaxLayerWidth = maxWidth;
-            return BuildLayers();
+            if (_layers is not null)
+                return Task.FromResult(_layers);
+
+            if (_loadTask is null)
+            {
+                var cts = new CancellationTokenSource();
+                var generation = ++_loadGeneration;
+                _loadCts = cts;
+                // Task.Run без токена: загрузка должна дойти до своего finally и очистить состояние
+                // даже если отмена запрошена до первого шага. Токен проверяется внутри LoadLayers.
+                _loadTask = Task.Run(() => LoadLayers(generation, cts));
+                _ = _loadTask.ContinueWith(
+                    static failed => _ = failed.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
+
+            task = _loadTask;
         }
-        finally
+
+        return task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Отменяет незавершённую фоновую загрузку (быстрый выход из боя, закрытие окна).
+    /// Уже подготовленные ресурсы не затрагиваются.
+    /// </summary>
+    internal static void CancelPendingLoad()
+    {
+        lock (Gate)
         {
-            TrimTransparentMargins = prevTrim;
-            RuntimeMaxLayerWidth = prevMax;
+            if (_layers is not null)
+                return;
+
+            // Поколение отсекает полностью загруженный, но уже ненужный результат:
+            // он будет освобождён своим загрузчиком и не опубликуется.
+            _loadGeneration++;
+            _loadCts?.Cancel();
+            _loadTask = null;
+            _loadCts = null;
         }
     }
 
-    private static ArenaPlane Load(string file, PlaneLayout layout, IBrush? floorFill = null, bool isOpaque = false)
+    /// <summary>Освобождает растры при закрытии приложения. Повторный вызов безопасен.</summary>
+    internal static void DisposeLoaded()
+    {
+        IReadOnlyList<ArenaPlane>? layers;
+        lock (Gate)
+        {
+            _loadGeneration++;
+            _loadCts?.Cancel();
+            _loadCts = null;
+            _loadTask = null;
+            layers = _layers;
+            _layers = null;
+        }
+
+        if (layers is null)
+            return;
+
+        DisposeLayers(layers);
+    }
+
+    private static void DisposeLayers(IReadOnlyList<ArenaPlane> layers)
+    {
+        for (var i = 0; i < layers.Count; i++)
+        {
+            (layers[i].Image as IDisposable)?.Dispose();
+        }
+    }
+
+    private static IReadOnlyList<ArenaPlane> LoadLayers(int generation, CancellationTokenSource cancellation)
+    {
+        var cancellationToken = cancellation.Token;
+        var planes = new List<ArenaPlane>(6);
+        IReadOnlyList<ArenaPlane>? result = null;
+        IReadOnlyList<ArenaPlane>? owned = planes;
+        var published = false;
+        try
+        {
+            if (LoadOverrideForTests is { } loadOverride)
+            {
+                result = loadOverride(cancellationToken);
+                owned = result;
+            }
+            else
+            {
+                foreach (var layer in LayerSources)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    planes.Add(Load(layer.File, layer.Layout, layer.FloorFill, layer.IsOpaque, cancellationToken));
+                }
+
+                result = Array.AsReadOnly(planes.ToArray());
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (Gate)
+            {
+                if (generation == _loadGeneration)
+                {
+                    _layers = result;
+                    _loadTask = null;
+                    _loadCts = null;
+                    published = true;
+                }
+            }
+
+            if (!published)
+                throw new OperationCanceledException(cancellationToken);
+
+            owned = null;
+            return result;
+        }
+        catch
+        {
+            if (!published && owned is not null)
+                DisposeLayers(owned);
+
+            lock (Gate)
+            {
+                // Сбрасываем задачу только если её не заменила более новая загрузка:
+                // после падения следующий вход в бой должен иметь возможность повторить попытку.
+                if (generation == _loadGeneration)
+                {
+                    _loadTask = null;
+                    _loadCts = null;
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            // Dispose сериализован с CancelPendingLoad/DisposeLoaded через Gate:
+            // CancellationTokenSource нельзя отменять одновременно с Dispose.
+            lock (Gate)
+                cancellation.Dispose();
+        }
+    }
+
+    private static readonly (string File, PlaneLayout Layout, IBrush? FloorFill, bool IsOpaque)[] LayerSources =
+    [
+        ("01_sky.jpg", new(new Point(.5, .99), 1.012, .012, 0, 0), null, true),
+        ("02_fuji.png", new(new Point(.5, .93), .62, .03, 1, .06, MinimumAnchorY: .66), null, false),
+        ("03_hills.png", Shore, null, false),
+        ("05_lake.png", Shore, null, false),
+        ("04_cliffs_temples.png", Shore, null, false),
+        // Строка 1671 начинает сплошной силуэт. Стволы обрамляют игровую область ±18.
+        ("06_foreground.png", Foreground, new SolidColorBrush(Color.FromRgb(11, 11, 9)), false),
+    ];
+
+    private static ArenaPlane Load(string file, PlaneLayout layout, IBrush? floorFill, bool isOpaque,
+        CancellationToken cancellationToken)
     {
         using var stream = AssetLoader.Open(new Uri($"avares://YomiLite.App/Assets/Arenas/Sakura/{file}"));
         if (!TrimTransparentMargins && RuntimeMaxLayerWidth is null)
@@ -68,6 +226,8 @@ internal static class SakuraArena
         if (decoded is null)
             throw new InvalidOperationException($"Failed to decode arena layer: {file}");
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         var origW = decoded.Width;
         var origH = decoded.Height;
         var sourceAspect = (double)origW / origH;
@@ -79,7 +239,8 @@ internal static class SakuraArena
 
         if (TrimTransparentMargins && !isOpaque && decoded.BytesPerPixel == 4)
         {
-            FindOpaqueBounds(decoded, out cropX, out cropY, out cropW, out cropH);
+            FindOpaqueBounds(decoded, out cropX, out cropY, out cropW, out cropH, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         Rect? contentBounds = (cropX != 0 || cropY != 0 || cropW != origW || cropH != origH)
@@ -122,7 +283,8 @@ internal static class SakuraArena
                 }
             }
 
-            var finalBitmap = ToAvaloniaBitmap(src, isOpaque);
+            cancellationToken.ThrowIfCancellationRequested();
+            var finalBitmap = ToAvaloniaBitmap(src, isOpaque, cancellationToken);
             return new ArenaPlane(finalBitmap, layout, floorFill, contentBounds, sourceAspect);
         }
         finally
@@ -131,7 +293,8 @@ internal static class SakuraArena
         }
     }
 
-    private static void FindOpaqueBounds(SKBitmap bmp, out int minX, out int minY, out int cropW, out int cropH)
+    private static void FindOpaqueBounds(SKBitmap bmp, out int minX, out int minY, out int cropW, out int cropH,
+        CancellationToken cancellationToken)
     {
         var w = bmp.Width;
         var h = bmp.Height;
@@ -144,6 +307,9 @@ internal static class SakuraArena
 
         for (var y = 0; y < h; y++)
         {
+            if ((y & 63) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             var row = y * stride;
             for (var x = 0; x < w; x++)
             {
@@ -170,7 +336,7 @@ internal static class SakuraArena
         cropH = maxY - minY + 1;
     }
 
-    private static Bitmap ToAvaloniaBitmap(SKBitmap src, bool isOpaque)
+    private static Bitmap ToAvaloniaBitmap(SKBitmap src, bool isOpaque, CancellationToken cancellationToken)
     {
         SKBitmap? converted = null;
         try
@@ -192,19 +358,30 @@ internal static class SakuraArena
                 pixelFormat,
                 alphaFormat);
 
-            using (var fb = wb.Lock())
+            try
             {
-                var srcSpan = src.GetPixelSpan();
-                var copyBytesPerRow = Math.Min(src.RowBytes, fb.RowBytes);
-                var rowBuffer = new byte[copyBytesPerRow];
-                for (var y = 0; y < src.Height; y++)
+                using (var fb = wb.Lock())
                 {
-                    srcSpan.Slice(y * src.RowBytes, copyBytesPerRow).CopyTo(rowBuffer);
-                    Marshal.Copy(rowBuffer, 0, fb.Address + y * fb.RowBytes, copyBytesPerRow);
-                }
-            }
+                    var srcSpan = src.GetPixelSpan();
+                    var copyBytesPerRow = Math.Min(src.RowBytes, fb.RowBytes);
+                    var rowBuffer = new byte[copyBytesPerRow];
+                    for (var y = 0; y < src.Height; y++)
+                    {
+                        if ((y & 63) == 0)
+                            cancellationToken.ThrowIfCancellationRequested();
 
-            return wb;
+                        srcSpan.Slice(y * src.RowBytes, copyBytesPerRow).CopyTo(rowBuffer);
+                        Marshal.Copy(rowBuffer, 0, fb.Address + y * fb.RowBytes, copyBytesPerRow);
+                    }
+                }
+
+                return wb;
+            }
+            catch
+            {
+                wb.Dispose();
+                throw;
+            }
         }
         finally
         {

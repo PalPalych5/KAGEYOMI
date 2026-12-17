@@ -1,6 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:mm="using:YomiLite.App.Views.MainMenu"
         xmlns:ui="using:YomiLite.App.Views.Ui">
     <Styles.Resources>
         <SolidColorBrush x:Key="WashiInk">#18110D</SolidColorBrush>
@@ -40,9 +39,9 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="24,0" />
-        <Setter Property="Height" Value="46" />
-        <Setter Property="MinHeight" Value="46" />
-        <Setter Property="MaxHeight" Value="46" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="MaxHeight" Value="48" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -83,7 +82,7 @@
     <Style Selector="Button.washi-btn:pressed">
         <Setter Property="RenderTransform" Value="none" />
     </Style>
-    <Style Selector="Button.washi-btn mm|InkLabel">
+    <Style Selector="Button.washi-btn TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
     </Style>
     <Style Selector="Button.washi-btn /template/ ContentPresenter#PART_ContentPresenter,
@@ -95,7 +94,7 @@
     <Style Selector="Button.washi-btn.highlighted">
         <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
     </Style>
-    <Style Selector="Button.washi-btn.highlighted mm|InkLabel">
+    <Style Selector="Button.washi-btn.highlighted TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
     </Style>
     <Style Selector="Button.washi-btn.highlighted /template/ Image#PART_Stroke">
@@ -105,7 +104,7 @@
         <Setter Property="Foreground" Value="{DynamicResource WashiOnStrokePressed}" />
         <Setter Property="RenderTransform" Value="none" />
     </Style>
-    <Style Selector="Button.washi-btn.highlighted:pressed mm|InkLabel">
+    <Style Selector="Button.washi-btn.highlighted:pressed TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiOnStrokePressed}" />
     </Style>
     <Style Selector="Button.washi-btn.highlighted:pressed /template/ Image#PART_Stroke">
@@ -115,7 +114,7 @@
         <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
         <Setter Property="Cursor" Value="Arrow" />
     </Style>
-    <Style Selector="Button.washi-btn:disabled mm|InkLabel">
+    <Style Selector="Button.washi-btn:disabled TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
     </Style>
     <Style Selector="Button.washi-btn:disabled /template/ Image#PART_Stroke">
@@ -127,9 +126,9 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="20,0" />
-        <Setter Property="Height" Value="46" />
-        <Setter Property="MinHeight" Value="46" />
-        <Setter Property="MaxHeight" Value="46" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="MaxHeight" Value="48" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -171,13 +170,13 @@
     <Style Selector="Button.washi-underline-btn:pressed">
         <Setter Property="RenderTransform" Value="none" />
     </Style>
-    <Style Selector="Button.washi-underline-btn mm|InkLabel">
+    <Style Selector="Button.washi-underline-btn TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
     </Style>
     <Style Selector="Button.washi-underline-btn.destructive">
         <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
     </Style>
-    <Style Selector="Button.washi-underline-btn.destructive mm|InkLabel">
+    <Style Selector="Button.washi-underline-btn.destructive TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
     </Style>
     <Style Selector="Button.washi-underline-btn /template/ ContentPresenter#PART_ContentPresenter,
@@ -200,7 +199,7 @@
         <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
         <Setter Property="Cursor" Value="Arrow" />
     </Style>
-    <Style Selector="Button.washi-underline-btn:disabled mm|InkLabel">
+    <Style Selector="Button.washi-underline-btn:disabled TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
     </Style>
     <Style Selector="Button.washi-underline-btn:disabled /template/ Border#PART_Underline">

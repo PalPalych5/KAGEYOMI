@@ -60,12 +60,10 @@ internal sealed class MainMenuSceneResources : IDisposable
     public const int CanvasHeight = 941;
     private const string Root = "avares://YomiLite.App/Assets/MainMenu/";
     private static readonly SKSamplingOptions LinearSampling = new(SKFilterMode.Linear, SKMipmapMode.None);
-    private static readonly SKSamplingOptions MipmapSampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     // --- Скомпилированные SkSL-эффекты ---
     public SKRuntimeEffect? WaterfallEffect { get; }
     public SKRuntimeEffect? LakeEffect { get; }
-    public SKRuntimeEffect? BranchEffect { get; }
 
     // --- Композитная база и ветви (immutable SKImage) ---
     public SKImage CompositeBase { get; }
@@ -75,24 +73,15 @@ internal sealed class MainMenuSceneResources : IDisposable
     // --- Компактные обрезанные маски Alpha8 ---
     public CroppedMask CloudsVisibilityMask { get; }
     public CroppedMask LakeMask { get; }
-    public CroppedMask MistFarMask { get; }
-    public CroppedMask MistMidMask { get; }
-    public CroppedMask MistBaseMask { get; }
-    public CroppedMask[] MistZoneMasks { get; }
-    public CroppedMask LanternGlowMask { get; }
-    public CroppedMask LanternArchMask { get; }
-    public CroppedMask BranchDeformMask { get; }
 
     // --- Спрайты и зацикленные текстуры ---
     public SKImage[] Clouds { get; }
-    public SKImage[] Fogs { get; }
     public SKImage[] WaterfallLoops { get; }
     public SKImage[] Petals { get; }
     public SKPoint[] PetalPivots { get; }
     public WaterfallFlowSpec[] Waterfalls { get; }
 
     public SKRuntimeEffectChildren? LakeChildren { get; }
-    public SKRuntimeEffectChildren? BranchChildren { get; }
     public SKRuntimeEffectChildren[]? WaterfallChildren { get; }
 
     private readonly List<IDisposable> _disposables = [];
@@ -167,39 +156,7 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         """;
 
-    // Единое мягкое угловое покачивание тонких ветвей без бегущей синусоидальной волны.
-    private static readonly string BranchSksl = """
-        uniform shader uBranches;
-        uniform shader uDeformMask;
-        uniform float2 uMaskOrigin;
-        uniform float2 uMaskSize;
-        uniform float2 uOffset;
-        uniform float2 uSize;
-        uniform float uSway;        // единое отклонение кроны (-1..+1) от модели ветра
-        uniform float uAmplitude;
-
-        half4 main(float2 coord) {
-            float2 mc = coord - uMaskOrigin;
-            float w = 0.0;
-            if (mc.x >= 0.0 && mc.y >= 0.0 && mc.x < uMaskSize.x && mc.y < uMaskSize.y)
-                w = uDeformMask.eval(mc).a;
-
-            // Ствол и основания крупных ветвей (w == 0) полностью неподвижны.
-            // Плавный изгиб (pow 1.25) делает покачивание тонких ветвей различимым без волны.
-            float bend = pow(max(w, 0.0), 1.25);
-            float shiftX = uSway * uAmplitude * bend;
-            float shiftY = uSway * uAmplitude * 0.30 * bend;
-
-            float2 local = coord - uOffset - float2(shiftX, shiftY);
-            if (local.x < 0.0 || local.y < 0.0 || local.x >= uSize.x || local.y >= uSize.y)
-                return half4(0.0);
-
-            return uBranches.eval(local);
-        }
-        """;
-
     public SKPaint Paint { get; }
-    public SKPaint AdditivePaint { get; }
     public SKPaint MaskPaint { get; }
 
     public MainMenuSceneResources()
@@ -207,24 +164,15 @@ internal sealed class MainMenuSceneResources : IDisposable
         try
         {
             Paint = Track(new SKPaint { IsAntialias = true });
-            AdditivePaint = Track(new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Screen });
             MaskPaint = Track(new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.DstIn });
 
             WaterfallEffect = CompileEffect(WaterfallSksl);
             LakeEffect = CompileEffect(LakeSksl);
-            BranchEffect = CompileEffect(BranchSksl);
 
             BranchesForeground = Track(LoadImage("Environment/Sakura/branches_foreground.png"));
 
             CloudsVisibilityMask = Track(LoadCroppedMask("Masks/clouds_visibility.png", createShader: false));
             LakeMask = Track(LoadCroppedMask("Masks/lake.png", createShader: true));
-            MistFarMask = Track(LoadCroppedMask("Masks/mist_far_ridges.png", createShader: false));
-            MistMidMask = Track(LoadCroppedMask("Masks/mist_mid_valley.png", createShader: false));
-            MistBaseMask = Track(LoadCroppedMask("Masks/mist_waterfall_base.png", createShader: false));
-            MistZoneMasks = [MistFarMask, MistMidMask, MistBaseMask];
-            LanternGlowMask = Track(LoadCroppedMask("Masks/lantern_glow.png", createShader: false));
-            LanternArchMask = Track(LoadCroppedMask("Masks/lantern_lit_architecture.png", createShader: false));
-            BranchDeformMask = Track(LoadCroppedMask("Masks/branch_deform.png", createShader: true));
 
             Clouds =
             [
@@ -234,16 +182,6 @@ internal sealed class MainMenuSceneResources : IDisposable
                 Track(LoadImage("Environment/Clouds/cloud_04_cumulus_group.png")),
                 Track(LoadImage("Environment/Clouds/cloud_05_streak_pink.png")),
                 Track(LoadImage("Environment/Clouds/cloud_06_wisps_lilac.png")),
-            ];
-
-            Fogs =
-            [
-                Track(LoadImage("Environment/Fog/fog_01_ridge_warm.png")),
-                Track(LoadImage("Environment/Fog/fog_02_bank_soft.png")),
-                Track(LoadImage("Environment/Fog/fog_03_ridge_cool.png")),
-                Track(LoadImage("Environment/Fog/fog_04_ridge_sunset.png")),
-                Track(LoadImage("Environment/Fog/fog_05_bank_heavy.png")),
-                Track(LoadImage("Environment/Fog/fog_06_veil_low.png")),
             ];
 
             WaterfallLoops =
@@ -273,14 +211,6 @@ internal sealed class MainMenuSceneResources : IDisposable
                 LakeChildren["uMask"] = LakeMask.Shader;
             }
 
-            if (BranchEffect is not null)
-            {
-                var shader = Track(BranchesForeground.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, MipmapSampling));
-                BranchChildren = Track(new SKRuntimeEffectChildren(BranchEffect));
-                BranchChildren["uBranches"] = shader;
-                BranchChildren["uDeformMask"] = BranchDeformMask.Shader;
-            }
-
             if (WaterfallEffect is not null)
             {
                 var loops = new SKShader[WaterfallLoops.Length];
@@ -307,55 +237,49 @@ internal sealed class MainMenuSceneResources : IDisposable
 
     private static SKImage LoadCompositeBase()
     {
-        using var reference = DecodeBitmap("Background/menu_landscape.png");
-        using var cloudless = DecodeBitmap("Background/landscape_cloudless_aligned.png");
-        using var restored = DecodeBitmap("Background/landscape_restored_aligned.png");
-        using var skyMask = LoadCroppedMask("Masks/sky.png", createShader: false);
-        using var branchCompositeMask = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
-        return BuildCompositeBase(reference, cloudless, restored, skyMask, branchCompositeMask);
-    }
-
-    private static SKImage BuildCompositeBase(
-        SKBitmap reference,
-        SKBitmap cloudless,
-        SKBitmap restored,
-        CroppedMask skyMask,
-        CroppedMask branchCompositeMask)
-    {
+        // Исходные полноразмерные растры декодируются и освобождаются по одному:
+        // одновременно живёт не более одного источника + итоговая поверхность,
+        // а не три полноразмерных RGBA-копии сразу (пик загрузки меню).
         var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
         // 1. Оригинальный эталон (бумага васи слева остаётся 100% нетронутой).
-        canvas.DrawBitmap(reference, 0, 0);
+        using (var reference = DecodeBitmap("Background/menu_landscape.png"))
+        {
+            canvas.DrawBitmap(reference, 0, 0);
+            canvas.Flush();
+        }
 
-        // 2. Безоблачное закатное небо строго в пределах skyMask.Bounds.
+        using var skyMask = LoadCroppedMask("Masks/sky.png", createShader: false);
         if (!skyMask.Bounds.IsEmpty)
         {
+            using var cloudless = DecodeBitmap("Background/landscape_cloudless_aligned.png");
             using var layerPaint = new SKPaint();
             canvas.SaveLayer(skyMask.Bounds, layerPaint);
-            canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(skyMask.Bounds));
+            canvas.ClipRect(InnerMaskRect(skyMask.Bounds));
             canvas.DrawBitmap(cloudless, 0, 0);
             using var maskPaint = new SKPaint { BlendMode = SKBlendMode.DstIn };
             canvas.DrawImage(skyMask.Image, skyMask.Bounds, LinearSampling, maskPaint);
             canvas.Restore();
+            canvas.Flush();
         }
 
-        // 3. Локальная подложка из восстановленного фона строго в пределах branchCompositeMask.Bounds
-        //    (внутренний clip + прозрачная рамка в CroppedMask исключают 1px-шов при дробном масштабировании).
+        using var branchCompositeMask = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
         if (!branchCompositeMask.Bounds.IsEmpty)
         {
+            using var restored = DecodeBitmap("Background/landscape_restored_aligned.png");
             using var layerPaint = new SKPaint();
             canvas.SaveLayer(branchCompositeMask.Bounds, layerPaint);
-            canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(branchCompositeMask.Bounds));
+            canvas.ClipRect(InnerMaskRect(branchCompositeMask.Bounds));
             canvas.DrawBitmap(restored, 0, 0);
             using var maskPaint = new SKPaint { BlendMode = SKBlendMode.DstIn };
             canvas.DrawImage(branchCompositeMask.Image, branchCompositeMask.Bounds, LinearSampling, maskPaint);
             canvas.Restore();
+            canvas.Flush();
         }
 
-        canvas.Flush();
         return surface.Snapshot();
     }
 

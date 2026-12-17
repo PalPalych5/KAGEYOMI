@@ -34,7 +34,7 @@ public sealed class MainMenuAnimationClock
     }
 
     /// <summary>
-    /// Мягкая непериодическая функция ветра (общая для ветвей сакуры и падающих лепестков).
+    /// Мягкая непериодическая функция ветра для падающих лепестков сакуры.
     /// </summary>
     public static double EvaluateWind(double timeSeconds, MainMenuAnimationConfig config)
     {
@@ -42,15 +42,5 @@ public sealed class MainMenuAnimationClock
             + 0.26 * Math.Sin(timeSeconds * 0.53 + 1.1)
             + 0.12 * Math.Sin(timeSeconds * 0.13 + 2.4);
         return config.WindBaseSpeed + config.WindGustAmplitude * gust;
-    }
-
-    /// <summary>
-    /// Медленное нерегулярное отклонение ветвей (-1..+1) без бегущей волны.
-    /// </summary>
-    public static double EvaluateBranchSway(double timeSeconds)
-    {
-        return 0.64 * Math.Sin(timeSeconds * 0.42)
-            + 0.24 * Math.Sin(timeSeconds * 0.23 + 0.85)
-            + 0.12 * Math.Sin(timeSeconds * 0.71 + 1.9);
     }
 }

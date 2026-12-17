@@ -64,8 +64,6 @@ public sealed class MainMenuSceneControl : Control
     private readonly float[] _uBounds = new float[4];
     private readonly float[] _uCurve = new float[3];
     private readonly float[] _uYRange = new float[2];
-    private readonly float[] _uOffset = new float[2];
-    private readonly float[] _uSize = new float[2];
 
     // Непрерывная система из 12 облачных инстансов (на базе 6 утверждённых спрайтов),
     // равномерно распределённых по циклу 1480 px — без пустых пауз даже на 10 минутах.
@@ -83,17 +81,6 @@ public sealed class MainMenuSceneControl : Control
         (3,  720f,  58f, 400f, 106f, 0.76f, 0.76f),
         (4, 1060f, 180f, 500f,  86f, 1.18f, 0.72f),
         (5,  520f,  26f, 480f,  98f, 0.68f, 0.70f),
-    ];
-
-    // Параметры 6 слоёв атмосферной дымки (индекс текстуры, зона маски: 0=far,1=mid,2=base, x0, y, w, h, speedMul, alpha).
-    private static readonly (int idx, int zone, float x0, float y, float w, float h, float speedMul, float alpha)[] MistLayers =
-    [
-        (0, 0, 480f, 355f, 660f, 118f, 0.55f, 0.42f),
-        (1, 0, 740f, 392f, 620f, 126f, 0.42f, 0.36f),
-        (2, 1, 520f, 468f, 700f, 132f, 0.68f, 0.38f),
-        (3, 1, 690f, 515f, 590f, 120f, 0.50f, 0.34f),
-        (4, 2, 760f, 592f, 560f, 116f, 0.82f, 0.44f),
-        (5, 2, 540f, 645f, 680f,  98f, 0.60f, 0.30f),
     ];
 
     public MainMenuSceneControl()
@@ -312,27 +299,19 @@ public sealed class MainMenuSceneControl : Control
             if (config.EnableWaterfalls)
                 DrawWaterfalls(canvas, r, time, config);
 
-            // 5. Атмосферная дымка.
-            if (config.EnableMist)
-                DrawMist(canvas, r, time, config);
-
-            // 6. Свет фонаря.
-            if (config.EnableLantern)
-                DrawLantern(canvas, r, time, config);
-
-            // 7. Дальний план лепестков.
+            // 5. Дальний план лепестков.
             if (config.EnableSakuraPetals)
                 DrawPetals(canvas, r, frame.Petals, farPlane: true);
 
-            // 8. Мягкое художественное расширение бумаги васи на узких окнах (< 16:9),
+            // 6. Мягкое художественное расширение бумаги васи на узких окнах (< 16:9),
             //    использующее оригинальную фактуру фона без непрозрачных прямоугольных подложек.
             if (washiExtensionStrength > 0.001)
                 DrawResponsiveWashiFeather(canvas, r, washiExtensionStrength);
 
-            // 9. Ветви сакуры (единое мягкое покачивание, неподвижный ствол).
-            DrawSakuraBranches(canvas, r, time, config);
+            // 7. Статические ветви сакуры (поверх облаков и дальнего плана лепестков).
+            canvas.DrawImage(r.BranchesForeground, r.BranchMeta.OffsetX, r.BranchMeta.OffsetY);
 
-            // 10. Ближний план лепестков.
+            // 8. Ближний план лепестков.
             if (config.EnableSakuraPetals)
                 DrawPetals(canvas, r, frame.Petals, farPlane: false);
 
@@ -377,35 +356,6 @@ public sealed class MainMenuSceneControl : Control
         r.Paint.Color = SKColors.White;
         canvas.DrawImage(mask.Image, mask.Bounds, _linearSampling, r.MaskPaint);
         canvas.Restore();
-    }
-
-    private void DrawMist(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
-    {
-        var zoneMasks = r.MistZoneMasks;
-        for (var z = 0; z < zoneMasks.Length; z++)
-        {
-            var mask = zoneMasks[z];
-            if (mask.Bounds.IsEmpty) continue;
-            canvas.SaveLayer(mask.Bounds, r.Paint);
-            canvas.ClipRect(MainMenuSceneResources.InnerMaskRect(mask.Bounds));
-            for (var i = 0; i < MistLayers.Length; i++)
-            {
-                var (idx, zone, x0, y, w, h, speedMul, alpha) = MistLayers[i];
-                if (zone != z) continue;
-                var img = r.Fogs[idx];
-                var drift = (float)Math.Sin(time * 0.14 * (config.MistBaseSpeed / 3.0) * speedMul + i * 1.7) * 64f;
-                var x = x0 + drift;
-                var pulse = 0.68f + 0.32f * (float)Math.Sin(time * 0.22 + i * 2.1);
-                var a = (byte)Math.Clamp(alpha * config.MistOpacityScale * pulse * 255f, 0f, 255f);
-                if (a < 3) continue;
-
-                r.Paint.Color = new SKColor(255, 255, 255, a);
-                canvas.DrawImage(img, new SKRect(x, y, x + w, y + h), _linearSampling, r.Paint);
-            }
-            r.Paint.Color = SKColors.White;
-            canvas.DrawImage(mask.Image, mask.Bounds, _linearSampling, r.MaskPaint);
-            canvas.Restore();
-        }
     }
 
     private void DrawWaterfalls(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
@@ -473,84 +423,6 @@ public sealed class MainMenuSceneControl : Control
         r.Paint.Shader = shader;
         r.Paint.Color = SKColors.White;
         canvas.DrawRect(r.LakeMask.Bounds, r.Paint);
-        r.Paint.Shader = null;
-    }
-
-    private void DrawLantern(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
-    {
-        // Двусторонняя непериодическая модуляция пламени (-1..+1):
-        // тёплое приглушение при delta < 0 и тёплое усиление при delta > 0.
-        var delta = 0.50 * Math.Sin(time * 1.13)
-            + 0.31 * Math.Sin(time * 2.47 + 0.9)
-            + 0.19 * Math.Sin(time * 4.31 + 2.1);
-
-        if (delta < 0.0)
-        {
-            var strength = -delta;
-            var dimGlow = (byte)Math.Clamp(strength * config.LanternDimAmplitude * 255.0, 0.0, 255.0);
-            var dimArch = (byte)Math.Clamp(strength * config.LanternArchDimAmplitude * 255.0, 0.0, 255.0);
-            if (dimGlow > 1 && !r.LanternGlowMask.Bounds.IsEmpty)
-            {
-                r.Paint.Color = new SKColor(42, 20, 6, dimGlow);
-                canvas.DrawImage(r.LanternGlowMask.Image, r.LanternGlowMask.Bounds, _linearSampling, r.Paint);
-            }
-            if (dimArch > 1 && !r.LanternArchMask.Bounds.IsEmpty)
-            {
-                r.Paint.Color = new SKColor(38, 18, 8, dimArch);
-                canvas.DrawImage(r.LanternArchMask.Image, r.LanternArchMask.Bounds, _linearSampling, r.Paint);
-            }
-            r.Paint.Color = SKColors.White;
-        }
-        else if (delta > 0.0)
-        {
-            var glowAlpha = (byte)Math.Clamp(delta * config.LanternGlowAmplitude * 255.0, 0.0, 255.0);
-            var archAlpha = (byte)Math.Clamp(delta * config.LanternArchAmplitude * 255.0, 0.0, 255.0);
-            if (glowAlpha > 1 && !r.LanternGlowMask.Bounds.IsEmpty)
-            {
-                r.AdditivePaint.Color = new SKColor(255, 212, 110, glowAlpha);
-                canvas.DrawImage(r.LanternGlowMask.Image, r.LanternGlowMask.Bounds, _linearSampling, r.AdditivePaint);
-            }
-            if (archAlpha > 1 && !r.LanternArchMask.Bounds.IsEmpty)
-            {
-                r.AdditivePaint.Color = new SKColor(255, 185, 86, archAlpha);
-                canvas.DrawImage(r.LanternArchMask.Image, r.LanternArchMask.Bounds, _linearSampling, r.AdditivePaint);
-            }
-        }
-    }
-
-    private void DrawSakuraBranches(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)
-    {
-        var bm = r.BranchMeta;
-        if (!config.EnableSakuraBranches || r.BranchEffect is null || r.BranchChildren is null)
-        {
-            canvas.DrawImage(r.BranchesForeground, bm.OffsetX, bm.OffsetY);
-            return;
-        }
-
-        var sway = (float)MainMenuAnimationClock.EvaluateBranchSway(time);
-        _uMaskOrigin[0] = r.BranchDeformMask.Bounds.Left; _uMaskOrigin[1] = r.BranchDeformMask.Bounds.Top;
-        _uMaskSize[0] = r.BranchDeformMask.Bounds.Width; _uMaskSize[1] = r.BranchDeformMask.Bounds.Height;
-        _uOffset[0] = bm.OffsetX; _uOffset[1] = bm.OffsetY;
-        _uSize[0] = bm.Width; _uSize[1] = bm.Height;
-        using var uniforms = new SKRuntimeEffectUniforms(r.BranchEffect)
-        {
-            ["uMaskOrigin"] = _uMaskOrigin,
-            ["uMaskSize"] = _uMaskSize,
-            ["uOffset"] = _uOffset,
-            ["uSize"] = _uSize,
-            ["uSway"] = sway,
-            ["uAmplitude"] = (float)config.BranchSwayAmplitudePx,
-        };
-        using var shader = r.BranchEffect.ToShader(uniforms, r.BranchChildren);
-        if (shader is null)
-        {
-            canvas.DrawImage(r.BranchesForeground, bm.OffsetX, bm.OffsetY);
-            return;
-        }
-
-        r.Paint.Shader = shader;
-        r.Paint.Color = SKColors.White;
-        canvas.DrawRect(new SKRect(bm.OffsetX - 8, bm.OffsetY - 8, bm.OffsetX + bm.Width + 8, bm.OffsetY + bm.Height + 8), r.Paint);
         r.Paint.Shader = null;
     }
 

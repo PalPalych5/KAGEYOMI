@@ -1,0 +1,100 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Единая типографическая система YOMI-Lite:
+         DisplayFont — Caveat (Bold 700 / Regular 400) для каллиграфических акцентов, меню, бумажных диалогов и имён;
+         UiFont      — Lora (400–700, статические начертания) для боевого информационного текста, описаний и табличных чисел.
+         Горизонтальный и нижний Padding у DisplayFont компенсируют фактические выносы глифов Caveat:
+         до -23.5% em справа («б», «в», «Т», «!», «?»), -9.7% em слева («з», «у», «y», «j»)
+         и -31.5% em снизу («з», ниже hhea.descent -300). -->
+
+    <Style Selector="TextBox">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-display">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Padding" Value="4,2,10,4" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-display-title">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="48" />
+        <Setter Property="Padding" Value="10,2,14,5" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-menu-item">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="54" />
+        <Setter Property="Padding" Value="6,1,15,5" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-dialog-title">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="42" />
+        <Setter Property="Padding" Value="10,2,13,5" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-paper-body">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="Padding" Value="6,1,10,4" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-player-name">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="Padding" Value="4,1,9,4" />
+        <Setter Property="Foreground" Value="#18120E" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-button">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="31" />
+        <Setter Property="Padding" Value="8,1,11,4" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-body">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontSize" Value="18.5" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-label">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-caption">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontSize" Value="12.5" />
+    </Style>
+
+    <Style Selector="TextBlock.typo-numeric">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontFeatures" Value="tnum" />
+    </Style>
+</Styles>

@@ -38,18 +38,23 @@ public partial class MainMenuView : UserControl
         Canvas.SetLeft(Items, MainMenuLayout.ItemsLeft);
         Canvas.SetTop(Items, MainMenuLayout.ItemsTop);
 
-        InkLabel[] labels = [Label0, Label1, Label2, Label3, Label4, Label5, Label6];
-        for (var i = 0; i < labels.Length; i++)
+        // Пропорциональные размеры кистевого мазка для всех 7 пунктов (включая пока отключённые),
+        // чтобы плотное тело hover_stroke.png (~75% ширины) всегда полностью охватывало текст.
+        Button[] allItems =
+        [
+            LocalMatch, HostMatchButton, JoinMatchButton, TrainingButton, HowToPlayButton, SettingsButton, ExitButton
+        ];
+        foreach (var item in allItems)
         {
-            labels[i].Source = MainMenuAssets.Label(i);
-            labels[i].GlyphHeight = MainMenuLayout.GlyphHeight;
+            WashiStroke.AttachToButton(
+                item,
+                height: 92.0,
+                widthFactor: 1.50,
+                minHorizontalPadding: 96.0,
+                maxHorizontalPadding: 212.0,
+                leftOverhangFraction: 0.35,
+                verticalOffset: 6.0);
         }
-
-        // Пропорциональные размеры кистевого мазка для каждого пункта по плотной части hover_stroke.png
-        // (плотное тело занимает ~75% ширины с более длинным правым хвостом).
-        WashiStroke.ApplyToButton(LocalMatch, Label0, height: 84.0, widthFactor: 1.56, leftOverhangFraction: 0.36);
-        WashiStroke.ApplyToButton(SettingsButton, Label5, height: 84.0, widthFactor: 1.61, leftOverhangFraction: 0.38);
-        WashiStroke.ApplyToButton(ExitButton, Label6, height: 80.0, widthFactor: 1.66, leftOverhangFraction: 0.36);
 
         _enabledItems = [LocalMatch, SettingsButton, ExitButton];
 

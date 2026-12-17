@@ -37,6 +37,7 @@ public partial class BattleView : UserControl
     private bool? _lastCompact;
     private bool? _lastCompactCatalog;
     private bool? _lastMediumCatalog;
+    private bool? _lastNarrowMediumCatalog;
 
     public BattleView()
     {
@@ -75,6 +76,8 @@ public partial class BattleView : UserControl
     }
 
     public event EventHandler<RoutedEventArgs>? MenuRequested;
+
+    internal void ReleaseArenaLayers() => BattleScene.EnvironmentLayers = [];
 
     private void UpdateLayoutForWidth(double width)
     {
@@ -119,7 +122,16 @@ public partial class BattleView : UserControl
         var extra = width < 1080 ? 11 : 0;
         var gutters = width < 1080 ? 32 : 64;
         var superExtra = width >= 1360 ? 32 : 20;
-        var tile = Math.Floor((actionWidth - gutters - 32 - superExtra - 3 * extra) / 16);
+        var tilePool = actionWidth - gutters - 32 - superExtra - extra;
+        var tile = Math.Floor(tilePool / 16);
+        // При дробном DPI округление вёрстки увеличивает шаг плитки (до ~0.8 px на плитку).
+        // Если строка заполнена почти точно (остаток < 4 px), уменьшаем плитку на 1 px,
+        // иначе четвёртая группа переносится на вторую строку.
+        if (tilePool - 16 * tile < 4) tile -= 1;
+        // Пока плитка уже 67 px, длинные подписи «Ожидание»/«Уклонение» не помещаются надёжно:
+        // показываем сокращения, как в компактном каталоге.
+        var narrowMediumCatalog = mediumCatalog && tile < 67;
+        if (!EnableResizeGuard || _lastNarrowMediumCatalog != narrowMediumCatalog) { _lastNarrowMediumCatalog = narrowMediumCatalog; Classes.Set("narrow-medium-catalog", narrowMediumCatalog); }
         var expanded = tile + extra;
         var superWidth = tile + superExtra;
         if (!EnableResizeGuard || _lastExpandedWidth != expanded) { _lastExpandedWidth = expanded; Resources["ExpandedWidth"] = expanded; }

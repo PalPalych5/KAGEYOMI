@@ -25,37 +25,32 @@
         </Style>
         <Style Selector="StackPanel.stat TextBlock">
             <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="FontFamily" Value="{DynamicResource HudLabelFont}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="FontFeatures" Value="tnum" />
             <Setter Property="Foreground" Value="#221914" />
             <Setter Property="Margin" Value="0,0,0,-1" />
         </Style>
 
-        <!-- Итоговая типографика Washi: авторская каллиграфия имён, Merienda SemiBold для HP, El Messiri для подписей -->
-        <Style Selector="Panel.fighter-name-host">
-            <Setter Property="Margin" Value="0,0,0,-6" />
+        <!-- Единая типографика Washi: Caveat Bold для динамических имён (с запасом под выносы глифов),
+             Lora SemiBold (tnum) для HP и Lora Medium для подписей -->
+        <Style Selector="TextBlock.fighter-name">
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="Padding" Value="4,1,9,4" />
+            <Setter Property="Margin" Value="0,0,0,-4" />
+            <Setter Property="TextAlignment" Value="Left" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
-        <Style Selector="Image.fighter-name-img">
-            <Setter Property="Height" Value="38" />
-        </Style>
-        <Style Selector="Image.fighter-name-img.p1">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <Style Selector="Image.fighter-name-img.p2">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector="views|FighterHud.player-two Image.fighter-name-img.p1">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector="views|FighterHud.player-two Image.fighter-name-img.p2">
-            <Setter Property="IsVisible" Value="True" />
+        <Style Selector="views|FighterHud.player-two TextBlock.fighter-name">
+            <Setter Property="TextAlignment" Value="Right" />
         </Style>
         <Style Selector="TextBlock.fighter-hp">
-            <Setter Property="FontFamily" Value="{DynamicResource HudNumericFont}" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="18.5" />
+            <Setter Property="FontFeatures" Value="tnum" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
 
         <!-- 4-колоночный ряд (>=880 логических px) либо сетка 2x2 (<880 логических px) -->
@@ -77,11 +72,10 @@
             <Setter Property="ColumnSpacing" Value="14" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-lg Panel.fighter-name-host">
-            <Setter Property="Margin" Value="0,0,0,-5" />
-        </Style>
-        <Style Selector="views|BattleView.hud-lg Image.fighter-name-img">
-            <Setter Property="Height" Value="35" />
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="Padding" Value="4,1,8,4" />
+            <Setter Property="Margin" Value="0,0,0,-3" />
         </Style>
         <Style Selector="views|BattleView.hud-lg TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="17" />
@@ -90,10 +84,10 @@
             <Setter Property="Height" Value="26" />
         </Style>
         <Style Selector="views|BattleView.hud-lg Grid.resources-row-4">
-            <Setter Property="ColumnSpacing" Value="10" />
+            <Setter Property="ColumnSpacing" Value="3" />
         </Style>
         <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock">
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontSize" Value="12" />
         </Style>
         <Style Selector="views|BattleView.hud-lg views|InkMeter.burst-meter">
             <Setter Property="Width" Value="76" />
@@ -108,11 +102,10 @@
             <Setter Property="Height" Value="13" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-md Panel.fighter-name-host">
-            <Setter Property="Margin" Value="0,0,0,-4" />
-        </Style>
-        <Style Selector="views|BattleView.hud-md Image.fighter-name-img">
-            <Setter Property="Height" Value="32" />
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name">
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="Padding" Value="3,1,8,3" />
+            <Setter Property="Margin" Value="0,0,0,-2" />
         </Style>
         <Style Selector="views|BattleView.hud-md TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="15.5" />
@@ -121,10 +114,10 @@
             <Setter Property="Height" Value="24" />
         </Style>
         <Style Selector="views|BattleView.hud-md Grid.resources-row-4">
-            <Setter Property="ColumnSpacing" Value="10" />
+            <Setter Property="ColumnSpacing" Value="6" />
         </Style>
         <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="11.5" />
         </Style>
         <Style Selector="views|BattleView.hud-md views|InkMeter.burst-meter">
             <Setter Property="Width" Value="62" />
@@ -143,11 +136,10 @@
             <Setter Property="Height" Value="15" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-sm Panel.fighter-name-host">
-            <Setter Property="Margin" Value="0,0,0,-4" />
-        </Style>
-        <Style Selector="views|BattleView.hud-sm Image.fighter-name-img">
-            <Setter Property="Height" Value="29" />
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="3,1,7,3" />
+            <Setter Property="Margin" Value="0,0,0,-2" />
         </Style>
         <Style Selector="views|BattleView.hud-sm TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="14.5" />
@@ -156,30 +148,35 @@
             <Setter Property="Height" Value="22" />
         </Style>
         <Style Selector="views|BattleView.hud-sm StackPanel.stat TextBlock">
-            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontSize" Value="11" />
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,Auto" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-        <Grid Classes="mirror name-row" Margin="6,0,6,1" VerticalAlignment="Top">
-            <Panel Classes="fighter-name-host" HorizontalAlignment="Left" VerticalAlignment="Bottom" FlowDirection="LeftToRight">
-                <Image Classes="fighter-name-img p1" Source="/Assets/ShadowInk/Hud/Washi/letter_p1.png"
-                       Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"
+        <Grid Classes="mirror name-row" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="6,0,6,1" VerticalAlignment="Top">
+            <TextBlock Grid.Column="0" x:Name="FighterNameText"
+                       Classes="typo-player-name fighter-name"
+                       Text="{Binding Name}"
+                       ToolTip.Tip="{Binding Name}"
+                       HorizontalAlignment="Stretch"
+                       VerticalAlignment="Bottom"
                        AutomationProperties.Name="{Binding Name}" />
-                <Image Classes="fighter-name-img p2" Source="/Assets/ShadowInk/Hud/Washi/letter_p2.png"
-                       Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"
-                       AutomationProperties.Name="{Binding Name}" />
-            </Panel>
-            <TextBlock Classes="fighter-hp" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                       Margin="0,0,2,2" Padding="0,0,2,0" FlowDirection="LeftToRight"
-                       Text="{Binding HealthText}" FontFeatures="tnum" Foreground="#18120E" />
+            <TextBlock Grid.Column="1" x:Name="FighterHpText"
+                       Classes="fighter-hp"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Bottom"
+                       Margin="0,0,2,2"
+                       Padding="0,0,2,0"
+                       Text="{Binding HealthText}"
+                       Foreground="#18120E" />
         </Grid>
         <Grid Grid.Row="1" Classes="mirror health-row" HorizontalAlignment="Stretch"
               ToolTip.Tip="{Binding HealthText, StringFormat={x:Static loc:BattleText.HealthHelp}}">
             <views:InkMeter Gauge="Health" Value="{Binding Health, Mode=OneWay}" Maximum="{Binding MaxHealth, Mode=OneWay}"
                             AutomationProperties.Name="{Binding Name, StringFormat={x:Static loc:BattleText.HealthName}}" />
         </Grid>
-        <!-- 4-колоночный ряд ресурсов (>=880 логических px) -->
-        <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.30*,1.20*,0.78*,0.72*" Margin="2,4,2,0">
+        <!-- 4-колоночный ряд ресурсов (>=880 логических px). Колонки рассчитаны на «Всплеск 100%»
+             и «Супер 100%» (Lora Medium с tnum); небольшой зазор — запас под округление вёрстки. -->
+        <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.38*,1.19*,0.75*,0.68*" Margin="0,4,0,0">
             <StackPanel Classes="stat" HorizontalAlignment="Center"
                         ToolTip.Tip="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstValue}}">
                 <TextBlock Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />

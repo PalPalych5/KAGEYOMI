@@ -6,7 +6,7 @@
              ClipToBounds="True" Background="#EDE0C8">
 
     <UserControl.Styles>
-        <!-- Пункт меню: прозрачная кнопка, графическая надпись и общий мазок туши.
+        <!-- Пункт меню: прозрачная кнопка, типографика Caveat Bold и общий мазок туши.
              Прямоугольных подложек и рамок нет; фокус показывает тот же мазок, что и наведение. -->
         <Style Selector="Button.ink-item">
             <Setter Property="Background" Value="Transparent" />
@@ -31,10 +31,21 @@
                                Transitions="{x:Null}"
                                RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Fill" />
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"
                                           VerticalAlignment="Center" HorizontalAlignment="Left" />
                     </Panel>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="Button.ink-item TextBlock">
+            <Setter Property="Foreground" Value="#18110D" />
+        </Style>
+        <Style Selector="Button.ink-item TextBlock.typo-menu-item">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="54" />
+            <Setter Property="Padding" Value="6,1,15,5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.ink-item /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
@@ -46,14 +57,14 @@
         <Style Selector="Button.ink-item.highlighted /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector="Button.ink-item.highlighted mm|InkLabel, Button.ink-item:pressed mm|InkLabel">
+        <Style Selector="Button.ink-item.highlighted TextBlock, Button.ink-item:pressed TextBlock">
             <Setter Property="Foreground" Value="#F3E2C2" />
         </Style>
         <Style Selector="Button.ink-item.diag-pressed, Button.ink-item:pressed">
             <Setter Property="Foreground" Value="#DCC39A" />
             <Setter Property="ZIndex" Value="1" />
         </Style>
-        <Style Selector="Button.ink-item.diag-pressed mm|InkLabel, Button.ink-item:pressed mm|InkLabel">
+        <Style Selector="Button.ink-item.diag-pressed TextBlock, Button.ink-item:pressed TextBlock">
             <Setter Property="Foreground" Value="#DCC39A" />
         </Style>
         <Style Selector="Button.ink-item.diag-pressed /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
@@ -64,7 +75,7 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="Cursor" Value="Arrow" />
         </Style>
-        <Style Selector="Button.ink-item:disabled mm|InkLabel">
+        <Style Selector="Button.ink-item:disabled TextBlock">
             <Setter Property="Foreground" Value="#655A4F" />
             <Setter Property="Opacity" Value="1" />
         </Style>
@@ -91,29 +102,29 @@
 
             <StackPanel x:Name="Items" Spacing="{x:Static mm:MainMenuLayout.RowSpacing}" KeyboardNavigation.TabNavigation="Cycle">
                 <Button x:Name="LocalMatch" Classes="ink-item" AutomationProperties.Name="Локальный матч">
-                    <mm:InkLabel x:Name="Label0" />
+                    <TextBlock Classes="typo-menu-item" Text="Локальный матч" />
                 </Button>
-                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Создать матч по сети"
+                <Button x:Name="HostMatchButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Создать матч по сети"
                         ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True">
-                    <mm:InkLabel x:Name="Label1" />
+                    <TextBlock Classes="typo-menu-item" Text="Создать матч по сети" />
                 </Button>
-                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Подключиться к матчу"
+                <Button x:Name="JoinMatchButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Подключиться к матчу"
                         ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True">
-                    <mm:InkLabel x:Name="Label2" />
+                    <TextBlock Classes="typo-menu-item" Text="Подключиться к матчу" />
                 </Button>
-                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Тренировка"
+                <Button x:Name="TrainingButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Тренировка"
                         ToolTip.Tip="Тренировка ещё не реализована" ToolTip.ShowOnDisabled="True">
-                    <mm:InkLabel x:Name="Label3" />
+                    <TextBlock Classes="typo-menu-item" Text="Тренировка" />
                 </Button>
-                <Button Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Как играть"
+                <Button x:Name="HowToPlayButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Как играть"
                         ToolTip.Tip="Руководство ещё не готово" ToolTip.ShowOnDisabled="True">
-                    <mm:InkLabel x:Name="Label4" />
+                    <TextBlock Classes="typo-menu-item" Text="Как играть" />
                 </Button>
                 <Button x:Name="SettingsButton" Classes="ink-item" AutomationProperties.Name="Настройки">
-                    <mm:InkLabel x:Name="Label5" />
+                    <TextBlock Classes="typo-menu-item" Text="Настройки" />
                 </Button>
                 <Button x:Name="ExitButton" Classes="ink-item" AutomationProperties.Name="Выход">
-                    <mm:InkLabel x:Name="Label6" />
+                    <TextBlock Classes="typo-menu-item" Text="Выход" />
                 </Button>
             </StackPanel>
         </Canvas>

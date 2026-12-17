@@ -1,17 +1,17 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
-using YomiLite.App.Views.MainMenu;
 
 namespace YomiLite.App.Views.Ui;
 
 /// <summary>
-/// Присоединяемые свойства для пропорционального кистевого мазка под конкретной надписью
-/// без изменения размеров самой интерактивной кнопки.
+/// Присоединяемые свойства для пропорционального кистевого мазка под конкретной текстовой надписью
+/// без изменения размеров самой интерактивной кнопки и без покадрового пересчёта.
 /// </summary>
 public sealed class WashiStroke
 {
     public const double DefaultWidthFactor = 1.46;
+    public const double DefaultVerticalOffsetFraction = 0.065;
 
     public static readonly AttachedProperty<double> StrokeWidthProperty =
         AvaloniaProperty.RegisterAttached<WashiStroke, Control, double>("StrokeWidth", double.NaN);
@@ -32,44 +32,82 @@ public sealed class WashiStroke
     public static void SetStrokeMargin(Control element, Thickness value) => element.SetValue(StrokeMarginProperty, value);
 
     /// <summary>
-    /// Рассчитывает ширину мазка от фактической видимой ширины каллиграфической надписи.
+    /// Рассчитывает ширину мазка от фактической ширины текстовой надписи.
     /// </summary>
-    public static double ComputeWidth(double labelWidth, double factor = DefaultWidthFactor) =>
-        Math.Round(Math.Max(0.0, labelWidth) * factor);
+    public static double ComputeWidth(
+        double labelWidth,
+        double factor = DefaultWidthFactor,
+        double minHorizontalPadding = 0.0,
+        double maxHorizontalPadding = double.PositiveInfinity)
+    {
+        var width = Math.Max(0.0, labelWidth);
+        var extra = Math.Clamp(width * Math.Max(0.0, factor - 1.0), minHorizontalPadding, maxHorizontalPadding);
+        return Math.Round(width + extra);
+    }
 
     /// <summary>
-    /// Применяет пропорциональные размеры мазка к кнопке на основе её <see cref="InkLabel"/>.
-    /// Параметр <paramref name="rightShiftFraction"/> компенсирует асимметрию правого хвоста
-    /// исходного кистевого ресурса (плотный центр <c>hover_stroke.png</c> смещён влево к 45.5%).
+    /// Привязывает пропорциональные размеры мазка к текстовой надписи кнопки.
+    /// Пересчёт выполняется только при изменении текста/размера надписи, а не на каждом кадре.
     /// </summary>
-    public static void ApplyToButton(
+    public static void AttachToButton(
         Button button,
-        InkLabel label,
         double height,
         double widthFactor = DefaultWidthFactor,
+        double minHorizontalPadding = 0.0,
+        double maxHorizontalPadding = double.PositiveInfinity,
         double leftOverhangFraction = 0.0,
         double rightShiftFraction = 0.0,
-        double verticalOffset = 0.0)
+        double? verticalOffset = null)
     {
-        if (label.Source is null)
+        if (button.Content is not TextBlock label)
             return;
 
-        var size = label.Source.Size;
-        var labelWidth = label.GlyphHeight * (size.Width / size.Height);
-        var strokeWidth = ComputeWidth(labelWidth, widthFactor);
+        var resolvedVerticalOffset = verticalOffset ?? Math.Round(height * DefaultVerticalOffsetFraction);
+        double lastWidth = -1.0;
 
-        SetStrokeWidth(button, strokeWidth);
-        SetStrokeHeight(button, height);
+        void Apply(double labelWidth)
+        {
+            if (labelWidth <= 0.0 || Math.Abs(labelWidth - lastWidth) < 0.5)
+                return;
 
-        if (leftOverhangFraction > 0.0)
-        {
-            var leftOffset = -Math.Round((strokeWidth - labelWidth) * leftOverhangFraction);
-            SetStrokeMargin(button, new Thickness(leftOffset, verticalOffset, 0, -verticalOffset));
+            lastWidth = labelWidth;
+            var strokeWidth = ComputeWidth(labelWidth, widthFactor, minHorizontalPadding, maxHorizontalPadding);
+            SetStrokeWidth(button, strokeWidth);
+            SetStrokeHeight(button, height);
+
+            if (leftOverhangFraction > 0.0)
+            {
+                var leftOffset = -Math.Round((strokeWidth - labelWidth) * leftOverhangFraction);
+                SetStrokeMargin(button, new Thickness(leftOffset, resolvedVerticalOffset, 0, -resolvedVerticalOffset));
+            }
+            else if (rightShiftFraction != 0.0 || resolvedVerticalOffset != 0.0)
+            {
+                var shift = Math.Round(strokeWidth * rightShiftFraction);
+                SetStrokeMargin(button, new Thickness(shift, resolvedVerticalOffset, -shift, -resolvedVerticalOffset));
+            }
+            else
+            {
+                SetStrokeMargin(button, default);
+            }
         }
-        else if (rightShiftFraction != 0.0 || verticalOffset != 0.0)
+
+        // Обновляем ширину мазка при изменении размера/текста и после прикрепления к дереву (когда стили применены).
+        void MeasureAndApply()
         {
-            var shift = Math.Round(strokeWidth * rightShiftFraction);
-            SetStrokeMargin(button, new Thickness(shift, verticalOffset, -shift, -verticalOffset));
+            label.Measure(Size.Infinity);
+            Apply(label.DesiredSize.Width);
         }
+
+        MeasureAndApply();
+        label.AttachedToVisualTree += (_, _) => MeasureAndApply();
+        label.SizeChanged += (_, e) => Apply(e.NewSize.Width);
+        label.GetObservable(TextBlock.TextProperty).Subscribe(new ActionObserver<string?>(_ => MeasureAndApply()));
+    }
+
+    private sealed class ActionObserver<T>(Action<T> onNext) : IObserver<T>
+    {
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
+        public void OnNext(T value) => onNext(value);
     }
 }

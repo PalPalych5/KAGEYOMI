@@ -188,7 +188,7 @@ public sealed class LocalMatchIntegrationTests
         var main = new MainViewModel(path);
         try
         {
-            main.StartLocal();
+            main.StartPreparedLocal();
             var old = main.Battle!;
             await SubmitWait(old);
             Assert.True(old.IsHandoff);
@@ -199,7 +199,7 @@ public sealed class LocalMatchIntegrationTests
             Assert.True(main.IsMainMenuVisible);
             Assert.False(old.CanEdit);
             Assert.False(old.CanAcceptHandoff);
-            main.StartLocal();
+            main.StartPreparedLocal();
             var fresh = main.Battle!;
             Assert.NotSame(old, fresh);
             Assert.True(fresh.IsBlueActive);

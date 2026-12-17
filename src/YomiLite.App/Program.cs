@@ -6,14 +6,18 @@ namespace YomiLite.App;
 
 sealed class Program
 {
+    // Avalonia задаёт код завершения при штатном закрытии последнего окна.
+    internal static bool DiagnosticFailed { get; set; }
+
     // Код инициализации. Не используйте API Avalonia, сторонние библиотеки и код,
     // зависящий от SynchronizationContext, до вызова AppMain: подсистемы ещё не инициализированы.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         Diagnostics.BattlePerformanceBenchmark.CurrentOptions = Diagnostics.PerfBenchmarkOptions.Parse(args);
         Diagnostics.MainMenuCapture.ParseArgs(args);
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        return DiagnosticFailed ? 1 : exitCode;
     }
 
     // Конфигурация Avalonia, не удалять; используется также визуальным дизайнером.
@@ -22,7 +26,8 @@ sealed class Program
             .UsePlatformDetect()
             .With(new SkiaOptions
             {
-                MaxGpuResourceSizeBytes = 256 * 1024 * 1024
+                // Рабочий набор боя ≈126 МиБ с запасом на переходы и изменение размера.
+                MaxGpuResourceSizeBytes = 192 * 1024 * 1024
             })
 #if DEBUG
             .WithDeveloperTools()

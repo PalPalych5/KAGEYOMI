@@ -426,3 +426,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Локальные исходники и резервные копии художественных ресурсов (не входят в поставку)
+/design-workspace/

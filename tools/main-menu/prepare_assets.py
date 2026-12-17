@@ -258,10 +258,6 @@ def environment():
                                      ["stratus_violet", "stratus_glow", "streak_sunset", "cumulus_group", "streak_pink", "wisps_lilac"],
                                      (0, 0, 0), min_gap=6)
     checker_preview(items, DIAG / "10_clouds.png")
-    items, m["fog"] = split_bands("fog_sheet.png", env / "Fog", "fog",
-                                  ["ridge_warm", "bank_soft", "ridge_cool", "ridge_sunset", "bank_heavy", "veil_low"],
-                                  (255, 255, 255), min_gap=6)
-    checker_preview(items, DIAG / "11_fog.png")
     wf = env / "Waterfalls"
     wf_diag = DIAG / "waterfalls"
     nb, nb_meta = split_grid("waterfalls_nb.png", wf_diag, "nb",
@@ -604,42 +600,11 @@ def masks(ref, branches):
     lake = ndi.binary_opening(lake, iterations=1)
     lake_fade = np.clip((xx - 452) / 90.0, 0, 1)
     out["lake"] = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.5) * lake_fade
-    # --- фонарь: ВСЯ светящаяся бумажная поверхность (БЕЗ дырки в белом центре пламени!)
-    lbox = np.zeros((h, w), bool); lbox[296:388, 1516:1588] = True
-    glow = lbox & (V > 175)
-    glow = ndi.binary_closing(glow, iterations=2)
-    glow = ndi.binary_fill_holes(glow)
-    out["lantern_glow"] = cv2.GaussianBlur(glow.astype(np.float32), (0, 0), 1.2)
-    # --- освещённая фонарём архитектура: тёплые поверхности, затухание от фонаря
-    cx, cy = 1552, 340
-    dist = np.hypot(xx - cx, (yy - cy) * 1.1)
-    fall = np.clip(1 - dist / 260, 0, 1) ** 1.5
-    arch = (xx > 1280) & (yy > 170) & (yy < 720) & (Hh < 30) & (S > 60) & ~glow
-    lit = fall * arch * np.clip((V - 90) / 120.0, 0, 1)
-    out["lantern_lit_architecture"] = cv2.GaussianBlur(lit.astype(np.float32), (0, 0), 3)
     # --- точная маска локального восстановления фона строго под ветвями (не трогает бумагу под логотипом)
     br_tight = ndi.binary_dilation(branches[..., 3] > 12, iterations=4).astype(np.float32)
     out["branch_composite_mask"] = cv2.GaussianBlur(br_tight, (0, 0), 2.2)
-    # --- деформация ветвей: вес растёт от ствола к концам ветвей
-    bmask = ndi.binary_dilation(branch, iterations=6)
-    trunk_d = np.hypot(xx - 0, yy - 140)
-    weight = np.clip((trunk_d - 160) / 600, 0, 1) * bmask
-    out["branch_deform"] = cv2.GaussianBlur(weight.astype(np.float32), (0, 0), 4)
-    # --- горная дымка: светлые малонасыщенные области средней части (без водопадов, неба и резкой левой границы)
-    falls = sum(out[k] for k in cascades) > 0.1
-    mist = (S < 60) & (V > 165) & (yy > 360) & (yy < 720) & (xx > 440) & (xx < 1300) & ~sky & ~falls & ~lake
-    mist = ndi.binary_opening(mist, iterations=2)
-    mist_left_fade = np.clip((xx - 440) / 180.0, 0, 1)
-    mist_right_fade = np.clip((1300 - xx) / 120.0, 0, 1)
-    mist_fade = mist_left_fade * mist_right_fade
-    zones = {"mist_far_ridges": (360, 470), "mist_mid_valley": (470, 600), "mist_waterfall_base": (600, 720)}
-    for k, (a0, a1) in zones.items():
-        mm = mist & (yy >= a0) & (yy < a1)
-        out[k] = cv2.GaussianBlur(mm.astype(np.float32), (0, 0), 7) * mist_fade
 
-    colors = {"sky": (80, 160, 255), "sky_occluders": (255, 80, 40), "lake": (40, 220, 255),
-              "lantern_glow": (255, 255, 0), "lantern_lit_architecture": (255, 140, 0), "branch_deform": (255, 0, 200),
-              "mist_far_ridges": (180, 255, 180), "mist_mid_valley": (120, 255, 120), "mist_waterfall_base": (40, 200, 40)}
+    colors = {"sky": (80, 160, 255), "sky_occluders": (255, 80, 40), "lake": (40, 220, 255)}
     pal = [(0, 255, 255), (255, 0, 0), (0, 255, 0), (255, 255, 0), (255, 0, 255), (255, 160, 40)]
     for i, k in enumerate(cascades):
         colors[k] = pal[i]
@@ -678,8 +643,6 @@ def masks(ref, branches):
             cv2.arrowedLine(d, tuple(pts[max(0, len(pts) - 8)]), tuple(pts[-1]), (255, 255, 255), 1, tipLength=0.6)
         cv2.line(d, (f["bbox"][0], f["mist_transition_y"]), (f["bbox"][0] + f["bbox"][2], f["mist_transition_y"]), (0, 0, 255), 1)
     Image.fromarray(cv2.cvtColor(d, cv2.COLOR_BGR2RGB)).save(DIAG / "21_mask_waterfalls_lake.png")
-    overlay(["lantern_glow", "lantern_lit_architecture", "branch_deform"], None).save(DIAG / "22_mask_lantern_branches.png")
-    overlay(list(zones), None).save(DIAG / "23_mask_mist.png")
     # крупные фрагменты водопадов для проверки
     big = overlay(list(cascades), None, 0.45).crop((900, 460, 1480, 740)).resize((1160, 560), Image.NEAREST)
     big.save(DIAG / "24_mask_waterfalls_zoom.png")
@@ -698,74 +661,10 @@ def interface():
     save(brush, ui / "Brushes" / "hover_stroke.png")
     checker_preview([logo, brush], DIAG / "30_logo_brush.png", cell=420)
 
-    src = clean_alpha(load("labels_sheet.png"), min_area=30)
-    a = src[..., 3]
-    # строки по плотной части (основному телу букв), затем компоненты распределяются по ближайшей строке
-    prof = (a > 128).sum(1).astype(float)
-    sm = np.convolve(prof, np.ones(9) / 9, "same")
-    core = sm > sm.max() * 0.22
-    lines = []
-    lab1, n1 = ndi.label(core)
-    for i in range(1, n1 + 1):
-        ys = np.nonzero(lab1 == i)[0]
-        if len(ys) > 15:
-            lines.append((ys.min(), ys.max()))
-    print("label cores", lines)
-    assert len(lines) == 7, lines
-    lab, n = ndi.label(a > 10, structure=np.ones((3, 3)))
-    coms = ndi.center_of_mass(np.ones_like(a), lab, range(1, n + 1))
-    names = ["local_match", "host_match", "join_match", "training", "how_to_play", "settings", "exit"]
-    parts, info = [], []
-    centers = np.array([(l0 + l1) / 2 for l0, l1 in lines])
-    assign = np.array([np.argmin(np.abs(centers - c[0])) for c in coms])
-    for i in range(7):
-        m = np.isin(lab, np.where(assign == i)[0] + 1)
-        m = ndi.binary_dilation(m, iterations=1)
-        p = src.copy(); p[~m] = 0
-        p, (x, y) = crop(ink_recolor(p), pad=4)
-        l0, l1 = lines[i]
-        # «высота тела» строчных: ядро проекции внутри собственной строки
-        pp = (p[..., 3] > 128).sum(1).astype(float)
-        pps = np.convolve(pp, np.ones(7) / 7, "same")
-        body = np.nonzero(pps > pps.max() * 0.45)[0]
-        xh = body.max() - body.min()
-        base = body.max()
-        info.append(dict(img=p, xh=xh, base=base))
-    target = float(np.median([d["xh"] for d in info]))
-    asc = max((d["base"]) * target / d["xh"] for d in info)
-    desc = max((d["img"].shape[0] - d["base"]) * target / d["xh"] for d in info)
-    H = int(np.ceil(asc + desc)) + 4
-    base_y = int(np.ceil(asc)) + 2
-    lm = []
-    for i, d in enumerate(info):
-        s = target / d["xh"]
-        im = d["img"]
-        nw, nh = round(im.shape[1] * s), round(im.shape[0] * s)
-        im = np.asarray(Image.fromarray(im).resize((nw, nh), Image.LANCZOS))
-        canvas = np.zeros((H, nw, 4), np.uint8)
-        top = base_y - round(d["base"] * s)
-        canvas[top:top + nh] = im[:H - top]
-        fn = f"label_{i + 1}_{names[i]}.png"
-        save(canvas, ui / "Labels" / fn)
-        parts.append(canvas)
-        lm.append({"file": fn, "width": nw, "height": H, "scale_applied": round(s, 4)})
-    META["labels"] = {"common_height": H, "baseline_y": base_y, "x_height": round(target, 1), "items": lm}
-    # проверка базовой линии: все надписи на одном холсте с линиями
-    W = max(p.shape[1] for p in parts)
-    sheet = np.full((H * 7, W, 4), (236, 224, 200, 255), np.uint8)
-    for i, p in enumerate(parts):
-        al = p[..., 3:4] / 255
-        reg = sheet[i * H:(i + 1) * H, :p.shape[1]]
-        reg[..., :3] = (reg[..., :3] * (1 - al) + p[..., :3] * al).astype(np.uint8)
-        sheet[i * H + base_y, :, :3] = (200, 40, 40)
-        sheet[i * H + base_y - int(target), :, :3] = (40, 120, 200)
-    save(sheet, DIAG / "31_labels_baseline.png")
-    checker_preview(parts, DIAG / "32_labels.png", cell=360)
-
-    # --- аудит полупрозрачных краёв и фактуры сухой кисти
+    # --- аудит полупрозрачных краёв и фактуры сухой кисти (логотип и мазок наведения)
     audit = {}
     crops = []
-    for name, arr in [("logo", logo), ("hover_stroke", brush)] + [(lm[i]["file"], parts[i]) for i in range(len(parts))]:
+    for name, arr in [("logo", logo), ("hover_stroke", brush)]:
         al = arr[..., 3]
         nz = int((al > 0).sum())
         semi = int(((al > 0) & (al < 255)).sum())
@@ -788,9 +687,7 @@ def interface():
         ).astype(np.uint8)
         crops.append(np.asarray(Image.fromarray(tile).resize((360, 180), Image.NEAREST)))
     META["calligraphy_alpha_audit"] = audit
-    sheet_a = np.concatenate(crops[:5], 0)
-    sheet_b = np.concatenate(crops[5:] + [np.full_like(crops[0], 236)] * (5 - len(crops[5:])), 0)
-    save(np.concatenate([sheet_a, sheet_b], 1), DIAG / "33_calligraphy_alpha_audit.png")
+    save(np.concatenate(crops, 1), DIAG / "33_calligraphy_alpha_audit.png")
 
 
 if __name__ == "__main__":

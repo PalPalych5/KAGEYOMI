@@ -7,9 +7,12 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using YomiLite.App.ViewModels;
 using YomiLite.App.Views;
@@ -28,12 +31,16 @@ internal static class MainMenuCapture
     public static string? ProfileDirectory { get; private set; }
     public static string? VerifyResizeDirectory { get; private set; }
     public static string? RecordDirectory { get; private set; }
+    public static string? OverlayDirectory { get; private set; }
+    public static string? ExitDuringLoadDirectory { get; private set; }
 
     public static bool IsActive =>
         !string.IsNullOrWhiteSpace(OutputDirectory)
         || !string.IsNullOrWhiteSpace(BenchmarkDirectory)
         || !string.IsNullOrWhiteSpace(ProfileDirectory)
         || !string.IsNullOrWhiteSpace(VerifyResizeDirectory)
+        || !string.IsNullOrWhiteSpace(OverlayDirectory)
+        || !string.IsNullOrWhiteSpace(ExitDuringLoadDirectory)
         || !string.IsNullOrWhiteSpace(RecordDirectory);
 
     public static void ParseArgs(string[] args)
@@ -48,6 +55,10 @@ internal static class MainMenuCapture
                 ProfileDirectory = args[i + 1];
             else if (string.Equals(args[i], "--verify-resize", StringComparison.OrdinalIgnoreCase))
                 VerifyResizeDirectory = args[i + 1];
+            else if (string.Equals(args[i], "--verify-overlays", StringComparison.OrdinalIgnoreCase))
+                OverlayDirectory = args[i + 1];
+            else if (string.Equals(args[i], "--verify-exit-during-load", StringComparison.OrdinalIgnoreCase))
+                ExitDuringLoadDirectory = args[i + 1];
             else if (string.Equals(args[i], "--record-menu", StringComparison.OrdinalIgnoreCase))
                 RecordDirectory = args[i + 1];
         }
@@ -66,6 +77,25 @@ internal static class MainMenuCapture
                 {
                     await WaitFrames(5);
                     await RunVerifyResizeAsync(window, model, VerifyResizeDirectory!);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(OverlayDirectory))
+                {
+                    await WaitFrames(5);
+                    await RunVerifyOverlaysAsync(window, model, OverlayDirectory!);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(ExitDuringLoadDirectory))
+                {
+                    await WaitFrames(5);
+                    Directory.CreateDirectory(ExitDuringLoadDirectory!);
+                    var pending = window.StartLocalAsync();
+                    if (pending.IsCompleted || model.HasBattle)
+                        Program.DiagnosticFailed = true;
+                    File.WriteAllText(Path.Combine(ExitDuringLoadDirectory!, "exit_during_load.txt"),
+                        $"pending={!pending.IsCompleted}\narenaPrepared={SakuraArena.IsPrepared}\n");
                     return;
                 }
 
@@ -132,14 +162,17 @@ internal static class MainMenuCapture
             var wf0 = RenderToBytes(menu, 1672, 941);
             for (var s = 0; s < 36; s++) scene.StepDeterministic(1.0 / 24.0);
             var wf1 = RenderToBytes(menu, 1672, 941);
+            var allMoving = true;
             for (var wfIdx = 0; wfIdx < wfRes.Waterfalls.Length; wfIdx++)
             {
                 var wf = wfRes.Waterfalls[wfIdx];
                 var diff = ComputeMeanAbsDiff(wf0, wf1, 1672, wf.Mask.Bounds);
+                var moving = diff > 0.2;
+                allMoving &= moving;
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "{0,-28} bounds=({1:F0},{2:F0},{3:F0},{4:F0})  meanAbsDiff={5:F3}  moving={6}",
                     wf.Name, wf.Mask.Bounds.Left, wf.Mask.Bounds.Top, wf.Mask.Bounds.Width, wf.Mask.Bounds.Height,
-                    diff, diff > 0.2));
+                    diff, moving));
             }
 
             scene.Config = MainMenuAnimationConfig.Default;
@@ -147,13 +180,17 @@ internal static class MainMenuCapture
             scene.StepDeterministic(0.0);
             SaveShot(menu, Path.Combine(dir, "1280x720.png"), 1280, 720);
             SaveShot(menu, Path.Combine(dir, "1024x768_4x3.png"), 1024, 768);
+            SaveShot(menu, Path.Combine(dir, "2560x1440.png"), 2560, 1440);
             SaveShot(menu, Path.Combine(dir, "1920x820_ultrawide.png"), 1920, 820);
 
             scene.ReleaseDeterministicMode();
+            if (!allMoving)
+                throw new InvalidOperationException("Waterfall motion check failed.");
             report.AppendLine("Status=OK");
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
@@ -184,7 +221,7 @@ internal static class MainMenuCapture
             report.AppendLine($"InitialActiveLoopCount={scene.ActiveAnimationLoopCount}");
 
             // 1. Бой -> пауза
-            model.StartLocal();
+            await window.StartLocalAsync();
             await WaitFrames(4);
             var tB0 = scene.Clock.TotalSeconds;
             var pB0 = scene.PetalsPositionSignature;
@@ -193,7 +230,8 @@ internal static class MainMenuCapture
             await WaitFrames(2);
             var tB1 = scene.Clock.TotalSeconds;
             var pB1 = scene.PetalsPositionSignature;
-            report.AppendLine($"AnimationPausedWhileBattleVisible={(Math.Abs(tB1 - tB0) < 0.0001 && Math.Abs(pB1 - pB0) < 0.0001)} (dt={tB1 - tB0:F5}s, loopCount={loopsInBattle})");
+            var pausedInBattle = Math.Abs(tB1 - tB0) < 0.0001 && Math.Abs(pB1 - pB0) < 0.0001;
+            report.AppendLine($"AnimationPausedWhileBattleVisible={pausedInBattle} (dt={tB1 - tB0:F5}s, loopCount={loopsInBattle})");
 
             // 2. Возвращение из боя -> возобновление (проверяем и время, и координаты лепестков)
             model.ReturnToMenu();
@@ -204,14 +242,15 @@ internal static class MainMenuCapture
             await WaitFrames(4);
             var tR1 = scene.Clock.TotalSeconds;
             var pR1 = scene.PetalsPositionSignature;
-            report.AppendLine($"AnimationResumedAfterBattle={(tR1 > tR0 + 0.05 && Math.Abs(pR1 - pR0) > 0.1)} (dt={tR1 - tR0:F3}s, petalDelta={Math.Abs(pR1 - pR0):F2}, loopCount={scene.ActiveAnimationLoopCount})");
+            var resumedAfterBattle = tR1 > tR0 + 0.05 && Math.Abs(pR1 - pR0) > 0.1;
+            report.AppendLine($"AnimationResumedAfterBattle={resumedAfterBattle} (dt={tR1 - tR0:F3}s, petalDelta={Math.Abs(pR1 - pR0):F2}, loopCount={scene.ActiveAnimationLoopCount})");
 
             // 3. 20 последовательных циклов входа и выхода из боя
             var maxLoops = 0;
             var allResumed = true;
             for (var i = 0; i < 20; i++)
             {
-                model.StartLocal();
+                await window.StartLocalAsync();
                 await WaitFrames(1);
                 if (scene.ActiveAnimationLoopCount != 0) allResumed = false;
                 model.ReturnToMenu();
@@ -223,7 +262,8 @@ internal static class MainMenuCapture
             await Task.Delay(250);
             await WaitFrames(2);
             var t20_1 = scene.Clock.TotalSeconds;
-            report.AppendLine($"After20BattleCyclesResumed={(allResumed && t20_1 > t20_0 + 0.05)} (dt={t20_1 - t20_0:F3}s, maxLoopCount={maxLoops})");
+            var resumedAfterCycles = allResumed && t20_1 > t20_0 + 0.05;
+            report.AppendLine($"After20BattleCyclesResumed={resumedAfterCycles} (dt={t20_1 - t20_0:F3}s, maxLoopCount={maxLoops})");
 
             // 4. Настройки и обратно
             model.IsSettingsOpen = true;
@@ -234,7 +274,8 @@ internal static class MainMenuCapture
             await Task.Delay(250);
             await WaitFrames(2);
             var tS1 = scene.Clock.TotalSeconds;
-            report.AppendLine($"AnimationResumedAfterSettings={(tS1 > tS0 + 0.05)} (dt={tS1 - tS0:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
+            var resumedAfterSettings = tS1 > tS0 + 0.05;
+            report.AppendLine($"AnimationResumedAfterSettings={resumedAfterSettings} (dt={tS1 - tS0:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
 
             // 5. Сворачивание и восстановление окна
             window.WindowState = WindowState.Minimized;
@@ -248,9 +289,15 @@ internal static class MainMenuCapture
             await Task.Delay(300);
             await WaitFrames(4);
             var tM3 = scene.Clock.TotalSeconds;
-            report.AppendLine($"AnimationPausedMinimized={(Math.Abs(tM1 - tM0) < 0.0001)} (dt={tM1 - tM0:F5}s)");
-            report.AppendLine($"AnimationResumedAfterMinimize={(tM3 > tM2 + 0.05)} (dt={tM3 - tM2:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
+            var pausedMinimized = Math.Abs(tM1 - tM0) < 0.0001;
+            report.AppendLine($"AnimationPausedMinimized={pausedMinimized} (dt={tM1 - tM0:F5}s)");
+            var resumedAfterMinimize = tM3 > tM2 + 0.05;
+            report.AppendLine($"AnimationResumedAfterMinimize={resumedAfterMinimize} (dt={tM3 - tM2:F3}s, loopCount={scene.ActiveAnimationLoopCount})");
             report.AppendLine($"ActiveAnimationLoopCount={scene.ActiveAnimationLoopCount}");
+
+            if (!pausedInBattle || !resumedAfterBattle || !resumedAfterCycles ||
+                !resumedAfterSettings || !pausedMinimized || !resumedAfterMinimize)
+                throw new InvalidOperationException("Menu animation lifecycle check failed.");
 
             // 30-секундный замер производительности после прогрева
             report.AppendLine();
@@ -290,6 +337,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
@@ -323,11 +371,8 @@ internal static class MainMenuCapture
                 ("StaticOnly",     MainMenuAnimationConfig.StaticOnly,     10000),
                 ("PetalsOnly",     MainMenuAnimationConfig.PetalsOnly,     10000),
                 ("CloudsOnly",     MainMenuAnimationConfig.CloudsOnly,     10000),
-                ("MistOnly",       MainMenuAnimationConfig.MistOnly,       10000),
                 ("WaterfallsOnly", MainMenuAnimationConfig.WaterfallsOnly, 10000),
                 ("LakeOnly",       MainMenuAnimationConfig.LakeOnly,       10000),
-                ("LanternOnly",    MainMenuAnimationConfig.LanternOnly,    10000),
-                ("BranchesOnly",   MainMenuAnimationConfig.BranchesOnly,   10000),
                 ("Default(All)",   MainMenuAnimationConfig.Default,        30000),
             ];
 
@@ -373,7 +418,7 @@ internal static class MainMenuCapture
             var maxLoops = 0;
             for (var c = 1; c <= 20; c++)
             {
-                model.StartLocal();
+                await window.StartLocalAsync();
                 await WaitFrames(1);
                 model.ReturnToMenu();
                 await WaitFrames(2);
@@ -401,12 +446,121 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
         finally
         {
             File.WriteAllText(Path.Combine(dir, "profile.txt"), report.ToString(), Encoding.UTF8);
+        }
+    }
+
+    /// <summary>
+    /// Визуальная и ресурсная проверка ленивых оверлеев: скриншоты экранов, объём
+    /// тонированных растров надписей до/после скрытия и момент подготовки арены.
+    /// </summary>
+    private static async Task RunVerifyOverlaysAsync(MainWindow window, MainViewModel model, string dir)
+    {
+        Directory.CreateDirectory(dir);
+        using var report = new StreamWriter(Path.Combine(dir, "overlays_report.txt"), false, Encoding.UTF8);
+
+        void Log(string label) =>
+            report.WriteLine($"{label} ArenaPrepared={SakuraArena.IsPrepared}");
+
+        void Click(string name)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Name == name)
+                ?? throw new InvalidOperationException($"Button '{name}' not found.");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        void Shot(string file) => SaveShot(window, Path.Combine(dir, file),
+            Math.Max(1, (int)Math.Round(window.ClientSize.Width)),
+            Math.Max(1, (int)Math.Round(window.ClientSize.Height)));
+
+        try
+        {
+            window.WindowState = WindowState.Normal;
+            await ResizeAndWait(window, 1280, 720);
+            Shot("01_menu.png");
+            Log("menu_baseline");
+            Click("SettingsButton");
+            Shot("02_settings.png");
+            Log("settings_open");
+            Click("BackFromSettings");
+            Log("settings_closed");
+
+            var loading = window.FindControl<Grid>("BattleLoadingOverlay")
+                ?? throw new InvalidOperationException("BattleLoadingOverlay not found.");
+            // Отмена и ошибка не публикуют матч и допускают немедленный повтор.
+            var pending = window.StartLocalAsync();
+            window.CancelPreparation();
+            await pending;
+            if (model.HasBattle || loading.IsVisible)
+                throw new InvalidOperationException("Cancellation failed.");
+            try
+            {
+                SakuraArena.LoadOverrideForTests = _ => throw new IOException("Test arena load failure");
+                await window.StartLocalAsync();
+                if (model.HasBattle || !loading.IsVisible)
+                    throw new InvalidOperationException("Failed load exposed battle.");
+            }
+            finally
+            {
+                SakuraArena.LoadOverrideForTests = null;
+                window.CancelPreparation();
+            }
+            Log("cancel_error_recovered");
+
+            var preparation = window.StartLocalAsync();
+            Click("LocalMatch");
+            if (!loading.IsVisible || model.HasBattle)
+                throw new InvalidOperationException("Battle preparation was bypassed.");
+            Shot("05_battle_loading_overlay.png");
+            await preparation.WaitAsync(TimeSpan.FromSeconds(15));
+            if (loading.IsVisible || !model.HasBattle || !SakuraArena.IsPrepared)
+                throw new InvalidOperationException("Battle failed to start.");
+
+            await WaitFrames(2);
+            Shot("06_first_battle.png");
+            Log("first_battle");
+            var pauseButton = window.GetVisualDescendants().OfType<Button>()
+                .First(b => AutomationProperties.GetName(b) == "Пауза");
+            pauseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Shot("03_pause.png");
+            Log("pause_open");
+            Click("PauseExitButton");
+            Shot("04_confirm.png");
+            Click("CancelNavigation");
+            Click("PauseRestartButton");
+            Shot("10_restart_confirm.png");
+            Click("AcceptNavigation");
+            if (model.IsBattleMenuOpen || model.Battle?.Frame != 0)
+                throw new InvalidOperationException("Restart failed.");
+
+            pauseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click("PauseMenuButton");
+            Click("AcceptNavigation");
+            if (model.HasBattle)
+                throw new InvalidOperationException("Return to menu failed.");
+            Shot("07_menu_after_battle.png");
+            Log("menu_after_battle");
+
+            Click("LocalMatch");
+            if (loading.IsVisible || !model.HasBattle)
+                throw new InvalidOperationException("Unexpected repeat preparation.");
+            await WaitFrames(2);
+            Shot("08_repeat_battle.png");
+            Log("repeat_battle");
+            report.WriteLine("Status=OK");
+        }
+        catch (Exception ex)
+        {
+            Program.DiagnosticFailed = true;
+            report.WriteLine("Status=ERROR");
+            report.WriteLine(ex);
         }
     }
 
@@ -466,6 +620,7 @@ internal static class MainMenuCapture
             // 6. Проверка жизненного цикла (20 циклов бой<->меню) в Windowed, Maximized и Fullscreen
             // с реальным замером времени, движения лепестков и числа отрисованных кадров за 2 с.
             report.AppendLine();
+            var allModesPassed = true;
             report.AppendLine("=== BATTLE-RETURN LIFECYCLE (20 cycles per display mode) ===");
             foreach (var (modeName, modeState) in new[] { ("Windowed", WindowState.Normal), ("Maximized", WindowState.Maximized), ("Fullscreen", WindowState.FullScreen) })
             {
@@ -479,7 +634,7 @@ internal static class MainMenuCapture
                 var allPaused = true;
                 for (var i = 0; i < 20; i++)
                 {
-                    model.StartLocal();
+                    await window.StartLocalAsync();
                     await WaitFrames(1);
                     if (scene.ActiveAnimationLoopCount != 0) allPaused = false;
                     model.ReturnToMenu();
@@ -496,9 +651,11 @@ internal static class MainMenuCapture
                 scene.FrameRendered = null;
                 var dt = scene.Clock.TotalSeconds - t0;
                 var dp = Math.Abs(scene.PetalsPositionSignature - p0);
+                var resumed = dt > 0.3 && dp > 1.0 && frames > 10;
+                allModesPassed &= allPaused && resumed;
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "{0,-10}: pausedInBattle={1}  resumed={2}  dt={3:F3}s  petalDelta={4:F2}  frames={5}  loop={6}  maxLoop={7}",
-                    modeName, allPaused, dt > 0.3 && dp > 1.0 && frames > 10, dt, dp, frames, scene.ActiveAnimationLoopCount, maxLoops));
+                    modeName, allPaused, resumed, dt, dp, frames, scene.ActiveAnimationLoopCount, maxLoops));
             }
 
             // 7. Сворачивание и восстановление приложения.
@@ -510,7 +667,11 @@ internal static class MainMenuCapture
             await Task.Delay(350);
             await WaitFrames(3);
             var tm1 = scene.Clock.TotalSeconds;
-            report.AppendLine($"MinimizeRestore_Resumed={tm1 > tm0 + 0.05} (dt={tm1 - tm0:F3}s, loop={scene.ActiveAnimationLoopCount})");
+            var resumedAfterRestore = tm1 > tm0 + 0.05;
+            report.AppendLine($"MinimizeRestore_Resumed={resumedAfterRestore} (dt={tm1 - tm0:F3}s, loop={scene.ActiveAnimationLoopCount})");
+
+            if (!allModesPassed || !resumedAfterRestore)
+                throw new InvalidOperationException("Menu animation lifecycle check failed.");
 
             // 8. Быстрый контрольный замер в Maximized (15 с) для подтверждения сохранения FPS.
             report.AppendLine();
@@ -558,6 +719,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             report.AppendLine("Status=ERROR");
             report.AppendLine(ex.ToString());
         }
@@ -631,7 +793,7 @@ internal static class MainMenuCapture
                 await WaitFrames(1);
                 SaveShot(window, Path.Combine(navFrames, $"f_{n++:D4}.png"), 1280, 720);
             }
-            model.StartLocal();
+            await window.StartLocalAsync();
             for (var i = 0; i < 24; i++)
             {
                 await WaitFrames(1);
@@ -651,6 +813,7 @@ internal static class MainMenuCapture
         }
         catch (Exception ex)
         {
+            Program.DiagnosticFailed = true;
             log.AppendLine("Status=ERROR");
             log.AppendLine(ex.ToString());
         }

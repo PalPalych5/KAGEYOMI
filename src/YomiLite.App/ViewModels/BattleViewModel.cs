@@ -35,6 +35,8 @@ public sealed class BattleViewModel : ViewModelBase
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
     private bool _showActionNames = true;
+    private string _playerOneName = BattleText.PlayerOne;
+    private string _playerTwoName = BattleText.PlayerTwo;
 
     public BattleViewModel() : this(() => new LocalMatchSession(),
         () => new FramePlaybackController()) { }
@@ -76,11 +78,41 @@ public sealed class BattleViewModel : ViewModelBase
     public int Turn => _hud.Turn;
     public int Frame => _hud.Frame;
 
+    public string PlayerOneName
+    {
+        get => _playerOneName;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? BattleText.PlayerOne : value;
+            if (_playerOneName == normalized) return;
+            this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
+            PublishSnapshot(_snapshot);
+            this.RaisePropertyChanged(nameof(CurrentPlayer));
+            this.RaisePropertyChanged(nameof(HandoffMessage));
+            this.RaisePropertyChanged(nameof(TerminalStatus));
+        }
+    }
+
+    public string PlayerTwoName
+    {
+        get => _playerTwoName;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? BattleText.PlayerTwo : value;
+            if (_playerTwoName == normalized) return;
+            this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
+            PublishSnapshot(_snapshot);
+            this.RaisePropertyChanged(nameof(CurrentPlayer));
+            this.RaisePropertyChanged(nameof(HandoffMessage));
+            this.RaisePropertyChanged(nameof(TerminalStatus));
+        }
+    }
+
     /// <summary>Публикует один и тот же кадр для сцены и HUD.</summary>
     private void PublishSnapshot(FrameSnapshot snapshot)
     {
         var previous = _hud;
-        var next = BattleHudState.FromSnapshot(snapshot);
+        var next = BattleHudState.FromSnapshot(snapshot, _playerOneName, _playerTwoName);
         bool blueChanged = previous.BlueFighter != next.BlueFighter;
         bool redChanged = previous.RedFighter != next.RedFighter;
 
@@ -114,10 +146,10 @@ public sealed class BattleViewModel : ViewModelBase
             ? Snapshot.Player2
             : Snapshot.Player1;
 
-    private static string GetPlayerName(PlayerId player) =>
+    private string GetPlayerName(PlayerId player) =>
         player == PlayerId.Player1
-            ? BattleText.PlayerOne
-            : BattleText.PlayerTwo;
+            ? _playerOneName
+            : _playerTwoName;
 
     public string CurrentPlayer =>
         CanEdit && _session.ActivePlayer is { } player
@@ -242,7 +274,7 @@ public sealed class BattleViewModel : ViewModelBase
         ? FormatOutcome(Snapshot.Outcome)
         : string.Empty);
 
-    private static string FormatOutcome(MatchOutcome outcome)
+    private string FormatOutcome(MatchOutcome outcome)
     {
         if (outcome.Type == MatchOutcomeType.Draw)
             return "Ничья.";
@@ -606,14 +638,40 @@ public sealed class ActionOption(string key, string name, string? iconKey,
     public string Key { get; } = key;
     public string Name { get; } = name;
     public string? IconKey { get; } = iconKey;
-    public bool ExpandCompactLabel => Key is "jump" or "sweep" or "uppercut";
+    public bool ExpandCompactLabel => Key is "jump";
     public bool NeedsWideTile => Key is "energy-wave" or "hold";
 
-    public string DisplayName => Key.StartsWith("air-", StringComparison.Ordinal) ? Name.Replace(' ', '\n') : Name;
+    public string DisplayName => Key switch
+    {
+        "air-dash" => "Возд.\nрывок",
+        "air-strike" => "Возд.\nудар",
+        "air-block" => "Возд.\nблок",
+        "quick-strike" => "Быстрый\nудар",
+        "heavy-strike" => "Сильный\nудар",
+        "high-block" => "Верхний\nблок",
+        "low-block" => "Нижний\nблок",
+        "energy-wave" => "Энерго-\nволна",
+        _ => Name
+    };
+
     public string MediumDisplayName => Key switch
     {
-        "air-dash" or "air-strike" or "air-block" or "energy-wave" => CompactDisplayName,
+        "quick-strike" => "Быстр.\nудар",
+        "heavy-strike" => "Сильн.\nудар",
+        "high-block" => "Верх.\nблок",
+        "low-block" => "Ниж.\nблок",
         _ => DisplayName
+    };
+
+    // Для 1080–1215 px плитки уже, чем в остальном medium-диапазоне:
+    // длинные однословные подписи не помещаются и переносятся по буквам.
+    public string NarrowMediumDisplayName => Key switch
+    {
+        "wait" => "Ожид.",
+        "dodge" => "Уклон.",
+        "sweep" => "Подс.",
+        "uppercut" => "Аппер.",
+        _ => MediumDisplayName
     };
 
     public string CompactDisplayName => Key switch
@@ -623,8 +681,8 @@ public sealed class ActionOption(string key, string name, string? iconKey,
         "wait" => "Ждать",
         "quick-strike" => "Быстр.\nудар",
         "heavy-strike" => "Сильн.\nудар",
-        "sweep" => "Подсеч.",
-        "uppercut" => "Апперк.",
+        "sweep" => "Подс.",
+        "uppercut" => "Аппер.",
         "air-strike" => "Возд.\nудар",
         "high-block" => "Верх.\nблок",
         "low-block" => "Ниж.\nблок",

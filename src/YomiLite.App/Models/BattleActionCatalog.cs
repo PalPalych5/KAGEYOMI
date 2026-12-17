@@ -25,7 +25,7 @@ internal static class BattleActionCatalog
             [
                 Option("step", BattleText.Step, BattleText.StepDescription, PickerKind.Distance),
                 Option("dash", "Рывок", "Быстро сблизиться или отступить.", PickerKind.Distance),
-                Option("jump", "Прыжок", "Прыжок с выбором направления и высоты.", PickerKind.Jump),
+                Option("jump", "Прыжок", "Подняться в воздух с выбором направления и высоты.", PickerKind.Jump),
                 Option("air-dash", "Воздушный рывок", "Скорректировать движение в воздухе.", PickerKind.Pending),
                 Option("wait", BattleText.Wait, BattleText.WaitDescription)
             ]),
@@ -57,7 +57,7 @@ internal static class BattleActionCatalog
     [
         CreateOption(prompt, Di, "DI", "Влияет на направление отбрасывания после удара.", PickerKind.Di),
         CreateOption(prompt, Burst, "Всплеск", "Попытка выйти из комбо в разрешённом состоянии.", cost: "Стоимость · полная шкала «Всплеск»"),
-        CreateOption(prompt, Hold, "Продолжить", "Продолжить выполнение текущего приёма."),
+        CreateOption(prompt, Hold, "Продолжить", "Сохранить выполнение текущего приёма."),
         CreateOption(prompt, FreeCancel, "Отменить приём", "Прервать отмеченный приём в разрешённом окне.", cost: "Стоимость · один заряд отмены"),
         CreateOption(prompt, Getup, "Подъём", "Восстановиться после падения на месте."),
         CreateOption(prompt, TechRoll, "Перекат", "Восстановиться после падения со смещением.")

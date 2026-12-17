@@ -29,6 +29,12 @@ public static class ArenaRenderer
         context.FillRectangle(ArenaPalette.Outside, new Rect(right, viewport.Y, viewport.Width - right, viewport.Height));
     }
 
+    private const int MajorTickPeriod = 5;
+    private const int MaxTicks = 256;
+    private const double MinMinorSpacingPx = 16;
+    private const double MinorTickLength = 5;
+    private const double MajorTickLength = 11;
+
     internal static void DrawGeometry(DrawingContext context, in CoordinateTransform transform, Size viewport, bool showGrid)
     {
         if (!transform.IsValid)
@@ -38,13 +44,27 @@ public static class ArenaRenderer
             return;
 
         if (transform.VisibleWorldBounds.Width > 0)
-            DrawGrid(context, in transform);
+            DrawGroundMarkers(context, in transform);
 
-        DrawEdge(context, transform.Left, transform.GroundY, 1);
-        DrawEdge(context, transform.Right, transform.GroundY, -1);
+        if (transform.Left >= -24 && transform.Left <= viewport.Width + 24)
+            DrawEdge(context, transform.Left, transform.GroundY, 1);
+        if (transform.Right >= -24 && transform.Right <= viewport.Width + 24)
+            DrawEdge(context, transform.Right, transform.GroundY, -1);
     }
 
-    private static void DrawGrid(DrawingContext context, in CoordinateTransform transform)
+    internal static (double Step, bool ShowMinor) CalculateMarkerStep(in CoordinateTransform transform)
+    {
+        var visibleWidth = transform.VisibleWorldBounds.Width;
+        var showMinor = transform.Scale >= MinMinorSpacingPx;
+        var baseStep = showMinor ? 1d : MajorTickPeriod;
+        var minWorldStep = Math.Max(baseStep, Math.Ceiling(visibleWidth / (MaxTicks - 1)));
+        var step = showMinor && minWorldStep <= 1
+            ? 1d
+            : Math.Ceiling(minWorldStep / MajorTickPeriod) * MajorTickPeriod;
+        return (step, step == 1d);
+    }
+
+    private static void DrawGroundMarkers(DrawingContext context, in CoordinateTransform transform)
     {
         var visible = transform.VisibleWorldBounds;
         var floor = transform.WorldFloorY;
@@ -52,24 +72,17 @@ public static class ArenaRenderer
         var right = Math.Min(visible.Right, transform.WorldRight);
         if (left >= right) return;
 
-        const int maxLinesPerAxis = 256;
-        var step = Math.Max(1, Math.Ceiling(Math.Max(visible.Width, visible.Height) / (maxLinesPerAxis - 1)));
+        var (step, _) = CalculateMarkerStep(in transform);
         for (var x = Math.Ceiling(left / step) * step; x <= right; x += step)
         {
+            if (Math.Abs(x - transform.WorldLeft) < 1e-6 || Math.Abs(x - transform.WorldRight) < 1e-6)
+                continue;
+
+            var isMajor = Math.Abs((long)Math.Round(x)) % MajorTickPeriod == 0;
             var foot = transform.ToScreen(x, floor);
-            DrawGuide(context, foot, transform.ToScreen(x, visible.Bottom));
-            var length = x % (5 * step) == 0 ? 9 : 4;
-            context.DrawLine(ArenaPalette.Tick, foot, new Point(foot.X, foot.Y + length));
+            var length = isMajor ? MajorTickLength : MinorTickLength;
+            context.DrawLine(isMajor ? ArenaPalette.MajorTick : ArenaPalette.MinorTick, foot, new Point(foot.X, foot.Y + length));
         }
-
-        for (var y = floor + step; y <= visible.Bottom; y += step)
-            DrawGuide(context, transform.ToScreen(left, y), transform.ToScreen(right, y));
-    }
-
-    private static void DrawGuide(DrawingContext context, Point start, Point end)
-    {
-        context.DrawLine(ArenaPalette.GridShadow, start, end);
-        context.DrawLine(ArenaPalette.Grid, start, end);
     }
 
     private static void DrawEdge(DrawingContext context, double x, double y, int inward)
