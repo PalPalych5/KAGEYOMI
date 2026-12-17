@@ -60,7 +60,7 @@ namespace Kageyomi.Core
                     ParamSchema = new ActionParamSchema { AllowedDirections = ForwardBackward, AllowedIntensities = LowHigh, SupportsFreeCancelArming = true },
                     AnimationState = FighterAnimationState.Dash
                 },
-                new()
+new()
                 {
                     Id = "jump",
                     DisplayName = "Прыжок",
@@ -68,8 +68,8 @@ namespace Kageyomi.Core
                     Category = ActionCategory.Movement,
                     AllowedStates = AllowedFighterState.Ground,
                     StartupFrames = 2,
-                    ActiveFrames = 14,
-                    RecoveryFrames = 2,
+                    ActiveFrames = 10,
+                    RecoveryFrames = 0,
                     HurtboxTimeline = DefaultStandingHurtboxTimeline,
                     ParamSchema = new ActionParamSchema { AllowedDirections = JumpDirections, AllowedIntensities = LowHigh },
                     AnimationState = FighterAnimationState.Jump

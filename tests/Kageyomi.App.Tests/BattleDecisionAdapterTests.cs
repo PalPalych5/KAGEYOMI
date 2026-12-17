@@ -8,20 +8,43 @@ namespace Kageyomi.App.Tests;
 
 public sealed class BattleDecisionAdapterTests
 {
-    [Fact]
-    public void CatalogUsesCoreAvailability()
-    {
-        var session = new LocalMatchSession();
-        var prompt = session.CurrentWindow!.GetPrompt(PlayerId.Player1);
-        var actions = BattleActionCatalog.CreateLocalGroups(prompt).SelectMany(g => g.Options).ToArray();
-        Assert.Equal(new[] { "step", "wait" }, actions.Where(a => a.IsAvailable).Select(a => a.Key).ToArray());
-        Assert.False(actions.Single(a => a.Key == "step").CanArmCancel);
-        var quickStrike = actions.Single(a => a.Key == "quick-strike");
-        Assert.False(quickStrike.IsAvailable);
-        Assert.Equal("quick_strike", quickStrike.CoreChoice!.Action!.Id);
-    }
+   [Fact]
+   public void CatalogUsesCoreAvailability()
+   {
+      var session = new LocalMatchSession();
+      var prompt = session.CurrentWindow!.GetPrompt(PlayerId.Player1)!;
+      var actions = BattleActionCatalog.CreateLocalGroups(prompt).SelectMany(g => g.Options).ToArray();
 
-    [Theory]
+      // Берём ожидаемые доступные приёмы прямо из Core
+      var expectedAvailableIds = prompt.AvailableChoices
+          .Where(c => c.IsAvailable && c.Action is not null)
+          .Select(c => c.Action!.Id)
+          .OrderBy(id => id)
+          .ToArray();
+
+      var actualAvailableIds = actions
+          .Where(a => a.IsAvailable)
+          .Select(a => a.CoreChoice?.Action?.Id)
+          .OrderBy(id => id)
+          .ToArray();
+
+      Assert.NotEmpty(expectedAvailableIds);
+      Assert.Equal(expectedAvailableIds, actualAvailableIds);
+
+      // Каждая привязанная кнопка в App должна повторять доступность из CoreChoice
+      Assert.All(
+          actions.Where(a => a.CoreChoice is not null),
+          a => Assert.Equal(a.CoreChoice!.IsAvailable, a.IsAvailable));
+
+      var step = actions.Single(a => a.Key == "step");
+      Assert.Equal(step.CoreChoice!.CanArmFreeCancel, step.CanArmCancel);
+
+      var quickStrike = actions.Single(a => a.Key == "quick-strike");
+      Assert.Equal("quick_strike", quickStrike.CoreChoice!.Action!.Id);
+      Assert.Equal(quickStrike.CoreChoice.IsAvailable, quickStrike.IsAvailable);
+   }
+
+   [Theory]
     [InlineData(true, false, MoveDirection.Forward)]
     [InlineData(true, true, MoveDirection.Backward)]
     [InlineData(false, true, MoveDirection.Forward)]

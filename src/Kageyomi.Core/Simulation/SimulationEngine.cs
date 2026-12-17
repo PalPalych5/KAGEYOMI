@@ -9,7 +9,7 @@ namespace Kageyomi.Core
       private const bool FreeCancelEnabled = false;
 
       private static readonly HashSet<string> ImplementedActionIds =
-          new(StringComparer.Ordinal) { "step", "wait" };
+          new(StringComparer.Ordinal) { "step", "wait", "dash", "jump", "air_dash" };
 
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
@@ -537,33 +537,104 @@ namespace Kageyomi.Core
       {
          if (fighter.CurrentMoveId is null)
          {
-            fighter.Velocity = IntVector2.Zero;
+            if (fighter.Grounded)
+               fighter.Velocity = IntVector2.Zero;
             return;
          }
 
-         if (fighter.CurrentMoveId == "step" && fighter.MovePhase == MovePhase.Active)
+         switch (fighter.CurrentMoveId)
          {
-            int speed = fighter.CurrentMoveIntensity switch
-            {
-               MoveIntensity.Low => SimulationConstants.StepLowSpeedPerFrame,
-               MoveIntensity.High => SimulationConstants.StepHighSpeedPerFrame,
-               _ => SimulationConstants.StepMediumSpeedPerFrame
-            };
+            case "step":
+               if (fighter.MovePhase == MovePhase.Active)
+               {
+                  int speed = fighter.CurrentMoveIntensity switch
+                  {
+                     MoveIntensity.Low => SimulationConstants.StepLowSpeedPerFrame,
+                     MoveIntensity.High => SimulationConstants.StepHighSpeedPerFrame,
+                     _ => SimulationConstants.StepMediumSpeedPerFrame
+                  };
 
-            int directionSign = fighter.CurrentMoveDirection switch
-            {
-               MoveDirection.Forward => 1,
-               MoveDirection.Backward => -1,
-               _ => 0
-            };
+                  int directionSign = GetHorizontalDirectionSign(fighter.CurrentMoveDirection);
+                  fighter.Velocity = new IntVector2((int)fighter.Facing * directionSign * speed, 0);
+               }
+               else
+               {
+                  fighter.Velocity = IntVector2.Zero;
+               }
+               break;
 
-            int facingSign = (int)fighter.Facing;
-            fighter.Velocity = new IntVector2(facingSign * directionSign * speed, 0);
-            return;
+            case "dash":
+               if (fighter.MovePhase == MovePhase.Active)
+               {
+                  int speed = fighter.CurrentMoveIntensity == MoveIntensity.High
+                      ? SimulationConstants.DashHighSpeedPerFrame
+                      : SimulationConstants.DashLowSpeedPerFrame;
+
+                  int directionSign = GetHorizontalDirectionSign(fighter.CurrentMoveDirection);
+                  fighter.Velocity = new IntVector2((int)fighter.Facing * directionSign * speed, 0);
+               }
+               else
+               {
+                  fighter.Velocity = IntVector2.Zero;
+               }
+               break;
+
+            case "jump":
+               var jumpDef = _catalog.GetById("jump")!;
+               if (fighter.MoveFrame < jumpDef.StartupFrames)
+               {
+                  fighter.Velocity = IntVector2.Zero;
+               }
+               else if (fighter.MoveFrame == jumpDef.StartupFrames && fighter.Grounded)
+               {
+                  fighter.Grounded = false;
+                  bool isHigh = fighter.CurrentMoveIntensity == MoveIntensity.High;
+                  int vy = isHigh ? SimulationConstants.JumpHighVerticalVelocity : SimulationConstants.JumpLowVerticalVelocity;
+                  int horizSpeed = isHigh ? SimulationConstants.JumpHighHorizontalSpeed : SimulationConstants.JumpLowHorizontalSpeed;
+                  int directionSign = GetHorizontalDirectionSign(fighter.CurrentMoveDirection);
+
+                  fighter.Velocity = new IntVector2((int)fighter.Facing * directionSign * horizSpeed, vy);
+               }
+               // На последующих кадрах jump скорость меняется только гравитацией и границами арены
+               break;
+
+            case "air_dash":
+               if (fighter.MovePhase == MovePhase.Startup)
+               {
+                  fighter.Velocity = IntVector2.Zero;
+               }
+               else if (fighter.MovePhase == MovePhase.Active)
+               {
+                  int directionSign = GetHorizontalDirectionSign(fighter.CurrentMoveDirection);
+                  fighter.Velocity = new IntVector2(
+                      (int)fighter.Facing * directionSign * SimulationConstants.AirDashSpeedPerFrame,
+                      0);
+               }
+               else
+               {
+                  // В фазе Recovery горизонтальный импульс рывка гасится, возобновляется свободное падение
+                  fighter.Velocity = new IntVector2(0, fighter.Velocity.Y);
+               }
+               break;
+
+            case "wait":
+               if (fighter.Grounded)
+                  fighter.Velocity = IntVector2.Zero;
+               break;
+
+            default:
+               if (fighter.Grounded)
+                  fighter.Velocity = IntVector2.Zero;
+               break;
          }
-
-         fighter.Velocity = IntVector2.Zero;
       }
+
+      private static int GetHorizontalDirectionSign(MoveDirection direction) => direction switch
+      {
+         MoveDirection.Forward => 1,
+         MoveDirection.Backward => -1,
+         _ => 0
+      };
 
       private void AdvanceFighterFrame(FighterState fighter, MatchOutcome outcome)
       {
@@ -576,10 +647,16 @@ namespace Kageyomi.Core
          var action = _catalog.GetById(fighter.CurrentMoveId);
          if (action is null)
          {
-            fighter.CurrentMoveId = null;
-            fighter.MoveFrame = 0;
-            fighter.MovePhase = MovePhase.None;
-            fighter.StateFrame = 0;
+            ResetCompletedMove(fighter);
+            return;
+         }
+
+         // При приземлении чисто воздушные действия (например, Air Dash) и активная фаза Jump завершаются сразу
+         bool isAirOnlyMove = !action.AllowedStates.HasFlag(AllowedFighterState.Ground);
+         bool isAirborneJumpPhase = action.Id == "jump" && fighter.MoveFrame >= action.StartupFrames;
+         if (fighter.Grounded && (isAirOnlyMove || isAirborneJumpPhase))
+         {
+            ResetCompletedMove(fighter);
             return;
          }
 
@@ -588,22 +665,27 @@ namespace Kageyomi.Core
 
          if (fighter.MoveFrame >= action.TotalFrames)
          {
-            fighter.CurrentMoveId = null;
-            fighter.MoveFrame = 0;
-            fighter.MovePhase = MovePhase.None;
-            fighter.CurrentMoveDirection = MoveDirection.Neutral;
-            fighter.CurrentMoveIntensity = MoveIntensity.Medium;
-            fighter.IsFreeCancelArmed = false;
-            fighter.FreeCancelOfferedInCurrentWindow = false;
-            fighter.Velocity = IntVector2.Zero;
-            fighter.AttackHitRegistry.Clear();
-            fighter.StateFrame = 0;
+            ResetCompletedMove(fighter);
             return;
          }
 
          fighter.MovePhase = ResolveMovePhase(action, fighter.MoveFrame);
          var nextAnim = SnapshotMapper.ResolveAnimationState(fighter, action, outcome);
          fighter.StateFrame = nextAnim == previousAnim ? fighter.StateFrame + 1 : 0;
+      }
+      private static void ResetCompletedMove(FighterState fighter)
+      {
+         fighter.CurrentMoveId = null;
+         fighter.MoveFrame = 0;
+         fighter.MovePhase = MovePhase.None;
+         fighter.CurrentMoveDirection = MoveDirection.Neutral;
+         fighter.CurrentMoveIntensity = MoveIntensity.Medium;
+         fighter.IsFreeCancelArmed = false;
+         fighter.FreeCancelOfferedInCurrentWindow = false;
+         if (fighter.Grounded)
+            fighter.Velocity = IntVector2.Zero;
+         fighter.AttackHitRegistry.Clear();
+         fighter.StateFrame = 0;
       }
 
       private DecisionWindow? TryBuildNextDecisionWindow(GameState state)

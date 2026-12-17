@@ -275,5 +275,37 @@ namespace Kageyomi.Core.Tests
          Assert.False(noWindowResult.IsValid);
          Assert.Equal(UnavailableReason.NotInDecisionWindow, noWindowResult.Reason);
       }
+      [Fact]
+      public void GetAvailableChoices_ReflectsGroundAndAirMovementAvailability()
+      {
+         var state = _simulator.CreateInitialState();
+         var groundChoices = _simulator.GetAvailableChoices(state, PlayerId.Player1);
+
+         Assert.True(groundChoices.Single(c => c.Action?.Id == "dash").IsAvailable);
+         Assert.True(groundChoices.Single(c => c.Action?.Id == "jump").IsAvailable);
+
+         var groundAirDash = groundChoices.Single(c => c.Action?.Id == "air_dash");
+         Assert.False(groundAirDash.IsAvailable);
+         Assert.Equal(UnavailableReason.WrongGroundState, groundAirDash.UnavailableReason);
+
+         // В воздухе с доступным AirOption
+         var airState = state.Clone();
+         airState.Player1.Grounded = false;
+         airState.Player1.Position = new IntVector2(-1500, 1000);
+         var airChoices = _simulator.GetAvailableChoices(airState, PlayerId.Player1);
+
+         Assert.True(airChoices.Single(c => c.Action?.Id == "air_dash").IsAvailable);
+         Assert.True(airChoices.Single(c => c.Action?.Id == "wait").IsAvailable);
+         Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "step").UnavailableReason);
+         Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "dash").UnavailableReason);
+         Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "jump").UnavailableReason);
+
+         // В воздухе без AirOptions
+         airState.Player1.AirOptionsRemaining = 0;
+         var exhaustedAirChoices = _simulator.GetAvailableChoices(airState, PlayerId.Player1);
+         var exhaustedAirDash = exhaustedAirChoices.Single(c => c.Action?.Id == "air_dash");
+         Assert.False(exhaustedAirDash.IsAvailable);
+         Assert.Equal(UnavailableReason.NoAirOptions, exhaustedAirDash.UnavailableReason);
+      }
    }
 }
