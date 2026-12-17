@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.Core;
+using Kageyomi.App.Models.Replay;
 
 namespace Kageyomi.App.Multiplayer;
 
@@ -20,6 +21,7 @@ namespace Kageyomi.App.Multiplayer;
 internal sealed class LocalMatchSession
 {
     private readonly IGameSimulator _simulator;
+    private readonly MatchRecorder _recorder;
 
     private GameState _state;
 
@@ -36,6 +38,7 @@ internal sealed class LocalMatchSession
         _state = _simulator.CreateInitialState(timeLimitFrames);
 
         Snapshot = _simulator.CreateSnapshot(_state);
+        _recorder = new MatchRecorder(_state, Snapshot);
 
         _decisions = CreateDecisionCollection(
             Snapshot.ActiveDecisionWindow);
@@ -46,6 +49,11 @@ internal sealed class LocalMatchSession
     /// Отображаемый кадр воспроизведения хранится отдельно.
     /// </summary>
     public FrameSnapshot Snapshot { get; private set; }
+
+    /// <summary>
+    /// История доступна только после завершения матча.
+    /// </summary>
+    public MatchRecord? CompletedRecord => _recorder.CompletedRecord;
 
     public DecisionWindow? CurrentWindow =>
         Snapshot.ActiveDecisionWindow;
@@ -210,6 +218,9 @@ internal sealed class LocalMatchSession
                 ? null
                 : CreateDecisionCollection(finalSnapshot.ActiveDecisionWindow,
                     choices[choices.Count - 1].PlayerId);
+
+            // Записываем только успешно разрешённое окно, до публикации состояния.
+            _recorder.Append(resolved);
 
             // Публикуем результат только после успешного расчёта.
             _state = result.State;
