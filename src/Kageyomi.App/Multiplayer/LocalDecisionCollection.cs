@@ -12,12 +12,17 @@ internal sealed class LocalDecisionCollection<TPlayer, TChoice>
 {
     private readonly TPlayer[] _players;
     private readonly Dictionary<TPlayer, TChoice> _submitted = new();
+    private readonly bool _handoffEnabled;
     private int _activeIndex;
 
-    public LocalDecisionCollection(IEnumerable<TPlayer> requiredPlayers, bool requiresInitialHandoff = false)
+    public LocalDecisionCollection(
+        IEnumerable<TPlayer> requiredPlayers,
+        bool requiresInitialHandoff = false,
+        bool handoffEnabled = true)
     {
         _players = requiredPlayers.Distinct().ToArray();
-        IsHandoff = requiresInitialHandoff && _players.Length > 0;
+        _handoffEnabled = handoffEnabled;
+        IsHandoff = handoffEnabled && requiresInitialHandoff && _players.Length > 0;
         // -1 означает передачу управления первому участнику нового окна.
         // AcceptHandoff переводит индекс в 0 тем же способом, что и внутри окна.
         _activeIndex = IsHandoff ? -1 : 0;
@@ -56,13 +61,29 @@ internal sealed class LocalDecisionCollection<TPlayer, TChoice>
         }
 
         _submitted.Add(player, choice);
-        IsHandoff = !IsComplete;
+        if (IsComplete)
+        {
+            _activeIndex = _players.Length;
+            IsHandoff = false;
+        }
+        else if (_handoffEnabled)
+        {
+            IsHandoff = true;
+        }
+        else
+        {
+            // В свободной тренировке один человек управляет обоими бойцами:
+            // после подтверждения сразу открывается выбор следующего участника.
+            _activeIndex++;
+            IsHandoff = false;
+        }
+
         return true;
     }
 
     public bool AcceptHandoff()
     {
-        if (!IsHandoff)
+        if (!_handoffEnabled || !IsHandoff)
         {
             return false;
         }

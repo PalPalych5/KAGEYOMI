@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kageyomi.App.ViewModels"
+             x:Class="Kageyomi.App.Views.Screens.MatchSetupView"
+             x:DataType="vm:MatchSetupViewModel"
+             x:CompileBindings="True"
+             Focusable="True"
+             Background="#18110D">
+    <Grid>
+        <Image Source="/Assets/Ui/Background/sumie_dark_backdrop.png"
+               Stretch="UniformToFill"
+               IsHitTestVisible="False"
+               RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="24"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Width="900" Height="600">
+                <Image Source="/Assets/Ui/Paper/washi_sheet_confirm.png"
+                       Stretch="Fill"
+                       IsHitTestVisible="False"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+                <Grid RowDefinitions="Auto,*,Auto" Margin="50,38,50,26">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Classes="screen-eyebrow"
+                                   Text="{Binding Eyebrow}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Classes="screen-title"
+                                   Text="{Binding Title}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,-3,0,-3" />
+                        <Border Classes="screen-rule" Width="300" Margin="0,2,0,8"
+                                HorizontalAlignment="Center" />
+                        <TextBlock Classes="screen-subtitle"
+                                   Text="{Binding Subtitle}"
+                                   MaxWidth="710"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="4,14,4,6">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="26">
+                            <Border Classes="screen-inset" Padding="22,14,22,14">
+                                <Grid RowDefinitions="Auto,Auto,Auto,*">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Classes="screen-swatch" Background="{Binding PlayerOneColorHex}" />
+                                        <TextBlock Classes="screen-eyebrow" Text="ИГРОК 1" VerticalAlignment="Center" />
+                                        <TextBlock Classes="screen-caption"
+                                                   Text="{Binding PlayerOneColorName}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="1" Classes="screen-heading" Text="Имя бойца"
+                                               Margin="0,5,0,0" />
+                                    <TextBox Grid.Row="2" x:Name="PlayerOneInput"
+                                             Classes="washi-input"
+                                             Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             PlaceholderText="Игрок 1"
+                                             MaxLength="20"
+                                             AutomationProperties.Name="Имя первого бойца"
+                                             Margin="0,0,0,2" />
+                                    <TextBlock Grid.Row="3" Classes="screen-caption"
+                                               Text="Цветовая метка: лазурь"
+                                               VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Classes="screen-inset" Padding="22,14,22,14">
+                                <Grid RowDefinitions="Auto,Auto,Auto,*">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Classes="screen-swatch" Background="{Binding PlayerTwoColorHex}" />
+                                        <TextBlock Classes="screen-eyebrow" Text="ИГРОК 2" VerticalAlignment="Center" />
+                                        <TextBlock Classes="screen-caption"
+                                                   Text="{Binding PlayerTwoColorName}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="1" Classes="screen-heading" Text="Имя бойца"
+                                               Margin="0,5,0,0" />
+                                    <TextBox Grid.Row="2" x:Name="PlayerTwoInput"
+                                             Classes="washi-input"
+                                             Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             PlaceholderText="Игрок 2"
+                                             MaxLength="20"
+                                             AutomationProperties.Name="Имя второго бойца"
+                                             Margin="0,0,0,2" />
+                                    <TextBlock Grid.Row="3" Classes="screen-caption"
+                                               Text="Цветовая метка: киноварь"
+                                               VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Spacing="2" Margin="4,10,4,0">
+                            <TextBlock Classes="screen-caption" Text="{Binding ModeNote}"
+                                       TextAlignment="Center" HorizontalAlignment="Center" />
+                            <TextBlock Classes="screen-caption" Text="{Binding ColorsNote}"
+                                       TextAlignment="Center" HorizontalAlignment="Center"
+                                       Opacity="0.86" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="7">
+                        <TextBlock Grid.Row="0" Classes="screen-caption"
+                                   Text="{Binding NameHint}"
+                                   IsVisible="{Binding !HasValidationError}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Grid.Row="0" Classes="screen-note"
+                                   Text="{Binding ValidationMessage}"
+                                   IsVisible="{Binding HasValidationError}"
+                                   HorizontalAlignment="Center" />
+
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                            <Button x:Name="BackFromSetup"
+                                    Classes="washi-underline-btn"
+                                    MinWidth="150"
+                                    HorizontalAlignment="Left"
+                                    Click="OnBack"
+                                    AutomationProperties.Name="Назад к главному меню">
+                                <TextBlock Classes="typo-button" Text="Назад" FontSize="27" />
+                            </Button>
+
+                            <Button Grid.Column="2" x:Name="StartMatchButton"
+                                    Classes="washi-btn highlighted"
+                                    MinWidth="236"
+                                    Height="56"
+                                    HorizontalAlignment="Right"
+                                    IsEnabled="{Binding CanStart}"
+                                    Click="OnStart"
+                                    AutomationProperties.Name="{Binding PrimaryActionLabel}"
+                                    ToolTip.Tip="{Binding PrimaryActionLabel}">
+                                <TextBlock Classes="typo-button"
+                                           Text="{Binding PrimaryActionLabel}"
+                                           FontSize="30" />
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

@@ -22,7 +22,8 @@ public partial class App : Application
             // Каждый диагностический запуск получает собственный чистый временный файл настроек,
             // чтобы не влиять на пользовательский settings.json и не наследовать состояние прошлых прогонов.
             var isDiagnostics = Diagnostics.BattlePerformanceBenchmark.CurrentOptions is not null
-                || Diagnostics.MainMenuCapture.IsActive;
+                || Diagnostics.MainMenuCapture.IsActive
+                || Diagnostics.GameScreensCapture.IsActive;
             MainViewModel model;
             if (isDiagnostics)
             {
@@ -46,6 +47,7 @@ public partial class App : Application
             if (Diagnostics.BattlePerformanceBenchmark.CurrentOptions is { } perfOptions)
                 Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
             Diagnostics.MainMenuCapture.Attach(window, model);
+            Diagnostics.GameScreensCapture.Attach(window, model);
             desktop.MainWindow = window;
         }
 

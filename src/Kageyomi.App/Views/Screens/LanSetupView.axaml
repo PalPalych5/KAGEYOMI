@@ -1,0 +1,278 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kageyomi.App.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:Class="Kageyomi.App.Views.Screens.LanSetupView"
+             x:DataType="vm:LanSetupViewModel"
+             x:CompileBindings="True"
+             Focusable="True"
+             KeyboardNavigation.TabNavigation="Cycle"
+             FontFamily="{DynamicResource UiFont}"
+             Background="#18110D">
+    <Design.DataContext>
+        <vm:LanSetupViewModel />
+    </Design.DataContext>
+
+    <UserControl.Styles>
+        <!-- Подписи полей: функциональный Lora, тушь на бумаге. -->
+        <Style Selector="TextBlock.lan-label">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="0.25" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        </Style>
+
+        <!-- Подсказки под полями: тот же размер и интерлиньяж, что у сообщений об ошибках,
+             чтобы строка не прыгала при переключении «подсказка ↔ ошибка». -->
+        <Style Selector="TextBlock.lan-hint">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="LineHeight" Value="19" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <!-- Пояснения и шаги подключения: Lora Medium, читаемо на пергаменте. -->
+        <Style Selector="TextBlock.lan-step">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="LineHeight" Value="19" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.lan-step-number">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LineHeight" Value="19" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
+            <Setter Property="FontFeatures" Value="tnum" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid>
+        <!-- Полноэкранный фон суми-э, как у главного меню, настроек и подготовки матча. -->
+        <Image Source="/Assets/Ui/Background/sumie_dark_backdrop.png"
+               Stretch="UniformToFill"
+               IsHitTestVisible="False"
+               RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="24"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Width="900" Height="600">
+                <Image Source="/Assets/Ui/Paper/washi_sheet_confirm.png"
+                       Stretch="Fill"
+                       IsHitTestVisible="False"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+                <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="46,36,46,34">
+                    <!-- Заголовок и роль: название режима, кистевая линия, пояснение. -->
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock x:Name="LanEyebrow"
+                                   Classes="screen-eyebrow"
+                                   Text="{Binding Eyebrow}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock x:Name="LanTitle"
+                                   Classes="screen-title"
+                                   Text="{Binding Title}"
+                                   Margin="0,-2,0,-2"
+                                   HorizontalAlignment="Center" />
+                        <Border Classes="screen-rule" Width="300" Margin="0,2,0,8"
+                                HorizontalAlignment="Center" />
+                        <TextBlock x:Name="LanRoleDescription"
+                                   Classes="screen-subtitle"
+                                   Text="{Binding RoleDescription}"
+                                   MaxWidth="700"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Тело: поля ввода слева, адрес хоста или порядок подключения справа. -->
+                    <Grid Grid.Row="1" ColumnDefinitions="*,312" ColumnSpacing="28"
+                          Margin="0,12,0,8" VerticalAlignment="Center">
+                        <StackPanel VerticalAlignment="Center" Spacing="16">
+                            <Grid ColumnDefinitions="*,176" ColumnSpacing="16">
+                                <StackPanel Spacing="5">
+                                    <TextBlock Classes="lan-label" Text="Имя бойца" />
+                                    <TextBox x:Name="PlayerNameBox"
+                                             Classes="washi-input"
+                                             Text="{Binding PlayerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             PlaceholderText="{Binding DefaultPlayerName}"
+                                             AutomationProperties.Name="Имя бойца" />
+                                    <TextBlock Classes="lan-hint"
+                                               Text="{Binding NameHint}"
+                                               IsVisible="{Binding !HasNameError}" />
+                                    <TextBlock Classes="screen-note"
+                                               Text="{Binding NameError}"
+                                               IsVisible="{Binding HasNameError}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="5">
+                                    <TextBlock Classes="lan-label" Text="Порт" />
+                                    <TextBox x:Name="PortBox"
+                                             Classes="washi-input"
+                                             Text="{Binding PortText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             PlaceholderText="7777"
+                                             AutomationProperties.Name="Порт" />
+                                    <TextBlock Classes="lan-hint"
+                                               Text="Целое число от 1 до 65535."
+                                               IsVisible="{Binding !HasPortError}" />
+                                    <TextBlock Classes="screen-note"
+                                               Text="{Binding PortError}"
+                                               IsVisible="{Binding HasPortError}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Только режим Join: адрес компьютера-хоста. -->
+                            <StackPanel Spacing="5" IsVisible="{Binding IsJoin}">
+                                <TextBlock Classes="lan-label" Text="IPv4-адрес компьютера-хоста" />
+                                <TextBox x:Name="HostAddressBox"
+                                         Classes="washi-input"
+                                         Text="{Binding HostAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         PlaceholderText="192.168.1.10"
+                                         AutomationProperties.Name="IPv4-адрес компьютера-хоста" />
+                                <TextBlock Classes="lan-hint"
+                                           Text="Например, 192.168.1.10."
+                                           IsVisible="{Binding !HasAddressError}" />
+                                <TextBlock Classes="screen-note"
+                                           Text="{Binding AddressError}"
+                                           IsVisible="{Binding HasAddressError}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border Grid.Column="1" Classes="screen-inset" Padding="20,15"
+                                VerticalAlignment="Center">
+                            <Grid>
+                                <!-- Режим Host: адреса этого компьютера для второго игрока. -->
+                                <StackPanel IsVisible="{Binding IsHost}">
+                                    <TextBlock Classes="screen-eyebrow" Text="АДРЕС ЭТОГО КОМПЬЮТЕРА" />
+                                    <TextBlock Classes="screen-heading" Text="Ваш адрес в сети"
+                                               Padding="0,0,4,1" Margin="0,2,0,2" />
+                                    <TextBlock Classes="lan-hint"
+                                               Text="Передайте адрес и порт второму игроку."
+                                               Margin="0,0,0,7" />
+                                    <ScrollViewer MaxHeight="108"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  Focusable="False">
+                                        <ItemsControl x:Name="LocalAddressList"
+                                                      ItemsSource="{Binding LocalAddresses}"
+                                                      AutomationProperties.Name="Локальные IPv4-адреса">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9"
+                                                          Margin="0,0,0,3">
+                                                        <Border Width="5" Height="5" CornerRadius="3"
+                                                                Background="{DynamicResource WashiVermilion}"
+                                                                Opacity="0.9"
+                                                                VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding}"
+                                                                   FontFamily="{DynamicResource UiFont}"
+                                                                   FontSize="18" FontWeight="SemiBold"
+                                                                   LetterSpacing="0.4"
+                                                                   Foreground="{DynamicResource WashiInk}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Classes="lan-hint"
+                                               Text="127.0.0.1 — для проверки на одном ПК."
+                                               Margin="0,5,0,0" />
+                                </StackPanel>
+
+                                <!-- Режим Join: краткий порядок подключения. -->
+                                <StackPanel IsVisible="{Binding IsJoin}">
+                                    <TextBlock Classes="screen-eyebrow" Text="КАК ПОДКЛЮЧИТЬСЯ" />
+                                    <TextBlock Classes="screen-heading" Text="Порядок действий"
+                                               Padding="0,0,4,1" Margin="0,2,0,2" />
+                                    <StackPanel Spacing="8" Margin="0,5,0,0">
+                                        <Grid ColumnDefinitions="20,*">
+                                            <TextBlock Classes="lan-step-number" Text="1" />
+                                            <TextBlock Grid.Column="1" Classes="lan-step"
+                                                       Text="Хост создаёт матч на своём компьютере." />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="20,*">
+                                            <TextBlock Classes="lan-step-number" Text="2" />
+                                            <TextBlock Grid.Column="1" Classes="lan-step"
+                                                       Text="Хост сообщает вам IPv4-адрес и порт." />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="20,*">
+                                            <TextBlock Classes="lan-step-number" Text="3" />
+                                            <TextBlock Grid.Column="1" Classes="lan-step"
+                                                       Text="Введите их слева и нажмите «Подключиться»." />
+                                        </Grid>
+                                    </StackPanel>
+                                    <TextBlock Classes="lan-hint"
+                                               Text="127.0.0.1 — для проверки на одном ПК."
+                                               Margin="0,9,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Честное состояние зависимости: сетевой модуль (Issue #35) ещё не подключён. -->
+                    <Border Grid.Row="2" x:Name="TransportNotice"
+                            IsVisible="{Binding IsTransportUnavailable}"
+                            Background="#14923526"
+                            BorderBrush="#4D923526"
+                            BorderThickness="1"
+                            CornerRadius="3"
+                            Padding="16,10,18,11">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Border Width="4" CornerRadius="2"
+                                    Background="{DynamicResource WashiVermilion}"
+                                    Opacity="0.9"
+                                    VerticalAlignment="Stretch" />
+                            <StackPanel Grid.Column="1" Spacing="1">
+                                <TextBlock x:Name="TransportNoticeTitle"
+                                           Text="{Binding TransportNoticeTitle}"
+                                           FontFamily="{DynamicResource UiFont}"
+                                           FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource WashiInk}" />
+                                <TextBlock x:Name="TransportNoticeBody"
+                                           Text="{Binding TransportNoticeBody}"
+                                           FontFamily="{DynamicResource UiFont}"
+                                           FontSize="13.5" FontWeight="Normal" LineHeight="18"
+                                           Foreground="{DynamicResource WashiInkSecondary}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Действия внизу: «Назад» слева, основное действие справа. -->
+                    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+                        <Button x:Name="BackFromLan"
+                                Classes="washi-underline-btn"
+                                MinWidth="150"
+                                HorizontalAlignment="Left"
+                                Click="OnBackClick"
+                                AutomationProperties.Name="Назад">
+                            <TextBlock Classes="typo-button" Text="Назад" FontSize="27" />
+                        </Button>
+
+                        <Button Grid.Column="2" x:Name="StartLanButton"
+                                Classes="washi-btn highlighted"
+                                MinWidth="272"
+                                Height="56" MinHeight="56" MaxHeight="56"
+                                HorizontalAlignment="Right"
+                                IsEnabled="{Binding CanStart}"
+                                Click="OnStartClick"
+                                ToolTip.ShowOnDisabled="True"
+                                ToolTip.Tip="{Binding StartDisabledReason}"
+                                AutomationProperties.Name="{Binding ActionLabel}">
+                            <TextBlock x:Name="StartLanLabel"
+                                       Classes="typo-button"
+                                       Text="{Binding ActionLabel}"
+                                       FontSize="30" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

@@ -110,15 +110,52 @@
     <Style Selector="Button.washi-btn.highlighted:pressed /template/ Image#PART_Stroke">
         <Setter Property="Opacity" Value="0.88" />
     </Style>
+    <Style Selector="Button.washi-btn:pointerover:not(:disabled)">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:pointerover:not(:disabled) TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:pointerover:not(:disabled) /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="Button.washi-btn:disabled">
         <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
         <Setter Property="Cursor" Value="Arrow" />
     </Style>
     <Style Selector="Button.washi-btn:disabled TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.washi-btn:disabled /template/ Image#PART_Stroke">
         <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:disabled TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:disabled /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.washi-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+    </Style>
+    <!-- Клавиатурный фокус независим от выбора и наведения: показывает тот же мазок,
+         что и активный пункт, поэтому фокус виден на бумаге без прямоугольной рамки. -->
+    <Style Selector="Button.washi-btn:focus-visible">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:focus-visible TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:focus-visible /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="1" />
     </Style>
 
     <!-- Сдержанная кнопка с тонким кистевым подчёркиванием (для «Назад», «Отмена» и подтверждения) -->
@@ -188,6 +225,9 @@
     <Style Selector="Button.washi-underline-btn.highlighted /template/ Border#PART_Underline">
         <Setter Property="Opacity" Value="0.78" />
     </Style>
+    <Style Selector="Button.washi-underline-btn:pointerover:not(:disabled) /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0.78" />
+    </Style>
     <Style Selector="Button.washi-underline-btn.highlighted:pressed">
         <Setter Property="RenderTransform" Value="none" />
         <Setter Property="Opacity" Value="0.82" />
@@ -204,5 +244,8 @@
     </Style>
     <Style Selector="Button.washi-underline-btn:disabled /template/ Border#PART_Underline">
         <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn:focus-visible /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0.78" />
     </Style>
 </Styles>

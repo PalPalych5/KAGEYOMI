@@ -1,0 +1,135 @@
+using System.Collections.Generic;
+using Kageyomi.App.Models;
+using Kageyomi.Core;
+
+namespace Kageyomi.App.ViewModels;
+
+/// <summary>
+/// Состояние экрана результатов матча для биндинга. Все подписи и значения вычисляются
+/// один раз из <see cref="MatchResultSummary"/>; экран не запрашивает Core и не меняет матч.
+/// </summary>
+public sealed class ResultsViewModel : ViewModelBase
+{
+    /// <param name="finalSnapshot">Финальный снимок завершённого матча (с заполненным <see cref="FrameSnapshot.Outcome"/>).</param>
+    /// <param name="playerOneName">Имя первого бойца; пустое значение заменяется на «Игрок 1».</param>
+    /// <param name="playerTwoName">Имя второго бойца; пустое значение заменяется на «Игрок 2».</param>
+    /// <param name="isTraining">Матч был тренировкой: меняет только надпись-контекст.</param>
+    /// <param name="canReplay">Доступен ли повтор; при false кнопка повтора скрыта и событие не поднимается.</param>
+    public ResultsViewModel(
+        FrameSnapshot finalSnapshot,
+        string playerOneName,
+        string playerTwoName,
+        bool isTraining = false,
+        bool canReplay = false)
+    {
+        Summary = MatchResultSummary.FromSnapshot(finalSnapshot, playerOneName, playerTwoName, isTraining);
+        CanReplay = canReplay;
+    }
+
+    /// <summary>Полный итог матча; доступен, если экрану нужны дополнительные поля модели.</summary>
+    public MatchResultSummary Summary { get; }
+
+    /// <summary>Можно ли предложить просмотр повтора. Интеграция с записью повтора появится отдельно.</summary>
+    public bool CanReplay { get; }
+
+    /// <summary>Надпись-контекст: «Локальный матч» или «Тренировка».</summary>
+    public string Eyebrow => Summary.Eyebrow;
+
+    /// <summary>Крупный заголовок исхода: «Победа» или «Ничья».</summary>
+    public string OutcomeTitle => Summary.OutcomeTitle;
+
+    /// <summary>Кто победил («Победитель — имя») или «Силы равны» при ничьей.</summary>
+    public string OutcomeLine => Summary.OutcomeLine;
+
+    /// <summary>Синоним <see cref="OutcomeLine"/> для биндинга под другим именем.</summary>
+    public string OutcomeSubtitle => Summary.OutcomeLine;
+
+    /// <summary>Причина завершения: «Нокаут», «Время вышло» или «Ничья по времени».</summary>
+    public string ReasonText => Summary.ReasonText;
+
+    public string PlayerOneName => Summary.PlayerOneName;
+
+    public string PlayerTwoName => Summary.PlayerTwoName;
+
+    /// <summary>Здоровье первого бойца для показа: например «72 / 100».</summary>
+    public string PlayerOneHealth => Summary.PlayerOneHealthText;
+
+    /// <summary>Здоровье второго бойца для показа: например «72 / 100».</summary>
+    public string PlayerTwoHealth => Summary.PlayerTwoHealthText;
+
+    /// <summary>Нанесённый первым бойцом урон для показа: например «28».</summary>
+    public string PlayerOneDamage => Summary.PlayerOneDamageText;
+
+    /// <summary>Нанесённый вторым бойцом урон для показа: например «28».</summary>
+    public string PlayerTwoDamage => Summary.PlayerTwoDamageText;
+
+    public string PlayerOneHealthText => Summary.PlayerOneHealthText;
+
+    public string PlayerTwoHealthText => Summary.PlayerTwoHealthText;
+
+    public string PlayerOneDamageText => Summary.PlayerOneDamageText;
+
+    public string PlayerTwoDamageText => Summary.PlayerTwoDamageText;
+
+    /// <summary>Финальное здоровье первого бойца числом (как в снимке).</summary>
+    public int PlayerOneHealthValue => Summary.PlayerOneHealth;
+
+    /// <summary>Финальное здоровье второго бойца числом (как в снимке).</summary>
+    public int PlayerTwoHealthValue => Summary.PlayerTwoHealth;
+
+    public int PlayerOneMaxHealthValue => Summary.PlayerOneMaxHealth;
+
+    public int PlayerTwoMaxHealthValue => Summary.PlayerTwoMaxHealth;
+
+    public int PlayerOneDamageValue => Summary.PlayerOneDamage;
+
+    public int PlayerTwoDamageValue => Summary.PlayerTwoDamage;
+
+    /// <summary>Доля здоровья первого бойца от 0 до 1 для шкалы.</summary>
+    public double PlayerOneHealthFraction => Summary.PlayerOneHealthFraction;
+
+    /// <summary>Доля здоровья второго бойца от 0 до 1 для шкалы.</summary>
+    public double PlayerTwoHealthFraction => Summary.PlayerTwoHealthFraction;
+
+    public bool PlayerOneWon => Summary.PlayerOneWon;
+
+    public bool PlayerTwoWon => Summary.PlayerTwoWon;
+
+    public bool IsDraw => Summary.IsDraw;
+
+    public bool IsTraining => Summary.IsTraining;
+
+    public MatchResultOutcome Outcome => Summary.Outcome;
+
+    public MatchResultReason Reason => Summary.Reason;
+
+    /// <summary>Имя победителя либо <c>null</c> при ничьей.</summary>
+    public string? WinnerName => Summary.WinnerName;
+
+    /// <summary>Число сыгранных кадров (FrameIndex финального снимка).</summary>
+    public int Frames => Summary.Frames;
+
+    /// <summary>Номер последнего хода (TurnIndex финального снимка).</summary>
+    public int Turns => Summary.Turns;
+
+    /// <summary>Длительность матча в секундах: кадры / 60.</summary>
+    public double DurationSeconds => Summary.DurationSeconds;
+
+    public string TurnsValue => Summary.TurnsValue;
+
+    public string FramesValue => Summary.FramesValue;
+
+    public string TimeValue => Summary.TimeValue;
+
+    /// <summary>Готовая строка статистики «Ходов: N».</summary>
+    public string TurnsLabel => Summary.TurnsLabel;
+
+    /// <summary>Готовая строка статистики «Кадров: N».</summary>
+    public string FramesLabel => Summary.FramesLabel;
+
+    /// <summary>Готовая строка статистики «Длительность: N,N с».</summary>
+    public string TimeLabel => Summary.TimeLabel;
+
+    /// <summary>Три достоверных показателя матча: ходы, кадры и длительность.</summary>
+    public IReadOnlyList<ResultStat> ResultStats => Summary.ResultStats;
+}

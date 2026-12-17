@@ -6,13 +6,18 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
+using Kageyomi.App.Views.Screens;
 using Kageyomi.App.Views.Ui;
+using Kageyomi.Core;
 
 namespace Kageyomi.App.Views;
 
 public partial class MainWindow : Window
 {
+    private enum MenuFocusTarget { Local, Host, Join, Training, HowToPlay, Settings, Exit }
+
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
     private readonly Button[] _pauseMenuButtons;
     private readonly Control[] _settingsControls;
@@ -24,9 +29,12 @@ public partial class MainWindow : Window
     private Control? _resumeFocus;
     private MainViewModel? _model;
     private BattleView? _battleView;
+    private BattleViewModel? _observedBattle;
     private bool _settingsAssetsLoaded;
     private bool _pauseAssetsLoaded;
     private bool _confirmAssetsLoaded;
+    private bool _confirmReturnsToPause;
+    private MenuFocusTarget _contentMenuFocus = MenuFocusTarget.Local;
     private CancellationTokenSource? _preparation;
     private bool _isClosed;
 
@@ -106,10 +114,7 @@ public partial class MainWindow : Window
                 };
             };
 
-            if (DataContext is MainViewModel { HasBattle: true })
-                Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
-            else
-                MainMenu.FocusLocalMatch();
+            Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
         };
         Closed += (_, _) =>
         {
@@ -134,6 +139,7 @@ public partial class MainWindow : Window
     private void DetachModel()
     {
         CancelPreparation();
+        ClearContentScreen();
         if (_model is not null)
         {
             _model.StopCurrentMatch();
@@ -154,17 +160,40 @@ public partial class MainWindow : Window
         model.PropertyChanged += OnModelPropertyChanged;
         ApplyDisplayMode(model.DisplayMode);
         SyncBattleContent();
+        SyncContentScreen();
     }
 
     private void OnModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.Battle))
+        {
             SyncBattleContent();
+            UpdateWindowTitle();
+        }
+        else if (e.PropertyName == nameof(MainViewModel.CurrentScreen))
+        {
+            SyncContentScreen();
+            UpdateWindowTitle();
+            Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
+        }
+        else if (e.PropertyName == nameof(MainViewModel.Results))
+        {
+            SyncContentScreen();
+        }
     }
 
     private void SyncBattleContent()
     {
         var battle = _model?.Battle;
+        if (!ReferenceEquals(_observedBattle, battle))
+        {
+            if (_observedBattle is not null)
+                _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
+            _observedBattle = battle;
+            if (_observedBattle is not null)
+                _observedBattle.PropertyChanged += OnBattlePropertyChanged;
+        }
+
         if (battle is null)
         {
             if (_battleView is not null)
@@ -179,6 +208,192 @@ public partial class MainWindow : Window
         _battleView.DataContext = battle;
         if (!ReferenceEquals(BattleHost.Content, _battleView))
             BattleHost.Content = _battleView;
+    }
+
+    private void OnBattlePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(BattleViewModel.IsMatchFinished) ||
+            _observedBattle is not { IsMatchFinished: true })
+            return;
+
+        // Публикуем результат после завершения текущего обработчика свойства:
+        // экран результатов строится из уже согласованного финального снимка.
+        Dispatcher.UIThread.Post(ShowResultsForFinishedMatch, DispatcherPriority.Loaded);
+    }
+
+    private void ShowResultsForFinishedMatch()
+    {
+        if (_model is not { CurrentScreen: AppScreen.Battle, Battle: { IsMatchFinished: true } battle } model ||
+            model.Results is not null ||
+            battle.TurnError is not null ||
+            battle.Snapshot.MatchStatus != MatchStatus.Finished ||
+            battle.Snapshot.Outcome.Type == MatchOutcomeType.None)
+            return;
+
+        var results = new ResultsViewModel(
+            battle.Snapshot,
+            battle.PlayerOneName,
+            battle.PlayerTwoName,
+            battle.IsTraining,
+            canReplay: CanReplayFromResults());
+        model.ShowResults(results);
+    }
+
+    /// <summary>
+    /// PR #53 (feature/issue-41-replay) добавляет ReplayView внутрь BattleView.
+    /// До его интеграции повтор из результатов недоступен и кнопка не показывается.
+    /// Точка подключения: вернуть true и открыть ReplayView после появления записи матча.
+    /// </summary>
+    private bool CanReplayFromResults() => false;
+
+    private void OnResultsReplay(object? sender, RoutedEventArgs e)
+    {
+        // Кнопка видна только при CanReplay=true; сама навигация подключается вместе с PR #53.
+    }
+
+    private void SyncContentScreen()
+    {
+        if (_model is null)
+        {
+            ClearContentScreen();
+            return;
+        }
+
+        if (_model.CurrentScreen is AppScreen.LocalSetup or AppScreen.TrainingSetup)
+        {
+            if (ScreenHost.Content is MatchSetupView existing)
+            {
+                existing.DataContext = _model.MatchSetup;
+                return;
+            }
+
+            ClearContentScreen();
+            var view = new MatchSetupView { DataContext = _model.MatchSetup };
+            view.StartRequested += OnMatchSetupStart;
+            view.BackRequested += OnContentBack;
+            ScreenHost.Content = view;
+            return;
+        }
+
+        if (_model.CurrentScreen == AppScreen.HowToPlay)
+        {
+            ClearContentScreen();
+            var view = new HowToPlayView { DataContext = _model.HowToPlay };
+            view.BackRequested += OnContentBack;
+            ScreenHost.Content = view;
+            return;
+        }
+
+        if (_model.CurrentScreen is AppScreen.LanHost or AppScreen.LanJoin)
+        {
+            var setup = _model.CurrentScreen == AppScreen.LanHost
+                ? _model.LanHostSetup
+                : _model.LanJoinSetup;
+            if (ScreenHost.Content is LanSetupView existing)
+            {
+                existing.DataContext = setup;
+                return;
+            }
+
+            ClearContentScreen();
+            var view = new LanSetupView { DataContext = setup };
+            view.BackRequested += OnContentBack;
+            view.StartRequested += OnLanStartRequested;
+            ScreenHost.Content = view;
+            return;
+        }
+
+        if (_model.CurrentScreen == AppScreen.Results)
+        {
+            ClearContentScreen();
+            if (_model.Results is not { } results)
+                return;
+
+            var view = new ResultsView { DataContext = results };
+            view.RematchRequested += OnResultsRematch;
+            view.MainMenuRequested += OnResultsMainMenu;
+            view.ReplayRequested += OnResultsReplay;
+            ScreenHost.Content = view;
+            return;
+        }
+
+        ClearContentScreen();
+    }
+
+    private void ClearContentScreen()
+    {
+        if (ScreenHost.Content is MatchSetupView setupView)
+        {
+            setupView.StartRequested -= OnMatchSetupStart;
+            setupView.BackRequested -= OnContentBack;
+        }
+        else if (ScreenHost.Content is HowToPlayView howToPlayView)
+        {
+            howToPlayView.BackRequested -= OnContentBack;
+            howToPlayView.DataContext = null;
+        }
+        else if (ScreenHost.Content is LanSetupView lanView)
+        {
+            lanView.BackRequested -= OnContentBack;
+            lanView.StartRequested -= OnLanStartRequested;
+        }
+        else if (ScreenHost.Content is ResultsView resultsView)
+        {
+            resultsView.RematchRequested -= OnResultsRematch;
+            resultsView.MainMenuRequested -= OnResultsMainMenu;
+            resultsView.ReplayRequested -= OnResultsReplay;
+        }
+
+        ScreenHost.Content = null;
+    }
+
+    private void UpdateWindowTitle()
+    {
+        Title = _model is { CurrentScreen: AppScreen.Battle, Battle.IsTraining: true }
+            ? "KAGEYOMI — Тренировка"
+            : "KAGEYOMI";
+    }
+
+    private void FocusCurrentScreen()
+    {
+        if (_model is null) return;
+        switch (_model.CurrentScreen)
+        {
+            case AppScreen.MainMenu:
+                FocusMainMenuItem(_contentMenuFocus);
+                break;
+            case AppScreen.LocalSetup:
+            case AppScreen.TrainingSetup:
+                (ScreenHost.Content as MatchSetupView)?.FocusInitial();
+                break;
+            case AppScreen.HowToPlay:
+                (ScreenHost.Content as HowToPlayView)?.FocusInitial();
+                break;
+            case AppScreen.LanHost:
+            case AppScreen.LanJoin:
+                (ScreenHost.Content as LanSetupView)?.FocusInitial();
+                break;
+            case AppScreen.Results:
+                (ScreenHost.Content as ResultsView)?.FocusInitial();
+                break;
+            case AppScreen.Battle:
+                BattleScreen?.Focus();
+                break;
+        }
+    }
+
+    private void FocusMainMenuItem(MenuFocusTarget target)
+    {
+        switch (target)
+        {
+            case MenuFocusTarget.Host: MainMenu.FocusHostMatch(); break;
+            case MenuFocusTarget.Join: MainMenu.FocusJoinMatch(); break;
+            case MenuFocusTarget.Training: MainMenu.FocusTraining(); break;
+            case MenuFocusTarget.HowToPlay: MainMenu.FocusHowToPlay(); break;
+            case MenuFocusTarget.Settings: MainMenu.FocusSettings(); break;
+            case MenuFocusTarget.Exit: MainMenu.FocusExit(); break;
+            default: MainMenu.FocusLocalMatch(); break;
+        }
     }
 
     private void ChangeDisplayMode(int direction)
@@ -200,20 +415,131 @@ public partial class MainWindow : Window
         };
     }
 
-    private async void OnStartLocal(object? sender, RoutedEventArgs e) => await StartLocalAsync();
+    private void OnStartLocal(object? sender, RoutedEventArgs e) => OpenMatchSetup(training: false, MenuFocusTarget.Local);
+    private void OnOpenTraining(object? sender, RoutedEventArgs e) => OpenMatchSetup(training: true, MenuFocusTarget.Training);
 
-    public async Task StartLocalAsync()
+    private void OnOpenLanHost(object? sender, RoutedEventArgs e) => OpenLanScreen(host: true);
+    private void OnOpenLanJoin(object? sender, RoutedEventArgs e) => OpenLanScreen(host: false);
+
+    private void OpenLanScreen(bool host)
     {
-        if (_isClosed || BattleLoadingOverlay.IsVisible || DataContext is not MainViewModel { IsMainMenuVisible: true } model)
+        if (_isClosed || _preparation is not null || BattleLoadingOverlay.IsVisible ||
+            DataContext is not MainViewModel model || model.HasBattle)
             return;
+
+        _contentMenuFocus = host ? MenuFocusTarget.Host : MenuFocusTarget.Join;
+        var opened = host ? model.OpenLanHost() : model.OpenLanJoin();
+        if (!opened)
+            return;
+
+        Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Точка подключения LAN-сессии (Issue #35). В текущей сборке транспорт недоступен,
+    /// поэтому View не поднимает событие; при подключении здесь нужно передать
+    /// LanSetupViewModel.PreparedSettings в сетевой координатор.
+    /// </summary>
+    private void OnLanStartRequested(object? sender, RoutedEventArgs e)
+    {
+        System.Diagnostics.Trace.TraceInformation("LAN start requested, but the network transport is not connected.");
+    }
+
+    private void OnOpenHowToPlay(object? sender, RoutedEventArgs e)
+    {
+        if (_isClosed || _preparation is not null || BattleLoadingOverlay.IsVisible ||
+            DataContext is not MainViewModel model || model.HasBattle)
+            return;
+
+        _contentMenuFocus = MenuFocusTarget.HowToPlay;
+        if (!model.OpenHowToPlay())
+            return;
+
+        Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
+    }
+
+    private void OpenMatchSetup(bool training, MenuFocusTarget focusTarget)
+    {
+        if (_isClosed || _preparation is not null || BattleLoadingOverlay.IsVisible ||
+            DataContext is not MainViewModel model || model.HasBattle)
+            return;
+
+        _contentMenuFocus = focusTarget;
+        if (!model.OpenMatchSetup(training))
+            return;
+
+        Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
+    }
+
+    private async void OnMatchSetupStart(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model ||
+            model.CurrentScreen is not (AppScreen.LocalSetup or AppScreen.TrainingSetup))
+            return;
+
+        await StartLocalAsync(model.MatchSetup.BuildConfiguration());
+    }
+
+    private void OnContentBack(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model || model.HasBattle)
+            return;
+
+        model.NavigateToMainMenu();
+        FocusMainMenuItem(_contentMenuFocus);
+    }
+
+    private void OnResultsRematch(object? sender, RoutedEventArgs e)
+    {
+        if (_model is not { CurrentScreen: AppScreen.Results, Battle: { } battle } model)
+            return;
+
+        battle.RestartMatchCommand.Execute().Subscribe(_ => { });
+        model.DismissResults();
+        Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
+    }
+
+    private void OnResultsMainMenu(object? sender, RoutedEventArgs e)
+    {
+        if (_model is not { CurrentScreen: AppScreen.Results } model)
+            return;
+
+        _contentMenuFocus = MenuFocusTarget.Local;
+        model.ReturnToMenu();
+        MainMenu.FocusLocalMatch();
+    }
+
+    /// <summary>
+    /// Готовит тяжёлые ресурсы боя и запускает матч с параметрами подготовки.
+    /// Без аргумента используется локальный матч по умолчанию (диагностика/прямой запуск).
+    /// </summary>
+    public async Task StartLocalAsync(MatchConfiguration? configuration = null, int? timeLimitFrames = null)
+    {
+        if (_isClosed || BattleLoadingOverlay.IsVisible || DataContext is not MainViewModel model || model.HasBattle)
+            return;
+
+        bool fromSetup = model.CurrentScreen is AppScreen.LocalSetup or AppScreen.TrainingSetup;
+        if (fromSetup)
+        {
+            if (model.MatchSetup.ValidationMessage is not null)
+                return;
+            configuration ??= model.MatchSetup.BuildConfiguration();
+        }
+        else if (model.CurrentScreen != AppScreen.MainMenu)
+        {
+            return;
+        }
+
+        configuration ??= MatchConfiguration.LocalDefault;
 
         if (_battleView is null)
         {
             using var request = new CancellationTokenSource();
             _preparation = request;
-            BattleLoadingText.Text = "Подготовка боя…";
+            BattleLoadingText.Text = configuration.IsTraining ? "Подготовка тренировки…" : "Подготовка боя…";
             BattleLoadingOverlay.IsVisible = true;
             MainMenu.IsEnabled = false;
+            ScreenHost.IsEnabled = false;
             BattleLoadingOverlay.Focus();
             try
             {
@@ -241,7 +567,7 @@ public partial class MainWindow : Window
             }
         }
 
-        model.StartPreparedLocal();
+        model.StartPreparedLocal(configuration, timeLimitFrames);
         HidePreparation();
         Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
     }
@@ -262,8 +588,11 @@ public partial class MainWindow : Window
     {
         BattleLoadingOverlay.IsVisible = false;
         MainMenu.IsEnabled = true;
+        ScreenHost.IsEnabled = true;
         if (_model?.IsMainMenuVisible == true)
             MainMenu.FocusLocalMatch();
+        else if (_model?.CurrentScreen is AppScreen.LocalSetup or AppScreen.TrainingSetup)
+            (ScreenHost.Content as MatchSetupView)?.FocusInitial();
     }
 
     private void OnSettings(object? sender, RoutedEventArgs e)
@@ -283,17 +612,25 @@ public partial class MainWindow : Window
         else MainMenu.FocusSettings();
     }
 
-    private void OnExit(object? sender, RoutedEventArgs e) => Close();
+    private void OnExit(object? sender, RoutedEventArgs e)
+    {
+        _contentMenuFocus = MenuFocusTarget.Exit;
+        Confirm("Выйти из игры?", "Выйти", Close, fromPause: false,
+            bodyText: "Приложение будет закрыто.");
+    }
 
     private void OnBattleMenu(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainViewModel { HasBattle: true } model)
-        {
-            EnsurePauseAssets();
-            _resumeFocus = FocusManager?.GetFocusedElement() as Control;
-            model.IsBattleMenuOpen = true;
-            _pauseHighlight.FocusSilently(ContinueBattle);
-        }
+        if (DataContext is not MainViewModel { CurrentScreen: AppScreen.Battle, HasBattle: true } model)
+            return;
+
+        EnsurePauseAssets();
+        _resumeFocus = FocusManager?.GetFocusedElement() as Control;
+        PauseItems.IsVisible = true;
+        ConfirmNavigation.IsVisible = false;
+        _confirmHighlight.Reset();
+        model.IsBattleMenuOpen = true;
+        _pauseHighlight.FocusSilently(ContinueBattle);
     }
 
     private void OnResume(object? sender, RoutedEventArgs e)
@@ -301,6 +638,8 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel model)
         {
             model.IsBattleMenuOpen = false;
+            PauseItems.IsVisible = true;
+            ConfirmNavigation.IsVisible = false;
             _pauseHighlight.Reset();
             _confirmHighlight.Reset();
             if (model.Battle?.IsHandoff == true)
@@ -322,7 +661,9 @@ public partial class MainWindow : Window
                 battle.RestartMatchCommand.Execute().Subscribe(_ => { });
                 _resumeFocus = null;
                 OnResume(this, e);
-            });
+            },
+            fromPause: true,
+            bodyText: "Текущий матч начнётся заново с первого хода.");
     }
 
     private void OnReturnToMenu(object? sender, RoutedEventArgs e)
@@ -334,27 +675,35 @@ public partial class MainWindow : Window
             model.ReturnToMenu();
             _pauseHighlight.Reset();
             _confirmHighlight.Reset();
+            _contentMenuFocus = MenuFocusTarget.Local;
             MainMenu.FocusLocalMatch();
         }
 
         if (battle.IsMatchFinished) Return();
-        else Confirm("В главное меню?", "Главное меню", Return);
+        else Confirm("В главное меню?", "Главное меню", Return, fromPause: true,
+            bodyText: "Текущий матч будет завершён.");
     }
 
     private void OnExitFromMatch(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel { Battle.IsMatchFinished: true }) Close();
-        else Confirm("Выйти из игры?", "Выйти из игры", Close);
+        else Confirm("Выйти из игры?", "Выйти из игры", Close, fromPause: true,
+            bodyText: "Текущий матч будет завершён.");
     }
 
-    private void Confirm(string headingText, string actionText, Action action)
+    private void Confirm(string headingText, string actionText, Action action, bool fromPause,
+        string? bodyText = null)
     {
+        if (DataContext is not MainViewModel model) return;
         EnsureConfirmAssets();
         _pendingNavigation = action;
+        _confirmReturnsToPause = fromPause && model.IsPauseVisible;
+        model.IsConfirmVisible = true;
         PauseItems.IsVisible = false;
         _pauseHighlight.Reset();
         ConfirmationHeading.Text = headingText;
         AutomationProperties.SetName(ConfirmationHeading, headingText);
+        ConfirmationBody.Text = bodyText ?? "Текущий матч будет завершён.";
         AcceptNavigationLabel.Text = actionText;
         AutomationProperties.SetName(AcceptNavigation, actionText);
         ConfirmNavigation.IsVisible = true;
@@ -367,8 +716,21 @@ public partial class MainWindow : Window
         _pendingNavigation = null;
         ConfirmNavigation.IsVisible = false;
         _confirmHighlight.Reset();
-        PauseItems.IsVisible = true;
-        _pauseHighlight.FocusSilently(ContinueBattle);
+        if (DataContext is MainViewModel model)
+            model.IsConfirmVisible = false;
+
+        if (_confirmReturnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
+        {
+            PauseItems.IsVisible = true;
+            _pauseHighlight.FocusSilently(ContinueBattle);
+        }
+        else
+        {
+            PauseItems.IsVisible = false;
+            FocusCurrentScreen();
+        }
+
+        _confirmReturnsToPause = false;
     }
 
     /// <summary>
@@ -400,7 +762,13 @@ public partial class MainWindow : Window
     private void OnAcceptNavigation(object? sender, RoutedEventArgs e)
     {
         var action = _pendingNavigation;
-        OnCancelNavigation(sender, e);
+        _pendingNavigation = null;
+        ConfirmNavigation.IsVisible = false;
+        _confirmHighlight.Reset();
+        PauseItems.IsVisible = false;
+        _confirmReturnsToPause = false;
+        if (DataContext is MainViewModel model)
+            model.IsConfirmVisible = false;
         action?.Invoke();
     }
 
@@ -427,6 +795,21 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsBattleMenuOpen: true })
         {
             OnResume(this, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Results })
+        {
+            OnResultsMainMenu(this, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && DataContext is MainViewModel
+                 {
+                     HasBattle: false,
+                     CurrentScreen: AppScreen.LocalSetup or AppScreen.TrainingSetup or AppScreen.HowToPlay
+                         or AppScreen.LanHost or AppScreen.LanJoin
+                 })
+        {
+            OnContentBack(this, e);
             e.Handled = true;
         }
         else if (_pendingNavigation is not null && e.Key is Key.Left or Key.Right)

@@ -35,17 +35,24 @@ public sealed class BattleViewModel : ViewModelBase
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
     private bool _showActionNames = true;
-    private string _playerOneName = BattleText.PlayerOne;
-    private string _playerTwoName = BattleText.PlayerTwo;
+    private string _playerOneName;
+    private string _playerTwoName;
+    private readonly bool _isTraining;
 
     public BattleViewModel() : this(() => new LocalMatchSession(),
-        () => new FramePlaybackController()) { }
+        () => new FramePlaybackController(), BattleText.PlayerOne, BattleText.PlayerTwo) { }
 
     internal BattleViewModel(Func<LocalMatchSession> createSession,
-        Func<FramePlaybackController> createPlayback)
+        Func<FramePlaybackController> createPlayback,
+        string? playerOneName = null,
+        string? playerTwoName = null,
+        bool isTraining = false)
     {
         _createSession = createSession;
         _createPlayback = createPlayback;
+        _playerOneName = MatchConfiguration.NormalizeName(playerOneName, BattleText.PlayerOne);
+        _playerTwoName = MatchConfiguration.NormalizeName(playerTwoName, BattleText.PlayerTwo);
+        _isTraining = isTraining;
         _session = _createSession();
         _playback = _createPlayback();
         _snapshot = _session.Snapshot;
@@ -72,6 +79,8 @@ public sealed class BattleViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _showActionNames, value);
     }
 
+    public bool IsTraining => _isTraining;
+
     public FighterHudDisplay BlueFighter => _hud.BlueFighter;
     public FighterHudDisplay RedFighter => _hud.RedFighter;
     public string Timer => _hud.Timer;
@@ -83,11 +92,12 @@ public sealed class BattleViewModel : ViewModelBase
         get => _playerOneName;
         set
         {
-            var normalized = string.IsNullOrWhiteSpace(value) ? BattleText.PlayerOne : value;
+            var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerOne);
             if (_playerOneName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
             PublishSnapshot(_snapshot);
             this.RaisePropertyChanged(nameof(CurrentPlayer));
+            this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(HandoffMessage));
             this.RaisePropertyChanged(nameof(TerminalStatus));
         }
@@ -98,11 +108,12 @@ public sealed class BattleViewModel : ViewModelBase
         get => _playerTwoName;
         set
         {
-            var normalized = string.IsNullOrWhiteSpace(value) ? BattleText.PlayerTwo : value;
+            var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerTwo);
             if (_playerTwoName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
             PublishSnapshot(_snapshot);
             this.RaisePropertyChanged(nameof(CurrentPlayer));
+            this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(HandoffMessage));
             this.RaisePropertyChanged(nameof(TerminalStatus));
         }
@@ -154,6 +165,17 @@ public sealed class BattleViewModel : ViewModelBase
     public string CurrentPlayer =>
         CanEdit && _session.ActivePlayer is { } player
             ? GetPlayerName(player)
+            : string.Empty;
+
+    /// <summary>
+    /// Подпись активного выбора в верхней ленте. В тренировке явно показывает режим,
+    /// чтобы один человек понимал, что скрытой передачи управления нет.
+    /// </summary>
+    public string ActivePlayerLabel =>
+        CanEdit && _session.ActivePlayer is { } player
+            ? IsTraining
+                ? $"Тренировка · {GetPlayerName(player)}"
+                : string.Format(BattleText.ActiveFighter, GetPlayerName(player))
             : string.Empty;
 
     public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
@@ -578,6 +600,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ShowResolutionStatus));
         this.RaisePropertyChanged(nameof(TerminalStatus));
         this.RaisePropertyChanged(nameof(CurrentPlayer));
+        this.RaisePropertyChanged(nameof(ActivePlayerLabel));
         this.RaisePropertyChanged(nameof(IsSecondPlayer));
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
         this.RaisePropertyChanged(nameof(IsHandoff));

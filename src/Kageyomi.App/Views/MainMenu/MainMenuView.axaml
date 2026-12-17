@@ -104,20 +104,16 @@
                 <Button x:Name="LocalMatch" Classes="ink-item" AutomationProperties.Name="Локальный матч">
                     <TextBlock Classes="typo-menu-item" Text="Локальный матч" />
                 </Button>
-                <Button x:Name="HostMatchButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Создать матч по сети"
-                        ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True">
+                <Button x:Name="HostMatchButton" Classes="ink-item" AutomationProperties.Name="Создать матч по сети">
                     <TextBlock Classes="typo-menu-item" Text="Создать матч по сети" />
                 </Button>
-                <Button x:Name="JoinMatchButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Подключиться к матчу"
-                        ToolTip.Tip="Сетевые матчи ещё не реализованы" ToolTip.ShowOnDisabled="True">
+                <Button x:Name="JoinMatchButton" Classes="ink-item" AutomationProperties.Name="Подключиться к матчу">
                     <TextBlock Classes="typo-menu-item" Text="Подключиться к матчу" />
                 </Button>
-                <Button x:Name="TrainingButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Тренировка"
-                        ToolTip.Tip="Тренировка ещё не реализована" ToolTip.ShowOnDisabled="True">
+                <Button x:Name="TrainingButton" Classes="ink-item" AutomationProperties.Name="Тренировка">
                     <TextBlock Classes="typo-menu-item" Text="Тренировка" />
                 </Button>
-                <Button x:Name="HowToPlayButton" Classes="ink-item" IsEnabled="False" AutomationProperties.Name="Как играть"
-                        ToolTip.Tip="Руководство ещё не готово" ToolTip.ShowOnDisabled="True">
+                <Button x:Name="HowToPlayButton" Classes="ink-item" AutomationProperties.Name="Как играть">
                     <TextBlock Classes="typo-menu-item" Text="Как играть" />
                 </Button>
                 <Button x:Name="SettingsButton" Classes="ink-item" AutomationProperties.Name="Настройки">

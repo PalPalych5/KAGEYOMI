@@ -21,20 +21,32 @@
 
     <Window.Styles>
         <StyleInclude Source="Ui/WashiUiStyles.axaml" />
+        <StyleInclude Source="Ui/WashiScreenStyles.axaml" />
     </Window.Styles>
 
     <Grid Background="{DynamicResource Battlefield}" TextElement.FontFamily="{StaticResource UiFont}">
         <mm:MainMenuView x:Name="MainMenu" IsVisible="{Binding IsMainMenuVisible}"
                          StartLocalRequested="OnStartLocal"
+                         HostMatchRequested="OnOpenLanHost"
+                         JoinMatchRequested="OnOpenLanJoin"
+                         TrainingRequested="OnOpenTraining"
+                         HowToPlayRequested="OnOpenHowToPlay"
                          SettingsRequested="OnSettings"
                          ExitRequested="OnExit" />
 
         <!-- Боевой экран создаётся только при входе в матч: главное меню не платит
              за HUD, боевые ресурсы и растры арены (ленивая инициализация). Экземпляр
              представления затем переиспользуется между матчами. -->
-        <Panel IsVisible="{Binding HasBattle}" IsEnabled="{Binding !IsBattleMenuOpen}">
+        <Panel IsVisible="{Binding IsBattleVisible}" IsEnabled="{Binding !IsBattleMenuOpen}">
             <ContentControl x:Name="BattleHost" />
         </Panel>
+
+        <!-- Экраны подготовки, справки, LAN и результатов. Создаются по требованию,
+             чтобы главное меню не платило за лишние представления и ресурсы. -->
+        <ContentControl x:Name="ScreenHost"
+                        IsVisible="{Binding IsContentScreenVisible}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
 
         <!-- Подготовка арены и HUD до открытия матча. -->
         <Grid x:Name="BattleLoadingOverlay" ZIndex="3" IsVisible="False" Focusable="True"
@@ -96,7 +108,7 @@
         </Grid>
 
         <!-- Меню паузы и общий шаблон диалога подтверждения поверх затемнённого боя -->
-        <Grid x:Name="PauseOverlay" ZIndex="1" IsVisible="{Binding IsPauseVisible}">
+        <Grid x:Name="PauseOverlay" ZIndex="4" IsVisible="{Binding IsPauseOverlayVisible}">
             <Border Background="{DynamicResource WashiScrim}" />
 
             <!-- Вертикальный лист васи: меню паузы -->
@@ -154,7 +166,7 @@
                                    Classes="typo-dialog-title"
                                    HorizontalAlignment="Center" />
                         <Border Grid.Row="1" Classes="washi-underline" Margin="32,6,32,16" />
-                        <TextBlock Grid.Row="2"
+                        <TextBlock Grid.Row="2" x:Name="ConfirmationBody"
                                    Classes="typo-paper-body"
                                    Text="Текущий матч будет завершён."
                                    HorizontalAlignment="Center"
