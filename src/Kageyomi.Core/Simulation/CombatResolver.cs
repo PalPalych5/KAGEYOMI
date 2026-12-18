@@ -8,7 +8,8 @@ namespace Kageyomi.Core
        bool Player2StruckThisFrame);
 
    /// <summary>
-   /// Одновременное разрешение боевых столкновений кадра (Hitbox vs Hurtbox, Clash, Trade, урон, Knockback).
+   /// Одновременное разрешение боевых столкновений кадра:
+   /// Clash, Trade, Hit, Block (по высоте), Parry (2-кадровое окно) и обход блока захватом (Grab).
    /// </summary>
    internal static class CombatResolver
    {
@@ -62,16 +63,132 @@ namespace Kageyomi.Core
          var p1FacingBefore = p1.Facing;
          var p2FacingBefore = p2.Facing;
 
-         // 3. Одновременное применение урона и эффектов
+         // 3. Одновременное разрешение попаданий / блоков / парирований
          if (p1HitsP2)
-            ApplyHit(p1, p1Action!, p1FacingBefore, p2, p1OnP2Point!.Value, state.FrameIndex, isTrade, frameEvents);
+            ResolveIncomingAttack(p1, p1Action!, p1FacingBefore, p2, p2Action, p1OnP2Point!.Value, state.FrameIndex, isTrade, frameEvents);
 
          if (p2HitsP1)
-            ApplyHit(p2, p2Action!, p2FacingBefore, p1, p2OnP1Point!.Value, state.FrameIndex, isTrade, frameEvents);
+            ResolveIncomingAttack(p2, p2Action!, p2FacingBefore, p1, p1Action, p2OnP1Point!.Value, state.FrameIndex, isTrade, frameEvents);
 
          return new CombatResolutionSummary(
              Player1StruckThisFrame: p2HitsP1,
              Player2StruckThisFrame: p1HitsP2);
+      }
+
+      private static void ResolveIncomingAttack(
+          FighterState attacker,
+          ActionDefinition attack,
+          FacingDirection attackerFacing,
+          FighterState defender,
+          ActionDefinition? defenderAction,
+          IntVector2 contactPoint,
+          int frameIndex,
+          bool isTrade,
+          List<CombatEvent> frameEvents)
+      {
+         bool isActivelyBlocking =
+             defenderAction is not null &&
+             IsBlockAction(defenderAction.Id) &&
+             defender.MovePhase == MovePhase.Active;
+
+         if (isActivelyBlocking && CanBlockAttack(defenderAction!.Id, attack.AttackHeight))
+         {
+            if (IsInParryWindow(defender, frameIndex))
+               ApplyParry(attacker, attack, defender, contactPoint, frameIndex, frameEvents);
+            else
+               ApplyBlock(attacker, attack, attackerFacing, defender, contactPoint, frameIndex, frameEvents);
+
+            return;
+         }
+
+         ApplyHit(attacker, attack, attackerFacing, defender, contactPoint, frameIndex, isTrade, frameEvents);
+      }
+
+      private static bool IsBlockAction(string actionId) =>
+          actionId is "high_block" or "low_block" or "air_block";
+
+      private static bool CanBlockAttack(string blockActionId, AttackHeight attackHeight)
+      {
+         // Захват (Throw) обходит любой обычный блок
+         if (attackHeight is AttackHeight.None or AttackHeight.Throw)
+            return false;
+
+         return blockActionId switch
+         {
+            "high_block" => attackHeight is AttackHeight.High or AttackHeight.Mid,
+            "low_block" => attackHeight is AttackHeight.Low or AttackHeight.Mid,
+            "air_block" => attackHeight is AttackHeight.High or AttackHeight.Mid or AttackHeight.Low,
+            _ => false
+         };
+      }
+
+      private static bool IsInParryWindow(FighterState defender, int currentFrameIndex) =>
+          defender.BlockStartedFrame.HasValue &&
+          currentFrameIndex - defender.BlockStartedFrame.Value < SimulationConstants.ParryWindowFrames;
+
+      private static void ApplyParry(
+          FighterState attacker,
+          ActionDefinition attack,
+          FighterState defender,
+          IntVector2 contactPoint,
+          int frameIndex,
+          List<CombatEvent> frameEvents)
+      {
+         attacker.AttackHitRegistry.Add(defender.Id);
+
+         // Парирование прерывает блок без блокстана, давая защитнику немедленную готовность и преимущество
+         InterruptActiveMove(defender);
+         defender.HitstunFrames = 0;
+         defender.BlockstunFrames = 0;
+         defender.StateFrame = 0;
+         if (defender.Grounded)
+            defender.Velocity = IntVector2.Zero;
+
+         frameEvents.Add(new CombatEvent
+         {
+            FrameIndex = frameIndex,
+            Type = CombatEventType.Parry,
+            ActorId = defender.Id,
+            TargetId = attacker.Id,
+            ActionId = attack.Id,
+            Position = contactPoint,
+            DamageDealt = 0,
+            Message = $"Парирование (Parry) атаки '{attack.DisplayName}'."
+         });
+      }
+
+      private static void ApplyBlock(
+          FighterState attacker,
+          ActionDefinition attack,
+          FacingDirection attackerFacing,
+          FighterState defender,
+          IntVector2 contactPoint,
+          int frameIndex,
+          List<CombatEvent> frameEvents)
+      {
+         attacker.AttackHitRegistry.Add(defender.Id);
+
+         InterruptActiveMove(defender);
+         defender.HitstunFrames = 0;
+         defender.BlockstunFrames = attack.BlockstunFrames;
+         defender.StateFrame = 0;
+
+         int pushDir = (int)attackerFacing;
+         defender.Velocity = new IntVector2(
+             pushDir * SimulationConstants.BlockPushbackVelocityX,
+             defender.Grounded ? 0 : defender.Velocity.Y);
+
+         frameEvents.Add(new CombatEvent
+         {
+            FrameIndex = frameIndex,
+            Type = CombatEventType.Block,
+            ActorId = defender.Id,
+            TargetId = attacker.Id,
+            ActionId = attack.Id,
+            Position = contactPoint,
+            DamageDealt = 0,
+            Message = $"Блокирование атаки '{attack.DisplayName}'."
+         });
       }
 
       private static bool TryFindClashIntersection(

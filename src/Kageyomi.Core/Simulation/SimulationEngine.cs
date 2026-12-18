@@ -9,12 +9,13 @@ namespace Kageyomi.Core
       private const bool FreeCancelEnabled = false;
 
       private static readonly HashSet<string> ImplementedActionIds =
-          new(StringComparer.Ordinal)
-          {
+                new(StringComparer.Ordinal)
+                {
              "step", "wait", "dash", "jump", "air_dash",
              "dodge", "getup", "tech_roll",
-             "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab"
-          };
+             "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab",
+             "high_block", "low_block", "air_block"
+                };
 
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
@@ -346,14 +347,14 @@ namespace Kageyomi.Core
       }
 
       private void ApplyChoicesSimultaneously(
-          GameState state,
-          IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer)
+                GameState state,
+                IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer)
       {
          if (choicesByPlayer.TryGetValue(PlayerId.Player1, out var p1Choice))
-            ApplySingleChoice(state.Player1, p1Choice);
+            ApplySingleChoice(state.Player1, p1Choice, state.FrameIndex);
 
          if (choicesByPlayer.TryGetValue(PlayerId.Player2, out var p2Choice))
-            ApplySingleChoice(state.Player2, p2Choice);
+            ApplySingleChoice(state.Player2, p2Choice, state.FrameIndex);
       }
 
       private SimulationResult SimulateFrames(
@@ -507,12 +508,12 @@ namespace Kageyomi.Core
          };
       }
 
-      private void ApplySingleChoice(FighterState fighter, DecisionChoice choice)
+      private void ApplySingleChoice(FighterState fighter, DecisionChoice choice, int currentFrameIndex)
       {
          switch (choice)
          {
             case DecisionChoice.StartMoveChoice start:
-               StartAction(fighter, start.ActionId, start.Direction, start.Intensity, start.ArmFreeCancel);
+               StartAction(fighter, start.ActionId, start.Direction, start.Intensity, start.ArmFreeCancel, currentFrameIndex);
                break;
 
             case DecisionChoice.ContinueChoice:
@@ -529,7 +530,8 @@ namespace Kageyomi.Core
           string actionId,
           MoveDirection direction,
           MoveIntensity intensity,
-          bool armFreeCancel)
+          bool armFreeCancel,
+          int currentFrameIndex)
       {
          var action = _catalog.GetById(actionId)
              ?? throw new InvalidOperationException($"Неизвестное действие '{actionId}'.");
@@ -541,6 +543,9 @@ namespace Kageyomi.Core
              action.StartupFrames == 0 && IsInvulnerableActiveMove(action.Id)
                  ? action.ActiveFrames
                  : 0;
+         fighter.BlockStartedFrame = IsBlockAction(action.Id)
+             ? currentFrameIndex + 1
+             : null;
          fighter.CurrentMoveDirection = direction;
          fighter.CurrentMoveIntensity = intensity;
          fighter.IsFreeCancelArmed = FreeCancelEnabled && armFreeCancel;
@@ -551,6 +556,9 @@ namespace Kageyomi.Core
          fighter.SuperMeter = Math.Max(0, fighter.SuperMeter - action.ResourceCost.SuperCost);
          fighter.AirOptionsRemaining = Math.Max(0, fighter.AirOptionsRemaining - action.ResourceCost.AirOptionCost);
       }
+
+      private static bool IsBlockAction(string actionId) =>
+          actionId is "high_block" or "low_block" or "air_block";
 
       private void UpdateFighterMotionIntent(FighterState fighter)
       {
@@ -811,6 +819,8 @@ namespace Kageyomi.Core
             fighter.Velocity = IntVector2.Zero;
          fighter.AttackHitRegistry.Clear();
          fighter.StateFrame = 0;
+         fighter.InvulnerabilityFrames = 0;
+         fighter.BlockStartedFrame = null;
       }
 
       private DecisionWindow? TryBuildNextDecisionWindow(GameState state)
