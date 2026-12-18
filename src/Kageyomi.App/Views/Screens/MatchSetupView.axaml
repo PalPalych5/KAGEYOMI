@@ -27,7 +27,7 @@
         <Style Selector="TextBlock.setup-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="136" />
+            <Setter Property="FontSize" Value="126" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="Padding" Value="8,0,16,0" />
@@ -165,7 +165,9 @@
         <!-- Поля имени: постоянный насыщенный цветной мазок 100% (синий у первого
              игрока, красный у второго) и всегда светлый читаемый текст. Наведение
              не раскрывает мазок — он уже виден; меняются только штатные каретка
-             и выделение. Рамок, подчёркиваний и дополнительных индикаторов нет. -->
+             и выделение. Текст — рукописный Caveat Bold, как в меню и именах HUD;
+             отступы держат вьюпорт строго внутри плотной части мазка. Рамок,
+             подчёркиваний и дополнительных индикаторов нет. -->
         <Style Selector="Grid.brush-field Image.brush-surface">
             <Setter Property="Opacity" Value="1" />
         </Style>
@@ -173,15 +175,20 @@
         <Style Selector="TextBox.brush-field-input">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="14,0" />
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="32" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="42,0" />
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="42" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="CaretBrush" Value="#FFFFFF" />
             <Setter Property="SelectionBrush" Value="#5918110D" />
             <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
             <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
+            <Setter Property="AcceptsReturn" Value="False" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -204,9 +211,35 @@
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
 
-        <!-- Наведение и фокус не меняют мазок/текст полей: белый текст, белая
-             каретка и светлый placeholder заданы постоянно; выделение — 35%
-             туши с белым текстом. -->
+        <!-- Вне редактирования штатный текст/каретка TextBox скрыты, а имя
+             показывает TextBlock с началом строки и многоточием в конце.
+             При фокусе TextBox снова показывает полный текст со штатной
+             горизонтальной прокруткой за кареткой. -->
+        <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.brush-field-display">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="42" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Padding" Value="42,0" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="Grid.brush-field:focus-within TextBlock.brush-field-display">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!-- Наведение и фокус не меняют мазок; белый текст, белая каретка и
+             светлый placeholder заданы постоянно; выделение — 35% туши. -->
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
@@ -224,7 +257,7 @@
                 <Canvas x:Name="StageCanvas" Width="1920" Height="1080">
                     <Grid x:Name="PlayerOneField" Classes="brush-field"
                           Canvas.Left="60" Canvas.Top="560" Width="430" Height="80"
-                          Background="Transparent">
+                          Background="Transparent" ClipToBounds="True">
                         <Image Source="{x:Static screens:MatchSetupAssets.InputPlayerOne}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -232,13 +265,15 @@
                                  Classes="brush-field-input"
                                  Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  PlaceholderText="Игрок 1"
-                                 MaxLength="20"
                                  AutomationProperties.Name="Имя первого бойца" />
+                        <TextBlock x:Name="PlayerOneNameDisplay"
+                                   Classes="brush-field-display"
+                                   Text="{Binding PlayerOneName}" />
                     </Grid>
 
                     <Grid x:Name="PlayerTwoField" Classes="brush-field"
                           Canvas.Left="1430" Canvas.Top="560" Width="430" Height="80"
-                          Background="Transparent">
+                          Background="Transparent" ClipToBounds="True">
                         <Image Source="{x:Static screens:MatchSetupAssets.InputPlayerTwo}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -246,8 +281,10 @@
                                  Classes="brush-field-input"
                                  Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  PlaceholderText="Игрок 2"
-                                 MaxLength="20"
                                  AutomationProperties.Name="Имя второго бойца" />
+                        <TextBlock x:Name="PlayerTwoNameDisplay"
+                                   Classes="brush-field-display"
+                                   Text="{Binding PlayerTwoName}" />
                     </Grid>
 
                     <Button x:Name="BackFromSetup"

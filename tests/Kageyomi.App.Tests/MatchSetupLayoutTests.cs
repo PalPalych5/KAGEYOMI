@@ -57,11 +57,11 @@ public sealed class MatchSetupLayoutTests
         var m = MatchSetupLayout.Compute(FullHd);
 
         Assert.Equal(42.0, m.TitleTop, 6);
-        Assert.Equal(136.0, m.TitleFontSize, 6);
+        Assert.Equal(126.0, m.TitleFontSize, 6);
         Assert.Equal(360.0, m.UnderlineWidth, 6);
 
         // Старые размеры (104/42/220×72) увеличены до пропорций концепта.
-        Assert.True(m.TitleFontSize >= 130.0);
+        Assert.True(m.TitleFontSize >= 120.0);
         Assert.True(m.FieldFontSize >= 30.0);
         Assert.Equal(MatchSetupLayout.ButtonFontSize, 56.0);
         Assert.True(MatchSetupLayout.ButtonWidth >= 350.0);
@@ -278,9 +278,9 @@ public sealed class MatchSetupLayoutTests
         var wide = MatchSetupLayout.Compute(FullHd);
         var narrow = MatchSetupLayout.Compute(new Size(100, 1000));
 
-        Assert.Equal(136.0, wide.TitleFontSize, 6);
+        Assert.Equal(126.0, wide.TitleFontSize, 6);
         Assert.True(narrow.Letterboxed);
-        Assert.Equal(136.0, narrow.TitleFontSize, 6);
+        Assert.Equal(126.0, narrow.TitleFontSize, 6);
         Assert.Equal(360.0, narrow.UnderlineWidth, 6);
         Assert.Equal(42.0, narrow.TitleTop, 6);
     }
@@ -288,19 +288,14 @@ public sealed class MatchSetupLayoutTests
     // --- Типографика: длинные имена и подписи ---
 
     [Fact]
-    public void MaxLengthNames_FitInsideBrushFieldAtEveryCoverLayout()
+    public void ShortNames_FitInsideBrushFieldWithoutScrollingAtEveryCoverLayout()
     {
-        using var typeface = SKTypeface.FromFile(Path.Combine(Root, "src", "Kageyomi.App", "Assets", "Fonts", "Lora", "Lora-SemiBold.ttf"));
+        using var typeface = SKTypeface.FromFile(Path.Combine(Root, "src", "Kageyomi.App", "Assets", "Fonts", "Caveat", "Caveat.ttf"));
         Assert.NotNull(typeface);
 
         string[] names =
         [
-            "Александр Македонски", // 20 символов
-            "Красный Самурай 2026", // 20 символов
-            "Константин Великий",   // 18 символов
-            "Александр Македонск",  // 19 символов (capture long-names)
-            "Красный Самурай 01",   // 18 символов (capture long-names)
-            "Игрок 1", "Игрок 2"
+            "Игрок 1", "Игрок 2", "Ая", "Рэн", "Самурай", "Кэн"
         ];
 
         foreach (var size in new[] { new Size(1280, 720), new Size(1120, 760), new Size(1024, 768), new Size(800, 600) })
@@ -311,10 +306,73 @@ public sealed class MatchSetupLayoutTests
 
             foreach (var name in names)
             {
-                Assert.True(name.Length <= 20, $"'{name}' длиннее лимита.");
                 var width = font.MeasureText(name);
                 Assert.True(width <= innerWidth,
                     $"{size}: '{name}' ({width:F1}) не помещается в поле {innerWidth:F1} (шрифт {m.FieldFontSize:F1}).");
+            }
+        }
+    }
+
+    [Fact]
+    public void LongNames_KeepFieldFontAndNeedHorizontalScrollingInsteadOfShrinking()
+    {
+        using var typeface = SKTypeface.FromFile(Path.Combine(Root, "src", "Kageyomi.App", "Assets", "Fonts", "Caveat", "Caveat.ttf"));
+        Assert.NotNull(typeface);
+
+        const string longName = "Александр Македонский Великий Полководец";
+        foreach (var size in new[] { new Size(1280, 720), new Size(1120, 760), new Size(1024, 768), new Size(800, 600) })
+        {
+            var m = MatchSetupLayout.Compute(size);
+            var innerWidth = m.LeftField.Width - 2.0 * m.FieldHorizontalPadding;
+            using var font = new SKFont(typeface!, (float)m.FieldFontSize);
+            Assert.True(font.MeasureText(longName) > innerWidth,
+                $"{size}: длинное имя должно требовать штатной горизонтальной прокрутки, а не уменьшения шрифта.");
+        }
+    }
+
+    [Fact]
+    public void FieldTextSafeInset_StaysInsideOpaqueBrushAtAllAdaptiveSizes()
+    {
+        var assets = new[]
+        {
+            ("brush_input_player1.png", true),
+            ("brush_input_player2.png", false)
+        };
+
+        foreach (var (asset, left) in assets)
+        {
+            using var bitmap = SKBitmap.Decode(System.IO.Path.Combine(Root, "src", "Kageyomi.App", "Assets", "Screens", "MatchSetup", asset));
+            Assert.NotNull(bitmap);
+            var firstOpaque = -1;
+            var lastOpaque = -1;
+            for (var x = 0; x < bitmap!.Width; x++)
+            {
+                var opaque = false;
+                for (var y = 0; y < bitmap.Height && !opaque; y++)
+                    opaque = bitmap.GetPixel(x, y).Alpha > 128;
+                if (!opaque) continue;
+                if (firstOpaque < 0) firstOpaque = x;
+                lastOpaque = x;
+            }
+            Assert.True(firstOpaque > 0 && lastOpaque < bitmap.Width - 1, $"{asset}: не найдена непрозрачная часть мазка.");
+
+            foreach (var size in new[]
+                     {
+                         new Size(1280, 720), new Size(1120, 760), new Size(1024, 768),
+                         new Size(800, 600), new Size(1200, 600), new Size(800, 800), new Size(1536, 793)
+                     })
+            {
+                var m = MatchSetupLayout.Compute(size);
+                var field = left ? m.LeftField : m.RightField;
+                var opaqueLeft = field.X + firstOpaque / (double)bitmap.Width * field.Width;
+                var opaqueRight = field.X + (lastOpaque + 1) / (double)bitmap.Width * field.Width;
+                var textLeft = field.X + m.FieldHorizontalPadding;
+                var textRight = field.Right - m.FieldHorizontalPadding;
+
+                Assert.True(textLeft > opaqueLeft + 4.0,
+                    $"{size} {asset}: текст слева ({textLeft:F1}) выходит к краю мазка ({opaqueLeft:F1}).");
+                Assert.True(textRight < opaqueRight - 4.0,
+                    $"{size} {asset}: текст справа ({textRight:F1}) выходит к краю мазка ({opaqueRight:F1}).");
             }
         }
     }
@@ -331,7 +389,7 @@ public sealed class MatchSetupLayoutTests
         Assert.True(buttonFont.MeasureText("Назад") <= MatchSetupLayout.ButtonWidth - 40.0);
         Assert.True(titleFont.MeasureText("Подготовка к бою") <= 1000.0);
 
-        // На 4:3 заголовок 136 px умещается в видимую ширину 1440 с полями.
+        // На 4:3 заголовок 126 px умещается в видимую ширину 1440 с полями.
         Assert.True(titleFont.MeasureText("Подготовка к бою") + 80.0 <= 1440.0);
     }
 

@@ -141,18 +141,23 @@ public sealed class GameScreensNavigationTests : IDisposable
     }
 
     [Fact]
-    public void SetupRejectsTooLongNamesAndRecoversAfterCorrection()
+    public void SetupAcceptsLongNamesAndKeepsWholeValueInConfiguration()
     {
         var setup = new MatchSetupViewModel();
-        setup.PlayerOneName = new string('а', MatchSetupViewModel.MaxNameLength + 1);
-        Assert.False(setup.CanStart);
-        Assert.True(setup.HasValidationError);
-        Assert.Contains(MatchSetupViewModel.MaxNameLength.ToString(), setup.ValidationMessage);
+        var longFirst = new string('а', 80) + " Великий";
+        var longSecond = "  " + new string('б', 64) + "  ";
+        setup.PlayerOneName = longFirst;
+        setup.PlayerTwoName = longSecond;
 
-        setup.PlayerOneName = new string('а', MatchSetupViewModel.MaxNameLength);
         Assert.True(setup.CanStart);
         Assert.False(setup.HasValidationError);
         Assert.Null(setup.ValidationMessage);
+        Assert.Equal(longFirst, setup.PlayerOneName);
+        Assert.Equal(longSecond, setup.PlayerTwoName);
+
+        var config = setup.BuildConfiguration();
+        Assert.Equal(longFirst, config.PlayerOneName);
+        Assert.Equal(longSecond.Trim(), config.PlayerTwoName);
     }
 
     [Fact]

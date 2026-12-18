@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -8,6 +9,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -32,6 +34,7 @@ internal static class SetupLiveDiagnostics
     private const uint MouseEventLeftUp = 0x0004;
     private const uint MouseEventMove = 0x0001;
     private const uint KeyEventKeyUp = 0x0002;
+    private const uint KeyEventUnicode = 0x0004;
 
     private const byte VkTab = 0x09;
     private const byte VkEnter = 0x0D;
@@ -43,6 +46,27 @@ internal static class SetupLiveDiagnostics
     private const byte VkC = 0x43;
     private const byte VkV = 0x56;
     private const byte Vk1 = 0x31;
+    private const byte VkLeft = 0x25;
+    private const byte VkRight = 0x27;
+    private const byte VkHome = 0x24;
+    private const byte VkEnd = 0x23;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyboardInput
+    {
+        public ushort VirtualKey;
+        public ushort ScanCode;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct NativeInput
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public KeyboardInput Keyboard;
+    }
 
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
@@ -56,6 +80,14 @@ internal static class SetupLiveDiagnostics
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint mapType);
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, NativeInput[] inputs, int size);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(IntPtr owner);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetClipboardData(uint format, IntPtr data);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool CloseClipboard();
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalLock(IntPtr memory);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalUnlock(IntPtr memory);
 
     public static string? OutputDirectory { get; private set; }
     public static bool IsActive => !string.IsNullOrWhiteSpace(OutputDirectory);
@@ -137,6 +169,15 @@ internal static class SetupLiveDiagnostics
             .First(i => i.Classes.Contains("brush-surface"));
         TextBlock ButtonLabel(Button button) => button.GetVisualDescendants().OfType<TextBlock>()
             .First(t => t.Classes.Contains("brush-button-label"));
+        ScrollViewer ScrollOf(TextBox input) => input.GetVisualDescendants().OfType<ScrollViewer>()
+            .First(s => s.Name == "PART_ScrollViewer");
+        string ScrollState(TextBox input, ScrollViewer scroll)
+        {
+            var max = Math.Max(0, scroll.Extent.Width - scroll.Viewport.Width);
+            var visibleBars = input.GetVisualDescendants().OfType<ScrollBar>()
+                .Count(bar => bar.IsVisible && bar.Opacity > 0.001);
+            return $"caret={input.CaretIndex}/{input.Text!.Length}; offset={scroll.Offset.X:F1}/{max:F1}; extent={scroll.Extent.Width:F1}; viewport={scroll.Viewport.Width:F1}; hbar={scroll.HorizontalScrollBarVisibility}; visibleBars={visibleBars}";
+        }
 
         Point ToScreen(Control control, double localX, double localY)
         {
@@ -178,6 +219,17 @@ internal static class SetupLiveDiagnostics
         async Task Hover(Control control, double lx = 0.5, double ly = 0.5)
         {
             await MoveTo(ToScreen(control, control.Bounds.Width * lx, control.Bounds.Height * ly));
+        }
+
+        async Task ClickWindowPoint(double x, double y)
+        {
+            await EnsureForeground();
+            await MoveTo(ToScreen(window, x, y), 150);
+            mouse_event(MouseEventLeftDown, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(70);
+            mouse_event(MouseEventLeftUp, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(220);
+            await Frames(3);
         }
 
         async Task ClickAt(Control control, double lx = 0.5, double ly = 0.5)
@@ -247,6 +299,55 @@ internal static class SetupLiveDiagnostics
             KeyUp(vk, modifiers);
             await Task.Delay(160);
             await Frames(3);
+        }
+
+        async Task TypeUnicode(string text)
+        {
+            var inputs = new List<NativeInput>(text.Length * 2);
+            foreach (var ch in text)
+            {
+                inputs.Add(new NativeInput { Type = 1, Keyboard = new KeyboardInput { ScanCode = ch, Flags = KeyEventUnicode } });
+                inputs.Add(new NativeInput { Type = 1, Keyboard = new KeyboardInput { ScanCode = ch, Flags = KeyEventUnicode | KeyEventKeyUp } });
+            }
+
+            var sent = SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<NativeInput>());
+            if (sent != inputs.Count)
+                throw new InvalidOperationException($"SendInput отправил {sent} из {inputs.Count}; ошибка {Marshal.GetLastWin32Error()}.");
+            await Task.Delay(180);
+            await Frames(4);
+        }
+
+        async Task SetClipboard(string text)
+        {
+            for (var attempt = 0; attempt < 10 && !OpenClipboard(hwnd); attempt++)
+                await Task.Delay(30);
+            try
+            {
+                if (!EmptyClipboard()) throw new InvalidOperationException("EmptyClipboard failed.");
+                var bytes = (text.Length + 1) * 2;
+                var handle = GlobalAlloc(0x0002, (UIntPtr)bytes);
+                if (handle == IntPtr.Zero) throw new InvalidOperationException("GlobalAlloc failed.");
+                var target = GlobalLock(handle);
+                try
+                {
+                    var chars = text.ToCharArray();
+                    Marshal.Copy(chars, 0, target, chars.Length);
+                    Marshal.WriteInt16(target, chars.Length * 2, 0);
+                }
+                finally
+                {
+                    GlobalUnlock(handle);
+                }
+
+                if (SetClipboardData(13, handle) == IntPtr.Zero)
+                    throw new InvalidOperationException("SetClipboardData failed.");
+            }
+            finally
+            {
+                CloseClipboard();
+            }
+
+            await Task.Delay(80);
         }
 
         string Focused()
@@ -560,20 +661,106 @@ internal static class SetupLiveDiagnostics
                 $"Enter на «Назад» не вернул в меню: {model.CurrentScreen}.");
             Log("17_KeyboardEnterBack=OK: MainMenu");
 
-            // Возвращаем имена и проверяем нажатие кнопки настоящим удержанием мыши.
-            model.MatchSetup.PlayerOneName = "Игрок 1";
-            model.MatchSetup.PlayerTwoName = "Игрок 2";
+            // Длинные имена: реальный ввод, Home/End/стрелки, клик мышью, вставка.
+            const string LongOne = "Александр Македонский Великий Полководец";
+            const string LongPasted = "Великий Красный Самурай из Киото и Эдо";
             await ClickAt(localMatch);
             await Task.Delay(300);
             await MoveToSky();
-            await Tap(VkTab);
-            await Tap(VkTab);
-            await Tap(VkTab);
-            await Tap(VkTab);
+            one = Input("PlayerOneInput");
+            two = Input("PlayerTwoInput");
+            oneField = Field("PlayerOneField");
+            twoField = Field("PlayerTwoField");
+            var oneScroll = ScrollOf(one);
+            var twoScroll = ScrollOf(two);
+            Log($"LONG_InitialCentered: P1[{one.Text}] {ScrollState(one, oneScroll)} font={one.FontSize:F1}; P2[{two.Text}] {ScrollState(two, twoScroll)} font={two.FontSize:F1}");
+
+            await ClickAt(one, 0.5, 0.5);
+            await Tap(VkA, VkControl);
+            const string LongPrefix = "Александр Македон";
+            const string LongTail = "ский Великий Полководец";
+            await TypeUnicode(LongPrefix);
+            await Frames(4);
+            Assert(one.Text == LongPrefix && one.CaretIndex == LongPrefix.Length &&
+                   oneScroll.Offset.X <= 0.5 && oneScroll.Extent.Width <= oneScroll.Viewport.Width + 0.5,
+                $"Начало длинного имени должно помещаться без прокрутки: {ScrollState(one, oneScroll)}.");
+            Shot("live_17_long_name_typing_prefix_1280x720.png");
+            Log($"LONG_TypedPrefix: {ScrollState(one, oneScroll)} font={one.FontSize:F1}");
+            await TypeUnicode(LongTail);
+            await Frames(4);
+            Assert(one.Text == LongOne && model.MatchSetup.PlayerOneName == LongOne,
+                $"Реальный ввод длинного имени не сохранился целиком: text='{one.Text}', vm='{model.MatchSetup.PlayerOneName}'.");
+            Assert(oneScroll.Extent.Width > oneScroll.Viewport.Width,
+                $"Длинное имя не получило горизонтальную прокрутку: extent={oneScroll.Extent.Width:F1}, viewport={oneScroll.Viewport.Width:F1}.");
+            var endOffset = oneScroll.Offset.X;
+            Assert(one.CaretIndex == LongOne.Length && endOffset > 0,
+                $"Ввод в конец не сдвинул текст за кареткой: caret={one.CaretIndex}, offset={endOffset:F1}.");
+            Assert(one.ClipToBounds && oneScroll.Viewport.Width <= oneField.Bounds.Width - 40.0 + 1.0,
+                $"Текст/вьюпорт выходят за границы мазка: clip={one.ClipToBounds}, viewport={oneScroll.Viewport.Width:F1}, field={oneField.Bounds.Width:F1}.");
+            Shot("live_17_long_name_typed_1280x720.png");
+            Log($"LONG_TypedEnd: {ScrollState(one, oneScroll)} font={one.FontSize:F1}; textMatches={one.Text == LongOne}; vmMatches={model.MatchSetup.PlayerOneName == LongOne}");
+
+            await Tap(VkHome);
+            Assert(one.CaretIndex == 0 && oneScroll.Offset.X <= 0.5,
+                $"Home не показал начало длинного имени: caret={one.CaretIndex}, offset={oneScroll.Offset.X:F1}.");
+            Shot("live_18_long_name_home_1280x720.png");
+            Log($"LONG_Home: {ScrollState(one, oneScroll)}");
+
+            await Tap(VkEnd);
+            Assert(one.CaretIndex == LongOne.Length && endOffset > 0 && oneScroll.Offset.X > 0,
+                $"End не вернул хвост длинного имени: {ScrollState(one, oneScroll)}.");
+            foreach (var _ in Enumerable.Range(0, 30))
+                await Tap(VkLeft);
+            var middleOffset = oneScroll.Offset.X;
+            Assert(one.CaretIndex == LongOne.Length - 30 && middleOffset < endOffset && middleOffset >= 0,
+                $"Стрелки влево не сдвинули видимую часть: {ScrollState(one, oneScroll)} (endOffset={endOffset:F1}).");
+            Shot("live_19_long_name_arrows_1280x720.png");
+            Log($"LONG_LeftArrows: {ScrollState(one, oneScroll)}; endOffset={endOffset:F1}");
+            foreach (var _ in Enumerable.Range(0, 30))
+                await Tap(VkRight);
+            Assert(one.CaretIndex == LongOne.Length && Math.Abs(oneScroll.Offset.X - endOffset) < 1.0,
+                $"Стрелки вправо не вернули каретку к концу: {ScrollState(one, oneScroll)} (endOffset={endOffset:F1}).");
+            Log($"LONG_RightArrows: {ScrollState(one, oneScroll)}");
+
+            await Tap(VkHome);
+            await ClickAt(one, 0.72, 0.5);
+            await MoveToSky();
+            await Frames(3);
+            Assert(one.IsFocused && one.CaretIndex > 0 && one.CaretIndex < LongOne.Length,
+                $"Клик мышью в длинное имя не поставил каретку внутрь: {ScrollState(one, oneScroll)}.");
+            Log($"LONG_MouseClick: {ScrollState(one, oneScroll)}");
+            Shot("live_20_long_name_mouse_click_1280x720.png");
+
+            await ClickAt(two, 0.5, 0.5);
+            await Tap(VkA, VkControl);
+            await SetClipboard(LongPasted);
+            await Tap(VkV, VkControl);
+            await Frames(4);
+            Assert(two.Text == LongPasted && model.MatchSetup.PlayerTwoName == LongPasted,
+                $"Вставка длинного имени исказила значение: text='{two.Text}', vm='{model.MatchSetup.PlayerTwoName}'.");
+            Assert(twoScroll.Extent.Width > twoScroll.Viewport.Width && twoScroll.Offset.X > 0,
+                $"После вставки длинное имя не прокрутилось к каретке: {ScrollState(two, twoScroll)}.");
+            Shot("live_21_long_name_pasted_1280x720.png");
+            Log($"LONG_Pasted: {ScrollState(two, twoScroll)}; textMatches={two.Text == LongPasted}; vmMatches={model.MatchSetup.PlayerTwoName == LongPasted}");
+
+            // Уход фокуса: длинные имена остаются целиком в модели, текст не
+            // выходит за мазок; оба поля сохраняют постоянный насыщенный мазок.
+            await ClickWindowPoint(640, 290);
+            await MoveToSky();
+            await Frames(4);
+            Assert(!one.IsFocused && !two.IsFocused,
+                $"Клик по фону не снял фокус с полей: P1={one.IsFocused}, P2={two.IsFocused}.");
+            Assert(one.Text == LongOne && model.MatchSetup.PlayerOneName == LongOne &&
+                   two.Text == LongPasted && model.MatchSetup.PlayerTwoName == LongPasted,
+                "Длинные имена потерялись после потери фокуса.");
+            Log($"LONG_Rest: P1[{one.Text}] {ScrollState(one, oneScroll)}; P2[{two.Text}] {ScrollState(two, twoScroll)}");
+            Shot("live_22_long_names_rest_1280x720.png");
+
+            // Нажатие кнопки настоящим удержанием мыши: длинные имена целиком
+            // уходят в матч и HUD.
             start = Button("StartMatchButton");
             startImage = ButtonBrush(start);
             startLabel = ButtonLabel(start);
-            Assert(start.IsFocused, $"После Tab×4 должна быть в фокусе «Начать бой»: {Focused()}.");
             await Hover(start);
             Assert(start.IsPointerOver && Math.Abs(startImage.Opacity - 1.0) < 0.01,
                 "Start должен быть под курсором с полным мазком перед нажатием.");
@@ -597,7 +784,13 @@ internal static class SetupLiveDiagnostics
 
             Assert(model.CurrentScreen == AppScreen.Battle && model.Battle is not null,
                 "Настоящий клик по «Начать бой» не запустил матч.");
-            Log($"19_MouseStart=OK: CurrentScreen={model.CurrentScreen}; Battle=Local");
+            var startedBattle = model.Battle!;
+            Assert(startedBattle.PlayerOneName == LongOne && startedBattle.PlayerTwoName == LongPasted &&
+                   startedBattle.BlueFighter.Name == LongOne && startedBattle.RedFighter.Name == LongPasted,
+                $"Полные длинные имена не дошли до боя/HUD: " +
+                $"{startedBattle.PlayerOneName}/{startedBattle.PlayerTwoName} / {startedBattle.BlueFighter.Name}/{startedBattle.RedFighter.Name}.");
+            Log($"19_MouseStart=OK: CurrentScreen={model.CurrentScreen}; Battle=Local; namesFull=True; " +
+                $"HUD={startedBattle.BlueFighter.Name}/{startedBattle.RedFighter.Name}");
             Log("Status=OK");
         }
         finally

@@ -12,8 +12,8 @@ namespace Kageyomi.App.Tests;
 
 public sealed class PlayerNameConsistencyTests
 {
-    private const string LongOne = "Александр Македонск";
-    private const string LongTwo = "Красный Самурай 01";
+    private const string LongOne = "Александр Македонский Великий Полководец";
+    private const string LongTwo = "Великий Красный Самурай из Киото и Эдо";
 
     [Fact]
     public void CustomNamesAppearInHudBeforeFirstAction()

@@ -34,9 +34,9 @@ public partial class MatchSetupView : UserControl
 
         // Поля имён — строго зеркально слева/справа от бойцов; размеры и шрифт
         // следуют реальной видимой ширине мазка (текстуры обрезаны по alpha).
-        ApplyField(PlayerOneField, PlayerOneInput, metrics.LeftField,
+        ApplyField(PlayerOneField, PlayerOneInput, PlayerOneNameDisplay, metrics.LeftField,
             metrics.FieldFontSize, metrics.FieldHorizontalPadding);
-        ApplyField(PlayerTwoField, PlayerTwoInput, metrics.RightField,
+        ApplyField(PlayerTwoField, PlayerTwoInput, PlayerTwoNameDisplay, metrics.RightField,
             metrics.FieldFontSize, metrics.FieldHorizontalPadding);
 
         // Крупные кнопки — в нижних углах, зеркально; при 4:3/16:10 сдвигаются
@@ -45,7 +45,7 @@ public partial class MatchSetupView : UserControl
         ApplyButton(StartMatchButton, metrics.StartButton, metrics.StartButton.X < 1519.9);
     }
 
-    private static void ApplyField(Grid field, TextBox input, Rect rect,
+    private static void ApplyField(Grid field, TextBox input, TextBlock display, Rect rect,
         double fontSize, double horizontalPadding)
     {
         Canvas.SetLeft(field, rect.X);
@@ -54,6 +54,8 @@ public partial class MatchSetupView : UserControl
         field.Height = rect.Height;
         input.FontSize = fontSize;
         input.Padding = new Thickness(horizontalPadding, 0, horizontalPadding, 0);
+        display.FontSize = fontSize;
+        display.Padding = new Thickness(horizontalPadding, 0, horizontalPadding, 0);
     }
 
     private static void ApplyButton(Button button, Rect rect, bool inset)

@@ -87,34 +87,28 @@ public sealed class MatchSetupPresentationTests
     }
 
     [Fact]
-    public void Validation_RejectsOverlongNamesAndRecoversWithoutLosingOtherField()
+    public void NamesHaveNoArtificialLengthLimitAndStayWholeInModelAndConfiguration()
     {
         var vm = new MatchSetupViewModel();
-        var raised = new List<string?>();
-        vm.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+        var longFirst = "Александр Македонский Великий Полководец";
+        var longSecond = "  " + new string('р', 96) + "  ";
 
-        vm.PlayerOneName = new string('я', MatchSetupViewModel.MaxNameLength + 1);
+        vm.PlayerOneName = longFirst;
+        vm.PlayerTwoName = longSecond;
 
-        Assert.False(vm.CanStart);
-        Assert.True(vm.HasValidationError);
-        Assert.Equal("Имя первого бойца длиннее 20 символов.", vm.ValidationMessage);
-        Assert.Contains(nameof(MatchSetupViewModel.ValidationMessage), raised);
-        Assert.Contains(nameof(MatchSetupViewModel.HasValidationError), raised);
-        Assert.Contains(nameof(MatchSetupViewModel.CanStart), raised);
-
-        vm.PlayerOneName = "  " + new string('я', MatchSetupViewModel.MaxNameLength) + "  ";
+        Assert.True(longFirst.Length > 20);
         Assert.True(vm.CanStart);
         Assert.False(vm.HasValidationError);
         Assert.Null(vm.ValidationMessage);
+        Assert.Equal(longFirst, vm.PlayerOneName);
+        Assert.Equal(longSecond, vm.PlayerTwoName);
 
-        vm.PlayerOneName = "Ая";
-        vm.PlayerTwoName = new string('р', MatchSetupViewModel.MaxNameLength + 1);
-        Assert.False(vm.CanStart);
-        Assert.Equal("Имя второго бойца длиннее 20 символов.", vm.ValidationMessage);
+        var config = vm.BuildConfiguration();
+        Assert.Equal(longFirst, config.PlayerOneName);
+        Assert.Equal(longSecond.Trim(), config.PlayerTwoName);
 
-        vm.PlayerTwoName = new string('р', MatchSetupViewModel.MaxNameLength);
-        Assert.True(vm.CanStart);
-        Assert.Null(vm.ValidationMessage);
+        // Свойство ограничения длины удалено, а не спрятано в UI.
+        Assert.Null(typeof(MatchSetupViewModel).GetProperty("MaxNameLength"));
     }
 
     [Fact]
@@ -250,7 +244,7 @@ public sealed class MatchSetupPresentationTests
 
         var titleStyle = StyleSetters(doc, "TextBlock.setup-title");
         Assert.Equal("{DynamicResource DisplayFont}", titleStyle["FontFamily"]);
-        Assert.Equal("136", titleStyle["FontSize"]);
+        Assert.Equal("126", titleStyle["FontSize"]);
         Assert.Equal("{DynamicResource WashiInk}", titleStyle["Foreground"]);
 
         var underline = Named(doc, "TitleUnderline");
@@ -259,38 +253,42 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("5", Attribute(underline, "Height"));
         Assert.Equal("0,-18,0,0", Attribute(underline, "Margin"));
 
-        // Заголовок стал крупнее прежних 104; подчёркивание — шире и толще.
-        Assert.True(double.Parse(titleStyle["FontSize"], System.Globalization.CultureInfo.InvariantCulture) >= 130.0);
+        // Заголовок чуть уменьшен с 136 до 126; подчёркивание и позиция сохранены.
+        Assert.True(double.Parse(titleStyle["FontSize"], System.Globalization.CultureInfo.InvariantCulture) >= 120.0);
         Assert.DoesNotContain("typo-eyebrow", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Eyebrow", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void View_OnlyFourTextElementsExistAndNoLabelsAboveFields()
+    public void View_HasMinimalTextElementsAndNoLabelsAboveFields()
     {
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
         var texts = doc.Descendants().Where(e => e.Name.LocalName == "TextBlock").ToArray();
 
-        Assert.Equal(4, texts.Length);
+        Assert.Equal(6, texts.Length);
         var values = texts.Select(e => Attribute(e, "Text")).ToArray();
         Assert.Contains("{Binding Title}", values);
         Assert.Contains("{Binding PrimaryActionLabel}", values);
         Assert.Contains("{Binding ValidationMessage}", values);
+        Assert.Contains("{Binding PlayerOneName}", values);
+        Assert.Contains("{Binding PlayerTwoName}", values);
         Assert.Contains("Назад", values);
 
         foreach (var fieldName in new[] { "PlayerOneField", "PlayerTwoField" })
         {
             var grid = Named(doc, fieldName);
             Assert.Equal(
-                new[] { "Image", "TextBox" },
+                new[] { "Image", "TextBox", "TextBlock" },
                 grid.Elements().Select(e => e.Name.LocalName).ToArray());
-            Assert.DoesNotContain(grid.Elements(), e => e.Name.LocalName == "TextBlock");
-            Assert.DoesNotContain(grid.Descendants(), e => e.Name.LocalName == "TextBlock");
+            var display = grid.Elements().Single(e => e.Name.LocalName == "TextBlock");
+            Assert.Contains("brush-field-display", Classes(display));
+            Assert.Equal(fieldName == "PlayerOneField" ? "{Binding PlayerOneName}" : "{Binding PlayerTwoName}",
+                Attribute(display, "Text"));
         }
     }
 
     [Fact]
-    public void View_FieldsUseTightBrushBackgroundReadableLoraAndAccessibility()
+    public void View_FieldsUseTightBrushBackgroundReadableCaveatAndAccessibility()
     {
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
         var fields = doc.Descendants().Where(e => e.Name.LocalName == "TextBox").ToArray();
@@ -305,28 +303,47 @@ public sealed class MatchSetupPresentationTests
             Assert.Equal(name, Attribute(field, Xaml + "Name"));
             Assert.Equal(gridName, Attribute(field.Parent!, Xaml + "Name"));
             Assert.Contains("brush-field-input", Classes(field));
-            Assert.Equal("20", Attribute(field, "MaxLength"));
+            Assert.Null(Attribute(field, "MaxLength"));
+            Assert.Equal("True", Attribute(field.Parent!, "ClipToBounds"));
             Assert.Equal(placeholder, Attribute(field, "PlaceholderText"));
             Assert.Equal(automationName, Attribute(field, "AutomationProperties.Name"));
             Assert.Equal($"{{Binding {bindingName}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}}", Attribute(field, "Text"));
         }
 
         var style = StyleSetters(doc, "TextBox.brush-field-input");
-        Assert.Equal("{DynamicResource UiFont}", style["FontFamily"]);
-        Assert.Equal("32", style["FontSize"]);
-        Assert.Equal("SemiBold", style["FontWeight"]);
+        Assert.Equal("{DynamicResource DisplayFont}", style["FontFamily"]);
+        Assert.Equal("42", style["FontSize"]);
+        Assert.Equal("Bold", style["FontWeight"]);
         Assert.Equal("#FFFFFF", style["Foreground"]);
         Assert.Equal("#FFFFFF", style["CaretBrush"]);
         Assert.Equal("#5918110D", style["SelectionBrush"]);
         Assert.Equal("#FFFFFF", style["SelectionForegroundBrush"]);
         Assert.Equal("#D9FFFFFF", style["PlaceholderForeground"]);
         Assert.Equal("Transparent", style["Background"]);
+        Assert.Equal("42,0", style["Padding"]);
         Assert.Equal("0", style["BorderThickness"]);
         Assert.Equal("{x:Null}", style["FocusAdorner"]);
 
         var border = StyleSetters(doc, "TextBox.brush-field-input /template/ Border#PART_BorderElement");
         Assert.Equal("Transparent", border["Background"]);
         Assert.Equal("0", border["BorderThickness"]);
+
+        // Вне редактирования штатный TextPresenter скрыт, а имя показывает
+        // TextBlock с началом строки и многоточием в конце; фокус возвращает TextBox.
+        Assert.Equal("0", StyleSetters(doc, "TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter")["Opacity"]);
+        Assert.Equal("1", StyleSetters(doc, "TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter")["Opacity"]);
+        var display = StyleSetters(doc, "TextBlock.brush-field-display");
+        Assert.Equal("{DynamicResource DisplayFont}", display["FontFamily"]);
+        Assert.Equal("42", display["FontSize"]);
+        Assert.Equal("Bold", display["FontWeight"]);
+        Assert.Equal("#FFFFFF", display["Foreground"]);
+        Assert.Equal("42,0", display["Padding"]);
+        Assert.Equal("Center", display["TextAlignment"]);
+        Assert.Equal("NoWrap", display["TextWrapping"]);
+        Assert.Equal("CharacterEllipsis", display["TextTrimming"]);
+        Assert.Equal("Center", display["VerticalAlignment"]);
+        Assert.Equal("False", display["IsHitTestVisible"]);
+        Assert.Equal("False", StyleSetters(doc, "Grid.brush-field:focus-within TextBlock.brush-field-display")["IsVisible"]);
 
         // Мазок постоянный и насыщенный (100%) в любом состоянии; текст, каретка
         // и placeholder всегда светлые, выделение — 35% туши с белым текстом.
@@ -337,11 +354,49 @@ public sealed class MatchSetupPresentationTests
             .Select(e => (string)e.Attribute("Selector")!)
             .ToArray();
         Assert.DoesNotContain(selectors, s => s.Contains("brush-field:pointerover", StringComparison.Ordinal));
-        Assert.DoesNotContain(selectors, s => s.Contains("brush-field:focus-within", StringComparison.Ordinal));
+        Assert.DoesNotContain(selectors, s => s.Contains("brush-field:focus-within", StringComparison.Ordinal) &&
+                                             !s.Contains("brush-field-display", StringComparison.Ordinal));
 
         var xaml = File.ReadAllText(ViewPath);
         Assert.DoesNotContain("washi-input", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("DisplayFont", style["FontFamily"], StringComparison.Ordinal);
+        Assert.DoesNotContain("UiFont", style["FontFamily"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Fields_UseNativeSingleLineHorizontalScrollingWithoutCustomLogic()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var xaml = File.ReadAllText(ViewPath);
+        var code = File.ReadAllText(CodePath);
+        var style = StyleSetters(doc, "TextBox.brush-field-input");
+
+        // Штатный однострочный TextBox: без переноса и возврата каретки,
+        // с горизонтальной прокруткой и без видимой полосы прокрутки.
+        Assert.Equal("False", style["AcceptsReturn"]);
+        Assert.Equal("NoWrap", style["TextWrapping"]);
+        Assert.Equal("True", style["ClipToBounds"]);
+        Assert.Equal("Hidden", style["ScrollViewer.HorizontalScrollBarVisibility"]);
+        Assert.Equal("Disabled", style["ScrollViewer.VerticalScrollBarVisibility"]);
+        Assert.Equal("Center", style["TextAlignment"]);
+        Assert.Equal("Center", style["HorizontalContentAlignment"]);
+        Assert.Equal("42", style["FontSize"]);
+        Assert.DoesNotContain("<ScrollBar", xaml);
+        Assert.DoesNotContain("ScrollBarVisibility=\"Visible\"", xaml);
+        Assert.DoesNotContain("ScrollBarVisibility=\"Auto\"", xaml);
+
+        // Никакого самописного скролла/подстройки шрифта по длине:
+        // прокруткой и видимостью каретки управляет сам Avalonia TextBox.
+        Assert.DoesNotContain("MaxLength", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("long-name", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("long-name", code, StringComparison.Ordinal);
+        foreach (var custom in new[]
+                 {
+                     "ScrollViewer", "Offset", "BringIntoView", "ScrollTo",
+                     "MeasureOverride", "ArrangeOverride", "SelectionStart =", "CaretIndex ="
+                 })
+        {
+            Assert.DoesNotContain(custom, code, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -425,12 +480,13 @@ public sealed class MatchSetupPresentationTests
             Assert.DoesNotContain(removed, File.ReadAllText(CodePath), StringComparison.Ordinal);
         }
 
-        // Поле — только мазок и штатный TextBox; кнопка — мягкое бумажное пятно
-        // (для адаптивных 16:10/4:3), мазок и подпись. Никаких Border-индикаторов.
+        // Поле — мазок, штатный TextBox для редактирования и слой отображения
+        // имени вне редактирования; кнопка — мягкое бумажное пятно, мазок и
+        // подпись. Никаких Border-индикаторов.
         foreach (var fieldName in new[] { "PlayerOneField", "PlayerTwoField" })
         {
             var field = Named(doc, fieldName);
-            Assert.Equal(new[] { "Image", "TextBox" }, field.Elements().Select(e => e.Name.LocalName).ToArray());
+            Assert.Equal(new[] { "Image", "TextBox", "TextBlock" }, field.Elements().Select(e => e.Name.LocalName).ToArray());
         }
 
         foreach (var buttonName in new[] { "BackFromSetup", "StartMatchButton" })
@@ -536,8 +592,10 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("TitleBlock.Margin = new Thickness(0, metrics.TitleTop, 0, 0);", code);
         Assert.Contains("SetupTitle.FontSize = metrics.TitleFontSize;", code);
         Assert.Contains("TitleUnderline.Width = metrics.UnderlineWidth;", code);
-        Assert.Contains("ApplyField(PlayerOneField, PlayerOneInput, metrics.LeftField,", code);
-        Assert.Contains("ApplyField(PlayerTwoField, PlayerTwoInput, metrics.RightField,", code);
+        Assert.Contains("ApplyField(PlayerOneField, PlayerOneInput, PlayerOneNameDisplay, metrics.LeftField,", code);
+        Assert.Contains("ApplyField(PlayerTwoField, PlayerTwoInput, PlayerTwoNameDisplay, metrics.RightField,", code);
+        Assert.Contains("display.FontSize = fontSize;", code);
+        Assert.Contains("display.Padding = new Thickness(horizontalPadding, 0, horizontalPadding, 0);", code);
         Assert.Contains("ApplyButton(BackFromSetup, metrics.BackButton, metrics.BackButton.X > 40.1);", code);
         Assert.Contains("ApplyButton(StartMatchButton, metrics.StartButton, metrics.StartButton.X < 1519.9);", code);
         Assert.Contains("button.Classes.Set(\"inset\", inset);", code);
@@ -661,14 +719,18 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("#FFFFFF", fieldBase["SelectionForegroundBrush"]);
         Assert.InRange(0x59 / 255.0, 0.34, 0.36);
 
-        // Ни наведения, ни фокуса в стилях полей нет: мазок и текст постоянны,
-        // меняются только штатные каретка, выделение и placeholder при вводе.
+        // Фокус не меняет мазок/текст: он лишь скрывает слой отображения имени
+        // и показывает штатный TextBox с прокруткой; мазок и цвета постоянны.
         var fieldSelectors = doc.Descendants()
             .Where(e => e.Name.LocalName == "Style" && e.Attribute("Selector") is not null)
             .Select(e => (string)e.Attribute("Selector")!)
             .Where(s => s.StartsWith("Grid.brush-field", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(new[] { "Grid.brush-field Image.brush-surface" }, fieldSelectors);
+        Assert.Equal(new[]
+        {
+            "Grid.brush-field Image.brush-surface",
+            "Grid.brush-field:focus-within TextBlock.brush-field-display"
+        }, fieldSelectors);
         Assert.DoesNotContain("0.35", xaml, StringComparison.Ordinal);
 
         // Никаких дополнительных индикаторов и наложения состояний.

@@ -11,8 +11,6 @@ namespace Kageyomi.App.ViewModels;
 /// </summary>
 public sealed class MatchSetupViewModel : ViewModelBase
 {
-    public const int MaxNameLength = 20;
-
     private MatchMode _mode;
     private string _playerOneName = BattleText.PlayerOne;
     private string _playerTwoName = BattleText.PlayerTwo;
@@ -66,14 +64,10 @@ public sealed class MatchSetupViewModel : ViewModelBase
 
     public void Validate()
     {
-        string? message = null;
-        if (PlayerOneName.Trim().Length > MaxNameLength)
-            message = $"Имя первого бойца длиннее {MaxNameLength} символов.";
-        else if (PlayerTwoName.Trim().Length > MaxNameLength)
-            message = $"Имя второго бойца длиннее {MaxNameLength} символов.";
-
-        if (_validationMessage == message) return;
-        _validationMessage = message;
+        // Локальная подготовка не ограничивает длину имени: полное значение
+        // хранится в VM/конфигурации, а поле прокручивает длинный текст.
+        if (_validationMessage is null) return;
+        _validationMessage = null;
         this.RaisePropertyChanged(nameof(ValidationMessage));
         this.RaisePropertyChanged(nameof(HasValidationError));
         this.RaisePropertyChanged(nameof(CanStart));

@@ -37,7 +37,7 @@ internal static class MatchSetupLayout
     // переходим на 16:9-сцену по ширине с бумажными полями сверху/снизу.
     public const double LetterboxAspect = 1.30;
 
-    public const double TitleBaseFontSize = 136.0;
+    public const double TitleBaseFontSize = 126.0;
     public const double TitleMinFontSize = 72.0;
     public const double TitleBaseTop = 42.0;
     public const double TitleEdgeGap = 20.0;
@@ -52,8 +52,12 @@ internal static class MatchSetupLayout
     public const double FieldMinMargin = 20.0;
     public const double FieldBaseEnd = 490.0;
     public const double FieldSafeEnd = 525.0;
-    public const double FieldBaseFontSize = 32.0;
-    public const double FieldBasePaddingX = 14.0;
+    // Caveat Bold визуально сопоставим с прежним Lora SemiBold 32: рукописный
+    // глиф уже при том же кегле, поэтому база увеличена до 42.
+    public const double FieldBaseFontSize = 42.0;
+    // Безопасный внутренний отступ текста: держит вьюпорт имени строго внутри
+    // плотной окрашенной части мазка, не доходя до рваных краёв.
+    public const double FieldBasePaddingX = 42.0;
 
     public const double ButtonWidth = 360.0;
     public const double ButtonHeight = 88.0;

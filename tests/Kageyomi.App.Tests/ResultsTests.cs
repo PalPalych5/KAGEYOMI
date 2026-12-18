@@ -131,6 +131,39 @@ public sealed class ResultsTests
     }
 
     [Fact]
+    public void LongNamesStayWholeInResultsModelAndUseSingleLineTrimming()
+    {
+        const string first = "Александр Македонский Великий Полководец";
+        const string second = "Великий Красный Самурай из Киото и Эдо";
+        var snapshot = CreateFinalSnapshot(
+            MatchOutcome.Knockout(PlayerId.Player1),
+            playerOneHealth: 42,
+            playerTwoHealth: 0,
+            frames: 720,
+            turns: 5);
+
+        var vm = new ResultsViewModel(snapshot, first, second);
+
+        Assert.Equal(first, vm.PlayerOneName);
+        Assert.Equal(second, vm.PlayerTwoName);
+        Assert.Equal(first, vm.WinnerName);
+        Assert.Equal($"Победитель — {first}", vm.OutcomeLine);
+
+        // Длинные имена не меняют сетку: имена в фиксированных колонках 300 px
+        // однострочные и обрезаются многоточием из typo-player-name, а исход —
+        // CharacterEllipsis с MaxWidth 700; полные значения остаются в модели/UI Automation.
+        var root = FindRepoRoot();
+        var xaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml"));
+        var typography = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Ui", "TypographyStyles.axaml"));
+        Assert.Contains("ColumnDefinitions=\"*,300,46,10,46,300,*\"", xaml);
+        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", xaml);
+        Assert.Contains("MaxWidth\" Value=\"700\"", xaml);
+        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", typography);
+        Assert.Contains("Classes=\"typo-player-name result-player-name\"", xaml);
+        Assert.Contains("Classes=\"typo-player-name result-player-name player-two\"", xaml);
+    }
+
+    [Fact]
     public void KnockoutWinForPlayerTwoNamesTheSecondFighter()
     {
         var snapshot = CreateFinalSnapshot(

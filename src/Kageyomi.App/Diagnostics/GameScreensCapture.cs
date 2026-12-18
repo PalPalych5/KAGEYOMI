@@ -30,8 +30,8 @@ namespace Kageyomi.App.Diagnostics;
 /// </summary>
 internal static class GameScreensCapture
 {
-    private const string LongOne = "Александр Македонск";
-    private const string LongTwo = "Красный Самурай 01";
+    private const string LongOne = "Александр Македонский Великий Полководец";
+    private const string LongTwo = "Великий Красный Самурай из Киото и Эдо";
 
     public static string? OutputDirectory { get; private set; }
     public static bool IsActive => !string.IsNullOrWhiteSpace(OutputDirectory);
@@ -242,11 +242,14 @@ internal static class GameScreensCapture
             model.MatchSetup.PlayerOneName = "Александр Македонский";
             model.MatchSetup.PlayerTwoName = "Самурай";
             await WaitFrames(2);
-            Shot(window, Path.Combine(dir, "local_setup_validation_1280x720.png"));
-            report.AppendLine($"ValidationAfterLongName={model.MatchSetup.ValidationMessage ?? "none"}");
+            if (model.MatchSetup.PlayerOneName.Length <= 20 || !model.MatchSetup.CanStart ||
+                model.MatchSetup.ValidationMessage is not null)
+                throw new InvalidOperationException("Имя длиннее 20 символов получило искусственное ограничение.");
+            Shot(window, Path.Combine(dir, "local_setup_long_name_21_1280x720.png"));
+            report.AppendLine($"LongName21Accepted=OK Length={model.MatchSetup.PlayerOneName.Length} Validation={model.MatchSetup.ValidationMessage ?? "none"}");
             await ResizeAndWait(window, 800, 600);
             await WaitFrames(2);
-            Shot(window, Path.Combine(dir, "local_setup_validation_800x600.png"));
+            Shot(window, Path.Combine(dir, "local_setup_long_name_21_800x600.png"));
             await ResizeAndWait(window, 1280, 720);
 
             model.MatchSetup.PlayerOneName = LongOne;
@@ -402,7 +405,15 @@ internal static class GameScreensCapture
             await WaitFrames(3);
             Shot(window, Path.Combine(dir, "results_long_names_800x600.png"));
             await ResizeAndWait(window, 1280, 720);
-            Click("MainMenuButton");
+            Click("RematchButton");
+            await WaitFrames(6);
+            if (model.CurrentScreen != AppScreen.Battle || model.Battle is not { Frame: 0, IsTraining: false } longRematch ||
+                longRematch.PlayerOneName != LongOne || longRematch.PlayerTwoName != LongTwo ||
+                longRematch.BlueFighter.Name != LongOne || longRematch.RedFighter.Name != LongTwo)
+                throw new InvalidOperationException("Long participant names were not preserved after rematch.");
+            report.AppendLine($"LongNamesRematch=OK Frame={longRematch.Frame} HUD={longRematch.BlueFighter.Name}/{longRematch.RedFighter.Name}");
+            Shot(window, Path.Combine(dir, "battle_long_names_rematch_1280x720.png"));
+            model.ReturnToMenu();
             await WaitFrames(5);
 
             Click("HowToPlayButton");

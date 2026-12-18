@@ -134,7 +134,7 @@ public sealed class DesignSystemConsistencyTests
     }
 
     [Fact]
-    public void SetupBrushInputsUseReadableLoraInsteadOfCalligraphy()
+    public void SetupBrushInputsUseConsistentCaveatBoldLikeOtherPlayerNames()
     {
         var document = XDocument.Parse(File.ReadAllText(Path.Combine(Screens, "MatchSetupView.axaml")));
         var textBoxes = document.Descendants()
@@ -146,7 +146,6 @@ public sealed class DesignSystemConsistencyTests
         {
             var classes = (string?)box.Attribute("Classes") ?? string.Empty;
             Assert.Contains("brush-field-input", classes.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-            Assert.DoesNotContain("DisplayFont", (string?)box.Attribute("FontFamily") ?? string.Empty, StringComparison.Ordinal);
         }
 
         var xaml = File.ReadAllText(Path.Combine(Screens, "MatchSetupView.axaml"));
@@ -154,9 +153,10 @@ public sealed class DesignSystemConsistencyTests
         Assert.True(inputStart >= 0);
         var inputEnd = xaml.IndexOf("</Style>", inputStart, StringComparison.Ordinal);
         var inputStyle = xaml[inputStart..inputEnd];
-        Assert.Contains("{DynamicResource UiFont}", inputStyle);
-        Assert.Contains("Value=\"32\"", inputStyle);
-        Assert.DoesNotContain("DisplayFont", inputStyle);
+        Assert.Contains("{DynamicResource DisplayFont}", inputStyle);
+        Assert.Contains("Value=\"42\"", inputStyle);
+        Assert.Contains("Property=\"FontWeight\" Value=\"Bold\"", inputStyle);
+        Assert.DoesNotContain("UiFont", inputStyle);
     }
 
     [Fact]
