@@ -182,6 +182,9 @@ namespace Kageyomi.Core
             if (action.Id == "step" && fighter.CurrentMoveDirection == MoveDirection.Backward)
                return FighterAnimationState.WalkBackward;
 
+            if (action.Id == "wait" && !fighter.Grounded)
+               return FighterAnimationState.Jump;
+
             return action.AnimationState;
          }
 

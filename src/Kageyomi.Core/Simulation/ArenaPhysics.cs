@@ -3,7 +3,7 @@
 namespace Kageyomi.Core
 {
    /// <summary>
-   /// Пространственная физика арены: перемещение в границах, симметричный pushbox и обновление Facing.
+   /// Пространственная физика арены: перемещение, гравитация, приземление, симметричный pushbox и обновление Facing.
    /// </summary>
    internal static class ArenaPhysics
    {
@@ -26,8 +26,8 @@ namespace Kageyomi.Core
          var p2Before = state.Player2.Position;
          int previousDx = p2Before.X - p1Before.X;
 
-         ApplyVelocityAndClamp(state.Player1, state.Arena, minX, maxX);
-         ApplyVelocityAndClamp(state.Player2, state.Arena, minX, maxX);
+         ApplyVelocityAndClamp(state.Player1, state.Arena, minX, maxX, ShouldApplyGravity(state.Player1));
+         ApplyVelocityAndClamp(state.Player2, state.Arena, minX, maxX, ShouldApplyGravity(state.Player2));
 
          ResolvePushbox(state.Player1, state.Player2, previousDx, minX, maxX);
 
@@ -41,11 +41,41 @@ namespace Kageyomi.Core
          UpdateSingleFacing(state.Player2, state.Player1);
       }
 
-      private static void ApplyVelocityAndClamp(FighterState fighter, ArenaState arena, int minX, int maxX)
+      private static bool ShouldApplyGravity(FighterState fighter) =>
+          !(fighter.CurrentMoveId == "air_dash" &&
+            fighter.MovePhase is MovePhase.Startup or MovePhase.Active);
+
+      private static void ApplyVelocityAndClamp(
+                FighterState fighter,
+                ArenaState arena,
+                int minX,
+                int maxX,
+                bool applyGravity)
       {
-         int nextX = Math.Clamp(fighter.Position.X + fighter.Velocity.X, minX, maxX);
-         int nextY = Math.Max(arena.FloorY, fighter.Position.Y + fighter.Velocity.Y);
-         fighter.Position = new IntVector2(nextX, nextY);
+         int clampedX = Math.Clamp(fighter.Position.X + fighter.Velocity.X, minX, maxX);
+         int nextY = fighter.Position.Y + fighter.Velocity.Y;
+
+         // Приземление на пол арены
+         if (!fighter.Grounded && nextY <= arena.FloorY)
+         {
+            fighter.Position = new IntVector2(clampedX, arena.FloorY);
+            fighter.Grounded = true;
+            fighter.Velocity = IntVector2.Zero;
+            fighter.AirOptionsRemaining = SimulationConstants.DefaultMaxAirOptions;
+            return;
+         }
+
+         fighter.Position = new IntVector2(clampedX, Math.Max(arena.FloorY, nextY));
+
+         int nextVy = fighter.Velocity.Y;
+         if (!fighter.Grounded && applyGravity)
+         {
+            nextVy = Math.Max(
+                SimulationConstants.MaxFallSpeedPerFrame,
+                nextVy - SimulationConstants.GravityPerFrame);
+         }
+
+         fighter.Velocity = new IntVector2(fighter.Velocity.X, nextVy);
       }
 
       private static void ResolvePushbox(
@@ -86,7 +116,7 @@ namespace Kageyomi.Core
             left.Position = new IntVector2(Math.Clamp(left.Position.X - pushEach, minX, maxX), left.Position.Y);
             right.Position = new IntVector2(Math.Clamp(right.Position.X + pushEach, minX, maxX), right.Position.Y);
          }
-         // Если один из бойцов упёрся в стену, остаток перекрытия выталкивает второго бойца
+
          int remaining = minDistance - (right.Position.X - left.Position.X);
          if (remaining > 0)
          {
@@ -111,7 +141,6 @@ namespace Kageyomi.Core
           int dx,
           int previousDx)
       {
-         // Приоритет у исходного расположения до шага, чтобы сквозное пересечение не меняло стороны местами
          if (previousDx > 0) return (p1, p2);
          if (previousDx < 0) return (p2, p1);
          if (dx > 0) return (p1, p2);

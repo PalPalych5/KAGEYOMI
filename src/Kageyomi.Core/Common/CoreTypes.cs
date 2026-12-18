@@ -31,6 +31,15 @@ namespace Kageyomi.Core
       public const int StepLowSpeedPerFrame = 60;
       public const int StepMediumSpeedPerFrame = 100;
       public const int StepHighSpeedPerFrame = 140;
+      public const int DashLowSpeedPerFrame = 200;
+      public const int DashHighSpeedPerFrame = 300;
+      public const int JumpLowVerticalVelocity = 350;
+      public const int JumpHighVerticalVelocity = 475;
+      public const int JumpLowHorizontalSpeed = 120;
+      public const int JumpHighHorizontalSpeed = 160;
+      public const int AirDashSpeedPerFrame = 240;
+      public const int GravityPerFrame = 25;
+      public const int MaxFallSpeedPerFrame = -600;
    }
 
    public readonly record struct IntVector2(int X, int Y)
