@@ -765,7 +765,8 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("ToolTip.Tip=\"{Binding ConfirmationHelp}\"", battle);
         Assert.Contains("<Setter Property=\"ToolTip.Tip\" Value=\"{Binding Name}\" />", battle);
         var guide = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "HowToPlayView.axaml"));
-        Assert.Contains("ToolTip.Tip=\"Предыдущий раздел\"", guide);
+        Assert.Contains("AutomationProperties.Name=\"Назад\"", guide);
+        Assert.Contains("AutomationProperties.Name=\"{Binding Title}\"", guide);
         var lan = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "LanSetupView.axaml"));
         Assert.Contains("ToolTip.ShowOnDisabled=\"True\"", lan);
     }

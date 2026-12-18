@@ -40,31 +40,30 @@ public sealed class DesignSystemConsistencyTests
     }
 
     [Fact]
-    public void PaperScreensShareContentMarginsEyebrowAndActionScale()
+    public void LanSetupKeepsPaperCompositionWhileGuideUsesApprovedFullBleedLayout()
     {
-        // LAN и руководство остаются на бумажной системе второго прохода.
-        // Подготовка локального матча и результаты — утверждённые полноэкранные
-        // концепты на живописи, без бумажной карточки и служебных надписей.
-        foreach (var file in new[] { "LanSetupView.axaml", "HowToPlayView.axaml" })
-        {
-            var xaml = File.ReadAllText(Path.Combine(Screens, file));
-            Assert.Contains("Margin=\"54,40,54,32\"", xaml);
-            Assert.Contains("typo-eyebrow", xaml);
-            Assert.Contains("typo-action", xaml);
-            Assert.Contains("washi-underline-btn", xaml);
-        }
-
-        foreach (var file in new[] { "LanSetupView.axaml", "HowToPlayView.axaml" })
-        {
-            var xaml = File.ReadAllText(Path.Combine(Screens, file));
-            Assert.Contains("typo-page-title", xaml);
-        }
-
+        // LAN остаётся на бумажной системе второго прохода.
         var lan = File.ReadAllText(Path.Combine(Screens, "LanSetupView.axaml"));
+        Assert.Contains("Margin=\"54,40,54,32\"", lan);
+        Assert.Contains("typo-eyebrow", lan);
+        Assert.Contains("typo-page-title", lan);
+        Assert.Contains("typo-action", lan);
+        Assert.Contains("washi-underline-btn", lan);
         Assert.Contains("washi-btn highlighted", lan);
 
-        // Руководство не имеет отдельного «главного» мазка: навигация единообразна.
+        // Руководство перешло на утверждённую полноэкранную светлую васи-композицию:
+        // без тёмного фона, бумажной карточки, служебного eyebrow и кнопок-мазков.
         var guide = File.ReadAllText(Path.Combine(Screens, "HowToPlayView.axaml"));
+        Assert.Contains("ResultsAssets.Background", guide);
+        Assert.Contains("Stretch=\"UniformToFill\"", guide);
+        Assert.Contains("Classes=\"guide-thin\"", guide);
+        Assert.Contains("ScrollBar.guide-thin", guide);
+        Assert.DoesNotContain("washi_sheet_confirm", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("sumie_dark_backdrop", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"54,40,54,32\"", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("typo-eyebrow", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("typo-action", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-underline-btn", guide, StringComparison.Ordinal);
         Assert.DoesNotContain("washi-btn", guide);
     }
 

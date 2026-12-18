@@ -46,8 +46,8 @@ public sealed class HowToPlayViewModel : ViewModelBase
 
     public bool CanGoNext => _selectedIndex < Sections.Count - 1;
 
-    /// <summary>Подпись прогресса, например «Раздел 2 из 6».</summary>
-    public string ProgressLabel => $"Раздел {_selectedIndex + 1} из {Sections.Count}";
+    /// <summary>Единственный заголовок открытого раздела: номер и название.</summary>
+    public string SelectedSectionHeading => SelectedSection.Heading;
 
     /// <summary>Перейти к предыдущему разделу. На первом разделе — без изменений.</summary>
     public void Previous()
@@ -75,9 +75,9 @@ public sealed class HowToPlayViewModel : ViewModelBase
 
         this.RaiseAndSetIfChanged(ref _selectedIndex, index, nameof(SelectedIndex));
         this.RaisePropertyChanged(nameof(SelectedSection));
+        this.RaisePropertyChanged(nameof(SelectedSectionHeading));
         this.RaisePropertyChanged(nameof(CanGoPrevious));
         this.RaisePropertyChanged(nameof(CanGoNext));
-        this.RaisePropertyChanged(nameof(ProgressLabel));
     }
 
     /// <summary>Выбрать раздел по экземпляру из <see cref="Sections"/>.</summary>
