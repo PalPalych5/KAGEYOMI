@@ -4,30 +4,38 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Kageyomi.App.ViewModels;
-using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views.Screens;
 
 /// <summary>
-/// Экран результатов матча. Только поднимает намерения пользователя: решение о переходе
-/// (реванш, повтор, главное меню) принимает оркестратор в MainWindow. Esc здесь не
-/// перехватывается — глобальную обработку выполняет MainWindow.
+/// Экран результатов матча: светлый пейзаж во весь экран и сцена 1920×1080 с бойцами,
+/// исходом, здоровьем, статистикой и двумя действиями в нижних углах. Только поднимает
+/// намерения пользователя: решение о переходе (реванш, повтор, главное меню) принимает
+/// оркестратор в MainWindow. Esc здесь не перехватывается — его обрабатывает MainWindow.
 /// </summary>
 public partial class ResultsView : UserControl
 {
+    private const double WinnerReasonTop = 394.0;
+    private const double DrawReasonTop = 324.0;
+
     public ResultsView()
     {
         InitializeComponent();
-        // Мазок только у главного действия «Реванш»: высота 46, пропорционально
-        // надписи Caveat 27 с запасом по бокам и небольшим сдвигом вправо под хвост кисти.
-        WashiStroke.AttachToButton(
-            RematchButton,
-            height: 46.0,
-            widthFactor: 1.34,
-            minHorizontalPadding: 38.0,
-            maxHorizontalPadding: 88.0,
-            rightShiftFraction: 0.035,
-            verticalOffset: 3.0);
+        DataContextChanged += (_, _) => PositionReason();
+    }
+
+    /// <summary>
+    /// При победе причина стоит под именем победителя. При ничьей имени нет —
+    /// причина поднимается сразу под заголовок «Ничья», остальные элементы не двигаются.
+    /// </summary>
+    private void PositionReason()
+    {
+        if (ReasonText is null)
+            return;
+
+        Canvas.SetTop(
+            ReasonText,
+            DataContext is ResultsViewModel { IsDraw: true } ? DrawReasonTop : WinnerReasonTop);
     }
 
     /// <summary>Пользователь выбрал реванш.</summary>
@@ -46,20 +54,23 @@ public partial class ResultsView : UserControl
     /// </summary>
     public void FocusInitial()
     {
-        if (RematchButton.Focus(NavigationMethod.Tab))
+        // Начальный фокус достаётся «Реваншу» без эффекта :focus-visible: экран
+        // открывается в спокойном состоянии концепта, как и подготовка боя. Как
+        // только пользователь переходит клавиатурой (Tab), кистевой фокус виден.
+        if (RematchButton.Focus(NavigationMethod.Unspecified))
             return;
 
-        if (DataContext is ResultsViewModel { CanReplay: true } && ReplayButton.Focus(NavigationMethod.Tab))
+        if (DataContext is ResultsViewModel { CanReplay: true } && ReplayButton.Focus(NavigationMethod.Unspecified))
             return;
 
         // Экран мог быть только что создан после завершения матча: если шаблон ещё
         // не применён, повторяем фокус после загрузки, не забирая его у пользователя.
         Dispatcher.UIThread.Post(() =>
         {
-            if (RematchButton.Focus(NavigationMethod.Tab))
+            if (RematchButton.Focus(NavigationMethod.Unspecified))
                 return;
             if (DataContext is ResultsViewModel { CanReplay: true })
-                ReplayButton.Focus(NavigationMethod.Tab);
+                ReplayButton.Focus(NavigationMethod.Unspecified);
         }, DispatcherPriority.Loaded);
     }
 

@@ -747,11 +747,11 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Назад к главному меню", Attribute(Named(setupDoc, "BackFromSetup"), "AutomationProperties.Name"));
         Assert.Equal("{Binding PrimaryActionLabel}", Attribute(Named(setupDoc, "StartMatchButton"), "AutomationProperties.Name"));
 
-        // Результаты: удалены подсказки, повторявшие видимые строку исхода и имена.
+        // Результаты: удалены подсказки, повторявшие видимые имя победителя и имена игроков.
         var resultsPath = Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml");
         var results = File.ReadAllText(resultsPath);
         Assert.DoesNotContain("ToolTip", results, StringComparison.Ordinal);
-        Assert.Contains("Text=\"{Binding OutcomeLine}\"", results);
+        Assert.Contains("Text=\"{Binding OutcomeHeadline}\"", results);
         Assert.Contains("Text=\"{Binding PlayerOneName}\"", results);
         Assert.Contains("Text=\"{Binding PlayerTwoName}\"", results);
 

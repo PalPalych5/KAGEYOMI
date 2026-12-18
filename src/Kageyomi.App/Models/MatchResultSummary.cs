@@ -70,6 +70,18 @@ public sealed record MatchResultSummary
     /// <summary>Пояснение под заголовком: «Победитель — имя» или «Силы равны».</summary>
     public string OutcomeLine { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Строка непосредственно под заголовком исхода: имя победителя без служебной метки.
+    /// При ничьей пуста — заголовка «Ничья» и причины завершения достаточно; полное имя
+    /// победителя сохраняется в модели без обрезки.
+    /// </summary>
+    public string OutcomeHeadline => Outcome switch
+    {
+        MatchResultOutcome.PlayerOneWin => PlayerOneName,
+        MatchResultOutcome.PlayerTwoWin => PlayerTwoName,
+        _ => string.Empty
+    };
+
     /// <summary>Синоним <see cref="OutcomeLine"/> для биндинга под другим именем.</summary>
     public string OutcomeSubtitle => OutcomeLine;
 
@@ -145,7 +157,7 @@ public sealed record MatchResultSummary
 
     public string FramesValue => Frames.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Длительность в секундах с русским десятичным разделителем: например «20,6 с».</summary>
+    /// <summary>Длительность в секундах с русским десятичным разделителем: «20,6 с», «6 с».</summary>
     public string TimeValue => FormatDuration(Frames);
 
     /// <summary>Готовая строка статистики: «Ходов: 12».</summary>
@@ -154,7 +166,7 @@ public sealed record MatchResultSummary
     /// <summary>Готовая строка статистики: «Кадров: 720».</summary>
     public string FramesLabel => $"{FramesCaption}: {FramesValue}";
 
-    /// <summary>Готовая строка статистики: «Длительность: 12,0 с».</summary>
+    /// <summary>Готовая строка статистики: «Длительность: 12 с» или «Длительность: 12,5 с».</summary>
     public string TimeLabel => $"{DurationCaption}: {TimeValue}";
 
     /// <summary>
@@ -246,12 +258,15 @@ public sealed record MatchResultSummary
         };
     }
 
-    /// <summary>Форматирует длительность из кадров: один знак после запятой, «с».</summary>
+    /// <summary>
+    /// Форматирует длительность из кадров: до одного знака после запятой, «с».
+    /// Незначащий дробный ноль отбрасывается: «6 с», «30,5 с».
+    /// </summary>
     public static string FormatDuration(int frames)
     {
         double seconds = Math.Max(0, frames) / (double)SimulationConstants.FramesPerSecond;
         double rounded = Math.Round(seconds, 1, MidpointRounding.AwayFromZero);
-        return rounded.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " с";
+        return rounded.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',') + " с";
     }
 
     private static string NormalizeName(string? name, string fallback) =>

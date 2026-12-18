@@ -44,6 +44,12 @@ public sealed class ResultsViewModel : ViewModelBase
     /// <summary>Кто победил («Победитель — имя») или «Силы равны» при ничьей.</summary>
     public string OutcomeLine => Summary.OutcomeLine;
 
+    /// <summary>
+    /// Имя победителя для строки под заголовком; при ничьей пуста. Служебная метка
+    /// «Победитель» в визуальную строку не входит; полное имя остаётся в модели.
+    /// </summary>
+    public string OutcomeHeadline => Summary.OutcomeHeadline;
+
     /// <summary>Синоним <see cref="OutcomeLine"/> для биндинга под другим именем.</summary>
     public string OutcomeSubtitle => Summary.OutcomeLine;
 
@@ -133,7 +139,7 @@ public sealed class ResultsViewModel : ViewModelBase
     /// <summary>Готовая строка статистики «Кадров: N».</summary>
     public string FramesLabel => Summary.FramesLabel;
 
-    /// <summary>Готовая строка статистики «Длительность: N,N с».</summary>
+    /// <summary>Готовая строка статистики «Длительность: N с» или «Длительность: N,N с».</summary>
     public string TimeLabel => Summary.TimeLabel;
 
     /// <summary>Три достоверных показателя матча: ходы, кадры и длительность.</summary>

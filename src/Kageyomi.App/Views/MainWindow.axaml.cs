@@ -132,6 +132,7 @@ public partial class MainWindow : Window
             SakuraArena.DisposeLoaded();
             InkMeter.DisposeImages();
             MatchSetupAssets.Dispose();
+            ResultsAssets.Dispose();
         };
     }
 

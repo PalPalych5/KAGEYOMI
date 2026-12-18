@@ -1,15 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Screens;
 using Kageyomi.Core;
+using SkiaSharp;
 using Xunit;
 
 namespace Kageyomi.App.Tests;
@@ -111,6 +114,7 @@ public sealed class ResultsTests
         Assert.Equal("Победа", vm.OutcomeTitle);
         Assert.Equal("Победитель — Александр", vm.OutcomeLine);
         Assert.Equal(vm.OutcomeLine, vm.OutcomeSubtitle);
+        Assert.Equal("Александр", vm.OutcomeHeadline);
         Assert.Equal("Нокаут", vm.ReasonText);
         Assert.Equal("Александр", vm.PlayerOneName);
         Assert.Equal("Самурай", vm.PlayerTwoName);
@@ -147,20 +151,35 @@ public sealed class ResultsTests
         Assert.Equal(first, vm.PlayerOneName);
         Assert.Equal(second, vm.PlayerTwoName);
         Assert.Equal(first, vm.WinnerName);
+        Assert.Equal(first, vm.OutcomeHeadline);
         Assert.Equal($"Победитель — {first}", vm.OutcomeLine);
+        Assert.DoesNotContain("Победитель", vm.OutcomeHeadline);
 
-        // Длинные имена не меняют сетку: имена в фиксированных колонках 300 px
-        // однострочные и обрезаются многоточием из typo-player-name, а исход —
-        // CharacterEllipsis с MaxWidth 700; полные значения остаются в модели/UI Automation.
+        // Длинные имена не меняют сетку: имена игроков в отведённых 300 px рядом со
+        // значением здоровья и имя победителя под заголовком (область 900 px)
+        // однострочные и обрезаются многоточием; полные значения остаются в модели.
         var root = FindRepoRoot();
         var xaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml"));
         var typography = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Ui", "TypographyStyles.axaml"));
-        Assert.Contains("ColumnDefinitions=\"*,300,46,10,46,300,*\"", xaml);
-        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", xaml);
-        Assert.Contains("MaxWidth\" Value=\"700\"", xaml);
+        var headlineStart = xaml.IndexOf("TextBlock.result-headline\"", StringComparison.Ordinal);
+        Assert.True(headlineStart >= 0);
+        var headlineEnd = xaml.IndexOf("</Style>", headlineStart, StringComparison.Ordinal);
+        var headlineStyle = xaml[headlineStart..headlineEnd];
+        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", headlineStyle);
+        Assert.Contains("<Setter Property=\"TextWrapping\" Value=\"NoWrap\" />", headlineStyle);
+        Assert.Contains("Text=\"{Binding OutcomeHeadline}\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"{Binding OutcomeHeadline}\"", xaml);
+        Assert.Contains("Canvas.Left=\"510\" Canvas.Top=\"310\" Width=\"900\"", xaml);
+        var playerStart = xaml.IndexOf("TextBlock.result-player-name\"", StringComparison.Ordinal);
+        Assert.True(playerStart >= 0);
+        var playerEnd = xaml.IndexOf("</Style>", playerStart, StringComparison.Ordinal);
+        var playerStyle = xaml[playerStart..playerEnd];
+        Assert.Contains("<Setter Property=\"TextWrapping\" Value=\"NoWrap\" />", playerStyle);
+        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", playerStyle);
         Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", typography);
         Assert.Contains("Classes=\"typo-player-name result-player-name\"", xaml);
         Assert.Contains("Classes=\"typo-player-name result-player-name player-two\"", xaml);
+        Assert.Equal(2, CountOccurrences(xaml, "Width=\"300\""));
     }
 
     [Fact]
@@ -179,6 +198,7 @@ public sealed class ResultsTests
         Assert.Equal(MatchResultReason.Knockout, vm.Reason);
         Assert.Equal("Победа", vm.OutcomeTitle);
         Assert.Equal("Победитель — Самурай", vm.OutcomeLine);
+        Assert.Equal("Самурай", vm.OutcomeHeadline);
         Assert.Equal("Нокаут", vm.ReasonText);
         Assert.Equal("0 / 100", vm.PlayerOneHealth);
         Assert.Equal("37 / 100", vm.PlayerTwoHealth);
@@ -207,6 +227,7 @@ public sealed class ResultsTests
         Assert.Equal("Победитель — Александр", vm.OutcomeLine);
         Assert.Equal("Время вышло", vm.ReasonText);
         Assert.Equal("ЛОКАЛЬНЫЙ МАТЧ", vm.EyebrowCaption);
+        Assert.Equal("Александр", vm.OutcomeHeadline);
         Assert.Equal("ВРЕМЯ ВЫШЛО", vm.ReasonCaption);
         Assert.Equal("72 / 100", vm.PlayerOneHealth);
         Assert.Equal("55 / 100", vm.PlayerTwoHealth);
@@ -233,6 +254,7 @@ public sealed class ResultsTests
         Assert.Equal(MatchResultReason.Draw, vm.Reason);
         Assert.Equal("Ничья", vm.OutcomeTitle);
         Assert.Equal("Силы равны", vm.OutcomeLine);
+        Assert.Equal(string.Empty, vm.OutcomeHeadline);
         Assert.Equal("Ничья по времени", vm.ReasonText);
         Assert.Equal("НИЧЬЯ ПО ВРЕМЕНИ", vm.ReasonCaption);
         Assert.True(vm.IsDraw);
@@ -290,11 +312,14 @@ public sealed class ResultsTests
     }
 
     [Theory]
-    [InlineData(0, "0,0 с")]
+    [InlineData(0, "0 с")]
     [InlineData(30, "0,5 с")]
     [InlineData(45, "0,8 с")]
-    [InlineData(60, "1,0 с")]
-    [InlineData(2700, "45,0 с")]
+    [InlineData(60, "1 с")]
+    [InlineData(360, "6 с")]
+    [InlineData(420, "7 с")]
+    [InlineData(1830, "30,5 с")]
+    [InlineData(2700, "45 с")]
     public void DurationIsFormattedFromFramesAtSixtyPerSecond(int frames, string expected)
     {
         var snapshot = CreateFinalSnapshot(
@@ -415,8 +440,8 @@ public sealed class ResultsTests
             {
                 Assert.Equal("Длительность", stat.Label);
                 Assert.Equal("ДЛИТЕЛЬНОСТЬ", stat.Caption);
-                Assert.Equal("45,0 с", stat.Value);
-                Assert.Equal("Длительность: 45,0 с", stat.Text);
+                Assert.Equal("45 с", stat.Value);
+                Assert.Equal("Длительность: 45 с", stat.Text);
             });
 
         // Никаких «макс. комбо» и прочих величин, которых нет в FrameSnapshot.
@@ -474,13 +499,357 @@ public sealed class ResultsTests
     }
 
     [Fact]
-    public void ResultsViewXamlKeepsRequiredLayoutBindingsButtonsAndStyling()
+    public void ResultsViewUsesFullBleedLandscapeAndThreeNormalizedStates()
+    {
+        var root = FindRepoRoot();
+        var xamlPath = Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml");
+        var xaml = File.ReadAllText(xamlPath);
+        var document = XDocument.Parse(xaml);
+
+        // Контракт представления и компилируемых привязок.
+        Assert.Contains("x:DataType=\"vm:ResultsViewModel\"", xaml);
+        Assert.Contains("x:CompileBindings=\"True\"", xaml);
+        Assert.Contains("x:Class=\"Kageyomi.App.Views.Screens.ResultsView\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"Результаты боя\"", xaml);
+
+        // Полноэкранный светлый пейзаж вместо прежней тёмной подложки и листа васи;
+        // центральной карточки, рамки или панели нет.
+        Assert.Contains("Source=\"{x:Static screens:ResultsAssets.Background}\"", xaml);
+        Assert.Contains("Stretch=\"UniformToFill\"", xaml);
+        Assert.DoesNotContain("washi_sheet_confirm", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("sumie_dark_backdrop", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("hover_stroke", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-divider", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("result-card", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("result-winner-chip", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("result-inset", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("screen-", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("WashiScreenStyles", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<ProgressBar", xaml, StringComparison.Ordinal);
+
+        // Сцена 1920×1080 равномерно вписывается в окно и сохраняет пропорции концепта.
+        Assert.Contains("<Viewbox x:Name=\"StageViewbox\"", xaml);
+        Assert.Contains("Stretch=\"Uniform\"", xaml);
+        Assert.Contains("<Grid Width=\"1920\" Height=\"1080\" ClipToBounds=\"False\">", xaml);
+
+        // Шесть нормализованных состояний бойцов: победа, поражение, ничья.
+        // Выбор зависит от фактического исхода: лазурь всегда слева, киноварь справа.
+        var expectedSprites = new Dictionary<string, (string Asset, string Visibility)>
+        {
+            ["PlayerOneVictorySprite"] = ("AzureVictory", "PlayerOneWon"),
+            ["PlayerOneDefeatSprite"] = ("AzureDefeat", "PlayerTwoWon"),
+            ["PlayerOneDrawSprite"] = ("AzureDraw", "IsDraw"),
+            ["PlayerTwoVictorySprite"] = ("VermilionVictory", "PlayerTwoWon"),
+            ["PlayerTwoDefeatSprite"] = ("VermilionDefeat", "PlayerOneWon"),
+            ["PlayerTwoDrawSprite"] = ("VermilionDraw", "IsDraw")
+        };
+        foreach (var (name, expected) in expectedSprites)
+        {
+            var image = NamedElement(document, name);
+            Assert.Equal($"{{x:Static screens:ResultsAssets.{expected.Asset}}}", image.Attribute("Source")?.Value);
+            Assert.Equal($"{{Binding {expected.Visibility}}}", image.Attribute("IsVisible")?.Value);
+            Assert.Equal("Fill", image.Attribute("Stretch")?.Value);
+        }
+
+        // Растры на диске соответствуют геометрии сцены; координаты не выходят за 1920×1080.
+        var assetsDir = Path.Combine(root, "src", "Kageyomi.App", "Assets", "Screens", "Results");
+        Assert.Equal(
+            new[]
+            {
+                "fighter_azure_defeat.png",
+                "fighter_azure_draw.png",
+                "fighter_azure_victory.png",
+                "fighter_vermilion_defeat.png",
+                "fighter_vermilion_draw.png",
+                "fighter_vermilion_victory.png",
+                "results_background.jpg"
+            },
+            Directory.GetFiles(assetsDir).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        var assetFiles = new Dictionary<string, string>
+        {
+            ["AzureVictory"] = "fighter_azure_victory.png",
+            ["AzureDefeat"] = "fighter_azure_defeat.png",
+            ["AzureDraw"] = "fighter_azure_draw.png",
+            ["VermilionVictory"] = "fighter_vermilion_victory.png",
+            ["VermilionDefeat"] = "fighter_vermilion_defeat.png",
+            ["VermilionDraw"] = "fighter_vermilion_draw.png"
+        };
+        var rects = new Dictionary<string, (double Left, double Top, double Width, double Height)>();
+        foreach (var (name, expected) in expectedSprites)
+        {
+            var image = NamedElement(document, name);
+            var left = double.Parse(image.Attribute("Canvas.Left")!.Value, CultureInfo.InvariantCulture);
+            var top = double.Parse(image.Attribute("Canvas.Top")!.Value, CultureInfo.InvariantCulture);
+            var width = double.Parse(image.Attribute("Width")!.Value, CultureInfo.InvariantCulture);
+            var height = double.Parse(image.Attribute("Height")!.Value, CultureInfo.InvariantCulture);
+            rects[expected.Asset] = (left, top, width, height);
+            Assert.InRange(left, 0, 1920);
+            Assert.InRange(top, 0, 1080);
+            Assert.True(left + width <= 1920 && top + height <= 1080, $"{name} выходит за пределы сцены.");
+
+            using var bitmap = SKBitmap.Decode(Path.Combine(assetsDir, assetFiles[expected.Asset]));
+            Assert.NotNull(bitmap);
+            Assert.Equal((int)width, bitmap.Width);
+            Assert.Equal((int)height, bitmap.Height);
+            Assert.Equal(0, bitmap.GetPixel(0, 0).Alpha);
+            Assert.Equal(0, bitmap.GetPixel(bitmap.Width - 1, 0).Alpha);
+            Assert.Equal(0, bitmap.GetPixel(0, bitmap.Height - 1).Alpha);
+            Assert.Equal(0, bitmap.GetPixel(bitmap.Width - 1, bitmap.Height - 1).Alpha);
+
+            // Тушевые эффекты растворяются к краям ассетов: на всех четырёх сторонах
+            // нет протяжённой прямоугольной границы (в полосе 4 px у края допустимы
+            // лишь единичные пиксели естественного хвоста), при этом фигуры и их
+            // позиции не менялись.
+            var borderVisiblePixels = 0;
+            for (var i = 0; i < 4; i++)
+            {
+                for (var y = 0; y < bitmap.Height; y++)
+                {
+                    if (bitmap.GetPixel(i, y).Alpha > 16)
+                        borderVisiblePixels++;
+                    if (bitmap.GetPixel(bitmap.Width - 1 - i, y).Alpha > 16)
+                        borderVisiblePixels++;
+                }
+
+                for (var x = 0; x < bitmap.Width; x++)
+                {
+                    if (bitmap.GetPixel(x, i).Alpha > 16)
+                        borderVisiblePixels++;
+                    if (bitmap.GetPixel(x, bitmap.Height - 1 - i).Alpha > 16)
+                        borderVisiblePixels++;
+                }
+            }
+
+            Assert.True(borderVisiblePixels <= 8,
+                $"{name}: у края ассета осталась резкая граница тушевого эффекта ({borderVisiblePixels} px).");
+        }
+
+        // Победа/поражение/ничья одного бойца стоят на одной опоре: стоящий выше
+        // (≈480 px), опустившийся на колено заметно ниже (≈314 px) и не выглядит
+        // увеличенной копией стоящего.
+        foreach (var (stand, kneel) in new[]
+                 {
+                     ("AzureVictory", "AzureDefeat"),
+                     ("VermilionVictory", "VermilionDefeat")
+                 })
+        {
+            var standing = rects[stand];
+            var kneeling = rects[kneel];
+            Assert.InRange(standing.Height, 490, 520);
+            Assert.InRange(kneeling.Height, 330, 345);
+            Assert.True(kneeling.Height < standing.Height * 0.72,
+                $"{kneel} должен быть заметно ниже {stand}.");
+            Assert.InRange(kneeling.Top - standing.Top, 150, 180);
+            Assert.InRange(standing.Top + standing.Height, 870, 910);
+            Assert.InRange(kneeling.Top + kneeling.Height, 870, 900);
+        }
+
+        using var background = SKBitmap.Decode(Path.Combine(assetsDir, "results_background.jpg"));
+        Assert.NotNull(background);
+        Assert.Equal(1920, background.Width);
+        Assert.Equal(1080, background.Height);
+        Assert.Equal(255, background.GetPixel(0, 0).Alpha);
+
+        // Кэш растров и освобождение при закрытии окна — по образцу подготовки боя.
+        var assets = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsAssets.cs"));
+        var window = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "MainWindow.axaml.cs"));
+        Assert.Contains("internal static int DecodeCount { get; private set; }", assets);
+        Assert.Contains("AssetLoader.Open(new Uri(Root + file))", assets);
+        Assert.Single(Regex.Matches(assets, @"new Bitmap\(stream\)"));
+        Assert.Contains("ResultsAssets.Dispose();", window);
+        foreach (var property in new[]
+                 {
+                     "Background", "AzureVictory", "AzureDraw", "AzureDefeat",
+                     "VermilionVictory", "VermilionDraw", "VermilionDefeat"
+                 })
+        {
+            Assert.Contains($"public static Bitmap {property} => Get(", assets);
+        }
+    }
+
+    [Fact]
+    public void ResultsViewContentMatchesConceptAndOmitsRemovedLabels()
+    {
+        var root = FindRepoRoot();
+        var xaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml"));
+        var code = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml.cs"));
+        var document = XDocument.Parse(xaml);
+
+        // Верхняя часть: крупный исход, имя победителя (при победе) и причина.
+        foreach (var binding in new[]
+                 {
+                     "OutcomeTitle", "OutcomeHeadline", "ReasonCaption"
+                 })
+        {
+            Assert.Contains($"Text=\"{{Binding {binding}}}\"", xaml);
+        }
+
+        // При ничьей имя победителя скрыто: «Силы равны» отсутствует, причина
+        // поднимается под заголовок «Ничья», остальные элементы остаются на месте.
+        var headlineElement = NamedElement(document, "OutcomeHeadlineText");
+        Assert.Equal("{Binding !IsDraw}", headlineElement.Attribute("IsVisible")?.Value);
+        Assert.Equal("{Binding OutcomeHeadline}", headlineElement.Attribute("Text")?.Value);
+        Assert.Equal("{Binding ReasonCaption}", NamedElement(document, "ReasonText").Attribute("Text")?.Value);
+        Assert.Contains("WinnerReasonTop = 394.0", code);
+        Assert.Contains("DrawReasonTop = 324.0", code);
+        Assert.Contains("DataContext is ResultsViewModel { IsDraw: true } ? DrawReasonTop : WinnerReasonTop", code);
+
+        // Имена, здоровье и три реальных показателя из снимка.
+        foreach (var binding in new[]
+                 {
+                     "PlayerOneName", "PlayerTwoName",
+                     "PlayerOneHealth", "PlayerTwoHealth",
+                     "PlayerOneHealthValue", "PlayerTwoHealthValue",
+                     "PlayerOneMaxHealthValue", "PlayerTwoMaxHealthValue",
+                     "ResultStats", "Caption", "Value", "Text"
+                 })
+        {
+            Assert.Contains($"{{Binding {binding}}}", xaml);
+        }
+
+        // Удалённые из визуального представления подписи и поля.
+        foreach (var removed in new[]
+                 {
+                     "Eyebrow", "EyebrowCaption", "Локальный матч", "ЛОКАЛЬНЫЙ МАТЧ", "Тренировка",
+                     "Игрок 1", "Игрок 2", "ИГРОК 1", "ИГРОК 2",
+                     "Победитель", "ПОБЕДИТЕЛЬ", "Получено урона",
+                     "Силы равны", "OutcomeLine", "PlayerOneDamage", "PlayerTwoDamage"
+                 })
+        {
+            Assert.DoesNotContain(removed, xaml, StringComparison.Ordinal);
+        }
+
+        // Типографика: Caveat для заголовка, имени победителя, имён и кнопок;
+        // Lora для причины, здоровья, статистики и служебных подписей.
+        var titleStart = xaml.IndexOf("TextBlock.result-title\"", StringComparison.Ordinal);
+        Assert.True(titleStart >= 0);
+        var titleStyle = xaml[titleStart..xaml.IndexOf("</Style>", titleStart, StringComparison.Ordinal)];
+        Assert.Contains("{DynamicResource DisplayFont}", titleStyle);
+        Assert.Contains("Value=\"158\"", titleStyle);
+        Assert.Contains("TextBlock.result-headline\"", xaml);
+        var headlineStart = xaml.IndexOf("TextBlock.result-headline\"", StringComparison.Ordinal);
+        var headlineStyle = xaml[headlineStart..xaml.IndexOf("</Style>", headlineStart, StringComparison.Ordinal)];
+        Assert.Contains("{DynamicResource DisplayFont}", headlineStyle);
+        Assert.Contains("Value=\"70\"", headlineStyle);
+        Assert.Contains("CharacterEllipsis", headlineStyle);
+        Assert.Contains("Classes=\"typo-player-name result-player-name\"", xaml);
+        Assert.Contains("Classes=\"typo-player-name result-player-name player-two\"", xaml);
+        var playerStart = xaml.IndexOf("TextBlock.result-player-name\"", StringComparison.Ordinal);
+        var playerStyle = xaml[playerStart..xaml.IndexOf("</Style>", playerStart, StringComparison.Ordinal)];
+        Assert.Contains("Value=\"66\"", playerStyle);
+        Assert.Contains("CharacterEllipsis", playerStyle);
+
+        foreach (var styleName in new[]
+                 {
+                     "TextBlock.result-reason", "TextBlock.result-stat-label",
+                     "TextBlock.result-stat-value"
+                 })
+        {
+            var start = xaml.IndexOf(styleName + "\"", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"Не найден стиль {styleName}.");
+            var style = xaml[start..xaml.IndexOf("</Style>", start, StringComparison.Ordinal)];
+            Assert.Contains("{DynamicResource UiFont}", style);
+            Assert.DoesNotContain("DisplayFont", style, StringComparison.Ordinal);
+        }
+
+        // Здоровье: подписи «Здоровье» больше нет. Имена и значения Lora стоят на
+        // одной строке непосредственно над полосами: имена у внешних краёв колонок
+        // (опущены на 56 px), значения зеркально прижаты к внутренним краям полос.
+        Assert.DoesNotContain("Text=\"Здоровье\"", xaml);
+        Assert.DoesNotContain("result-health-label", xaml, StringComparison.Ordinal);
+        Assert.Equal(2, CountOccurrences(xaml, "Classes=\"result-health-value\""));
+        var healthValueStart = xaml.IndexOf("TextBlock.result-health-value\"", StringComparison.Ordinal);
+        Assert.True(healthValueStart >= 0);
+        var healthValueStyle = xaml[healthValueStart..xaml.IndexOf("</Style>", healthValueStart, StringComparison.Ordinal)];
+        Assert.Contains("{DynamicResource UiFont}", healthValueStyle);
+        Assert.DoesNotContain("TextAlignment", healthValueStyle, StringComparison.Ordinal);
+        Assert.DoesNotContain("HorizontalAlignment", healthValueStyle, StringComparison.Ordinal);
+
+        var nameBlocks = document.Descendants()
+            .Where(element => element.Name.LocalName == "TextBlock" &&
+                              ((string?)element.Attribute("Classes") ?? string.Empty)
+                                  .Contains("result-player-name", StringComparison.Ordinal))
+            .ToList();
+        var valueBlocks = document.Descendants()
+            .Where(element => element.Name.LocalName == "TextBlock" &&
+                              (string?)element.Attribute("Classes") == "result-health-value")
+            .ToList();
+        Assert.Equal(2, nameBlocks.Count);
+        Assert.Equal(2, valueBlocks.Count);
+        var playerOneName = nameBlocks[0];
+        var playerTwoName = nameBlocks[1];
+        var playerOneValue = valueBlocks[0];
+        var playerTwoValue = valueBlocks[1];
+        Assert.Equal("{Binding PlayerOneName}", playerOneName.Attribute("Text")?.Value);
+        Assert.Equal("{Binding PlayerTwoName}", playerTwoName.Attribute("Text")?.Value);
+        Assert.Equal("{Binding PlayerOneHealth}", playerOneValue.Attribute("Text")?.Value);
+        Assert.Equal("{Binding PlayerTwoHealth}", playerTwoValue.Attribute("Text")?.Value);
+
+        // Имена и значения — в одной строке Grid (Row 1), сразу над InkMeter (Row 2).
+        foreach (var element in new[] { playerOneName, playerTwoName, playerOneValue, playerTwoValue })
+            Assert.Equal("1", element.Attribute("Grid.Row")?.Value);
+        foreach (var name in new[] { playerOneName, playerTwoName })
+        {
+            Assert.Equal("300", name.Attribute("Width")?.Value);
+            Assert.Equal("Top", name.Attribute("VerticalAlignment")?.Value);
+            Assert.Equal("0,-20,0,0", name.Attribute("Margin")?.Value);
+        }
+
+        Assert.Equal("Left", playerOneName.Attribute("HorizontalAlignment")?.Value);
+        Assert.Equal("Right", playerTwoName.Attribute("HorizontalAlignment")?.Value);
+
+        // Значение первого игрока — к правому краю его полосы, второго — к левому.
+        Assert.Equal("Right", playerOneValue.Attribute("HorizontalAlignment")?.Value);
+        Assert.Equal("Right", playerOneValue.Attribute("TextAlignment")?.Value);
+        Assert.Equal("0,4,4,0", playerOneValue.Attribute("Margin")?.Value);
+        Assert.Equal("Left", playerTwoValue.Attribute("HorizontalAlignment")?.Value);
+        Assert.Equal("Left", playerTwoValue.Attribute("TextAlignment")?.Value);
+        Assert.Equal("4,4,0,0", playerTwoValue.Attribute("Margin")?.Value);
+
+        // Две колонки здоровья с существующим InkMeter (hb_*) и цветами владельцев.
+        var inkMeters = Regex.Matches(xaml, "<views:InkMeter\\b[^>]*>");
+        Assert.Equal(2, inkMeters.Count);
+        Assert.Equal(2, CountOccurrences(xaml, "Gauge=\"Health\""));
+        var firstMeter = inkMeters[0].Value;
+        var secondMeter = inkMeters[1].Value;
+        Assert.Contains("Red=\"False\"", firstMeter);
+        Assert.DoesNotContain("Red=\"True\"", firstMeter);
+        Assert.Contains("Red=\"True\"", secondMeter);
+        Assert.DoesNotContain("Red=\"False\"", secondMeter);
+        foreach (var (tag, valueBinding, maximumBinding, automationName) in new[]
+                 {
+                     (firstMeter, "PlayerOneHealthValue", "PlayerOneMaxHealthValue", "Здоровье игрока 1"),
+                     (secondMeter, "PlayerTwoHealthValue", "PlayerTwoMaxHealthValue", "Здоровье игрока 2")
+                 })
+        {
+            Assert.Contains($"Value=\"{{Binding {valueBinding}}}\"", tag);
+            Assert.Contains($"Maximum=\"{{Binding {maximumBinding}}}\"", tag);
+            Assert.Contains($"AutomationProperties.Name=\"{automationName}\"", tag);
+            Assert.Contains("Height=\"50\" MinHeight=\"50\" MaxHeight=\"50\"", tag);
+        }
+
+        // Единая строка из трёх показателей между кистевыми линиями, без плашки.
+        Assert.Contains("ItemsSource=\"{Binding ResultStats}\"", xaml);
+        Assert.Contains("<UniformGrid Columns=\"3\" Rows=\"1\" />", xaml);
+        Assert.Contains("Classes=\"result-stats-rule\"", xaml);
+        Assert.Contains("Classes=\"result-stats-separator\"", xaml);
+        Assert.Contains("Border.result-stats-rule\"", xaml);
+        Assert.Contains("Border.result-stats-separator\"", xaml);
+        Assert.Contains("Classes=\"result-stat-label\"", xaml);
+        Assert.Contains("Classes=\"result-stat-value\"", xaml);
+        Assert.Equal(2, CountOccurrences(xaml, "Classes=\"result-stats-rule\""));
+        Assert.Equal(2, CountOccurrences(xaml, "Classes=\"result-stats-separator\""));
+    }
+
+    [Fact]
+    public void ResultsViewUsesSharedBrushButtonsAndKeepsNavigationEvents()
     {
         var root = FindRepoRoot();
         var xamlPath = Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml");
         var codePath = Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml.cs");
         var xaml = File.ReadAllText(xamlPath);
         var code = File.ReadAllText(codePath);
+        var document = XDocument.Parse(xaml);
 
         string ButtonBlock(string name)
         {
@@ -491,188 +860,91 @@ public sealed class ResultsTests
             return xaml[start..end];
         }
 
-        // Контракт представления и компилируемых привязок.
-        Assert.Contains("x:DataType=\"vm:ResultsViewModel\"", xaml);
-        Assert.Contains("x:CompileBindings=\"True\"", xaml);
-        Assert.Contains("x:Class=\"Kageyomi.App.Views.Screens.ResultsView\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"Реванш\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"В главное меню\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"Смотреть повтор\"", xaml);
+        // «В главное меню» — нижний левый угол, чёрный кистевой мазок при наведении/фокусе.
+        var mainMenu = ButtonBlock("MainMenuButton");
+        Assert.Contains("Classes=\"brush-button\"", mainMenu);
+        Assert.Contains("Canvas.Left=\"40\" Canvas.Top=\"942\"", mainMenu);
+        Assert.Contains("Width=\"360\" Height=\"88\"", mainMenu);
+        Assert.Contains("Click=\"OnMainMenu\"", mainMenu);
+        Assert.Contains("AutomationProperties.Name=\"В главное меню\"", mainMenu);
+        Assert.Contains("Text=\"В главное меню\"", mainMenu);
+        Assert.Contains("Classes=\"typo-display brush-button-label\"", mainMenu);
+        Assert.Contains("MatchSetupAssets.ButtonBack", mainMenu);
+        Assert.Contains("Classes=\"button-paper-wash\"", mainMenu);
+        Assert.DoesNotContain("washi-", mainMenu, StringComparison.Ordinal);
 
-        // Именованные кнопки и подписи сохранены.
-        foreach (var buttonName in new[] { "RematchButton", "MainMenuButton", "ReplayButton" })
-            Assert.Contains($"x:Name=\"{buttonName}\"", xaml);
-        Assert.Contains("Text=\"Реванш\"", xaml);
-        Assert.Contains("Text=\"В главное меню\"", xaml);
-        Assert.Contains("Text=\"Смотреть повтор\"", xaml);
+        // «Реванш» — нижний правый угол, киноварный мазок при наведении/фокусе.
+        var rematch = ButtonBlock("RematchButton");
+        Assert.Contains("Classes=\"brush-button\"", rematch);
+        Assert.Contains("Canvas.Left=\"1520\" Canvas.Top=\"942\"", rematch);
+        Assert.Contains("Width=\"360\" Height=\"88\"", rematch);
+        Assert.Contains("Click=\"OnRematch\"", rematch);
+        Assert.Contains("AutomationProperties.Name=\"Реванш\"", rematch);
+        Assert.Contains("Text=\"Реванш\"", rematch);
+        Assert.Contains("Classes=\"typo-display brush-button-label\"", rematch);
+        Assert.Contains("MatchSetupAssets.ButtonStart", rematch);
+        Assert.Contains("Classes=\"button-paper-wash\"", rematch);
+        Assert.DoesNotContain("washi-", rematch, StringComparison.Ordinal);
 
-        // «Реванш» — единственное главное действие: washi-btn highlighted высотой 46,
-        // подпись typo-action 27; второстепенные действия — washi-underline-btn.
-        var rematchBlock = ButtonBlock("RematchButton");
-        Assert.Contains("Classes=\"washi-btn highlighted\"", rematchBlock);
-        Assert.Contains("Height=\"46\" MinHeight=\"46\" MaxHeight=\"46\"", rematchBlock);
-        Assert.Contains("Click=\"OnRematch\"", rematchBlock);
-        Assert.Contains("AutomationProperties.Name=\"Реванш\"", rematchBlock);
-        Assert.Contains("Classes=\"typo-action\" Text=\"Реванш\"", rematchBlock);
-        Assert.DoesNotContain("washi-underline-btn", rematchBlock);
+        // Необязательный повтор остаётся скрытым до интеграции записи повтора.
+        var replay = ButtonBlock("ReplayButton");
+        Assert.Contains("Classes=\"brush-button\"", replay);
+        Assert.Contains("IsVisible=\"{Binding CanReplay}\"", replay);
+        Assert.Contains("Click=\"OnReplay\"", replay);
+        Assert.Contains("AutomationProperties.Name=\"Смотреть повтор\"", replay);
+        Assert.Contains("Text=\"Смотреть повтор\"", replay);
+        Assert.Contains("Classes=\"typo-display brush-button-label\"", replay);
 
-        var mainMenuBlock = ButtonBlock("MainMenuButton");
-        Assert.Contains("Classes=\"washi-underline-btn\"", mainMenuBlock);
-        Assert.Contains("Click=\"OnMainMenu\"", mainMenuBlock);
-        Assert.Contains("AutomationProperties.Name=\"В главное меню\"", mainMenuBlock);
-        Assert.Contains("Classes=\"typo-action\" Text=\"В главное меню\"", mainMenuBlock);
-        Assert.DoesNotContain("washi-btn", mainMenuBlock);
+        Assert.Equal(3, CountOccurrences(xaml, "Classes=\"brush-button\""));
+        Assert.Equal(3, CountOccurrences(xaml, "Classes=\"button-paper-wash\""));
+        Assert.DoesNotContain("washi-btn", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-underline-btn", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ToolTip", xaml, StringComparison.Ordinal);
 
-        // Кнопка повтора скрыта, пока CanReplay == false, и остаётся underline-кнопкой.
-        var replayBlock = ButtonBlock("ReplayButton");
-        Assert.Contains("Classes=\"washi-underline-btn\"", replayBlock);
-        Assert.Contains("IsVisible=\"{Binding CanReplay}\"", replayBlock);
-        Assert.Contains("Click=\"OnReplay\"", replayBlock);
-        Assert.Contains("AutomationProperties.Name=\"Смотреть повтор\"", replayBlock);
-        Assert.Contains("Classes=\"typo-action\" Text=\"Смотреть повтор\"", replayBlock);
-        Assert.DoesNotContain("washi-btn", replayBlock);
-
-        Assert.Equal(3, CountOccurrences(xaml, "Classes=\"typo-action\""));
-
-        // Все ключевые данные экрана привязаны к ViewModel, а не зашиты в разметку.
-        foreach (var binding in new[]
+        // Состояния кнопок повторяют утверждённую подготовку боя: покой — только тушь,
+        // наведение/фокус — мазок и светлая подпись, нажатие — приглушение.
+        foreach (var selector in new[]
                  {
-                     "Eyebrow", "EyebrowCaption", "OutcomeTitle", "OutcomeLine", "ReasonCaption",
-                     "PlayerOneName", "PlayerTwoName", "PlayerOneHealth", "PlayerTwoHealth",
-                     "PlayerOneDamage", "PlayerTwoDamage",
-                     "PlayerOneHealthValue", "PlayerTwoHealthValue",
-                     "PlayerOneMaxHealthValue", "PlayerTwoMaxHealthValue",
-                     "PlayerOneWon", "PlayerTwoWon", "ResultStats", "CanReplay",
-                     "Caption", "Value", "Text"
+                     "Button.brush-button",
+                     "Button.brush-button Image.brush-surface",
+                     "Button.brush-button:pointerover Image.brush-surface",
+                     "Button.brush-button:focus-visible Image.brush-surface",
+                     "Button.brush-button:pressed Image.brush-surface",
+                     "Button.brush-button:disabled Image.brush-surface",
+                     "Button.brush-button:pointerover TextBlock.brush-button-label",
+                     "Button.brush-button:focus-visible TextBlock.brush-button-label",
+                     "Button.brush-button:pressed TextBlock.brush-button-label",
+                     "Button.brush-button:disabled TextBlock.brush-button-label",
+                     "TextBlock.brush-button-label",
+                     "Ellipse.button-paper-wash"
                  })
         {
-            Assert.Contains($"{{Binding {binding}}}", xaml);
+            Assert.Contains($"<Style Selector=\"{selector}\">", xaml);
         }
+        Assert.Contains("<Setter Property=\"Opacity\" Value=\"1\" />", xaml);
+        Assert.Contains("<Setter Property=\"Opacity\" Value=\"0.90\" />", xaml);
+        Assert.Contains("<Setter Property=\"Foreground\" Value=\"#F3E2C2\" />", xaml);
+        Assert.Contains("<Setter Property=\"Foreground\" Value=\"#DCC39A\" />", xaml);
+        Assert.Contains("<Setter Property=\"FontSize\" Value=\"56\" />", xaml);
 
-        // Композиция: суми-э фон, лист васи 900×600 в Viewbox, поля контента 54,40,54,32.
-        Assert.Contains("/Assets/Ui/Background/sumie_dark_backdrop.png", xaml);
-        Assert.Contains("/Assets/Ui/Paper/washi_sheet_confirm.png", xaml);
-        Assert.Contains("Stretch=\"UniformToFill\"", xaml);
-        Assert.Contains("StretchDirection=\"DownOnly\"", xaml);
-        Assert.Contains("Margin=\"24\"", xaml);
-        Assert.Contains("Width=\"900\" Height=\"600\"", xaml);
-        Assert.Contains("Margin=\"54,40,54,32\"", xaml);
-
-        // Второй проход: никаких гигантских мазков, карточек, чипов и серой плашки.
-        Assert.DoesNotContain("hover_stroke", xaml);
-        Assert.DoesNotContain("result-card", xaml);
-        Assert.DoesNotContain("result-winner-chip", xaml);
-        Assert.DoesNotContain("screen-", xaml);
-        Assert.DoesNotContain("WashiScreenStyles", xaml);
-        Assert.DoesNotContain("<ProgressBar", xaml);
-        Assert.DoesNotContain("#1218110D", xaml);
-        Assert.DoesNotContain("#3365432B", xaml);
-        Assert.DoesNotContain("BorderBrush", xaml);
-
-        // Исход — крупная каллиграфия Caveat 64–68 без огромной кисти; под ним только
-        // тонкий горизонтальный штрих Deck/horizontal.png ~220×8. Светлая кисть используется
-        // как маска с тушевой заливкой (как washi-underline/washi-divider), иначе на бумаге не видна.
-        Assert.Contains("Classes=\"typo-display result-outcome\"", xaml);
-        Assert.Contains("Value=\"68\"", xaml);
-        Assert.Contains("Text=\"{Binding OutcomeTitle}\"", xaml);
-        Assert.Contains("Text=\"{Binding OutcomeLine}\"", xaml);
-        Assert.Contains("Text=\"{Binding ReasonCaption}\"", xaml);
-        Assert.Contains("/Assets/Deck/horizontal.png", xaml);
-        Assert.Contains("<Setter Property=\"Width\" Value=\"220\" />", xaml);
-        Assert.Contains("<Setter Property=\"Height\" Value=\"8\" />", xaml);
-        Assert.Contains("<Setter Property=\"Opacity\" Value=\"0.45\" />", xaml);
-        Assert.Contains("Classes=\"result-outcome-stroke\"", xaml);
-        Assert.DoesNotContain("<Image Source=\"/Assets/Deck/", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "ImageBrush Source=\"/Assets/Deck/horizontal.png\""));
-        Assert.Equal(2, CountOccurrences(xaml, "ImageBrush Source=\"/Assets/Deck/vertical.png\""));
-        Assert.Contains("Border.result-outcome-stroke", xaml);
-        Assert.Contains("Background\" Value=\"{DynamicResource WashiInk}\"", xaml);
-
-        // Бойцы: две равные свободные колонки по 300 px с явным зазором вокруг
-        // вертикального мазка (46 + 10 + 46), заполняющие ширину контента 792 px;
-        // существующий арт-индикатор InkMeter (hb_*) вместо прямоугольной полосы.
-        Assert.Contains("ColumnDefinitions=\"*,300,46,10,46,300,*\"", xaml);
-        Assert.Contains("/Assets/Deck/vertical.png", xaml);
-        Assert.Contains("Classes=\"result-fighter-brush\"", xaml);
-        Assert.Contains("Border.result-fighter-brush", xaml);
-        Assert.Contains("<Setter Property=\"Width\" Value=\"12\" />", xaml);
-        Assert.Contains("<Setter Property=\"Height\" Value=\"150\" />", xaml);
-        Assert.Contains("<Setter Property=\"Opacity\" Value=\"0.38\" />", xaml);
-        var inkMeters = Regex.Matches(xaml, "<views:InkMeter\\b[^>]*>");
-        Assert.Equal(2, inkMeters.Count);
-        Assert.Equal(2, CountOccurrences(xaml, "Gauge=\"Health\""));
-        Assert.Contains("Red=\"False\"", inkMeters[0].Value);
-        Assert.Contains("Red=\"True\"", inkMeters[1].Value);
-        Assert.DoesNotContain("Red=\"True\"", inkMeters[0].Value);
-        Assert.DoesNotContain("Red=\"False\"", inkMeters[1].Value);
-        var expectedInkMeterBindings = new[]
-        {
-            (inkMeters[0].Value, "PlayerOneHealthValue", "PlayerOneMaxHealthValue", "Здоровье игрока 1"),
-            (inkMeters[1].Value, "PlayerTwoHealthValue", "PlayerTwoMaxHealthValue", "Здоровье игрока 2")
-        };
-        foreach (var (tag, valueBinding, maximumBinding, automationName) in expectedInkMeterBindings)
-        {
-            Assert.Contains($"Value=\"{{Binding {valueBinding}}}\"", tag);
-            Assert.Contains($"Maximum=\"{{Binding {maximumBinding}}}\"", tag);
-            Assert.Contains($"AutomationProperties.Name=\"{automationName}\"", tag);
-            Assert.Contains("HorizontalAlignment=\"Stretch\"", tag);
-            var heightMatch = Regex.Match(tag, "\\bHeight=\"(\\d+)\"");
-            Assert.True(heightMatch.Success, "У InkMeter должна быть явная высота 18–22.");
-            Assert.InRange(int.Parse(heightMatch.Groups[1].Value, CultureInfo.InvariantCulture), 18, 22);
-        }
-
-        // Цвета владельцев остались смысловыми; победитель отмечен сдержанной киноварью.
-        Assert.Contains("#539EC9", xaml);
-        Assert.Contains("#CD4634", xaml);
-        Assert.Contains("Text=\"ИГРОК 1\"", xaml);
-        Assert.Contains("Text=\"ИГРОК 2\"", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "Text=\"ПОБЕДИТЕЛЬ\""));
-        Assert.Contains("IsVisible=\"{Binding PlayerOneWon}\"", xaml);
-        Assert.Contains("IsVisible=\"{Binding PlayerTwoWon}\"", xaml);
-        Assert.Contains("{DynamicResource WashiVermilion}", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "Text=\"Здоровье\""));
-        Assert.Equal(2, CountOccurrences(xaml, "Text=\"Получено урона\""));
-
-        // Статистика: без плашки, после washi-divider, три равные колонки ItemsControl.
-        Assert.Contains("Classes=\"washi-divider\"", xaml);
-        Assert.Contains("ItemsSource=\"{Binding ResultStats}\"", xaml);
-        Assert.Contains("<UniformGrid Columns=\"3\" Rows=\"1\" />", xaml);
-        Assert.Contains("Text=\"{Binding Caption}\"", xaml);
-        Assert.Contains("Text=\"{Binding Value}\"", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "Classes=\"result-stat-rule\""));
-
-        // Футер приподнят над нижним краем бумаги, чтобы мазок «Реванша» не обрезался
-        // на 800×600 и оставался на чистом поле; правая кнопка не ломает сетку при CanReplay.
-        Assert.Contains("Margin=\"0,10,0,18\"", xaml);
-        Assert.Contains("ColumnDefinitions=\"*,Auto,*\" ColumnSpacing=\"12\"", xaml);
-
-        // Общие типографические классы вместо параллельной системы screen-*.
-        Assert.Contains("Classes=\"typo-eyebrow\"", xaml);
-        Assert.Contains("Classes=\"typo-player-name result-player-name\"", xaml);
-        Assert.Contains("Classes=\"typo-player-name result-player-name player-two\"", xaml);
-        Assert.Contains("Classes=\"typo-numeric result-health-value\"", xaml);
-        Assert.Contains("Classes=\"typo-numeric result-damage-value\"", xaml);
-        Assert.Contains("Classes=\"typo-numeric result-stat-value\"", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "Classes=\"typo-player-name result-player-name"));
-
-        // Кистевой мазок только под «Реваншем» (46 / ×1.34) и обработка событий в code-behind.
-        Assert.Contains("WashiStroke.AttachToButton(", code);
-        Assert.Equal(1, CountOccurrences(code, "WashiStroke.AttachToButton("));
-        Assert.Contains("height: 46.0", code);
-        Assert.Contains("widthFactor: 1.34", code);
-        Assert.Contains("minHorizontalPadding: 38.0", code);
-        Assert.Contains("maxHorizontalPadding: 88.0", code);
-        Assert.Contains("rightShiftFraction: 0.035", code);
-        Assert.Contains("verticalOffset: 3.0", code);
+        // События навигации и фокус сохранены; Esc по-прежнему обрабатывает MainWindow.
         Assert.Contains("RematchRequested?.Invoke(this, new RoutedEventArgs())", code);
         Assert.Contains("MainMenuRequested?.Invoke(this, new RoutedEventArgs())", code);
         Assert.Contains("DataContext is ResultsViewModel { CanReplay: true }", code);
         Assert.Contains("ReplayRequested?.Invoke(this, new RoutedEventArgs())", code);
-        Assert.Contains("RematchButton.Focus(NavigationMethod.Tab)", code);
-        Assert.Contains("ReplayButton.Focus(NavigationMethod.Tab)", code);
-        // Esc не перехватывается экраном: его обрабатывает MainWindow.
-        Assert.DoesNotContain("Key.Escape", code);
+        Assert.Contains("RematchButton.Focus(NavigationMethod.Unspecified)", code);
+        Assert.Contains("ReplayButton.Focus(NavigationMethod.Unspecified)", code);
+        Assert.DoesNotContain("WashiStroke", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Key.Escape", code, StringComparison.Ordinal);
+
+        // Порядок вкладок и подписанные кнопки доступны из разметки.
+        foreach (var button in new[] { "MainMenuButton", "RematchButton", "ReplayButton" })
+            Assert.NotNull(NamedElement(document, button));
     }
+
+    private static XElement NamedElement(XDocument document, string name) =>
+        document.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == name);
 
     private static int CountOccurrences(string text, string value)
     {

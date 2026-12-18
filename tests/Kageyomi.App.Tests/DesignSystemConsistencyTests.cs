@@ -42,9 +42,10 @@ public sealed class DesignSystemConsistencyTests
     [Fact]
     public void PaperScreensShareContentMarginsEyebrowAndActionScale()
     {
-        // LAN, руководство и результаты остаются на бумажной системе второго прохода.
-        // Подготовка локального матча — утверждённый полноэкранный концепт на живописи.
-        foreach (var file in new[] { "LanSetupView.axaml", "HowToPlayView.axaml", "ResultsView.axaml" })
+        // LAN и руководство остаются на бумажной системе второго прохода.
+        // Подготовка локального матча и результаты — утверждённые полноэкранные
+        // концепты на живописи, без бумажной карточки и служебных надписей.
+        foreach (var file in new[] { "LanSetupView.axaml", "HowToPlayView.axaml" })
         {
             var xaml = File.ReadAllText(Path.Combine(Screens, file));
             Assert.Contains("Margin=\"54,40,54,32\"", xaml);
@@ -59,11 +60,8 @@ public sealed class DesignSystemConsistencyTests
             Assert.Contains("typo-page-title", xaml);
         }
 
-        foreach (var file in new[] { "LanSetupView.axaml", "ResultsView.axaml" })
-        {
-            var xaml = File.ReadAllText(Path.Combine(Screens, file));
-            Assert.Contains("washi-btn highlighted", xaml);
-        }
+        var lan = File.ReadAllText(Path.Combine(Screens, "LanSetupView.axaml"));
+        Assert.Contains("washi-btn highlighted", lan);
 
         // Руководство не имеет отдельного «главного» мазка: навигация единообразна.
         var guide = File.ReadAllText(Path.Combine(Screens, "HowToPlayView.axaml"));
@@ -98,6 +96,46 @@ public sealed class DesignSystemConsistencyTests
         Assert.DoesNotContain("Лазурь", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Киноварь", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Локальный матч", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResultsUsesApprovedLandscapeCompositionAndSharedBrushButtons()
+    {
+        var xaml = File.ReadAllText(Path.Combine(Screens, "ResultsView.axaml"));
+
+        // Полноэкранный светлый пейзаж и сцена 1920×1080 вместо тёмной подложки и листа васи.
+        Assert.Contains("ResultsAssets.Background", xaml);
+        Assert.Contains("Stretch=\"UniformToFill\"", xaml);
+        Assert.Contains("<Viewbox x:Name=\"StageViewbox\"", xaml);
+        Assert.Contains("Width=\"1920\" Height=\"1080\"", xaml);
+        Assert.DoesNotContain("washi_sheet_confirm", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("sumie_dark_backdrop", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-divider", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"54,40,54,32\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("typo-eyebrow", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("typo-action", xaml, StringComparison.Ordinal);
+
+        // Два действия в нижних углах используют тот же кистевой язык, что и подготовка боя.
+        Assert.Contains("Classes=\"brush-button\"", xaml);
+        Assert.Contains("MatchSetupAssets.ButtonBack", xaml);
+        Assert.Contains("MatchSetupAssets.ButtonStart", xaml);
+        Assert.Contains("Classes=\"typo-display brush-button-label\"", xaml);
+        Assert.Contains("Classes=\"button-paper-wash\"", xaml);
+        Assert.Contains("Button.brush-button:pointerover Image.brush-surface", xaml);
+        Assert.Contains("Button.brush-button:focus-visible Image.brush-surface", xaml);
+        Assert.Contains("Button.brush-button:pressed Image.brush-surface", xaml);
+        Assert.DoesNotContain("washi-btn", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-underline-btn", xaml, StringComparison.Ordinal);
+
+        // Шесть нормализованных состояний бойцов на общей сцене.
+        foreach (var asset in new[]
+                 {
+                     "AzureVictory", "AzureDefeat", "AzureDraw",
+                     "VermilionVictory", "VermilionDefeat", "VermilionDraw"
+                 })
+        {
+            Assert.Contains($"ResultsAssets.{asset}", xaml);
+        }
     }
 
     [Fact]
@@ -172,17 +210,19 @@ public sealed class DesignSystemConsistencyTests
         // Карточки, чипы и прежний гигантский мазок не возвращаются.
         Assert.DoesNotContain("hover_stroke", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("result-card", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("result-stats", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("result-stats-card", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("result-winner-chip", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("screen-inset", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("result-inset", xaml, StringComparison.Ordinal);
 
-        // Исход остаётся выразительным, но сдержанным: 64–68, без 80–90.
-        var outcomeStart = xaml.IndexOf("TextBlock.result-outcome\"", StringComparison.Ordinal);
+        // Исход — крупная каллиграфия концепта (Caveat 158), а не прежние 68.
+        var outcomeStart = xaml.IndexOf("TextBlock.result-title\"", StringComparison.Ordinal);
         Assert.True(outcomeStart >= 0);
         var outcomeEnd = xaml.IndexOf("</Style>", outcomeStart, StringComparison.Ordinal);
         var outcomeStyle = xaml[outcomeStart..outcomeEnd];
-        Assert.Contains("Value=\"68\"", outcomeStyle);
+        Assert.Contains("{DynamicResource DisplayFont}", outcomeStyle);
+        Assert.Contains("Value=\"158\"", outcomeStyle);
+        Assert.DoesNotContain("Value=\"68\"", outcomeStyle);
         Assert.DoesNotContain("Value=\"80\"", outcomeStyle);
         Assert.DoesNotContain("Value=\"90\"", outcomeStyle);
     }

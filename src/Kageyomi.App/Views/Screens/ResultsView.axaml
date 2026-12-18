@@ -3,18 +3,22 @@
              xmlns:vm="using:Kageyomi.App.ViewModels"
              xmlns:models="using:Kageyomi.App.Models"
              xmlns:views="using:Kageyomi.App.Views"
+             xmlns:screens="using:Kageyomi.App.Views.Screens"
              x:Class="Kageyomi.App.Views.Screens.ResultsView"
              x:DataType="vm:ResultsViewModel"
              x:CompileBindings="True"
              Focusable="True"
+             IsTabStop="False"
+             FocusAdorner="{x:Null}"
              KeyboardNavigation.TabNavigation="Cycle"
-             Background="#18110D">
-    <!-- Экран результатов: тёмный суми-э и один лист васи. Единственный крупный кистевой
-         акцент — сам исход, набранный крупной каллиграфией; под ним только тонкий штрих
-         туши. Бойцы — две равные свободные колонки, разделённые вертикальным мазком,
-         без карточек, фонов, рамок и чипов. Здоровье показывает существующий арт-индикатор
-         views:InkMeter (hb_*), цвета игроков (#539EC9 / #CD4634) остаются смысловыми.
-         Общие стили типографики и кисти подключает MainWindow. -->
+             AutomationProperties.Name="Результаты боя"
+             ClipToBounds="True"
+             Background="#EFE6D3">
+    <!-- Экран результатов по утверждённому концепту: полноэкранный светлый пейзаж
+         Japanese Ink & Washi, поверх него — сцена 1920×1080 с двумя бойцами по краям,
+         исходом и статистикой в свободном центре и двумя кистевыми действиями в нижних
+         углах. Отдельной центральной карточки, рамки или панели нет. Фон растягивается
+         на всё окно, сцена масштабируется равномерно и сохраняет пропорции композиции. -->
     <UserControl.Styles>
         <!-- InkMeter — наследник ProgressBar; стандартный шаблон Fluent не нужен,
              шкалу рисует сам InkMeter существующими растрами hb_*. -->
@@ -35,372 +39,477 @@
             </Setter>
         </Style>
 
-        <!-- Исход: крупная каллиграфия без гигантского мазка. -->
-        <Style Selector="TextBlock.result-outcome">
-            <Setter Property="FontSize" Value="68" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Padding" Value="10,0,16,3" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-        </Style>
-
-        <!-- Тонкий кистевой штрих под исходом. horizontal.png — светлая кисть для тёмных
-             панелей, поэтому на бумаге её альфа работает маской, а заливка — тушевая. -->
-        <Style Selector="Border.result-outcome-stroke">
-            <Setter Property="Width" Value="220" />
-            <Setter Property="Height" Value="8" />
-            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Opacity" Value="0.45" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="OpacityMask">
-                <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
-            </Setter>
-        </Style>
-
-        <!-- Строка под исходом: «Победитель — имя» либо «Силы равны». -->
-        <Style Selector="TextBlock.result-outcome-line">
+        <!-- Исход: крупная рукописная каллиграфия Caveat. -->
+        <Style Selector="TextBlock.result-title">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="29" />
+            <Setter Property="FontSize" Value="158" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Padding" Value="8,1,13,4" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="Padding" Value="10,0,18,6" />
+        </Style>
+
+        <!-- Имя победителя под заголовком: Caveat, одна строка с многоточием внутри
+             отведённой области; полное имя остаётся в модели. При ничьей скрыто. -->
+        <Style Selector="TextBlock.result-headline">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="70" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="MaxWidth" Value="700" />
+            <Setter Property="Padding" Value="10,0,16,4" />
         </Style>
 
-        <!-- Причина завершения: спокойная функциональная подпись с короткими штрихами. -->
+        <!-- Причина завершения: спокойная функциональная подпись Lora прописными. -->
         <Style Selector="TextBlock.result-reason">
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="1.6" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="LetterSpacing" Value="2.2" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
         </Style>
-        <Style Selector="Border.result-reason-rule">
-            <Setter Property="Width" Value="26" />
+
+        <!-- Имена игроков: рукописный Caveat как в HUD и на подготовке боя. -->
+        <Style Selector="TextBlock.result-player-name">
+            <Setter Property="FontSize" Value="66" />
+            <Setter Property="Padding" Value="6,0,10,0" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.result-player-name.player-two">
+            <Setter Property="Padding" Value="10,0,6,0" />
+            <Setter Property="TextAlignment" Value="Right" />
+        </Style>
+
+        <!-- Здоровье: числовое значение Lora над шкалой InkMeter; отдельной подписи
+             нет — цветная полоса и «остаток / максимум» самодостаточны. Первый игрок
+             прижат к правому краю своей полосы, второй — к левому (зеркально к центру). -->
+        <Style Selector="TextBlock.result-health-value">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="FontFeatures" Value="tnum" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+
+        <!-- Статистика: три показателя в одной строке на бумаге, без плашки. -->
+        <Style Selector="TextBlock.result-stat-label">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="LetterSpacing" Value="0.2" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.result-stat-value">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontFeatures" Value="tnum" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.result-stats-rule">
             <Setter Property="Height" Value="2" />
             <Setter Property="Background" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Opacity" Value="0.38" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Opacity" Value="0.62" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="OpacityMask">
                 <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
             </Setter>
         </Style>
-
-        <!-- Колонки бойцов: владелец, имя, здоровье, урон. Ни фонов, ни рамок. -->
-        <Style Selector="TextBlock.result-owner">
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="1.6" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Border.result-owner-dot">
-            <Setter Property="Width" Value="8" />
-            <Setter Property="Height" Value="8" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-        <Style Selector="TextBlock.result-winner">
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="1.2" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Border.result-winner-dot">
-            <Setter Property="Width" Value="5" />
-            <Setter Property="Height" Value="5" />
-            <Setter Property="CornerRadius" Value="2.5" />
-            <Setter Property="Background" Value="{DynamicResource WashiVermilion}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-        <Style Selector="TextBlock.result-player-name">
-            <Setter Property="FontSize" Value="32" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="Margin" Value="0,0,0,-2" />
-        </Style>
-        <Style Selector="TextBlock.result-player-name.player-two">
-            <Setter Property="Padding" Value="9,1,4,4" />
-            <Setter Property="TextAlignment" Value="Right" />
-        </Style>
-        <Style Selector="TextBlock.result-metric-label">
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="0.3" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBlock.result-damage-label">
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="LetterSpacing" Value="0.25" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBlock.result-health-value">
-            <Setter Property="FontSize" Value="21" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBlock.result-damage-value">
-            <Setter Property="FontSize" Value="17" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <!-- Вертикальный мазок между колонками: та же светлая кисть vertical.png как маска. -->
-        <Style Selector="Border.result-fighter-brush">
-            <Setter Property="Width" Value="12" />
-            <Setter Property="Height" Value="150" />
-            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Opacity" Value="0.38" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="OpacityMask">
-                <ImageBrush Source="/Assets/Deck/vertical.png" Stretch="Fill" />
-            </Setter>
-        </Style>
-
-        <!-- Статистика: строка на бумаге после тонкого разделителя, без плашки. -->
-        <Style Selector="TextBlock.result-stat-label">
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="1.4" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBlock.result-stat-value">
-            <Setter Property="FontSize" Value="21" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Border.result-stat-rule">
+        <Style Selector="Border.result-stats-separator">
             <Setter Property="Width" Value="2" />
-            <Setter Property="Height" Value="24" />
+            <Setter Property="Height" Value="30" />
             <Setter Property="Background" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Opacity" Value="0.32" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Opacity" Value="0.50" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="OpacityMask">
                 <ImageBrush Source="/Assets/Deck/vertical.png" Stretch="Fill" />
             </Setter>
+        </Style>
+
+        <!-- Кнопки «В главное меню» и «Реванш»: тот же визуальный язык и состояния,
+             что на утверждённой подготовке к бою. В покое — каллиграфическая подпись
+             туши; наведение и клавиатурный фокус раскрывают кистевой мазок и светлую
+             подпись; нажатие приглушает мазок. Собственный шаблон без прямоугольного
+             хрома и адорнера фокуса. -->
+        <Style Selector="Button.brush-button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!-- Покой: кистевой подложки нет, текст — чёрная тушь. -->
+        <Style Selector="Button.brush-button Image.brush-surface">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+
+        <!-- Fluent подкрашивает ContentPresenter в интерактивных состояниях;
+             кистевой кнопке прямоугольный фон не нужен. -->
+        <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <!-- Наведение и клавиатурный фокус: полноценный мазок + светлая подпись. -->
+        <Style Selector="Button.brush-button:pointerover Image.brush-surface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.brush-button:focus-visible Image.brush-surface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
+        <!-- Нажатие: мазок слегка приглушается, подпись темнеет до #DCC39A. -->
+        <Style Selector="Button.brush-button:pressed Image.brush-surface">
+            <Setter Property="Opacity" Value="0.90" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled Image.brush-surface">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled">
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+
+        <Style Selector="TextBlock.brush-button-label">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="56" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="Padding" Value="4,0,10,2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#F3E2C2" />
+        </Style>
+        <Style Selector="Button.brush-button:focus-visible TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#F3E2C2" />
+        </Style>
+        <Style Selector="Button.brush-button:pressed TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#DCC39A" />
+        </Style>
+        <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
+            <Setter Property="Foreground" Value="#655A4F" />
+        </Style>
+
+        <!-- Мягкое светлое пятно под подписью: на живописи нижние углы могут
+             попадать на плотные тушёвые камни; пятно без контура и формы плашки
+             сохраняет читаемость чёрной каллиграфии и растворяется в бумаге. -->
+        <Style Selector="Ellipse.button-paper-wash">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
     </UserControl.Styles>
 
-    <Grid>
-        <Image Source="/Assets/Ui/Background/sumie_dark_backdrop.png"
+    <Grid ClipToBounds="True" Background="#EFE6D3">
+        <!-- Полноэкранный светлый пейзаж. -->
+        <Image x:Name="BackgroundImage"
+               Source="{x:Static screens:ResultsAssets.Background}"
                Stretch="UniformToFill"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"
                IsHitTestVisible="False"
                RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="24"
-                 HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Grid Width="900" Height="600">
-                <Image Source="/Assets/Ui/Paper/washi_sheet_confirm.png"
-                       Stretch="Fill"
-                       IsHitTestVisible="False"
-                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+        <!-- Сцена 1920×1080: равномерно вписывается в окно, сохраняя пропорции
+             композиции; при отличном от 16:9 соотношении пейзаж остаётся во весь экран. -->
+        <Viewbox x:Name="StageViewbox"
+                 Stretch="Uniform"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center">
+            <Grid Width="1920" Height="1080" ClipToBounds="False">
+                <!-- Бойцы: по три нормализованных состояния каждого. Выбор зависит от
+                     фактического исхода матча; лазурный всегда слева, киноварный справа. -->
+                <Canvas Width="1920" Height="1080" IsHitTestVisible="False">
+                    <!-- Первый игрок (лазурь) -->
+                    <Image x:Name="PlayerOneVictorySprite"
+                           Source="{x:Static screens:ResultsAssets.AzureVictory}"
+                           Canvas.Left="22" Canvas.Top="385" Width="424" Height="497"
+                           Stretch="Fill"
+                           IsVisible="{Binding PlayerOneWon}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Image x:Name="PlayerOneDefeatSprite"
+                           Source="{x:Static screens:ResultsAssets.AzureDefeat}"
+                           Canvas.Left="67" Canvas.Top="550" Width="326" Height="338"
+                           Stretch="Fill"
+                           IsVisible="{Binding PlayerTwoWon}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Image x:Name="PlayerOneDrawSprite"
+                           Source="{x:Static screens:ResultsAssets.AzureDraw}"
+                           Canvas.Left="17" Canvas.Top="382" Width="404" Height="499"
+                           Stretch="Fill"
+                           IsVisible="{Binding IsDraw}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="54,40,54,32">
-                    <!-- Исход: контекст, каллиграфия, тонкий штрих, победитель и причина. -->
-                    <StackPanel Grid.Row="0" HorizontalAlignment="Center">
-                        <TextBlock Classes="typo-eyebrow"
-                                   Text="{Binding EyebrowCaption}"
-                                   AutomationProperties.Name="{Binding Eyebrow}"
-                                   HorizontalAlignment="Center" />
+                    <!-- Второй игрок (киноварь) -->
+                    <Image x:Name="PlayerTwoVictorySprite"
+                           Source="{x:Static screens:ResultsAssets.VermilionVictory}"
+                           Canvas.Left="1473" Canvas.Top="378" Width="409" Height="518"
+                           Stretch="Fill"
+                           IsVisible="{Binding PlayerTwoWon}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Image x:Name="PlayerTwoDefeatSprite"
+                           Source="{x:Static screens:ResultsAssets.VermilionDefeat}"
+                           Canvas.Left="1486" Canvas.Top="546" Width="374" Height="336"
+                           Stretch="Fill"
+                           IsVisible="{Binding PlayerOneWon}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Image x:Name="PlayerTwoDrawSprite"
+                           Source="{x:Static screens:ResultsAssets.VermilionDraw}"
+                           Canvas.Left="1490" Canvas.Top="386" Width="401" Height="516"
+                           Stretch="Fill"
+                           IsVisible="{Binding IsDraw}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                </Canvas>
 
-                        <TextBlock Classes="typo-display result-outcome"
-                                   Margin="0,-2,0,0"
-                                   Text="{Binding OutcomeTitle}"
-                                   AutomationProperties.Name="{Binding OutcomeTitle}"
-                                   AutomationProperties.HeadingLevel="1" />
+                <!-- Содержимое экрана поверх бойцов: исход, здоровье, статистика, действия. -->
+                <Canvas Width="1920" Height="1080">
+                    <!-- Верхняя центральная часть: заголовок, имя победителя (при победе)
+                         и причина; при ничьей причина поднимается сразу под заголовок. -->
+                    <TextBlock x:Name="OutcomeTitleText"
+                               Classes="result-title"
+                               Canvas.Left="510" Canvas.Top="123" Width="900"
+                               Text="{Binding OutcomeTitle}"
+                               AutomationProperties.Name="{Binding OutcomeTitle}"
+                               AutomationProperties.HeadingLevel="1" />
+                    <TextBlock x:Name="OutcomeHeadlineText"
+                               Classes="result-headline"
+                               Canvas.Left="510" Canvas.Top="310" Width="900"
+                               IsVisible="{Binding !IsDraw}"
+                               Text="{Binding OutcomeHeadline}"
+                               AutomationProperties.Name="{Binding OutcomeHeadline}"
+                               AutomationProperties.HeadingLevel="2" />
+                    <TextBlock x:Name="ReasonText"
+                               Classes="result-reason"
+                               Canvas.Left="510" Canvas.Top="394" Width="900"
+                               Text="{Binding ReasonCaption}" />
 
-                        <Border Classes="result-outcome-stroke" Margin="0,-5,0,0" />
-
-                        <TextBlock Classes="typo-paper-body result-outcome-line"
-                                   Margin="0,5,0,0"
-                                   Text="{Binding OutcomeLine}" />
-
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
-                                    Spacing="10" Margin="0,1,0,0">
-                            <Border Classes="result-reason-rule" />
-                            <TextBlock Classes="typo-caption result-reason"
-                                       Text="{Binding ReasonCaption}" />
-                            <Border Classes="result-reason-rule" />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <!-- Бойцы: две равные колонки по 300 px, разделённые вертикальным мазком.
-                         Строки данных в обеих колонках читаются одинаково: подпись слева,
-                         число справа. Владелец и имя смотрят к внешним краям листа, а
-                         сдержанная отметка победителя — к центру. -->
-                    <Grid Grid.Row="1" ColumnDefinitions="*,300,46,10,46,300,*"
-                          VerticalAlignment="Center" Margin="0,4,0,4">
-                        <!-- Игрок 1 -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Border Classes="result-owner-dot" Background="#539EC9" />
-                                    <TextBlock Classes="typo-caption result-owner" Text="ИГРОК 1" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            IsVisible="{Binding PlayerOneWon}">
-                                    <Border Classes="result-winner-dot" />
-                                    <TextBlock Classes="typo-caption result-winner" Text="ПОБЕДИТЕЛЬ" />
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock Classes="typo-player-name result-player-name"
-                                       Text="{Binding PlayerOneName}"
-                                       AutomationProperties.HeadingLevel="2" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
-                                <TextBlock Classes="typo-caption result-metric-label" Text="Здоровье" />
-                                <TextBlock Grid.Column="2" Classes="typo-numeric result-health-value"
-                                           Text="{Binding PlayerOneHealth}" />
-                            </Grid>
-
-                            <views:InkMeter Gauge="Health" Red="False"
-                                            Value="{Binding PlayerOneHealthValue}"
-                                            Maximum="{Binding PlayerOneMaxHealthValue}"
-                                            Height="22" MinHeight="22" MaxHeight="22"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="0,5,0,0"
-                                            AutomationProperties.Name="Здоровье игрока 1" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,7,0,0">
-                                <TextBlock Classes="typo-caption result-damage-label" Text="Получено урона" />
-                                <TextBlock Grid.Column="2" Classes="typo-numeric result-damage-value"
-                                           Text="{Binding PlayerOneDamage}" />
-                            </Grid>
-                        </StackPanel>
-
-                        <!-- Вертикальный мазок между колонками. -->
-                        <Border Grid.Column="3" Classes="result-fighter-brush" />
-
-                        <!-- Игрок 2 -->
-                        <StackPanel Grid.Column="5" VerticalAlignment="Center">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="6"
-                                            VerticalAlignment="Center"
-                                            IsVisible="{Binding PlayerTwoWon}">
-                                    <Border Classes="result-winner-dot" />
-                                    <TextBlock Classes="typo-caption result-winner" Text="ПОБЕДИТЕЛЬ" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center">
-                                    <TextBlock Classes="typo-caption result-owner" Text="ИГРОК 2" />
-                                    <Border Classes="result-owner-dot" Background="#CD4634" />
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock Classes="typo-player-name result-player-name player-two"
-                                       Text="{Binding PlayerTwoName}"
-                                       AutomationProperties.HeadingLevel="2" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
-                                <TextBlock Classes="typo-caption result-metric-label" Text="Здоровье" />
-                                <TextBlock Grid.Column="2" Classes="typo-numeric result-health-value"
-                                           Text="{Binding PlayerTwoHealth}" />
-                            </Grid>
-
-                            <views:InkMeter Gauge="Health" Red="True"
-                                            Value="{Binding PlayerTwoHealthValue}"
-                                            Maximum="{Binding PlayerTwoMaxHealthValue}"
-                                            Height="22" MinHeight="22" MaxHeight="22"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="0,5,0,0"
-                                            AutomationProperties.Name="Здоровье игрока 2" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,7,0,0">
-                                <TextBlock Classes="typo-caption result-damage-label" Text="Получено урона" />
-                                <TextBlock Grid.Column="2" Classes="typo-numeric result-damage-value"
-                                           Text="{Binding PlayerTwoDamage}" />
-                            </Grid>
-                        </StackPanel>
+                    <!-- Левый игрок: имя, здоровье, шкала. -->
+                    <Grid x:Name="PlayerOneColumn"
+                          Canvas.Left="425" Canvas.Top="470" Width="480"
+                          RowDefinitions="76,52,56">
+                        <!-- Имя и значение здоровья — на одной линии непосредственно над
+                             полосой: имя у внешнего (левого) края ближе к бойцу, значение
+                             прижато к правому краю полосы ближе к центру экрана. -->
+                        <TextBlock Grid.Row="1"
+                                   Classes="typo-player-name result-player-name"
+                                   Text="{Binding PlayerOneName}"
+                                   Width="300"
+                                   HorizontalAlignment="Left"
+                                   TextAlignment="Left"
+                                   VerticalAlignment="Top"
+                                   Margin="0,-20,0,0"
+                                   AutomationProperties.Name="{Binding PlayerOneName}"
+                                   AutomationProperties.HeadingLevel="2" />
+                        <TextBlock Grid.Row="1"
+                                   Classes="result-health-value"
+                                   Text="{Binding PlayerOneHealth}"
+                                   HorizontalAlignment="Right"
+                                   TextAlignment="Right"
+                                   Margin="0,4,4,0" />
+                        <views:InkMeter Grid.Row="2"
+                                        Gauge="Health" Red="False"
+                                        Value="{Binding PlayerOneHealthValue}"
+                                        Maximum="{Binding PlayerOneMaxHealthValue}"
+                                        Height="50" MinHeight="50" MaxHeight="50"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Top"
+                                        Margin="0,-5,0,0"
+                                        AutomationProperties.Name="Здоровье игрока 1" />
                     </Grid>
 
-                    <!-- Статистика: тонкий разделитель и три равные колонки на бумаге. -->
-                    <StackPanel Grid.Row="2" Margin="0,0,0,8">
-                        <Border Classes="washi-divider" />
-                        <Grid Margin="0,11,0,0">
-                            <ItemsControl ItemsSource="{Binding ResultStats}"
-                                          AutomationProperties.Name="Статистика матча">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="3" Rows="1" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:ResultStat">
-                                        <StackPanel HorizontalAlignment="Center" Spacing="1"
-                                                    AutomationProperties.Name="{Binding Text}">
-                                            <TextBlock Classes="typo-caption result-stat-label"
-                                                       Text="{Binding Caption}"
-                                                       HorizontalAlignment="Center" />
-                                            <TextBlock Classes="typo-numeric result-stat-value"
-                                                       Text="{Binding Value}"
-                                                       HorizontalAlignment="Center" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                    <!-- Правый игрок: зеркальная колонка. -->
+                    <Grid x:Name="PlayerTwoColumn"
+                          Canvas.Left="1015" Canvas.Top="470" Width="480"
+                          RowDefinitions="76,52,56">
+                        <!-- Зеркально: значение у левого края полосы (к центру),
+                             имя у внешнего правого края ближе к бойцу. -->
+                        <TextBlock Grid.Row="1"
+                                   Classes="typo-player-name result-player-name player-two"
+                                   Text="{Binding PlayerTwoName}"
+                                   Width="300"
+                                   HorizontalAlignment="Right"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Top"
+                                   Margin="0,-20,0,0"
+                                   AutomationProperties.Name="{Binding PlayerTwoName}"
+                                   AutomationProperties.HeadingLevel="2" />
+                        <TextBlock Grid.Row="1"
+                                   Classes="result-health-value"
+                                   Text="{Binding PlayerTwoHealth}"
+                                   HorizontalAlignment="Left"
+                                   TextAlignment="Left"
+                                   Margin="4,4,0,0" />
+                        <views:InkMeter Grid.Row="2"
+                                        Gauge="Health" Red="True"
+                                        Value="{Binding PlayerTwoHealthValue}"
+                                        Maximum="{Binding PlayerTwoMaxHealthValue}"
+                                        Height="50" MinHeight="50" MaxHeight="50"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Top"
+                                        Margin="0,-5,0,0"
+                                        AutomationProperties.Name="Здоровье игрока 2" />
+                    </Grid>
 
-                            <!-- Короткие вертикальные штрихи на границах третей. -->
-                            <Grid ColumnDefinitions="*,Auto,*,Auto,*" IsHitTestVisible="False">
-                                <Border Grid.Column="1" Classes="result-stat-rule" />
-                                <Border Grid.Column="3" Classes="result-stat-rule" />
-                            </Grid>
+                    <!-- Статистика: три показателя в единой строке между тонкими
+                         кистевыми линиями, без плашки. -->
+                    <Border Classes="result-stats-rule"
+                            Canvas.Left="446" Canvas.Top="731" Width="1028" />
+                    <Border Classes="result-stats-rule"
+                            Canvas.Left="446" Canvas.Top="831" Width="1028" />
+                    <Border Classes="result-stats-separator"
+                            Canvas.Left="761" Canvas.Top="767" />
+                    <Border Classes="result-stats-separator"
+                            Canvas.Left="1158" Canvas.Top="767" />
+                    <ItemsControl x:Name="ResultStatsItems"
+                                  Canvas.Left="363" Canvas.Top="731" Width="1194" Height="102"
+                                  ItemsSource="{Binding ResultStats}"
+                                  AutomationProperties.Name="Статистика матча">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ResultStat">
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Spacing="2"
+                                            AutomationProperties.Name="{Binding Text}">
+                                    <TextBlock Classes="result-stat-label"
+                                               Text="{Binding Caption}"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Classes="result-stat-value"
+                                               Text="{Binding Value}"
+                                               HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Действия в нижних углах: «В главное меню» слева, «Реванш» справа. -->
+                    <Button x:Name="MainMenuButton"
+                            Classes="brush-button"
+                            Canvas.Left="40" Canvas.Top="942"
+                            Width="360" Height="88"
+                            Click="OnMainMenu"
+                            AutomationProperties.Name="В главное меню">
+                        <Grid Width="360" Height="88"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse Classes="button-paper-wash" Width="340" Height="84"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
+                                                         RadiusX="50%" RadiusY="50%">
+                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
+                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
+                                        <GradientStop Color="#00F3E8D6" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
+                                   Classes="brush-surface" Stretch="Fill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <TextBlock Classes="typo-display brush-button-label"
+                                       Text="В главное меню" />
                         </Grid>
-                    </StackPanel>
+                    </Button>
 
-                    <!-- Действия: меню слева, реванш по центру, повтор справа и только при CanReplay.
-                         Нижний отступ футера приподнят, чтобы кистевой мазок «Реванша» целиком
-                         лежал на чистой бумаге и не сливался с рваным нижним краем листа. -->
-                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto,*" ColumnSpacing="12"
-                          Margin="0,10,0,18"
-                          KeyboardNavigation.TabNavigation="Cycle">
-                        <Button Grid.Column="0" x:Name="MainMenuButton"
-                                Classes="washi-underline-btn"
-                                HorizontalAlignment="Left"
-                                Click="OnMainMenu"
-                                AutomationProperties.Name="В главное меню">
-                            <TextBlock Classes="typo-action" Text="В главное меню" />
-                        </Button>
+                    <Button x:Name="RematchButton"
+                            Classes="brush-button"
+                            Canvas.Left="1520" Canvas.Top="942"
+                            Width="360" Height="88"
+                            Click="OnRematch"
+                            AutomationProperties.Name="Реванш">
+                        <Grid Width="360" Height="88"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse Classes="button-paper-wash" Width="340" Height="84"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
+                                                         RadiusX="50%" RadiusY="50%">
+                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
+                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
+                                        <GradientStop Color="#00F3E8D6" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
+                                   Classes="brush-surface" Stretch="Fill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <TextBlock Classes="typo-display brush-button-label"
+                                       Text="Реванш" />
+                        </Grid>
+                    </Button>
 
-                        <Button Grid.Column="1" x:Name="RematchButton"
-                                Classes="washi-btn highlighted"
-                                Height="46" MinHeight="46" MaxHeight="46"
-                                MinWidth="168"
-                                HorizontalAlignment="Center"
-                                Click="OnRematch"
-                                AutomationProperties.Name="Реванш">
-                            <TextBlock Classes="typo-action" Text="Реванш" />
-                        </Button>
-
-                        <Button Grid.Column="2" x:Name="ReplayButton"
-                                Classes="washi-underline-btn"
-                                HorizontalAlignment="Right"
-                                IsVisible="{Binding CanReplay}"
-                                Click="OnReplay"
-                                AutomationProperties.Name="Смотреть повтор">
-                            <TextBlock Classes="typo-action" Text="Смотреть повтор" />
-                        </Button>
-                    </Grid>
-                </Grid>
+                    <!-- Необязательный просмотр повтора (скрыт до интеграции записи повтора). -->
+                    <Button x:Name="ReplayButton"
+                            Classes="brush-button"
+                            Canvas.Left="780" Canvas.Top="942"
+                            Width="360" Height="88"
+                            IsVisible="{Binding CanReplay}"
+                            Click="OnReplay"
+                            AutomationProperties.Name="Смотреть повтор">
+                        <Grid Width="360" Height="88"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse Classes="button-paper-wash" Width="340" Height="84"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
+                                                         RadiusX="50%" RadiusY="50%">
+                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
+                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
+                                        <GradientStop Color="#00F3E8D6" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
+                                   Classes="brush-surface" Stretch="Fill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <TextBlock Classes="typo-display brush-button-label"
+                                       Text="Смотреть повтор" />
+                        </Grid>
+                    </Button>
+                </Canvas>
             </Grid>
         </Viewbox>
     </Grid>
