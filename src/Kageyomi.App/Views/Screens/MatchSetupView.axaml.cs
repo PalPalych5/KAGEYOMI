@@ -14,13 +14,6 @@ public partial class MatchSetupView : UserControl
     {
         InitializeComponent();
         SizeChanged += (_, _) => FitStage();
-
-        // Тонкий светлый контур фокуса принадлежит всему полю-мазку, а не только
-        // внутреннему TextBox. Классы состояния дают видимый фокус без анимаций.
-        PlayerOneInput.GotFocus += (_, _) => PlayerOneField.Classes.Set("field-focused", true);
-        PlayerOneInput.LostFocus += (_, _) => PlayerOneField.Classes.Set("field-focused", false);
-        PlayerTwoInput.GotFocus += (_, _) => PlayerTwoField.Classes.Set("field-focused", true);
-        PlayerTwoInput.LostFocus += (_, _) => PlayerTwoField.Classes.Set("field-focused", false);
     }
 
     private void FitStage()
@@ -41,18 +34,18 @@ public partial class MatchSetupView : UserControl
 
         // Поля имён — строго зеркально слева/справа от бойцов; размеры и шрифт
         // следуют реальной видимой ширине мазка (текстуры обрезаны по alpha).
-        ApplyField(PlayerOneField, PlayerOneInput, PlayerOneFocusMark, metrics.LeftField,
+        ApplyField(PlayerOneField, PlayerOneInput, metrics.LeftField,
             metrics.FieldFontSize, metrics.FieldHorizontalPadding);
-        ApplyField(PlayerTwoField, PlayerTwoInput, PlayerTwoFocusMark, metrics.RightField,
+        ApplyField(PlayerTwoField, PlayerTwoInput, metrics.RightField,
             metrics.FieldFontSize, metrics.FieldHorizontalPadding);
 
         // Крупные кнопки — в нижних углах, зеркально; при 4:3/16:10 сдвигаются
         // внутрь видимой области, сохраняя размер и пропорции концепта.
-        ApplyButton(BackFromSetup, metrics.BackButton);
-        ApplyButton(StartMatchButton, metrics.StartButton);
+        ApplyButton(BackFromSetup, metrics.BackButton, metrics.BackButton.X > 40.1);
+        ApplyButton(StartMatchButton, metrics.StartButton, metrics.StartButton.X < 1519.9);
     }
 
-    private static void ApplyField(Grid field, TextBox input, Border focusMark, Rect rect,
+    private static void ApplyField(Grid field, TextBox input, Rect rect,
         double fontSize, double horizontalPadding)
     {
         Canvas.SetLeft(field, rect.X);
@@ -61,15 +54,15 @@ public partial class MatchSetupView : UserControl
         field.Height = rect.Height;
         input.FontSize = fontSize;
         input.Padding = new Thickness(horizontalPadding, 0, horizontalPadding, 0);
-        focusMark.Width = Math.Max(72.0, rect.Width * 0.42);
-        focusMark.Height = Math.Max(3.5, rect.Height * 0.06);
-        focusMark.Margin = new Thickness(0, 0, 0, Math.Max(8.0, rect.Height * 0.18));
     }
 
-    private static void ApplyButton(Button button, Rect rect)
+    private static void ApplyButton(Button button, Rect rect, bool inset)
     {
         Canvas.SetLeft(button, rect.X);
         Canvas.SetTop(button, rect.Y);
+        // Светлое бумажное пятно нужно только там, где адаптивная раскладка
+        // сдвинула кнопку с бумажного поля на тёмный камень (16:10/4:3).
+        button.Classes.Set("inset", inset);
     }
 
     public event EventHandler<RoutedEventArgs>? StartRequested;
@@ -77,18 +70,15 @@ public partial class MatchSetupView : UserControl
 
     public void FocusInitial()
     {
-        if (PlayerOneInput.Focus(NavigationMethod.Tab))
-        {
-            PlayerOneInput.SelectAll();
+        // Экран открывается без фокуса на поле и без выделения имени: оба поля
+        // выглядят одинаково. Фокус получает сам экран (без визуального адорнера),
+        // чтобы Tab сразу вёл к первому полю, а Shift+Tab — к последней кнопке.
+        if (Focus(NavigationMethod.Unspecified))
             return;
-        }
 
-        // Поле ввода появляется в дереве после первой компоновки ContentControl:
-        // повторяем попытку на Loaded, чтобы Tab/Enter работали сразу после открытия.
         Dispatcher.UIThread.Post(() =>
         {
-            if (PlayerOneInput.Focus(NavigationMethod.Tab))
-                PlayerOneInput.SelectAll();
+            Focus(NavigationMethod.Unspecified);
         }, DispatcherPriority.Loaded);
     }
 

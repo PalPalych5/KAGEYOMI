@@ -282,7 +282,7 @@ public sealed class MatchSetupPresentationTests
         {
             var grid = Named(doc, fieldName);
             Assert.Equal(
-                new[] { "Image", "Border", "TextBox" },
+                new[] { "Image", "TextBox" },
                 grid.Elements().Select(e => e.Name.LocalName).ToArray());
             Assert.DoesNotContain(grid.Elements(), e => e.Name.LocalName == "TextBlock");
             Assert.DoesNotContain(grid.Descendants(), e => e.Name.LocalName == "TextBlock");
@@ -317,8 +317,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("SemiBold", style["FontWeight"]);
         Assert.Equal("#FFFFFF", style["Foreground"]);
         Assert.Equal("#FFFFFF", style["CaretBrush"]);
-        Assert.Equal("#99F3E2C2", style["SelectionBrush"]);
-        Assert.Equal("#18110D", style["SelectionForegroundBrush"]);
+        Assert.Equal("#5918110D", style["SelectionBrush"]);
+        Assert.Equal("#FFFFFF", style["SelectionForegroundBrush"]);
+        Assert.Equal("#D9FFFFFF", style["PlaceholderForeground"]);
         Assert.Equal("Transparent", style["Background"]);
         Assert.Equal("0", style["BorderThickness"]);
         Assert.Equal("{x:Null}", style["FocusAdorner"]);
@@ -326,6 +327,17 @@ public sealed class MatchSetupPresentationTests
         var border = StyleSetters(doc, "TextBox.brush-field-input /template/ Border#PART_BorderElement");
         Assert.Equal("Transparent", border["Background"]);
         Assert.Equal("0", border["BorderThickness"]);
+
+        // Мазок постоянный и насыщенный (100%) в любом состоянии; текст, каретка
+        // и placeholder всегда светлые, выделение — 35% туши с белым текстом.
+        // Наведение/фокус не меняют подложку и текст полей (они уже активны).
+        Assert.Equal("1", StyleSetters(doc, "Grid.brush-field Image.brush-surface")["Opacity"]);
+        var selectors = doc.Descendants()
+            .Where(e => e.Name.LocalName == "Style" && e.Attribute("Selector") is not null)
+            .Select(e => (string)e.Attribute("Selector")!)
+            .ToArray();
+        Assert.DoesNotContain(selectors, s => s.Contains("brush-field:pointerover", StringComparison.Ordinal));
+        Assert.DoesNotContain(selectors, s => s.Contains("brush-field:focus-within", StringComparison.Ordinal));
 
         var xaml = File.ReadAllText(ViewPath);
         Assert.DoesNotContain("washi-input", xaml, StringComparison.Ordinal);
@@ -348,7 +360,10 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Назад к главному меню", Attribute(back, "AutomationProperties.Name"));
         Assert.Equal("{Binding CanStart}", Attribute(start, "IsEnabled"));
         Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "AutomationProperties.Name"));
-        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "ToolTip.Tip"));
+        // Дублирующая подсказка «Начать бой» над одноимённой кнопкой удалена;
+        // доступное имя для accessibility сохранено.
+        Assert.Null(Attribute(start, "ToolTip.Tip"));
+        Assert.DoesNotContain("ToolTip", File.ReadAllText(ViewPath), StringComparison.Ordinal);
 
         foreach (var (button, literal) in new[] { (back, "Назад"), (start, "{Binding PrimaryActionLabel}") })
         {
@@ -357,7 +372,7 @@ public sealed class MatchSetupPresentationTests
             Assert.Equal("360", Attribute(grid, "Width"));
             Assert.Equal("88", Attribute(grid, "Height"));
             Assert.Equal(
-                new[] { "Image", "Border", "TextBlock" },
+                new[] { "Ellipse", "Image", "TextBlock" },
                 grid.Elements().Select(e => e.Name.LocalName).ToArray());
 
             var label = grid.Elements().Single(e => e.Name.LocalName == "TextBlock");
@@ -370,7 +385,18 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("{DynamicResource DisplayFont}", labelStyle["FontFamily"]);
         Assert.Equal("56", labelStyle["FontSize"]);
         Assert.Equal("Bold", labelStyle["FontWeight"]);
-        Assert.Equal("#FFF9EE", labelStyle["Foreground"]);
+        // Спокойная подпись — чёрная каллиграфия, как пункт главного меню.
+        Assert.Equal("#18110D", labelStyle["Foreground"]);
+        Assert.Equal("0", StyleSetters(doc, "Button.brush-button Image.brush-surface")["Opacity"]);
+        Assert.Equal("1", StyleSetters(doc, "Button.brush-button:pointerover Image.brush-surface")["Opacity"]);
+        Assert.Equal("1", StyleSetters(doc, "Button.brush-button:focus-visible Image.brush-surface")["Opacity"]);
+        Assert.Equal("#F3E2C2", StyleSetters(doc, "Button.brush-button:pointerover TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("#F3E2C2", StyleSetters(doc, "Button.brush-button:focus-visible TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("0.90", StyleSetters(doc, "Button.brush-button:pressed Image.brush-surface")["Opacity"]);
+        Assert.Equal("#DCC39A", StyleSetters(doc, "Button.brush-button:pressed TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("0", StyleSetters(doc, "Button.brush-button:disabled Image.brush-surface")["Opacity"]);
+        Assert.Equal("#655A4F", StyleSetters(doc, "Button.brush-button:disabled TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("Arrow", StyleSetters(doc, "Button.brush-button:disabled")["Cursor"]);
 
         var xaml = File.ReadAllText(ViewPath);
         var code = File.ReadAllText(CodePath);
@@ -382,56 +408,70 @@ public sealed class MatchSetupPresentationTests
     }
 
     [Fact]
-    public void View_FocusIsABrushMarkUnderTheLabelNotARoundedFrame()
+    public void View_HasNoExtraInteractiveUnderlinesFramesOrFocusMarks()
     {
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
         var xaml = File.ReadAllText(ViewPath);
 
-        // Стандартные скруглённые рамки фокуса и halo-подложки удалены.
-        Assert.DoesNotContain("brush-focus-ring", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("field-focus-ring", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("field-ring", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("brush-halo", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("BorderBrush\" Value=\"#F3E2C2", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("CornerRadius=\"12\"", xaml, StringComparison.Ordinal);
+        // Дополнительные подчёркивания, рамки, halo и focus-mark у интерактивных
+        // элементов удалены: состояние показывает сам кистевой мазок.
+        foreach (var removed in new[]
+                 {
+                     "focus-mark", "brush-focus-ring", "field-focus-ring", "field-ring",
+                     "brush-halo", "field-keyboard-focus", "field-selection"
+                 })
+        {
+            Assert.DoesNotContain(removed, xaml, StringComparison.Ordinal);
+            Assert.DoesNotContain(removed, File.ReadAllText(CodePath), StringComparison.Ordinal);
+        }
 
-        // Фокус/наведение — короткая светлая кистевая черта, использующая
-        // существующий горизонтальный мазок как маску (не новый ресурс).
-        var mark = StyleSetters(doc, "Border.focus-mark");
-        Assert.Equal("#FFF9EE", mark["Background"]);
-        Assert.Contains("/Assets/Deck/horizontal.png", xaml, StringComparison.Ordinal);
-        Assert.Contains("Border.focus-mark", xaml, StringComparison.Ordinal);
+        // Поле — только мазок и штатный TextBox; кнопка — мягкое бумажное пятно
+        // (для адаптивных 16:10/4:3), мазок и подпись. Никаких Border-индикаторов.
+        foreach (var fieldName in new[] { "PlayerOneField", "PlayerTwoField" })
+        {
+            var field = Named(doc, fieldName);
+            Assert.Equal(new[] { "Image", "TextBox" }, field.Elements().Select(e => e.Name.LocalName).ToArray());
+        }
 
-        var buttonMark = Named(doc, "StartMatchButton").Descendants()
-            .Single(e => e.Name.LocalName == "Border" && Classes(e).Contains("focus-mark"));
-        Assert.Equal("170", Attribute(buttonMark, "Width"));
-        Assert.Equal("5", Attribute(buttonMark, "Height"));
-        Assert.Equal("0,0,0,12", Attribute(buttonMark, "Margin"));
-        Assert.Equal("Center", Attribute(buttonMark, "HorizontalAlignment"));
-        Assert.Equal("Bottom", Attribute(buttonMark, "VerticalAlignment"));
+        foreach (var buttonName in new[] { "BackFromSetup", "StartMatchButton" })
+        {
+            var button = Named(doc, buttonName);
+            var grid = button.Elements().Single();
+            Assert.Equal(new[] { "Ellipse", "Image", "TextBlock" }, grid.Elements().Select(e => e.Name.LocalName).ToArray());
+            Assert.DoesNotContain(button.Descendants(), e => e.Name.LocalName == "Border");
+        }
 
-        var backMark = Named(doc, "BackFromSetup").Descendants()
-            .Single(e => e.Name.LocalName == "Border" && Classes(e).Contains("focus-mark"));
-        Assert.Equal("170", Attribute(backMark, "Width"));
-        Assert.Equal("5", Attribute(backMark, "Height"));
+        // Единственное декоративное подчёркивание — у заголовка, не у контролов.
+        var underlines = doc.Descendants().Where(e => Classes(e).Contains("washi-underline")).ToArray();
+        Assert.Equal("TitleUnderline", Attribute(underlines.Single(), Xaml + "Name"));
+        foreach (var control in new[] { Named(doc, "BackFromSetup"), Named(doc, "StartMatchButton"), Named(doc, "PlayerOneField") })
+            Assert.DoesNotContain(control.Descendants(), e => Classes(e).Contains("washi-underline"));
 
-        Assert.NotNull(Named(doc, "PlayerOneFocusMark"));
-        Assert.NotNull(Named(doc, "PlayerTwoFocusMark"));
-        Assert.Equal(3, Named(doc, "PlayerOneField").Elements().Count());
-
-        var code = File.ReadAllText(CodePath);
-        Assert.Contains("focusMark.Width = Math.Max(72.0, rect.Width * 0.42);", code);
-        Assert.Contains("focusMark.Height = Math.Max(3.5, rect.Height * 0.06);", code);
-        Assert.Contains("focusMark.Margin = new Thickness(0, 0, 0, Math.Max(8.0, rect.Height * 0.18));", code);
-
-        // В XAML не осталось скруглённых рамок фокуса: единственный ненулевой
-        // CornerRadius — 2 у небольшой бумажной плашки ошибки.
+        // В XAML не осталось скруглённых рамок: ненулевой CornerRadius — только 2
+        // у небольшой бумажной плашки ошибки.
         var corners = doc.Descendants()
             .Select(e => Attribute(e, "CornerRadius"))
             .Where(v => v is not null)
             .Select(v => double.Parse(v!, System.Globalization.CultureInfo.InvariantCulture))
             .ToArray();
         Assert.All(corners, c => Assert.True(c <= 2.0, $"Неожиданный CornerRadius={c}."));
+
+        // Мягкое светлое бумажное пятно под подписью — не рамка/плашка и не
+        // насыщенный мазок: радиальный градиент без контура, только в inset-режиме
+        // (когда адаптивная раскладка сдвигает кнопку на тёмный камень).
+        var washes = doc.Descendants().Where(e => e.Name.LocalName == "Ellipse" && Classes(e).Contains("button-paper-wash")).ToArray();
+        Assert.Equal(2, washes.Length);
+        Assert.All(washes, wash =>
+        {
+            Assert.Equal("340", Attribute(wash, "Width"));
+            Assert.Equal("84", Attribute(wash, "Height"));
+            var stops = wash.Descendants().Where(e => e.Name.LocalName == "GradientStop").ToArray();
+            Assert.Equal(3, stops.Length);
+            Assert.Contains(stops, s => Attribute(s, "Color") == "#E6F3E8D6");
+            Assert.Contains(stops, s => Attribute(s, "Color") == "#00F3E8D6");
+        });
+        Assert.Equal("0", StyleSetters(doc, "Ellipse.button-paper-wash")["Opacity"]);
+        Assert.Equal("1", StyleSetters(doc, "Button.brush-button.inset Ellipse.button-paper-wash")["Opacity"]);
     }
 
     [Fact]
@@ -445,18 +485,20 @@ public sealed class MatchSetupPresentationTests
 
         foreach (var required in new[]
                  {
-                     "Button.brush-button:pointerover Border.focus-mark",
-                     "Button.brush-button:pressed Border.focus-mark",
-                     "Button.brush-button:focus-visible Border.focus-mark",
-                     "Button.brush-button:disabled Border.focus-mark",
+                     "Button.brush-button:pointerover Image.brush-surface",
+                     "Button.brush-button:focus-visible Image.brush-surface",
                      "Button.brush-button:pressed Image.brush-surface",
                      "Button.brush-button:disabled Image.brush-surface",
                      "Button.brush-button:pointerover TextBlock.brush-button-label",
                      "Button.brush-button:focus-visible TextBlock.brush-button-label",
                      "Button.brush-button:pressed TextBlock.brush-button-label",
                      "Button.brush-button:disabled TextBlock.brush-button-label",
-                     "Grid.brush-field:pointerover Border.focus-mark",
-                     "Grid.brush-field.field-focused Border.focus-mark",
+                     "Button.brush-button:disabled",
+                     "Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter",
+                     "Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter",
+                     "Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter",
+                     "Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter",
+                     "Grid.brush-field Image.brush-surface",
                      "TextBox.brush-field-input:focus /template/ Border#PART_BorderElement"
                  })
         {
@@ -494,10 +536,11 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("TitleBlock.Margin = new Thickness(0, metrics.TitleTop, 0, 0);", code);
         Assert.Contains("SetupTitle.FontSize = metrics.TitleFontSize;", code);
         Assert.Contains("TitleUnderline.Width = metrics.UnderlineWidth;", code);
-        Assert.Contains("ApplyField(PlayerOneField, PlayerOneInput, PlayerOneFocusMark, metrics.LeftField,", code);
-        Assert.Contains("ApplyField(PlayerTwoField, PlayerTwoInput, PlayerTwoFocusMark, metrics.RightField,", code);
-        Assert.Contains("ApplyButton(BackFromSetup, metrics.BackButton);", code);
-        Assert.Contains("ApplyButton(StartMatchButton, metrics.StartButton);", code);
+        Assert.Contains("ApplyField(PlayerOneField, PlayerOneInput, metrics.LeftField,", code);
+        Assert.Contains("ApplyField(PlayerTwoField, PlayerTwoInput, metrics.RightField,", code);
+        Assert.Contains("ApplyButton(BackFromSetup, metrics.BackButton, metrics.BackButton.X > 40.1);", code);
+        Assert.Contains("ApplyButton(StartMatchButton, metrics.StartButton, metrics.StartButton.X < 1519.9);", code);
+        Assert.Contains("button.Classes.Set(\"inset\", inset);", code);
         Assert.Contains("Canvas.SetLeft(field, rect.X);", code);
         Assert.Contains("Canvas.SetTop(field, rect.Y);", code);
 
@@ -508,7 +551,7 @@ public sealed class MatchSetupPresentationTests
     }
 
     [Fact]
-    public void CodeBehind_TracksFieldFocusForBrushUnderlineAndKeyboardContract()
+    public void CodeBehind_KeepsKeyboardContractWithoutCustomFieldState()
     {
         var code = File.ReadAllText(CodePath);
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
@@ -520,19 +563,13 @@ public sealed class MatchSetupPresentationTests
         Assert.NotNull(Named(doc, "SetupTitle"));
         Assert.NotNull(Named(doc, "ValidationMessageText"));
 
-        Assert.Contains("PlayerOneInput.GotFocus", code);
-        Assert.Contains("PlayerOneInput.LostFocus", code);
-        Assert.Contains("PlayerTwoInput.GotFocus", code);
-        Assert.Contains("PlayerTwoInput.LostFocus", code);
-        Assert.Contains("PlayerOneField.Classes.Set(\"field-focused\", true)", code);
-        Assert.Contains("PlayerTwoField.Classes.Set(\"field-focused\", true)", code);
-
         Assert.Contains("public event EventHandler<RoutedEventArgs>? StartRequested;", code);
         Assert.Contains("public event EventHandler<RoutedEventArgs>? BackRequested;", code);
         Assert.Contains("public void FocusInitial()", code);
-        Assert.Contains("PlayerOneInput.Focus(NavigationMethod.Tab)", code);
-        Assert.Contains("PlayerOneInput.SelectAll()", code);
+        Assert.Contains("if (Focus(NavigationMethod.Unspecified))", code);
         Assert.Contains("DispatcherPriority.Loaded", code);
+        Assert.DoesNotContain("PlayerOneInput.Focus", code);
+        Assert.DoesNotContain("PlayerTwoInput.Focus", code);
         Assert.Contains("e.Key == Key.Escape", code);
         Assert.Contains("e.Key == Key.Enter", code);
         Assert.Contains("DataContext is MatchSetupViewModel { CanStart: true }", code);
@@ -541,6 +578,134 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("private void OnStart(", code);
         Assert.Contains("private void OnBack(", code);
         Assert.Contains("private void RequestStart()", code);
+
+        // Никакой собственной обработки фокуса/выделения/каретки TextBox:
+        // наведение, фокус и нажатие — стили, редактирование — штатный TextBox.
+        foreach (var removed in new[]
+                 {
+                     "BindFieldState", "field-focused", "field-keyboard-focus", "field-selection",
+                     "ClearAutoSelection", "ClearSelection", "SelectionStart", "SelectionEnd",
+                     "PointerPressed +=", "SelectAll", "PropertyChanged +="
+                 })
+        {
+            Assert.DoesNotContain(removed, code, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ViewAndCode_OpenWithoutAutomaticFocusOrNameSelection()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var code = File.ReadAllText(CodePath);
+        var root = doc.Root!;
+
+        // Экран получает невидимый фокус-контейнер, но не поле: Tab сразу ведёт
+        // к первому имени, Shift+Tab — к последней кнопке; поля при открытии
+        // полностью равноправны и не содержат ни каретки, ни выделения.
+        Assert.Equal("True", Attribute(root, "Focusable"));
+        Assert.Equal("False", Attribute(root, "IsTabStop"));
+        Assert.Equal("{x:Null}", Attribute(root, "FocusAdorner"));
+        Assert.Equal("Cycle", Attribute(root, "KeyboardNavigation.TabNavigation"));
+        Assert.Equal("Подготовка к бою", Attribute(root, "AutomationProperties.Name"));
+        Assert.DoesNotContain("SelectAll", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("SelectAll", File.ReadAllText(ViewPath), StringComparison.Ordinal);
+        Assert.DoesNotContain("PlayerOneInput.Focus", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("PlayerTwoInput.Focus", code, StringComparison.Ordinal);
+
+        // Собственных классов/логики фокуса и выделения нет: работают
+        // штатный TextBox и CSS-состояния :pointerover / :focus-within.
+        Assert.DoesNotContain("ClearSelection", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("CaretIndex =", code, StringComparison.Ordinal);
+
+        var inputs = doc.Descendants().Where(e => e.Name.LocalName == "TextBox").ToArray();
+        Assert.Equal(2, inputs.Length);
+        Assert.All(inputs, input =>
+        {
+            Assert.Contains("brush-field-input", Classes(input));
+            Assert.Null(Attribute(input, "SelectionStart"));
+            Assert.Null(Attribute(input, "SelectionEnd"));
+            Assert.Null(Attribute(input, "CaretIndex"));
+            Assert.Null(Attribute(input, "ToolTip.Tip"));
+        });
+    }
+
+    [Fact]
+    public void States_AreMenuAlignedAndMinimal()
+    {
+        var doc = XDocument.Parse(File.ReadAllText(ViewPath));
+        var xaml = File.ReadAllText(ViewPath);
+
+        // Кнопки повторяют пункт главного меню: покой — только чёрная тушь;
+        // наведение/клавиатурный фокус — полноценный мазок + светлая подпись;
+        // нажатие — мазок 0.90 и подпись #DCC39A; disabled — тушь #655A4F.
+        Assert.Equal("0", StyleSetters(doc, "Button.brush-button Image.brush-surface")["Opacity"]);
+        Assert.Equal("#18110D", StyleSetters(doc, "TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("1", StyleSetters(doc, "Button.brush-button:pointerover Image.brush-surface")["Opacity"]);
+        Assert.Equal("1", StyleSetters(doc, "Button.brush-button:focus-visible Image.brush-surface")["Opacity"]);
+        Assert.Equal("#F3E2C2", StyleSetters(doc, "Button.brush-button:pointerover TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("#F3E2C2", StyleSetters(doc, "Button.brush-button:focus-visible TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("0.90", StyleSetters(doc, "Button.brush-button:pressed Image.brush-surface")["Opacity"]);
+        Assert.Equal("#DCC39A", StyleSetters(doc, "Button.brush-button:pressed TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("0", StyleSetters(doc, "Button.brush-button:disabled Image.brush-surface")["Opacity"]);
+        Assert.Equal("#655A4F", StyleSetters(doc, "Button.brush-button:disabled TextBlock.brush-button-label")["Foreground"]);
+        Assert.Equal("Arrow", StyleSetters(doc, "Button.brush-button:disabled")["Cursor"]);
+
+        // Поля: постоянный насыщенный цветной мазок 100% (виден всегда, в том
+        // числе в покое) + всегда светлый текст; наведение не раскрывает мазок.
+        var fieldBase = StyleSetters(doc, "TextBox.brush-field-input");
+        Assert.Equal("1", StyleSetters(doc, "Grid.brush-field Image.brush-surface")["Opacity"]);
+        Assert.Equal("#FFFFFF", fieldBase["Foreground"]);
+        Assert.Equal("#FFFFFF", fieldBase["CaretBrush"]);
+        Assert.Equal("#D9FFFFFF", fieldBase["PlaceholderForeground"]);
+        Assert.Equal("#5918110D", fieldBase["SelectionBrush"]);
+        Assert.Equal("#FFFFFF", fieldBase["SelectionForegroundBrush"]);
+        Assert.InRange(0x59 / 255.0, 0.34, 0.36);
+
+        // Ни наведения, ни фокуса в стилях полей нет: мазок и текст постоянны,
+        // меняются только штатные каретка, выделение и placeholder при вводе.
+        var fieldSelectors = doc.Descendants()
+            .Where(e => e.Name.LocalName == "Style" && e.Attribute("Selector") is not null)
+            .Select(e => (string)e.Attribute("Selector")!)
+            .Where(s => s.StartsWith("Grid.brush-field", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(new[] { "Grid.brush-field Image.brush-surface" }, fieldSelectors);
+        Assert.DoesNotContain("0.35", xaml, StringComparison.Ordinal);
+
+        // Никаких дополнительных индикаторов и наложения состояний.
+        Assert.DoesNotContain("focus-mark", xaml, StringComparison.Ordinal);
+        Assert.Equal(1, xaml.Split("washi-underline").Length - 1);
+    }
+
+    [Fact]
+    public void Tooltips_RemoveRedundantVisibleTextHintsOnly()
+    {
+        // Подготовка: ни одной ToolTip; доступные имена остаются.
+        Assert.DoesNotContain("ToolTip", File.ReadAllText(ViewPath), StringComparison.Ordinal);
+        var setupDoc = XDocument.Parse(File.ReadAllText(ViewPath));
+        Assert.Equal("Назад к главному меню", Attribute(Named(setupDoc, "BackFromSetup"), "AutomationProperties.Name"));
+        Assert.Equal("{Binding PrimaryActionLabel}", Attribute(Named(setupDoc, "StartMatchButton"), "AutomationProperties.Name"));
+
+        // Результаты: удалены подсказки, повторявшие видимые строку исхода и имена.
+        var resultsPath = Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml");
+        var results = File.ReadAllText(resultsPath);
+        Assert.DoesNotContain("ToolTip", results, StringComparison.Ordinal);
+        Assert.Contains("Text=\"{Binding OutcomeLine}\"", results);
+        Assert.Contains("Text=\"{Binding PlayerOneName}\"", results);
+        Assert.Contains("Text=\"{Binding PlayerTwoName}\"", results);
+
+        // Осмысленные подсказки сохранены: пояснения механик HUD, полные имена
+        // у обрезанных подписей, названия пиктограмм, причины disabled, подсказки
+        // управления и навигационные пояснения.
+        var hud = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "FighterHud.axaml"));
+        Assert.Contains("ToolTip.Tip=\"{Binding Name}\"", hud);
+        Assert.Contains("ToolTip.Tip=\"{Binding HealthText, StringFormat={x:Static loc:BattleText.HealthHelp}}\"", hud);
+        var battle = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "BattleView.axaml"));
+        Assert.Contains("ToolTip.Tip=\"{Binding ConfirmationHelp}\"", battle);
+        Assert.Contains("<Setter Property=\"ToolTip.Tip\" Value=\"{Binding Name}\" />", battle);
+        var guide = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "HowToPlayView.axaml"));
+        Assert.Contains("ToolTip.Tip=\"Предыдущий раздел\"", guide);
+        var lan = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "LanSetupView.axaml"));
+        Assert.Contains("ToolTip.ShowOnDisabled=\"True\"", lan);
     }
 
     // --- Текстуры: обрезка по видимым границам, оптимизация, кэш ---

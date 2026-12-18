@@ -247,6 +247,32 @@ public sealed class MatchSetupLayoutTests
     }
 
     [Fact]
+    public void SoftPaperWash_IsOnlyNeededWhenAdaptiveInsetMovesButtonsInward()
+    {
+        // На 16:9, 2:1, maximized и letterbox кнопки стоят на светлой бумаге
+        // живописи — чёрная каллиграфия читается без какой-либо подложки.
+        foreach (var size in new[]
+                 {
+                     new Size(1920, 1080), Hd, new Size(1366, 768), new Size(1536, 793),
+                     new Size(1200, 600), new Size(800, 800)
+                 })
+        {
+            var m = MatchSetupLayout.Compute(size);
+            Assert.False(m.BackButton.X > 40.1, $"{size}: «Назад» неожиданно сдвинут внутрь.");
+            Assert.False(m.StartButton.X < 1519.9, $"{size}: «Начать бой» неожиданно сдвинут внутрь.");
+        }
+
+        // Только 16:10/4:3 сдвигают кнопки на тёмный камень — там включается
+        // мягкое бумажное пятно (класс inset), чтобы чёрный текст оставался читаемым.
+        foreach (var size in new[] { new Size(1120, 760), new Size(1024, 768), new Size(800, 600) })
+        {
+            var m = MatchSetupLayout.Compute(size);
+            Assert.True(m.BackButton.X > 40.1, $"{size}: «Назад» должен получить мягкое пятно.");
+            Assert.True(m.StartButton.X < 1519.9, $"{size}: «Начать бой» должен получить мягкое пятно.");
+        }
+    }
+
+    [Fact]
     public void Title_RemainsLargeOnWideAndExtremeNarrowWindows()
     {
         var wide = MatchSetupLayout.Compute(FullHd);
@@ -321,27 +347,28 @@ public sealed class MatchSetupLayoutTests
         const string inkBrush = "#150F0C";
         const string paper = "#F1E8D5";
 
-        // Покой и наведение/фокус полей: тёплый белый на синем/красном.
+        // Поля всегда: белый текст на постоянном насыщенном синем/красном мазке
+        // (100% и в покое, и при наведении/фокусе).
         Assert.True(Contrast("#FFFFFF", blueBrush) >= 4.5);
         Assert.True(Contrast("#FFFFFF", redBrush) >= 4.5);
-        Assert.True(Contrast("#FFFFFF", blueBrush) >= 4.5);
-        Assert.True(Contrast("#FFFFFF", redBrush) >= 4.5);
 
-        // Кнопки: покой, наведение/фокус (белый), нажатие (85% кисти на бумаге).
-        Assert.True(Contrast("#FFF9EE", startBrush) >= 7.0);
-        Assert.True(Contrast("#FFF9EE", inkBrush) >= 15.0);
-        Assert.True(Contrast("#FFFFFF", startBrush) >= 7.0);
-        Assert.True(Contrast("#FFFFFF", Blend("#923526", paper, 0.85)) >= 4.5);
+        // Кнопки как в главном меню: покой — тушь на бумаге; наведение/фокус —
+        // кремовый #F3E2C2 на чёрной туши либо киновари; нажатие — #DCC39A на
+        // мазке 90%; disabled — приглушённая тушь #655A4F.
+        Assert.True(Contrast("#18110D", paper) >= 7.0);
+        Assert.True(Contrast("#F3E2C2", inkBrush) >= 7.0);
+        Assert.True(Contrast("#F3E2C2", startBrush) >= 4.5);
+        Assert.True(Contrast("#DCC39A", Blend(inkBrush, paper, 0.90)) >= 4.5);
+        Assert.True(Contrast("#DCC39A", Blend(startBrush, paper, 0.90)) >= 3.0); // крупный 56 px bold
+        Assert.True(Contrast("#655A4F", paper) >= 4.5);
 
-        // Недоступная кнопка: приглушённый мазок + тёмная тушь, порог обычного текста.
-        Assert.True(Contrast("#4A3D34", Blend(startBrush, paper, 0.28)) >= 4.5);
-        Assert.True(Contrast("#4A3D34", Blend(inkBrush, paper, 0.28)) >= 4.5);
-
-        // Выделение имени: 60% тёплой бумаги поверх мазка + тёмная тушь. AAA ≥ 7:1.
-        var selectedBlue = Blend("#F3E2C2", blueBrush, 0.60);
-        var selectedRed = Blend("#F3E2C2", redBrush, 0.60);
-        Assert.True(Contrast("#18110D", selectedBlue) >= 7.0, $"selected blue {selectedBlue}");
-        Assert.True(Contrast("#18110D", selectedRed) >= 7.0, $"selected red {selectedRed}");
+        // Выделение имени: 35% нейтральной туши поверх мазка, текст остаётся белым.
+        // На плотном центре кисти — AAA; даже на светлой продольной полосе — AA.
+        var selectedBlue = Blend("#18110D", blueBrush, 0.35);
+        var selectedRed = Blend("#18110D", redBrush, 0.35);
+        Assert.True(Contrast("#FFFFFF", selectedBlue) >= 7.0, $"selected blue {selectedBlue}");
+        Assert.True(Contrast("#FFFFFF", selectedRed) >= 7.0, $"selected red {selectedRed}");
+        Assert.True(Contrast("#FFFFFF", Blend("#18110D", "#C6A2A0", 0.35)) >= 4.5);
 
         // Ошибка валидации на светлой бумажной плашке и заголовок на бумаге.
         Assert.True(Contrast("#7A2418", "#F7F0E2") >= 7.0);
@@ -353,14 +380,21 @@ public sealed class MatchSetupLayoutTests
     {
         var xaml = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupView.axaml"));
 
-        Assert.Contains("SelectionBrush\" Value=\"#99F3E2C2\"", xaml);
-        Assert.Contains("SelectionForegroundBrush\" Value=\"#18110D\"", xaml);
-        Assert.Contains("Foreground\" Value=\"#FFF9EE\"", xaml);
+        Assert.Contains("SelectionBrush\" Value=\"#5918110D\"", xaml);
+        Assert.Contains("SelectionForegroundBrush\" Value=\"#FFFFFF\"", xaml);
+        Assert.Contains("Foreground\" Value=\"#18110D\"", xaml);
         Assert.Contains("Foreground\" Value=\"#FFFFFF\"", xaml);
-        Assert.Contains("Foreground\" Value=\"#4A3D34\"", xaml);
+        Assert.Contains("Foreground\" Value=\"#F3E2C2\"", xaml);
+        Assert.Contains("Foreground\" Value=\"#DCC39A\"", xaml);
+        Assert.Contains("Foreground\" Value=\"#655A4F\"", xaml);
         Assert.Contains("Foreground\" Value=\"#7A2418\"", xaml);
+        Assert.Contains("PlaceholderForeground\" Value=\"#D9FFFFFF\"", xaml);
         Assert.Contains("Background\" Value=\"#E6F7F0E2\"", xaml);
-        Assert.Contains("Opacity\" Value=\"0.28\"", xaml);
+        Assert.Contains("Opacity\" Value=\"1\"", xaml);
+        Assert.Contains("Opacity\" Value=\"0.90\"", xaml);
+        Assert.Contains("Color=\"#E6F3E8D6\"", xaml);
+        Assert.DoesNotContain("Value=\"0.35\"", xaml);
+        Assert.DoesNotContain("Value=\"#2C2520\"", xaml);
     }
 
     // --- Вспомогательные методы ---

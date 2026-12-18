@@ -18,6 +18,7 @@ sealed class Program
         Diagnostics.MainMenuCapture.ParseArgs(args);
         Diagnostics.GameScreensCapture.ParseArgs(args);
         Diagnostics.SetupMemoryBenchmark.ParseArgs(args);
+        Diagnostics.SetupLiveDiagnostics.ParseArgs(args);
         var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return DiagnosticFailed ? 1 : exitCode;
     }

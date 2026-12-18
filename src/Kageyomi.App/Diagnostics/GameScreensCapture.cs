@@ -169,7 +169,7 @@ internal static class GameScreensCapture
 
             await OpenLocalSetupAsync();
             report.AppendLine($"Screen={model.CurrentScreen} SetupVisible={model.IsContentScreenVisible}");
-            if (FocusedLabel() != "Имя первого бойца")
+            if (FocusedLabel() != "Подготовка к бою")
                 throw new InvalidOperationException($"Unexpected initial focus in setup: {FocusedLabel()}.");
             report.AppendLine($"LocalSetupFocus={FocusedLabel()}");
             await SaveSizesAsync(window, dir, "local_setup");

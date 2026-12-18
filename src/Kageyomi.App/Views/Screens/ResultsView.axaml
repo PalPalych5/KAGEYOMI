@@ -229,8 +229,7 @@
 
                         <TextBlock Classes="typo-paper-body result-outcome-line"
                                    Margin="0,5,0,0"
-                                   Text="{Binding OutcomeLine}"
-                                   ToolTip.Tip="{Binding OutcomeLine}" />
+                                   Text="{Binding OutcomeLine}" />
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
                                     Spacing="10" Margin="0,1,0,0">
@@ -265,7 +264,6 @@
 
                             <TextBlock Classes="typo-player-name result-player-name"
                                        Text="{Binding PlayerOneName}"
-                                       ToolTip.Tip="{Binding PlayerOneName}"
                                        AutomationProperties.HeadingLevel="2" />
 
                             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
@@ -311,7 +309,6 @@
 
                             <TextBlock Classes="typo-player-name result-player-name player-two"
                                        Text="{Binding PlayerTwoName}"
-                                       ToolTip.Tip="{Binding PlayerTwoName}"
                                        AutomationProperties.HeadingLevel="2" />
 
                             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
