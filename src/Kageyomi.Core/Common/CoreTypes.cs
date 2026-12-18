@@ -40,6 +40,14 @@ namespace Kageyomi.Core
       public const int AirDashSpeedPerFrame = 240;
       public const int GravityPerFrame = 25;
       public const int MaxFallSpeedPerFrame = -600;
+      public const int ParryWindowFrames = 2;
+      public const int DefaultKnockdownFrames = 12;
+      public const int DodgeSpeedPerFrame = 160;
+      public const int TechRollSpeedPerFrame = 140;
+      public const int GroundKnockbackFrictionPerFrame = 40;
+      public const int BlockPushbackVelocityX = 180;
+      public const int ClashPushbackVelocityX = 240;
+      public const int ClashRecoveryFrames = 6;
    }
 
    public readonly record struct IntVector2(int X, int Y)

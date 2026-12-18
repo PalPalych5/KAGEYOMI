@@ -152,7 +152,7 @@ namespace Kageyomi.Core
          if (fighter.Health <= 0)
             return FighterAnimationState.Defeat;
 
-         if (fighter.IsKnockedDown)
+         if (fighter.IsKnockedDown && action?.AllowedStates.HasFlag(AllowedFighterState.Knockdown) != true)
             return FighterAnimationState.Knockdown;
 
          if (fighter.HitstunFrames > 0)
