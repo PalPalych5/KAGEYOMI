@@ -9,7 +9,12 @@ namespace Kageyomi.Core
       private const bool FreeCancelEnabled = false;
 
       private static readonly HashSet<string> ImplementedActionIds =
-          new(StringComparer.Ordinal) { "step", "wait", "dash", "jump", "air_dash", "dodge", "getup", "tech_roll" };
+          new(StringComparer.Ordinal)
+          {
+             "step", "wait", "dash", "jump", "air_dash",
+             "dodge", "getup", "tech_roll",
+             "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab"
+          };
 
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
@@ -379,12 +384,15 @@ namespace Kageyomi.Core
             // 2. Перемещение, границы арены, pushbox и запись фактического FrameDisplacement
             ArenaPhysics.StepMovementAndCollisions(state);
 
-            // 3. Продвижение счётчиков кадров и обновление Facing
-            AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim);
-            AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim);
+            // 3. Одновременное разрешение боевых столкновений кадра
+            var combatSummary = CombatResolver.ResolveFrame(state, _catalog, frameEvents);
+
+            // 4. Продвижение счётчиков кадров и обновление Facing
+            AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim, combatSummary.Player1StruckThisFrame);
+            AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim, combatSummary.Player2StruckThisFrame);
             ArenaPhysics.UpdateFacingDirections(state);
 
-            // 4. Проверка завершения матча по времени
+            // 5. Проверка завершения матча по времени
             if (state.RemainingMatchFrames <= 0)
             {
                ResolveTimeout(state, frameEvents);
@@ -703,41 +711,45 @@ namespace Kageyomi.Core
       }
 
       private void AdvanceFighterFrame(
-         FighterState fighter,
-         MatchOutcome outcome,
-         FighterAnimationState previousAnim)
+               FighterState fighter,
+               MatchOutcome outcome,
+               FighterAnimationState previousAnim,
+               bool skipStunTick)
       {
          if (fighter.InvulnerabilityFrames > 0)
             fighter.InvulnerabilityFrames--;
 
          if (fighter.CurrentMoveId is null)
          {
-            if (fighter.Grounded && (fighter.HitstunFrames > 0 || fighter.BlockstunFrames > 0 || fighter.IsKnockedDown))
+            if (!skipStunTick)
             {
-               fighter.Velocity = new IntVector2(
-                   MoveTowardZero(fighter.Velocity.X, SimulationConstants.GroundKnockbackFrictionPerFrame),
-                   0);
-            }
+               if (fighter.Grounded && (fighter.HitstunFrames > 0 || fighter.BlockstunFrames > 0 || fighter.IsKnockedDown))
+               {
+                  fighter.Velocity = new IntVector2(
+                      MoveTowardZero(fighter.Velocity.X, SimulationConstants.GroundKnockbackFrictionPerFrame),
+                      0);
+               }
 
-            if (fighter.HitstunFrames > 0)
-            {
-               fighter.HitstunFrames--;
-               if (fighter.HitstunFrames == 0 && fighter.Grounded && !fighter.IsKnockedDown)
-                  fighter.Velocity = IntVector2.Zero;
-            }
-            else if (fighter.BlockstunFrames > 0)
-            {
-               fighter.BlockstunFrames--;
-               if (fighter.BlockstunFrames == 0 && fighter.Grounded)
-                  fighter.Velocity = IntVector2.Zero;
-            }
-            else if (fighter.IsKnockedDown && fighter.KnockdownFrames > 0 && fighter.Grounded)
-            {
-               fighter.KnockdownFrames--;
-            }
+               if (fighter.HitstunFrames > 0)
+               {
+                  fighter.HitstunFrames--;
+                  if (fighter.HitstunFrames == 0 && fighter.Grounded && !fighter.IsKnockedDown)
+                     fighter.Velocity = IntVector2.Zero;
+               }
+               else if (fighter.BlockstunFrames > 0)
+               {
+                  fighter.BlockstunFrames--;
+                  if (fighter.BlockstunFrames == 0 && fighter.Grounded)
+                     fighter.Velocity = IntVector2.Zero;
+               }
+               else if (fighter.IsKnockedDown && fighter.KnockdownFrames > 0 && fighter.Grounded)
+               {
+                  fighter.KnockdownFrames--;
+               }
 
-            var nextIdleAnim = GetCurrentAnimationState(fighter, outcome);
-            fighter.StateFrame = nextIdleAnim == previousAnim ? fighter.StateFrame + 1 : 0;
+               var nextIdleAnim = GetCurrentAnimationState(fighter, outcome);
+               fighter.StateFrame = nextIdleAnim == previousAnim ? fighter.StateFrame + 1 : 0;
+            }
             return;
          }
 

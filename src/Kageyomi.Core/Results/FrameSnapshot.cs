@@ -201,32 +201,59 @@ namespace Kageyomi.Core
          return new IntRect(worldX, origin.Y + localRect.Y, localRect.Width, localRect.Height);
       }
 
+      public static IReadOnlyList<IntRect> GetWorldHurtboxes(FighterState fighter, ActionDefinition? action)
+      {
+         ArgumentNullException.ThrowIfNull(fighter);
+
+         if (fighter.IsKnockedDown)
+            return Array.Empty<IntRect>();
+
+         var hurtboxes = new List<IntRect>();
+         if (action is not null)
+         {
+            foreach (var box in action.HurtboxTimeline)
+            {
+               if (fighter.MoveFrame >= box.StartFrame && fighter.MoveFrame <= box.EndFrame)
+                  hurtboxes.Add(ToWorldRect(fighter.Position, fighter.Facing, box.LocalBox));
+            }
+         }
+
+         if (hurtboxes.Count == 0)
+            hurtboxes.Add(ToWorldRect(fighter.Position, fighter.Facing, SimulationConstants.DefaultStandingHurtbox));
+
+         return hurtboxes;
+      }
+
+      public static IReadOnlyList<(IntRect Box, HitboxKind Kind)> GetWorldHitboxesWithKind(
+          FighterState fighter,
+          ActionDefinition? action)
+      {
+         ArgumentNullException.ThrowIfNull(fighter);
+
+         if (action is null || action.HitboxTimeline.Count == 0)
+            return Array.Empty<(IntRect, HitboxKind)>();
+
+         var hitboxes = new List<(IntRect, HitboxKind)>();
+         foreach (var box in action.HitboxTimeline)
+         {
+            if (fighter.MoveFrame >= box.StartFrame && fighter.MoveFrame <= box.EndFrame)
+               hitboxes.Add((ToWorldRect(fighter.Position, fighter.Facing, box.LocalBox), box.Kind));
+         }
+
+         return hitboxes;
+      }
+
       private static FighterSnapshot MapFighter(FighterState f, MatchOutcome outcome, IActionCatalog? catalog)
       {
          ActionDefinition? action = f.CurrentMoveId is not null
              ? catalog?.GetById(f.CurrentMoveId)
              : null;
 
-         var hurtboxes = new List<IntRect>();
-         var hitboxes = new List<IntRect>();
-
-         if (action is not null)
-         {
-            foreach (var box in action.HurtboxTimeline)
-            {
-               if (f.MoveFrame >= box.StartFrame && f.MoveFrame <= box.EndFrame)
-                  hurtboxes.Add(ToWorldRect(f.Position, f.Facing, box.LocalBox));
-            }
-
-            foreach (var box in action.HitboxTimeline)
-            {
-               if (f.MoveFrame >= box.StartFrame && f.MoveFrame <= box.EndFrame)
-                  hitboxes.Add(ToWorldRect(f.Position, f.Facing, box.LocalBox));
-            }
-         }
-
-         if (hurtboxes.Count == 0 && !f.IsKnockedDown)
-            hurtboxes.Add(ToWorldRect(f.Position, f.Facing, SimulationConstants.DefaultStandingHurtbox));
+         var hurtboxes = GetWorldHurtboxes(f, action);
+         var hitboxesWithKind = GetWorldHitboxesWithKind(f, action);
+         var hitboxes = new List<IntRect>(hitboxesWithKind.Count);
+         foreach (var item in hitboxesWithKind)
+            hitboxes.Add(item.Box);
 
          return new FighterSnapshot
          {
