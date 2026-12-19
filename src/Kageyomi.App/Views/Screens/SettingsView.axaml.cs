@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
 
@@ -18,7 +18,8 @@ public partial class SettingsView : UserControl
     private readonly ExclusiveHighlightGroup _highlight;
     private SettingsViewModel? _model;
     private bool _assetsLoaded;
-    private bool _isTwoColumnAssets = false;
+    private bool _isTwoColumnAssets;
+    private bool _syncingScrollBar;
 
     public SettingsView()
     {
@@ -58,6 +59,8 @@ public partial class SettingsView : UserControl
 
         DataContextChanged += (_, _) => AttachModel();
         SizeChanged += (_, _) => ApplyLayout();
+        BodyScroll.ScrollChanged += (_, _) => SyncScrollBar();
+        SettingsScrollBar.ValueChanged += OnScrollBarValueChanged;
     }
 
     public event Action<int>? DisplayModeStepRequested;
@@ -73,45 +76,34 @@ public partial class SettingsView : UserControl
     internal void FocusInitial()
     {
         ApplyLayout();
-        _highlight.FocusSilently(DisplaySelector);
+        if (_highlight.FocusSilently(DisplaySelector))
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsEffectivelyVisible)
+                return;
+            ApplyLayout();
+            _highlight.FocusSilently(DisplaySelector);
+        }, DispatcherPriority.Loaded);
     }
 
     internal void ResetHighlight() => _highlight.Reset();
-
-    internal void FlushPendingSave() => _model?.FlushPendingSave();
 
     internal void FocusFromKeyboard(Control control) =>
         _highlight.FocusFromKeyboard(control, NavigationMethod.Directional);
 
     private void AttachModel()
     {
-        if (_model is not null)
-        {
-            _model.PropertyChanged -= OnModelPropertyChanged;
-            _model = null;
-        }
-
-        if (DataContext is SettingsViewModel model)
-        {
-            _model = model;
-            _model.PropertyChanged += OnModelPropertyChanged;
-        }
-
+        _model = DataContext as SettingsViewModel;
         ApplyLayout();
-    }
-
-    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(SettingsViewModel.IsAudioSectionVisible))
-            ApplyLayout();
     }
 
     internal void ApplyLayout()
     {
-        var showAudio = _model?.IsAudioSectionVisible ?? false;
         var width = Bounds.Width > 0 ? Bounds.Width : 1280.0;
         var height = Bounds.Height > 0 ? Bounds.Height : 720.0;
-        var metrics = SettingsLayout.Calculate(width, height, showAudio);
+        var metrics = SettingsLayout.Calculate(width, height);
 
         SheetFrame.Width = metrics.SheetWidth;
         SheetFrame.Height = metrics.SheetHeight;
@@ -143,22 +135,7 @@ public partial class SettingsView : UserControl
         if (_assetsLoaded)
             UpdateSheetBitmap(metrics.IsTwoColumn);
 
-        if (!showAudio)
-        {
-            ColumnsGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-            ColumnsGrid.ColumnDefinitions[1].Width = new GridLength(0);
-            ColumnsGrid.ColumnDefinitions[2].Width = new GridLength(0);
-            ColumnDivider.IsVisible = false;
-            RowSectionDivider.IsVisible = false;
-            FooterScrollDivider.IsVisible = false;
-            Grid.SetColumn(AudioSection, 2);
-            Grid.SetRow(AudioSection, 0);
-            ColumnsGrid.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            BodyScroll.Padding = new Thickness(0);
-            TitleUnderline.Margin = new Thickness(28, 4, 28, 14);
-        }
-        else if (metrics.IsTwoColumn)
+        if (metrics.IsTwoColumn)
         {
             ColumnsGrid.ColumnDefinitions[0].Width = new GridLength(1.14, GridUnitType.Star);
             ColumnsGrid.ColumnDefinitions[1].Width = GridLength.Auto;
@@ -169,7 +146,7 @@ public partial class SettingsView : UserControl
             Grid.SetColumn(AudioSection, 2);
             Grid.SetRow(AudioSection, 0);
             ColumnsGrid.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
             BodyScroll.Padding = new Thickness(0);
             TitleUnderline.Margin = new Thickness(48, 2, 48, 12);
         }
@@ -184,10 +161,48 @@ public partial class SettingsView : UserControl
             Grid.SetColumn(AudioSection, 0);
             Grid.SetRow(AudioSection, 2);
             ColumnsGrid.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
             BodyScroll.Padding = new Thickness(0, 0, 12, 0);
             TitleUnderline.Margin = new Thickness(24, 2, 24, 6);
         }
+
+        if (BodyScroll.Offset.Y > 0 && BodyScroll.Extent.Height <= BodyScroll.Viewport.Height + 0.5)
+            BodyScroll.Offset = new Vector(BodyScroll.Offset.X, 0);
+        Dispatcher.UIThread.Post(SyncScrollBar, DispatcherPriority.Loaded);
+    }
+
+    private void SyncScrollBar()
+    {
+        if (SettingsScrollBar is null || BodyScroll is null)
+            return;
+
+        var viewport = Math.Max(0, BodyScroll.Viewport.Height);
+        var maximum = Math.Max(0, BodyScroll.Extent.Height - viewport);
+
+        _syncingScrollBar = true;
+        try
+        {
+            SettingsScrollBar.Minimum = 0;
+            SettingsScrollBar.Maximum = maximum;
+            SettingsScrollBar.ViewportSize = viewport;
+            SettingsScrollBar.Value = Math.Clamp(BodyScroll.Offset.Y, 0, maximum);
+            SettingsScrollBar.IsVisible = maximum > 0.5;
+        }
+        finally
+        {
+            _syncingScrollBar = false;
+        }
+    }
+
+    private void OnScrollBarValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_syncingScrollBar || BodyScroll is null)
+            return;
+
+        var maximum = Math.Max(0, BodyScroll.Extent.Height - BodyScroll.Viewport.Height);
+        var target = Math.Clamp(e.NewValue, 0, maximum);
+        if (Math.Abs(BodyScroll.Offset.Y - target) > 0.01)
+            BodyScroll.Offset = new Vector(BodyScroll.Offset.X, target);
     }
 
     private void UpdateSheetBitmap(bool landscape) =>
@@ -221,7 +236,7 @@ public partial class SettingsView : UserControl
         var next = visible[nextIndex];
         e.Handled = true;
         _highlight.FocusFromKeyboard(next, NavigationMethod.Directional);
-        if (BodyScroll.VerticalScrollBarVisibility == ScrollBarVisibility.Auto)
+        if (BodyScroll.Extent.Height > BodyScroll.Viewport.Height + 0.5)
             next.BringIntoView();
     }
 

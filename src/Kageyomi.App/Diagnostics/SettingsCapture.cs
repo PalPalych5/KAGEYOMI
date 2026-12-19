@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -19,15 +20,13 @@ namespace Kageyomi.App.Diagnostics;
 
 /// <summary>
 /// Диагностический захват экрана настроек Issue #44:
-/// снимает обычный режим (без аудио), режим предпросмотра аудио,
-/// открытие из паузы, диалог сброса и интерактивные состояния на 1920×1080,
-/// 1280×720, 1024×768 и 800×600.
+/// снимает обычный режим, открытие из паузы, диалог сброса и интерактивные состояния
+/// на 1920×1080, 1280×720, 1024×768 и 800×600.
 /// Запуск: KAGEYOMI.exe --capture-settings &lt;каталог&gt;.
 /// </summary>
 internal static class SettingsCapture
 {
     public static string? OutputDirectory { get; private set; }
-    public static bool PreviewAudioSettings { get; private set; }
     public static bool IsActive => !string.IsNullOrWhiteSpace(OutputDirectory);
 
     public static void ParseArgs(string[] args)
@@ -36,16 +35,11 @@ internal static class SettingsCapture
         {
             if (string.Equals(args[i], "--capture-settings", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 OutputDirectory = args[++i];
-            else if (string.Equals(args[i], "--preview-audio-settings", StringComparison.OrdinalIgnoreCase))
-                PreviewAudioSettings = true;
         }
     }
 
     public static void Attach(MainWindow window, MainViewModel model)
     {
-        if (PreviewAudioSettings)
-            model.SetAudioSettingsPreview(true);
-
         if (!IsActive) return;
 
         window.Opened += async (_, _) =>
@@ -83,6 +77,16 @@ internal static class SettingsCapture
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
 
+        string FocusedLabel()
+        {
+            var focused = window.FocusManager?.GetFocusedElement() as Control;
+            if (focused is null) return "none";
+            var automationName = AutomationProperties.GetName(focused);
+            return !string.IsNullOrWhiteSpace(automationName)
+                ? automationName
+                : focused.Name ?? focused.GetType().Name;
+        }
+
         async Task CaptureAllSizes(string prefix)
         {
             (int W, int H)[] sizes =
@@ -95,10 +99,10 @@ internal static class SettingsCapture
 
             foreach (var (w, h) in sizes)
             {
-                await ResizeAndWait(window, w, h);
-                await WaitFrames(3);
-                Shot(window, Path.Combine(dir, $"{prefix}_{w}x{h}.png"));
+                await CaptureAtSizeAsync(window, w, h, Path.Combine(dir, $"{prefix}_{w}x{h}.png"));
             }
+
+            await ResizeAndWait(window, 1280, 720);
         }
 
         try
@@ -110,11 +114,17 @@ internal static class SettingsCapture
             // 1. Обычный пользовательский запуск (секция «Звук» доступна сразу без специальных флагов)
             ClickButton("SettingsButton");
             await WaitFrames(4);
+            await Task.Delay(50);
+            await WaitFrames(2);
             if (!model.IsSettingsOpen)
                 throw new InvalidOperationException("Settings did not open from Main Menu.");
-            if (!model.Settings.IsAudioSectionVisible)
+            var audioSection = window.GetVisualDescendants().OfType<StackPanel>()
+                .FirstOrDefault(panel => panel.Name == "AudioSection");
+            if (audioSection is not { IsEffectivelyVisible: true })
                 throw new InvalidOperationException("Audio section must be visible on normal launch.");
-            report.AppendLine($"NormalOpen=OK AudioVisible={model.Settings.IsAudioSectionVisible}");
+            report.AppendLine($"NormalOpen=OK AudioVisible={audioSection.IsEffectivelyVisible} InitialFocus={FocusedLabel()}");
+            if (FocusedLabel() == "none")
+                throw new InvalidOperationException("Settings did not receive initial focus.");
             await CaptureAllSizes("settings_normal");
 
             // 2. Узкое окно с прокруткой вниз (показать нижние ползунки и кнопки)
@@ -129,6 +139,26 @@ internal static class SettingsCapture
                 await WaitFrames(3);
                 Shot(window, Path.Combine(dir, "settings_normal_800x600_scrolled.png"));
                 bodyScroll.Offset = new Vector(0, 0);
+                await WaitFrames(2);
+
+                // Стрелки вверх/вниз водят фокус по всем элементам и прокручивают
+                // содержимое к нижним ползункам и кнопкам (собственный тонкий скроллбар).
+                settingsView.FocusFromKeyboard(settingsView.FindControl<SettingSelector>("DisplaySelector")!);
+                for (var step = 0; step < 9; step++)
+                {
+                    settingsView.RaiseEvent(new KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Down
+                    });
+                    await WaitFrames(1);
+                }
+                if (FocusedLabel() != "Назад" || bodyScroll.Offset.Y <= 0.5)
+                    throw new InvalidOperationException(
+                        $"Keyboard navigation did not scroll Settings (focus='{FocusedLabel()}', offset={bodyScroll.Offset.Y:F1}).");
+                report.AppendLine($"KeyboardScroll=OK Focus={FocusedLabel()} Offset={bodyScroll.Offset.Y:F1}");
+                settingsView.ResetHighlight();
+                settingsView.FocusInitial();
             }
 
             // 3. Проверка значений ползунков 0%, 1%, 50%, 99%, 100% одновременно
@@ -143,6 +173,8 @@ internal static class SettingsCapture
 
             var ambienceSlider = settingsView.FindControl<VolumeSlider>("AmbienceVolumeSlider")!;
             var displaySelector = settingsView.FindControl<SettingSelector>("DisplaySelector")!;
+
+            report.AppendLine($"InitialFocusAfterResize={FocusedLabel()}");
 
             // Клавиатурный фокус на переключателе
             settingsView.FocusFromKeyboard(displaySelector);
@@ -269,6 +301,44 @@ internal static class SettingsCapture
         {
             try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch (IOException) { }
             try { if (File.Exists(tempPath + ".tmp")) File.Delete(tempPath + ".tmp"); } catch (IOException) { }
+        }
+    }
+
+    private static async Task CaptureAtSizeAsync(Window window, int width, int height, string path)
+    {
+        await ResizeAndWait(window, width, height);
+        await WaitFrames(3);
+        if (Math.Abs(window.Bounds.Width - width) < 0.5 &&
+            Math.Abs(window.Bounds.Height - height) < 0.5)
+        {
+            Shot(window, path);
+            return;
+        }
+
+        if (window.Content is not Control content)
+            throw new InvalidOperationException("Window content is missing.");
+
+        var previousWidth = content.Width;
+        var previousHeight = content.Height;
+        try
+        {
+            content.Width = width;
+            content.Height = height;
+            content.Measure(new Size(width, height));
+            content.Arrange(new Rect(0, 0, width, height));
+            content.UpdateLayout();
+            await WaitFrames(2);
+            content.Measure(new Size(width, height));
+            content.Arrange(new Rect(0, 0, width, height));
+            content.UpdateLayout();
+            Shot(content, path);
+        }
+        finally
+        {
+            content.Width = previousWidth;
+            content.Height = previousHeight;
+            content.InvalidateMeasure();
+            content.InvalidateArrange();
         }
     }
 

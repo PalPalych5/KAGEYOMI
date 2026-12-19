@@ -62,20 +62,11 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void AudioSectionIsVisibleByDefaultAndObserverReceivesUpdates()
+    public void AudioSectionDefaultsAndObserverReceivesUpdates()
     {
         var model = new MainViewModel(_path);
-        Assert.True(model.Settings.IsAudioSectionVisible);
-
-        model.SetAudioSettingsPreview(false);
-        Assert.False(model.Settings.IsAudioSectionVisible);
-
-        model.SetAudioSettingsPreview(true);
-        Assert.True(model.Settings.IsAudioSectionVisible);
-
         var observer = new RecordingAudioObserver();
         model.AttachAudioSettingsObserver(observer);
-        Assert.True(model.Settings.IsAudioSectionVisible);
         Assert.Equal(1, observer.CallCount);
         Assert.Equal(AudioSettings.Default, observer.LastApplied);
 
@@ -182,18 +173,14 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1920, 1080, true, true, false)]
-    [InlineData(1280, 720, true, true, false)]
-    [InlineData(1024, 768, true, true, false)]
-    [InlineData(800, 600, true, false, true)]
-    [InlineData(1920, 1080, false, false, false)]
-    [InlineData(1280, 720, false, false, false)]
-    [InlineData(1024, 768, false, false, false)]
-    [InlineData(800, 600, false, false, false)]
+    [InlineData(1920, 1080, true, false)]
+    [InlineData(1280, 720, true, false)]
+    [InlineData(1024, 768, true, false)]
+    [InlineData(800, 600, false, true)]
     public void SettingsLayoutAdaptsCleanlyAcrossSupportedResolutions(
-        double width, double height, bool showAudio, bool expectTwoColumn, bool expectScroll)
+        double width, double height, bool expectTwoColumn, bool expectScroll)
     {
-        var metrics = SettingsLayout.Calculate(width, height, showAudio);
+        var metrics = SettingsLayout.Calculate(width, height);
         Assert.Equal(expectTwoColumn, metrics.IsTwoColumn);
         Assert.Equal(expectScroll, metrics.UseScrollableBody);
         Assert.True(metrics.SheetWidth <= width);

@@ -26,7 +26,7 @@ public enum AppScreen
     Results
 }
 
-public sealed class MainViewModel : ViewModelBase
+public sealed class MainViewModel : ViewModelBase, IDisposable
 {
     private const string SettingsDirectoryName = "Kageyomi";
     private const string LegacySettingsDirectoryName = "YomiLite";
@@ -148,18 +148,22 @@ public sealed class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Точка подключения будущей звуковой подсистемы (Issue #45).
-    /// При подключении наблюдателя секция «Звук» становится видимой и получает актуальные значения.
+    /// Наблюдатель сразу получает актуальные значения; секция «Звук» видна всегда.
     /// </summary>
     public void AttachAudioSettingsObserver(IAudioSettingsObserver observer) =>
         _settings.AttachAudioObserver(observer);
 
-    /// <summary>Включает или скрывает предпросмотр секции «Звук» до реализации Issue #45.</summary>
-    internal void SetAudioSettingsPreview(bool enabled) =>
-        _settings.SetAudioPreviewVisible(enabled);
-
     public void ResetSettingsToDefaults() => _settings.ResetToDefaults();
 
     public void FlushPendingSettingsSave() => _settings.FlushPendingSave();
+
+    public void Dispose()
+    {
+        _lanHostSetup?.CancelConnection();
+        _lanJoinSetup?.CancelConnection();
+        Battle?.Stop();
+        _settings.Dispose();
+    }
 
     public BattleViewModel? Battle
     {

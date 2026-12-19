@@ -141,10 +141,11 @@ internal sealed class ExclusiveHighlightGroup
     /// <summary>
     /// Устанавливает внутренний фокус без визуального выделения (при открытии экрана).
     /// </summary>
-    public void FocusSilently(Control item)
+    public bool FocusSilently(Control item)
     {
-        item.Focus(NavigationMethod.Unspecified);
+        var focused = item.Focus(NavigationMethod.Unspecified);
         _state.Reset(item, showFocusVisual: false);
+        return focused;
     }
 
     /// <summary>

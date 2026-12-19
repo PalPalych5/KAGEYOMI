@@ -14,13 +14,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
 {
     public const int DefaultSaveDebounceMs = 250;
 
-    private static readonly DisplayMode[] DisplayModes =
-    [
-        DisplayMode.Fullscreen,
-        DisplayMode.Maximized,
-        DisplayMode.Windowed
-    ];
-
     private readonly string _settingsPath;
     private readonly TimeSpan _saveDebounce;
     private readonly Action<bool>? _onActionNamesChanged;
@@ -41,7 +34,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     private int _uiSfxVolume;
 
     private IAudioSettingsObserver? _audioObserver;
-    private bool _isAudioSectionEnabled = true;
 
     public SettingsViewModel(
         string settingsPath,
@@ -167,11 +159,10 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         AudioSettings);
 
     /// <summary>
-    /// Видимость секции «Звук». По умолчанию включена для прямой проверки всех
-    /// настроек в интерфейсе; сохраняет точку подключения звуковой подсистемы (Issue #45).
+    /// Есть ли отложенная запись громкости после перетаскивания ползунка.
+    /// Секция «Звук» показывается всегда; звуковая подсистема (Issue #45)
+    /// подключается через наблюдателя и получает актуальные значения.
     /// </summary>
-    public bool IsAudioSectionVisible => _audioObserver is not null || _isAudioSectionEnabled;
-
     public bool HasPendingSave
     {
         get
@@ -184,42 +175,19 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     /// <summary>Количество фактических записей settings.json (для проверки debounce в тестах).</summary>
     internal int SaveCount { get; private set; }
 
-    public void StepDisplayMode(int direction)
-    {
-        var index = Array.IndexOf(DisplayModes, _displayMode);
-        if (index < 0) index = 1;
-        DisplayMode = DisplayModes[(index + direction + DisplayModes.Length) % DisplayModes.Length];
-    }
-
     public void ToggleArenaGrid() => ShowArenaGrid = !ShowArenaGrid;
 
     public void ToggleActionNames() => ShowActionNames = !ShowActionNames;
 
     /// <summary>
-    /// Подключает наблюдателя звуковой подсистемы (Issue #45), немедленно передаёт
-    /// ему текущие настройки и делает секцию «Звук» видимой в интерфейсе.
+    /// Подключает наблюдателя звуковой подсистемы (Issue #45) и немедленно передаёт
+    /// ему текущие настройки.
     /// </summary>
     public void AttachAudioObserver(IAudioSettingsObserver observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
-        var wasVisible = IsAudioSectionVisible;
         _audioObserver = observer;
         observer.Apply(AudioSettings);
-        if (!wasVisible)
-            this.RaisePropertyChanged(nameof(IsAudioSectionVisible));
-    }
-
-    /// <summary>
-    /// Управляет отображением секции «Звук» при отсутствии подключённого наблюдателя
-    /// звуковой подсистемы (для тестов и диагностики).
-    /// </summary>
-    internal void SetAudioPreviewVisible(bool visible)
-    {
-        if (_isAudioSectionEnabled == visible) return;
-        var wasVisible = IsAudioSectionVisible;
-        _isAudioSectionEnabled = visible;
-        if (wasVisible != IsAudioSectionVisible)
-            this.RaisePropertyChanged(nameof(IsAudioSectionVisible));
     }
 
     /// <summary>
@@ -307,20 +275,17 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     /// <summary>Немедленно сохраняет отложенные изменения громкости, если они есть.</summary>
     public void FlushPendingSave()
     {
-        UserSettings? snapshotToSave = null;
+        // Запись выполняется под тем же замком, что и планирование debounce:
+        // так отложенная запись не перезапишет более свежие настройки и не
+        // столкнётся с другой записью на общем временном файле.
         lock (_saveSync)
         {
             _debounceTimer?.Change(Timeout.Infinite, Timeout.Infinite);
-            if (_hasPendingSave)
-            {
-                _hasPendingSave = false;
-                snapshotToSave = Snapshot;
-            }
-        }
+            if (!_hasPendingSave)
+                return;
 
-        if (snapshotToSave is not null)
-        {
-            UserSettingsStore.Save(_settingsPath, snapshotToSave);
+            _hasPendingSave = false;
+            UserSettingsStore.Save(_settingsPath, Snapshot);
             SaveCount++;
         }
     }
@@ -356,16 +321,13 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
 
     private void SaveImmediately()
     {
-        UserSettings snapshot;
         lock (_saveSync)
         {
             _debounceTimer?.Change(Timeout.Infinite, Timeout.Infinite);
             _hasPendingSave = false;
-            snapshot = Snapshot;
+            UserSettingsStore.Save(_settingsPath, Snapshot);
+            SaveCount++;
         }
-
-        UserSettingsStore.Save(_settingsPath, snapshot);
-        SaveCount++;
     }
 
     private static string FormatPercent(int value) => $"{AudioSettings.ClampVolume(value)}%";

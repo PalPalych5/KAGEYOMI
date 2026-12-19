@@ -29,33 +29,10 @@ public static class SettingsLayout
 {
     public const double TwoColumnMinWidth = 980.0;
 
-    public static SettingsLayoutMetrics Calculate(double viewportWidth, double viewportHeight, bool showAudio)
+    public static SettingsLayoutMetrics Calculate(double viewportWidth, double viewportHeight)
     {
         var safeWidth = Math.Max(320.0, viewportWidth);
         var safeHeight = Math.Max(320.0, viewportHeight);
-
-        if (!showAudio)
-        {
-            var isCompact = safeWidth < 700 || safeHeight < 620;
-            var marginX = isCompact ? 18.0 : 28.0;
-            var marginY = isCompact ? 16.0 : 24.0;
-            var targetWidth = Math.Min(640.0, Math.Max(520.0, safeWidth - marginX * 2));
-            var targetHeight = Math.Min(568.0, Math.Max(460.0, safeHeight - marginY * 2));
-
-            return new SettingsLayoutMetrics(
-                IsTwoColumn: false,
-                UseScrollableBody: false,
-                IsCompact: isCompact,
-                SheetWidth: targetWidth,
-                SheetHeight: targetHeight,
-                ContentMarginHorizontal: 52.0,
-                ContentMarginTop: 42.0,
-                ContentMarginBottom: 40.0,
-                TitleFontSize: 48.0,
-                GroupTitleFontSize: 28.0,
-                ValueColumnWidth: 204.0,
-                SliderTrackWidth: 156.0);
-        }
 
         if (safeWidth >= TwoColumnMinWidth)
         {

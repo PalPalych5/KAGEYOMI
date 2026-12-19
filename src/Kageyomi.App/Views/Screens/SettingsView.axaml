@@ -11,6 +11,35 @@
              ClipToBounds="False">
 
     <UserControl.Styles>
+        <Style Selector="ScrollBar.settings-thin">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="MinWidth" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Width="8">
+                        <Track Name="PART_Track"
+                               Orientation="{TemplateBinding Orientation}"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value}"
+                               ViewportSize="{TemplateBinding ViewportSize}"
+                               IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
         <Style Selector="TextBlock.settings-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -42,23 +71,6 @@
             </Setter>
         </Style>
 
-        <Style Selector="ScrollBar.settings-thin">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Width" Value="8" />
-            <Setter Property="MinWidth" Value="8" />
-        </Style>
-        <Style Selector="ScrollBar.settings-thin /template/ RepeatButton">
-            <Setter Property="IsVisible" Value="False" />
-            <Setter Property="Height" Value="0" />
-        </Style>
-        <Style Selector="ScrollBar.settings-thin /template/ Thumb">
-            <Setter Property="Background" Value="#6618110D" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Margin" Value="2,2,1,2" />
-        </Style>
-        <Style Selector="ScrollBar.settings-thin /template/ Thumb:pointerover">
-            <Setter Property="Background" Value="#AA923526" />
-        </Style>
     </UserControl.Styles>
 
     <Grid x:Name="RootViewport" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="False">
@@ -95,25 +107,6 @@
                                   HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Disabled"
                                   ClipToBounds="False">
-                        <ScrollViewer.Styles>
-                            <Style Selector="ScrollViewer > Grid > ScrollBar:vertical">
-                                <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Width" Value="8" />
-                                <Setter Property="MinWidth" Value="8" />
-                            </Style>
-                            <Style Selector="ScrollViewer > Grid > ScrollBar:vertical /template/ RepeatButton">
-                                <Setter Property="IsVisible" Value="False" />
-                                <Setter Property="Height" Value="0" />
-                            </Style>
-                            <Style Selector="ScrollViewer > Grid > ScrollBar:vertical /template/ Thumb">
-                                <Setter Property="Background" Value="#6618110D" />
-                                <Setter Property="CornerRadius" Value="4" />
-                                <Setter Property="Margin" Value="2,2,1,2" />
-                            </Style>
-                            <Style Selector="ScrollViewer > Grid > ScrollBar:vertical /template/ Thumb:pointerover">
-                                <Setter Property="Background" Value="#AA923526" />
-                            </Style>
-                        </ScrollViewer.Styles>
                         <Grid x:Name="ColumnsGrid"
                               VerticalAlignment="Top"
                               Margin="0,2,0,0"
@@ -173,13 +166,12 @@
                                     Margin="16,8,16,6"
                                     IsVisible="False" />
 
-                            <!-- Группа 2: Звук (подготовлена для Issue #45) -->
+                            <!-- Группа 2: Звук -->
                             <StackPanel x:Name="AudioSection"
                                         Grid.Column="2"
                                         Grid.Row="0"
                                         Spacing="2"
                                         VerticalAlignment="Top"
-                                        IsVisible="{Binding IsAudioSectionVisible}"
                                         ClipToBounds="False">
                                 <TextBlock x:Name="AudioGroupHeading"
                                            Classes="settings-group-title"
@@ -204,6 +196,16 @@
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>
+                    <ScrollBar Grid.Row="2"
+                               x:Name="SettingsScrollBar"
+                               Classes="settings-thin"
+                               Orientation="Vertical"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Stretch"
+                               Margin="0,0,1,0"
+                               AllowAutoHide="False"
+                               IsVisible="False"
+                               AutomationProperties.Name="Прокрутка настроек" />
 
                     <!-- Нижняя панель навигации -->
                     <StackPanel Grid.Row="3" Margin="0,8,0,0" Spacing="6" ClipToBounds="False">
