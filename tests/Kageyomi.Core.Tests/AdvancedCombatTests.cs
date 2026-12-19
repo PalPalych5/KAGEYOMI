@@ -662,23 +662,41 @@ namespace Kageyomi.Core.Tests
       public void Predict_WithStopAtNextDecisionFalse_PreservesEndpointDecisionWindow()
       {
          var state = CreateCloseRangeState();
-         var prediction = _simulator.Predict(new PredictionRequest
+         var choices = new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         };
+
+         // При остановке ровно на 5-м кадре (кадр попадания) окно этого кадра сохраняется
+         var atHitFrame = _simulator.Predict(new PredictionRequest
          {
             BaseState = state,
-            HypotheticalChoices = new[]
-            {
-               new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
-               new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            },
+            HypotheticalChoices = choices,
             FrameLimit = 5,
             StopAtNextDecision = false
          });
 
-         Assert.False(prediction.Truncated);
-         Assert.Equal(5, prediction.FrameSnapshots.Count);
-         Assert.NotNull(prediction.EndpointDecisionWindow);
-         Assert.Contains(DecisionReason.HitCancelOpportunity, prediction.EndpointDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
-         Assert.Contains(DecisionReason.HitReaction, prediction.EndpointDecisionWindow.GetPrompt(PlayerId.Player2)!.Reasons);
+         Assert.False(atHitFrame.Truncated);
+         Assert.Equal(5, atHitFrame.FrameSnapshots.Count);
+         Assert.NotNull(atHitFrame.EndpointDecisionWindow);
+         Assert.Contains(DecisionReason.HitCancelOpportunity, atHitFrame.EndpointDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
+         Assert.Contains(DecisionReason.HitReaction, atHitFrame.EndpointDecisionWindow.GetPrompt(PlayerId.Player2)!.Reasons);
+
+         // При прогнозе дальше (до 10-го кадра) устаревшие окна 5-го кадра не всплывают
+         var afterHitFrame = _simulator.Predict(new PredictionRequest
+         {
+            BaseState = state,
+            HypotheticalChoices = choices,
+            FrameLimit = 10,
+            StopAtNextDecision = false
+         });
+
+         Assert.False(afterHitFrame.Truncated);
+         Assert.Equal(10, afterHitFrame.FrameSnapshots.Count);
+         Assert.Null(afterHitFrame.EndpointDecisionWindow);
+         Assert.False(afterHitFrame.FinalState!.Player1.HasPendingHitCancel);
+         Assert.False(afterHitFrame.FinalState.Player2.HasPendingHitReaction);
       }
 
       [Fact]

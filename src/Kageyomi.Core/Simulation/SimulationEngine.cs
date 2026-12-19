@@ -468,7 +468,7 @@ namespace Kageyomi.Core
                };
             }
 
-            // 8. Проверка открытия нового окна решений (не вызываем на промежуточных кадрах при StopAtNextDecision == false)
+            // 8. Проверка открытия нового окна решений
             if (stopAtNextDecision)
             {
                var nextWindow = TryBuildNextDecisionWindow(state);
@@ -548,6 +548,15 @@ namespace Kageyomi.Core
                      Outcome = state.Outcome
                   };
                }
+            }
+
+            // Однокадровые окна реакций и отмен относятся только к кадру, на котором возникли
+            if (!stopAtNextDecision)
+            {
+               state.Player1.HasPendingHitReaction = false;
+               state.Player1.HasPendingHitCancel = false;
+               state.Player2.HasPendingHitReaction = false;
+               state.Player2.HasPendingHitCancel = false;
             }
 
             allEvents.AddRange(frameEvents);
