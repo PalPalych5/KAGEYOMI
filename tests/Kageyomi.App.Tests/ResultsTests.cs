@@ -97,6 +97,47 @@ public sealed class ResultsTests
         return final;
     }
 
+    /// <summary>
+    /// Реальный двойной нокаут через Core: оба бойца одновременно убивают друг друга
+    /// обменом ударов, и движок выставляет структурированную причину DoubleKnockout.
+    /// </summary>
+    private static FrameSnapshot SimulateDoubleKnockout()
+    {
+        var engine = new SimulationEngine();
+        var state = engine.CreateInitialState();
+        state.Player1.Position = new IntVector2(-450, 0);
+        state.Player2.Position = new IntVector2(450, 0);
+        state.Player1.Health = 10;
+        state.Player2.Health = 8;
+        state.Player2.HitstunFrames = 1;
+        state.PendingDecisionWindow = new DecisionWindow(
+            state.TurnIndex,
+            state.FrameIndex,
+            new[]
+            {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    engine.GetAvailableChoices(state, PlayerId.Player1))
+            });
+
+        var first = engine.ApplyChoicesAndSimulate(state, new[]
+        {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("sweep"))
+        });
+        var second = engine.ApplyChoicesAndSimulate(first.State, new[]
+        {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("uppercut"))
+        });
+
+        Assert.Equal(SimulationStopReason.MatchFinished, second.StopReason);
+        Assert.Equal(MatchOutcomeType.Draw, second.Outcome.Type);
+        Assert.Equal(MatchEndReason.DoubleKnockout, second.Outcome.Reason);
+        var final = second.FrameSnapshots[^1];
+        Assert.Equal(MatchStatus.Finished, final.MatchStatus);
+        return final;
+    }
+
     [Fact]
     public void KnockoutWinForPlayerOneBuildsVictorySummary()
     {
@@ -106,6 +147,7 @@ public sealed class ResultsTests
             playerTwoHealth: 0,
             frames: 720,
             turns: 5);
+        Assert.Equal(MatchEndReason.Knockout, snapshot.Outcome.Reason);
 
         var vm = new ResultsViewModel(snapshot, "Александр", "Самурай");
 
@@ -216,6 +258,7 @@ public sealed class ResultsTests
     {
         var snapshot = SimulateTimeout(timeLimitFrames: 6, playerOneHealth: 72, playerTwoHealth: 55);
         Assert.Equal(MatchOutcomeType.TimeoutWin, snapshot.Outcome.Type);
+        Assert.Equal(MatchEndReason.TimeExpired, snapshot.Outcome.Reason);
         Assert.Equal(PlayerId.Player1, snapshot.Outcome.Winner);
 
         var vm = new ResultsViewModel(snapshot, "Александр", "Самурай");
@@ -245,6 +288,7 @@ public sealed class ResultsTests
     {
         var snapshot = SimulateTimeout(timeLimitFrames: 30, playerOneHealth: 40, playerTwoHealth: 40);
         Assert.Equal(MatchOutcomeType.Draw, snapshot.Outcome.Type);
+        Assert.Equal(MatchEndReason.TimeExpired, snapshot.Outcome.Reason);
         Assert.Null(snapshot.Outcome.Winner);
 
         var vm = new ResultsViewModel(snapshot, "Анна", "Борис");
@@ -268,6 +312,49 @@ public sealed class ResultsTests
         Assert.Equal("Кадров: 30", vm.FramesLabel);
         Assert.Equal("Длительность: 0,5 с", vm.TimeLabel);
         Assert.DoesNotContain("Победитель", vm.OutcomeLine);
+    }
+
+    [Fact]
+    public void DoubleKnockoutUsesStructuredCoreReasonAndShowsDrawSummary()
+    {
+        var snapshot = SimulateDoubleKnockout();
+        Assert.Equal(0, snapshot.Player1.Health);
+        Assert.Equal(0, snapshot.Player2.Health);
+
+        var vm = new ResultsViewModel(snapshot, "Анна", "Борис");
+
+        Assert.Equal(MatchResultOutcome.Draw, vm.Outcome);
+        Assert.Equal(MatchResultReason.DoubleKnockout, vm.Reason);
+        Assert.Equal("Ничья", vm.OutcomeTitle);
+        Assert.Equal("Силы равны", vm.OutcomeLine);
+        Assert.Equal(string.Empty, vm.OutcomeHeadline);
+        Assert.Equal("Двойной нокаут", vm.ReasonText);
+        Assert.Equal("ДВОЙНОЙ НОКАУТ", vm.ReasonCaption);
+        Assert.True(vm.IsDraw);
+        Assert.False(vm.PlayerOneWon);
+        Assert.False(vm.PlayerTwoWon);
+        Assert.Null(vm.WinnerName);
+        Assert.Equal("0 / 100", vm.PlayerOneHealth);
+        Assert.Equal("0 / 100", vm.PlayerTwoHealth);
+        Assert.Equal("100", vm.PlayerOneDamage);
+        Assert.Equal("100", vm.PlayerTwoDamage);
+    }
+
+    [Fact]
+    public void MissingOrInconsistentEndReasonIsRejectedInsteadOfGuessing()
+    {
+        var missingReason = CreateFinalSnapshot(new MatchOutcome(MatchOutcomeType.Draw, null));
+        var missing = Assert.Throws<ArgumentException>(
+            () => new ResultsViewModel(missingReason, "Анна", "Борис"));
+        Assert.Contains("причины", missing.Message, StringComparison.OrdinalIgnoreCase);
+
+        var inconsistentReason = CreateFinalSnapshot(
+            new MatchOutcome(MatchOutcomeType.Knockout, PlayerId.Player1, MatchEndReason.DoubleKnockout),
+            playerOneHealth: 100,
+            playerTwoHealth: 0);
+        var inconsistent = Assert.Throws<ArgumentException>(
+            () => new ResultsViewModel(inconsistentReason, "Анна", "Борис"));
+        Assert.Contains("причины", inconsistent.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

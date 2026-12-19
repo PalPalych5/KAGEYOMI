@@ -19,7 +19,8 @@ public enum MatchResultReason
 {
     Knockout,
     Timeout,
-    Draw
+    Draw,
+    DoubleKnockout
 }
 
 /// <summary>Строка статистики матча для экрана результатов.</summary>
@@ -48,6 +49,7 @@ public sealed record MatchResultSummary
     public const string KnockoutReasonText = "Нокаут";
     public const string TimeoutReasonText = "Время вышло";
     public const string DrawReasonText = "Ничья по времени";
+    public const string DoubleKnockoutReasonText = "Двойной нокаут";
     public const string TurnsCaption = "Ходов";
     public const string FramesCaption = "Кадров";
     public const string DurationCaption = "Длительность";
@@ -55,7 +57,7 @@ public sealed record MatchResultSummary
     /// <summary>Кто победил: игрок 1, игрок 2 или ничья.</summary>
     public MatchResultOutcome Outcome { get; init; }
 
-    /// <summary>Причина завершения: нокаут, истечение времени или ничья по времени.</summary>
+    /// <summary>Причина завершения: нокаут, победа по времени, ничья по времени или двойной нокаут.</summary>
     public MatchResultReason Reason { get; init; }
 
     /// <summary>Матч был запущен в режиме свободной тренировки.</summary>
@@ -82,7 +84,7 @@ public sealed record MatchResultSummary
         _ => string.Empty
     };
 
-    /// <summary>Причина завершения матча текстом: «Нокаут», «Время вышло» или «Ничья по времени».</summary>
+    /// <summary>Причина завершения матча текстом: «Нокаут», «Время вышло», «Ничья по времени» или «Двойной нокаут».</summary>
     public string ReasonText { get; init; } = string.Empty;
 
     public string PlayerOneName { get; init; } = BattleText.PlayerOne;
@@ -178,8 +180,10 @@ public sealed record MatchResultSummary
     };
 
     /// <summary>
-    /// Строит итог по финальному снимку матча. Исход берётся из <see cref="FrameSnapshot.Outcome"/>:
-    /// при <see cref="MatchOutcomeType.None"/> или победе без указания победителя выбрасывается
+    /// Строит итог по финальному снимку матча. Исход и причина берутся из
+    /// <see cref="FrameSnapshot.Outcome"/> и <see cref="MatchOutcome.Reason"/>: при
+    /// <see cref="MatchOutcomeType.None"/>, отсутствии причины, несогласованном сочетании
+    /// исхода и <see cref="MatchEndReason"/> или победе без указания победителя выбрасывается
     /// <see cref="ArgumentException"/>, чтобы экран не показывал недостоверный результат.
     /// Пустые имена заменяются на «Игрок 1» / «Игрок 2», ведущие и хвостовые пробелы обрезаются.
     /// </summary>
@@ -208,11 +212,11 @@ public sealed record MatchResultSummary
         string outcomeLine;
         string reasonText;
 
-        switch (outcome.Type)
+        switch (outcome.Type, outcome.Reason)
         {
-            case MatchOutcomeType.Knockout:
-            case MatchOutcomeType.TimeoutWin:
-                bool knockout = outcome.Type == MatchOutcomeType.Knockout;
+            case (MatchOutcomeType.Knockout, MatchEndReason.Knockout):
+            case (MatchOutcomeType.TimeoutWin, MatchEndReason.TimeExpired):
+                bool knockout = outcome.Reason == MatchEndReason.Knockout;
                 bool playerOneWins = outcome.Winner == PlayerId.Player1;
                 resultOutcome = playerOneWins ? MatchResultOutcome.PlayerOneWin : MatchResultOutcome.PlayerTwoWin;
                 reason = knockout ? MatchResultReason.Knockout : MatchResultReason.Timeout;
@@ -221,9 +225,7 @@ public sealed record MatchResultSummary
                 reasonText = knockout ? KnockoutReasonText : TimeoutReasonText;
                 break;
 
-            case MatchOutcomeType.Draw:
-                // Текущее ядро присуждает ничью по истечении времени при равном здоровье.
-                // Отдельной причины «взаимный нокаут» в MatchOutcome нет, поэтому не выдумываем её.
+            case (MatchOutcomeType.Draw, MatchEndReason.TimeExpired):
                 resultOutcome = MatchResultOutcome.Draw;
                 reason = MatchResultReason.Draw;
                 outcomeTitle = DrawTitle;
@@ -231,8 +233,18 @@ public sealed record MatchResultSummary
                 reasonText = DrawReasonText;
                 break;
 
+            case (MatchOutcomeType.Draw, MatchEndReason.DoubleKnockout):
+                resultOutcome = MatchResultOutcome.Draw;
+                reason = MatchResultReason.DoubleKnockout;
+                outcomeTitle = DrawTitle;
+                outcomeLine = DrawOutcomeLine;
+                reasonText = DoubleKnockoutReasonText;
+                break;
+
             default:
-                throw new ArgumentException("Финальный снимок не содержит исхода матча.", nameof(finalSnapshot));
+                throw new ArgumentException(
+                    "Финальный снимок не содержит согласованной причины исхода матча.",
+                    nameof(finalSnapshot));
         }
 
         return new MatchResultSummary
