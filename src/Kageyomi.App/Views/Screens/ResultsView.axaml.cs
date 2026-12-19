@@ -1,4 +1,5 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -17,11 +18,35 @@ public partial class ResultsView : UserControl
 {
     private const double WinnerReasonTop = 394.0;
     private const double DrawReasonTop = 324.0;
+    private const double BaseReasonFontSize = 24.0;
+    private const double BaseStatLabelFontSize = 20.0;
+    private const double BaseStatValueFontSize = 30.0;
+    private const double MinReasonRenderedSize = 12.5;
+    private const double MinStatLabelRenderedSize = 12.0;
+    private const double MinStatValueRenderedSize = 14.0;
 
     public ResultsView()
     {
         InitializeComponent();
         DataContextChanged += (_, _) => PositionReason();
+        SizeChanged += (_, args) => ApplyResponsiveTypography(args.NewSize);
+        ApplyResponsiveTypography(new Size(1920, 1080));
+    }
+
+    /// <summary>
+    /// Сцена 1920×1080 масштабируется через Viewbox; на 800×600 мелкие подписи иначе
+    /// сжимаются ниже читаемого размера. Увеличиваем только служебные размеры в
+    /// виртуальных координатах, сохраняя композицию и крупную каллиграфию.
+    /// </summary>
+    private void ApplyResponsiveTypography(Size viewport)
+    {
+        var scale = Math.Min(viewport.Width / 1920.0, viewport.Height / 1080.0);
+        if (double.IsNaN(scale) || scale <= 0)
+            scale = 1.0;
+
+        Resources["ResultsReasonFontSize"] = Math.Max(BaseReasonFontSize, MinReasonRenderedSize / scale);
+        Resources["ResultsStatLabelFontSize"] = Math.Max(BaseStatLabelFontSize, MinStatLabelRenderedSize / scale);
+        Resources["ResultsStatValueFontSize"] = Math.Max(BaseStatValueFontSize, MinStatValueRenderedSize / scale);
     }
 
     /// <summary>
