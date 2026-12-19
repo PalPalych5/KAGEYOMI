@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Linq;
 using System.Threading;
@@ -20,6 +20,7 @@ namespace Kageyomi.App.Multiplayer;
 internal sealed class LocalMatchSession
 {
     private readonly IGameSimulator _simulator;
+    private readonly bool _isTraining;
 
     private GameState _state;
 
@@ -29,9 +30,11 @@ internal sealed class LocalMatchSession
     public LocalMatchSession(
         IGameSimulator? simulator = null,
         int timeLimitFrames =
-            SimulationConstants.DefaultMatchTimeLimitFrames)
+            SimulationConstants.DefaultMatchTimeLimitFrames,
+        bool trainingMode = false)
     {
         _simulator = simulator ?? new SimulationEngine();
+        _isTraining = trainingMode;
 
         _state = _simulator.CreateInitialState(timeLimitFrames);
 
@@ -52,6 +55,12 @@ internal sealed class LocalMatchSession
 
     public bool IsFinished =>
         Snapshot.MatchStatus == MatchStatus.Finished;
+
+    /// <summary>
+    /// Свободная тренировка: один человек управляет обоими бойцами,
+    /// экран передачи управления не требуется.
+    /// </summary>
+    public bool IsTraining => _isTraining;
 
     public bool IsResolving { get; private set; }
 
@@ -224,7 +233,7 @@ internal sealed class LocalMatchSession
         }
     }
 
-    private static
+    private
         LocalDecisionCollection<PlayerId, DecisionChoice>?
         CreateDecisionCollection(DecisionWindow? window, PlayerId? previousPlayer = null)
     {
@@ -237,9 +246,12 @@ internal sealed class LocalMatchSession
                 "Core вернул пустое окно решений.");
         }
 
-        bool requiresHandoff = previousPlayer.HasValue &&
+        bool requiresHandoff = !_isTraining &&
+            previousPlayer.HasValue &&
             previousPlayer.Value != window.Prompts[0].PlayerId;
         return new LocalDecisionCollection<PlayerId, DecisionChoice>(
-            window.Prompts.Select(prompt => prompt.PlayerId), requiresHandoff);
+            window.Prompts.Select(prompt => prompt.PlayerId),
+            requiresHandoff,
+            handoffEnabled: !_isTraining);
     }
 }

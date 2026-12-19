@@ -549,6 +549,11 @@ internal static class MainMenuCapture
             Log("menu_after_battle");
 
             Click("LocalMatch");
+            await WaitFrames(3);
+            if (model.CurrentScreen != AppScreen.LocalSetup)
+                throw new InvalidOperationException("Local match setup did not open.");
+            Click("StartMatchButton");
+            await WaitFrames(3);
             if (loading.IsVisible || !model.HasBattle)
                 throw new InvalidOperationException("Unexpected repeat preparation.");
             await WaitFrames(2);

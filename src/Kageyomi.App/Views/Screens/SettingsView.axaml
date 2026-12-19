@@ -1,0 +1,247 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kageyomi.App.ViewModels"
+             xmlns:views="using:Kageyomi.App.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="720"
+             x:Class="Kageyomi.App.Views.Screens.SettingsView"
+             x:DataType="vm:SettingsViewModel"
+             x:CompileBindings="True"
+             ClipToBounds="False">
+
+    <UserControl.Styles>
+        <Style Selector="ScrollBar.settings-thin">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="MinWidth" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Width="8">
+                        <Track Name="PART_Track"
+                               Orientation="{TemplateBinding Orientation}"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value}"
+                               ViewportSize="{TemplateBinding ViewportSize}"
+                               IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="TextBlock.settings-title">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="48" />
+            <Setter Property="Padding" Value="12,2,18,6" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+
+        <Style Selector="TextBlock.settings-group-title">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="33" />
+            <Setter Property="Padding" Value="6,1,14,6" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+
+        <Style Selector="Border.settings-column-divider">
+            <Setter Property="Width" Value="2.5" />
+            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
+            <Setter Property="Opacity" Value="0.28" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="OpacityMask">
+                <ImageBrush Source="/Assets/Deck/vertical.png" Stretch="Fill" />
+            </Setter>
+        </Style>
+
+    </UserControl.Styles>
+
+    <Grid x:Name="RootViewport" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="False">
+        <Viewbox x:Name="SheetViewbox"
+                 Stretch="Uniform"
+                 StretchDirection="DownOnly"
+                 Margin="20,16"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center">
+            <Grid x:Name="SheetFrame" Width="640" Height="568" ClipToBounds="False">
+                <Image x:Name="SheetImage"
+                       Stretch="Fill"
+                       IsHitTestVisible="False"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+                <Grid x:Name="SheetContent"
+                      RowDefinitions="Auto,Auto,*,Auto"
+                      Margin="52,42,52,40"
+                      ClipToBounds="False">
+                    <!-- Заголовок -->
+                    <TextBlock x:Name="TitleText"
+                               Classes="settings-title"
+                               Text="Настройки"
+                               AutomationProperties.Name="Настройки" />
+                    <Border Grid.Row="1"
+                            x:Name="TitleUnderline"
+                            Classes="washi-underline"
+                            Margin="28,2,28,10" />
+
+                    <!-- Основное содержимое: одноколоночное или двухколоночное с прокруткой на узких экранах -->
+                    <ScrollViewer Grid.Row="2"
+                                  x:Name="BodyScroll"
+                                  AllowAutoHide="False"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  ClipToBounds="False">
+                        <Grid x:Name="ColumnsGrid"
+                              VerticalAlignment="Top"
+                              Margin="0,2,0,0"
+                              ClipToBounds="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="0" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Группа 1: Экран и Игра -->
+                            <StackPanel x:Name="LeftColumn"
+                                        Grid.Column="0"
+                                        Grid.Row="0"
+                                        Spacing="2"
+                                        VerticalAlignment="Top"
+                                        ClipToBounds="False">
+                                <TextBlock x:Name="DisplayGroupHeading"
+                                           Classes="settings-group-title"
+                                           Text="Экран"
+                                           Margin="10,0,0,4" />
+                                <views:SettingSelector x:Name="DisplaySelector"
+                                                       Label="Режим экрана"
+                                                       Value="{Binding DisplayModeLabel}" />
+
+                                <Border Classes="washi-divider" Margin="16,10,16,8" />
+
+                                <TextBlock x:Name="GameGroupHeading"
+                                           Classes="settings-group-title"
+                                           Text="Игра"
+                                           Margin="10,0,0,4" />
+                                <views:SettingSelector x:Name="ArenaGridSelector"
+                                                       Label="Разметка арены"
+                                                       Value="{Binding ArenaGridLabel}" />
+                                <Border Classes="washi-divider" Margin="18,2" />
+                                <views:SettingSelector x:Name="ActionNamesSelector"
+                                                       Label="Подписи действий"
+                                                       Value="{Binding ActionNamesLabel}" />
+                            </StackPanel>
+
+                            <!-- Разделитель между группами (вертикальный в 2 колонки, горизонтальный в 1 колонку) -->
+                            <Border x:Name="ColumnDivider"
+                                    Grid.Column="1"
+                                    Grid.Row="0"
+                                    Classes="settings-column-divider"
+                                    Margin="18,6,18,8"
+                                    IsVisible="False" />
+                            <Border x:Name="RowSectionDivider"
+                                    Grid.Column="0"
+                                    Grid.Row="1"
+                                    Classes="washi-divider"
+                                    Margin="16,8,16,6"
+                                    IsVisible="False" />
+
+                            <!-- Группа 2: Звук -->
+                            <StackPanel x:Name="AudioSection"
+                                        Grid.Column="2"
+                                        Grid.Row="0"
+                                        Spacing="2"
+                                        VerticalAlignment="Top"
+                                        ClipToBounds="False">
+                                <TextBlock x:Name="AudioGroupHeading"
+                                           Classes="settings-group-title"
+                                           Text="Звук"
+                                           Margin="10,0,0,4" />
+                                <views:VolumeSlider x:Name="MasterVolumeSlider"
+                                                    Label="Общая громкость"
+                                                    Value="{Binding MasterVolume, Mode=TwoWay}" />
+                                <Border Classes="washi-divider" Margin="18,4" />
+                                <views:VolumeSlider x:Name="MusicVolumeSlider"
+                                                    Label="Музыка"
+                                                    Value="{Binding MusicVolume, Mode=TwoWay}" />
+                                <views:VolumeSlider x:Name="AmbienceVolumeSlider"
+                                                    Label="Окружение"
+                                                    Value="{Binding AmbienceVolume, Mode=TwoWay}" />
+                                <views:VolumeSlider x:Name="CombatSfxVolumeSlider"
+                                                    Label="Боевые эффекты"
+                                                    Value="{Binding CombatSfxVolume, Mode=TwoWay}" />
+                                <views:VolumeSlider x:Name="UiSfxVolumeSlider"
+                                                    Label="Интерфейс"
+                                                    Value="{Binding UiSfxVolume, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                    <ScrollBar Grid.Row="2"
+                               x:Name="SettingsScrollBar"
+                               Classes="settings-thin"
+                               Orientation="Vertical"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Stretch"
+                               Margin="0,0,1,0"
+                               AllowAutoHide="False"
+                               IsVisible="False"
+                               AutomationProperties.Name="Прокрутка настроек" />
+
+                    <!-- Нижняя панель навигации -->
+                    <StackPanel Grid.Row="3" Margin="0,8,0,0" Spacing="6" ClipToBounds="False">
+                        <Border x:Name="FooterScrollDivider"
+                                Classes="washi-divider"
+                                Margin="18,0"
+                                IsVisible="False" />
+                        <Grid x:Name="FooterGrid"
+                              ColumnDefinitions="*,Auto,*"
+                              ClipToBounds="False"
+                              KeyboardNavigation.TabNavigation="Continue">
+                            <Button x:Name="ResetSettingsButton"
+                                    Grid.Column="0"
+                                    Classes="washi-underline-btn"
+                                    MinWidth="170" Height="48" MinHeight="48"
+                                    Padding="16,0"
+                                    HorizontalAlignment="Center"
+                                    Click="OnResetClick"
+                                    AutomationProperties.Name="Сбросить настройки">
+                                <TextBlock Classes="typo-button" Text="Сбросить" ClipToBounds="False" />
+                            </Button>
+
+                            <Button x:Name="BackFromSettings"
+                                    Grid.Column="2"
+                                    Classes="washi-underline-btn"
+                                    MinWidth="170" Height="48" MinHeight="48"
+                                    Padding="16,0"
+                                    HorizontalAlignment="Center"
+                                    Click="OnBackClick"
+                                    AutomationProperties.Name="Назад">
+                                <TextBlock Classes="typo-button" Text="Назад" ClipToBounds="False" />
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

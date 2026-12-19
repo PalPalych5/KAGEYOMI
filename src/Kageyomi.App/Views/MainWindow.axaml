@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Kageyomi.App.ViewModels"
         xmlns:views="using:Kageyomi.App.Views"
+        xmlns:screens="using:Kageyomi.App.Views.Screens"
         xmlns:mm="using:Kageyomi.App.Views.MainMenu"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -26,15 +27,25 @@
     <Grid Background="{DynamicResource Battlefield}" TextElement.FontFamily="{StaticResource UiFont}">
         <mm:MainMenuView x:Name="MainMenu" IsVisible="{Binding IsMainMenuVisible}"
                          StartLocalRequested="OnStartLocal"
+                         HostMatchRequested="OnOpenLanHost"
+                         JoinMatchRequested="OnOpenLanJoin"
+                         HowToPlayRequested="OnOpenHowToPlay"
                          SettingsRequested="OnSettings"
                          ExitRequested="OnExit" />
 
         <!-- Боевой экран создаётся только при входе в матч: главное меню не платит
              за HUD, боевые ресурсы и растры арены (ленивая инициализация). Экземпляр
              представления затем переиспользуется между матчами. -->
-        <Panel IsVisible="{Binding HasBattle}" IsEnabled="{Binding !IsBattleMenuOpen}">
+        <Panel IsVisible="{Binding IsBattleVisible}" IsEnabled="{Binding !IsBattleMenuOpen}">
             <ContentControl x:Name="BattleHost" />
         </Panel>
+
+        <!-- Экраны подготовки, справки, LAN и результатов. Создаются по требованию,
+             чтобы главное меню не платило за лишние представления и ресурсы. -->
+        <ContentControl x:Name="ScreenHost"
+                        IsVisible="{Binding IsContentScreenVisible}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
 
         <!-- Подготовка арены и HUD до открытия матча. -->
         <Grid x:Name="BattleLoadingOverlay" ZIndex="3" IsVisible="False" Focusable="True"
@@ -57,46 +68,14 @@
                    RenderOptions.BitmapInterpolationMode="HighQuality" />
             <Border Background="{DynamicResource WashiScrim}"
                     IsVisible="{Binding HasBattle}" />
-            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"
-                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Grid Width="590" Height="520">
-                    <Image Source="{DynamicResource SettingsSheet}"
-                           Stretch="Fill"
-                           IsHitTestVisible="False"
-                           RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="44,44,44,42">
-                        <TextBlock Classes="typo-display-title"
-                                   Text="Настройки"
-                                   HorizontalAlignment="Center"
-                                   AutomationProperties.Name="Настройки" />
-                        <Border Grid.Row="1" Classes="washi-underline" Margin="24,6,24,14" />
-                        <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="6">
-                            <views:SettingSelector x:Name="DisplaySelector" Label="Режим экрана"
-                                                   Value="{Binding DisplayModeLabel}" />
-                            <Border Classes="washi-divider" Margin="24,0" />
-                            <views:SettingSelector x:Name="ArenaGridSelector" Label="Разметка арены"
-                                                   Value="{Binding ArenaGridLabel}" />
-                            <Border Classes="washi-divider" Margin="24,0" />
-                            <views:SettingSelector x:Name="ActionNamesSelector" Label="Подписи действий"
-                                                   Value="{Binding ActionNamesLabel}" />
-                        </StackPanel>
-                        <Button Grid.Row="3" x:Name="BackFromSettings"
-                                Classes="washi-underline-btn"
-                                MinWidth="220" Height="46" MinHeight="46"
-                                Margin="0,10,0,0"
-                                Padding="16,0"
-                                HorizontalAlignment="Center"
-                                Click="OnCloseSettings"
-                                AutomationProperties.Name="Назад">
-                            <TextBlock Classes="typo-button" Text="Назад" />
-                        </Button>
-                    </Grid>
-                </Grid>
-            </Viewbox>
+            <screens:SettingsView x:Name="SettingsScreen"
+                                  DataContext="{Binding Settings}"
+                                  BackRequested="OnCloseSettings"
+                                  ResetRequested="OnResetSettingsRequested" />
         </Grid>
 
         <!-- Меню паузы и общий шаблон диалога подтверждения поверх затемнённого боя -->
-        <Grid x:Name="PauseOverlay" ZIndex="1" IsVisible="{Binding IsPauseVisible}">
+        <Grid x:Name="PauseOverlay" ZIndex="4" IsVisible="{Binding IsPauseOverlayVisible}">
             <Border Background="{DynamicResource WashiScrim}" />
 
             <!-- Вертикальный лист васи: меню паузы -->
@@ -154,7 +133,7 @@
                                    Classes="typo-dialog-title"
                                    HorizontalAlignment="Center" />
                         <Border Grid.Row="1" Classes="washi-underline" Margin="32,6,32,16" />
-                        <TextBlock Grid.Row="2"
+                        <TextBlock Grid.Row="2" x:Name="ConfirmationBody"
                                    Classes="typo-paper-body"
                                    Text="Текущий матч будет завершён."
                                    HorizontalAlignment="Center"

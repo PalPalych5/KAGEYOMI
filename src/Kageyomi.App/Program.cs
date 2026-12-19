@@ -16,6 +16,10 @@ sealed class Program
     {
         Diagnostics.BattlePerformanceBenchmark.CurrentOptions = Diagnostics.PerfBenchmarkOptions.Parse(args);
         Diagnostics.MainMenuCapture.ParseArgs(args);
+        Diagnostics.GameScreensCapture.ParseArgs(args);
+        Diagnostics.SettingsCapture.ParseArgs(args);
+        Diagnostics.SetupMemoryBenchmark.ParseArgs(args);
+        Diagnostics.SetupLiveDiagnostics.ParseArgs(args);
         var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return DiagnosticFailed ? 1 : exitCode;
     }

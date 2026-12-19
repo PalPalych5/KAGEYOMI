@@ -35,7 +35,7 @@ public static class MainMenuLayout
     public const double GlyphHeight = 66.0;
     public const double ItemMinWidth = 440.0;
 
-    // Универсальный чёрный мазок наведения (Этап I.1: высота -16%, ширина -7.5%, единый размер для всех 7 пунктов).
+    // Универсальный чёрный мазок наведения (Этап I.1: высота -16%, ширина -7.5%, единый размер для всех 6 пунктов).
     public const double StrokeWidth = 606.0;
     public const double StrokeHeight = 92.0;
     public static Thickness StrokeMargin { get; } = new(-96.0, 0.0, 0.0, 0.0);
@@ -45,7 +45,8 @@ public static class MainMenuLayout
     public const double UiTop = 120.0;
     public const double UiRight = 768.0;
     public const double UiBottom = 936.0;
-    public const int ItemCount = 7;
+    // Тренировка временно исключена из пользовательской навигации (отдельное продуктовое решение).
+    public const int ItemCount = 6;
 
     /// <summary>
     /// Рассчитывает неискажающее размещение пейзажа (UniformToFill) и равномерный масштаб
@@ -100,7 +101,7 @@ public static class MainMenuLayout
         else
         {
             // На узких окнах плавно уменьшаем масштаб пропорционально доступной ширине,
-            // чтобы логотип и все 7 пунктов оставались на светлой бумаге васи.
+            // чтобы логотип и все 6 пунктов оставались на светлой бумаге васи.
             var safeMargin = Math.Min(24.0, width * 0.025);
             var maxScaleByWidth = (width - safeMargin * 2.0) / (UiRight - UiLeft);
             var widthScale = (width / VirtualWidth) * 1.06;
