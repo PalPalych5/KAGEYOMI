@@ -48,6 +48,32 @@ namespace Kageyomi.Core
       public const int BlockPushbackVelocityX = 180;
       public const int ClashPushbackVelocityX = 240;
       public const int ClashRecoveryFrames = 6;
+      public const int MinComboDamageScalingMilli = 250;
+      public const int ComboProrationStepMilli = 150;
+      public const int ComboHitstunDecayPerHit = 2;
+      public const int MinComboHitstunFrames = 4;
+      public const int ComboExtraKnockbackXPerHit = 30;
+
+      public const int SuperGainOnHit = 15;
+      public const int SuperGainOnBlock = 8;
+      public const int SuperGainOnParry = 20;
+
+      public const int BurstPassiveIntervalFrames = 15;
+      public const int BurstGainOnHitTaken = 12;
+      public const int BurstStartupFrames = 4;
+      public const int BurstActiveFrames = 3;
+      public const int BurstRecoveryFrames = 14;
+      public const int BurstKnockbackX = 320;
+      public const int BurstKnockbackY = 220;
+      public const int BurstHitstunFrames = 14;
+      public const int BurstBlockstunFrames = 8;
+
+      public const int DIInitialImpulse = 60;
+      public const int DIPerFrameHorizontal = 6;
+      public const int DIPerFrameVertical = 5;
+
+      public const int EnergyWaveSpeedPerFrame = 320;
+      public const int EnergyWaveLifetimeFrames = 120;
    }
 
    public readonly record struct IntVector2(int X, int Y)

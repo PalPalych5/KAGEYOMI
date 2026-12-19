@@ -87,6 +87,9 @@ namespace Kageyomi.Core
       public int? BlockStartedFrame { get; set; }
 
       public DIDirection DISelection { get; set; } = DIDirection.Neutral;
+      public DIDirection AppliedDIDuringCurrentStun { get; set; } = DIDirection.Neutral;
+      public bool HasPendingHitReaction { get; set; }
+      public bool HasPendingHitCancel { get; set; }
       public ComboState Combo { get; set; } = new();
       public HashSet<PlayerId> AttackHitRegistry { get; set; } = new();
 
@@ -131,6 +134,9 @@ namespace Kageyomi.Core
          InvulnerabilityFrames = InvulnerabilityFrames,
          BlockStartedFrame = BlockStartedFrame,
          DISelection = DISelection,
+         AppliedDIDuringCurrentStun = AppliedDIDuringCurrentStun,
+         HasPendingHitReaction = HasPendingHitReaction,
+         HasPendingHitCancel = HasPendingHitCancel,
          Combo = Combo.Clone(),
          AttackHitRegistry = new HashSet<PlayerId>(AttackHitRegistry),
          FrameDisplacement = FrameDisplacement,
