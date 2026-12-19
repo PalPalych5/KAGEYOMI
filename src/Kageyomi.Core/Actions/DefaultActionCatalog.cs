@@ -275,7 +275,7 @@ namespace Kageyomi.Core
             {
                Id = "air_block",
                DisplayName = "Воздушный блок",
-               Description = "Блокирование подходящих атак в воздухе.",
+               Description = "Блокирование подходящих атак в воздухе; открывает окно Parry в первые 2 кадра.",
                Category = ActionCategory.Defense,
                AllowedStates = AllowedFighterState.Air,
                StartupFrames = 0,

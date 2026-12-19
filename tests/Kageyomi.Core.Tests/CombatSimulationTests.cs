@@ -503,5 +503,185 @@ namespace Kageyomi.Core.Tests
          Assert.False(_simulator.ValidateChoice(kdState, PlayerId.Player1, DecisionChoice.StartMove("high_block")).IsValid);
          Assert.True(_simulator.ValidateChoice(kdState, PlayerId.Player1, DecisionChoice.StartMove("getup")).IsValid);
       }
+      [Fact]
+      public void GetupAndTechRoll_AreInvulnerableInActive_AndPunishableInRecovery()
+      {
+         // 1. Getup: Active кадры 3..10, Recovery кадры 11..12 -> Heavy Strike (активен на кадре 11) попадает в Recovery
+         var getupState = CreateCloseRangeState();
+         getupState.Player2.IsKnockedDown = true;
+         getupState.Player2.KnockdownFrames = 2;
+         RefreshPrompts(getupState);
+
+         var gTurn1 = _simulator.ApplyChoicesAndSimulate(getupState, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike"))
+         });
+         var gTurn2 = _simulator.ApplyChoicesAndSimulate(gTurn1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("getup"))
+         });
+
+         Assert.Equal(86, gTurn2.State.Player2.Health);
+         Assert.Contains(gTurn2.CombatEvents, e => e.Type == CombatEventType.Hit);
+
+         // 2. TechRoll вперёд: Active кадры 3..12 (неуязвим на кадрах 11 и 12), Recovery кадры 13..16 -> 3-й активный кадр Heavy Strike (кадр 13) попадает!
+         var rollState = CreateCloseRangeState();
+         rollState.Player2.IsKnockedDown = true;
+         rollState.Player2.KnockdownFrames = 2;
+         RefreshPrompts(rollState);
+
+         var rTurn1 = _simulator.ApplyChoicesAndSimulate(rollState, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike"))
+         });
+         var rTurn2 = _simulator.ApplyChoicesAndSimulate(rTurn1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("tech_roll", MoveDirection.Forward))
+         });
+
+         Assert.Equal(86, rTurn2.State.Player2.Health);
+         Assert.Contains(rTurn2.CombatEvents, e => e.Type == CombatEventType.Hit && e.FrameIndex == 13);
+      }
+
+      [Fact]
+      public void FrameLimitReached_DuringForcedStates_AllowsResumingToRecovery()
+      {
+         var limited = new SimulationEngine(_catalog, maxFramesPerTurn: 3);
+
+         // Сценарий 1: оба после Clash находятся в Blockstun=6 при лимите 3 кадра на ход
+         var clashState = CreateCloseRangeState();
+         var t1 = limited.ApplyChoicesAndSimulate(clashState, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("quick_strike"))
+         });
+         Assert.Equal(SimulationStopReason.FrameLimitReached, t1.StopReason);
+
+         // На кадре 5 происходит Clash (Blockstun=6), на кадре 6 срабатывает лимит, когда у обоих ещё Blockstun=5
+         var t2 = limited.ApplyChoicesAndSimulate(t1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
+         });
+         Assert.Equal(SimulationStopReason.FrameLimitReached, t2.StopReason);
+         Assert.Equal(5, t2.State.Player1.BlockstunFrames);
+         Assert.True(t2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.True(t2.NextDecisionWindow.RequiresPlayer(PlayerId.Player2));
+
+         // Сверхкоманды (удары) в этом окне продолжения всё равно отклоняются
+         Assert.Throws<InvalidOperationException>(() =>
+             limited.ApplyChoicesAndSimulate(t2.State, new[]
+             {
+                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
+                new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
+             }));
+
+         // Через Continue докручиваем оставшиеся кадры блокстана (кадры 7..9 и 10..11) до нормального Ready
+         var t3 = limited.ApplyChoicesAndSimulate(t2.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
+         });
+         var t4 = limited.ApplyChoicesAndSimulate(t3.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
+         });
+
+         Assert.Equal(SimulationStopReason.NextDecisionWindow, t4.StopReason);
+         Assert.Equal(0, t4.State.Player1.BlockstunFrames);
+         Assert.Contains(DecisionReason.Ready, t4.NextDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
+
+         // Сценарий 2: P1 в Hitstun (6f), P2 в Wait (6f) при лимите 3 -> окно продолжения открывается только для P2
+         var oneSided = _simulator.CreateInitialState();
+         oneSided.Player1.HitstunFrames = 6;
+         RefreshPrompts(oneSided);
+
+         var o1 = limited.ApplyChoicesAndSimulate(oneSided, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+         Assert.Equal(SimulationStopReason.FrameLimitReached, o1.StopReason);
+         Assert.False(o1.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.True(o1.NextDecisionWindow.RequiresPlayer(PlayerId.Player2));
+
+         var o2 = limited.ApplyChoicesAndSimulate(o1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
+         });
+         Assert.Equal(SimulationStopReason.NextDecisionWindow, o2.StopReason);
+         Assert.True(o2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.True(o2.NextDecisionWindow.RequiresPlayer(PlayerId.Player2));
+      }
+
+      [Fact]
+      public void SingleKO_ViaTrade_ShowsVictoryForWinnerDespiteHitstunOrKnockdown()
+      {
+         // 1. P1 убивает P2 через Sweep, но сам попадает под Uppercut (Hitstun + воздух) -> в финале P1 в Victory
+         var hitstunTrade = CreateCloseRangeState();
+         hitstunTrade.Player1.Health = 100;
+         hitstunTrade.Player2.Health = 8;
+         hitstunTrade.Player2.HitstunFrames = 1;
+         RefreshPrompts(hitstunTrade);
+
+         var s1 = _simulator.ApplyChoicesAndSimulate(hitstunTrade, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("sweep"))
+         });
+         var s2 = _simulator.ApplyChoicesAndSimulate(s1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("uppercut"))
+         });
+
+         Assert.Equal(SimulationStopReason.MatchFinished, s2.StopReason);
+         Assert.Equal(MatchOutcome.Knockout(PlayerId.Player1), s2.Outcome);
+         Assert.Equal(FighterAnimationState.Victory, s2.FrameSnapshots[^1].Player1.AnimationState);
+         Assert.Equal(FighterAnimationState.Defeat, s2.FrameSnapshots[^1].Player2.AnimationState);
+
+         // 2. P1 убивает P2 через Uppercut, но сам получает Sweep (Knockdown) -> в финале P1 в Victory
+         var kdTrade = CreateCloseRangeState();
+         kdTrade.Player1.Health = 100;
+         kdTrade.Player2.Health = 10;
+         kdTrade.Player1.HitstunFrames = 1;
+         RefreshPrompts(kdTrade);
+
+         var k1 = _simulator.ApplyChoicesAndSimulate(kdTrade, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("sweep"))
+         });
+         var k2 = _simulator.ApplyChoicesAndSimulate(k1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("uppercut"))
+         });
+
+         Assert.Equal(SimulationStopReason.MatchFinished, k2.StopReason);
+         Assert.Equal(MatchOutcome.Knockout(PlayerId.Player1), k2.Outcome);
+         Assert.Equal(FighterAnimationState.Victory, k2.FrameSnapshots[^1].Player1.AnimationState);
+         Assert.Equal(FighterAnimationState.Defeat, k2.FrameSnapshots[^1].Player2.AnimationState);
+      }
+
+      [Fact]
+      public void AirBlock_ParriesInsideTwoFrameWindow()
+      {
+         var state = CreateCloseRangeState();
+         state.Player2.Position = new IntVector2(450, 1000);
+         state.Player2.Grounded = false;
+         state.Player2.HitstunFrames = 3;
+         RefreshPrompts(state);
+
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike"))
+         });
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("air_block"))
+         });
+
+         Assert.Equal(100, turn2.State.Player2.Health);
+         Assert.Equal(0, turn2.State.Player2.BlockstunFrames);
+         Assert.Contains(turn2.CombatEvents, e => e.Type == CombatEventType.Parry && e.ActorId == PlayerId.Player2);
+         Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player2));
+      }
    }
 }

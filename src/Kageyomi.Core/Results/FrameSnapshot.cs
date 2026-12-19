@@ -152,6 +152,11 @@ namespace Kageyomi.Core
          if (fighter.Health <= 0)
             return FighterAnimationState.Defeat;
 
+         if (outcome?.Winner is not null)
+            return outcome.Winner == fighter.Id
+                ? FighterAnimationState.Victory
+                : FighterAnimationState.Defeat;
+
          if (fighter.IsKnockedDown && action?.AllowedStates.HasFlag(AllowedFighterState.Knockdown) != true)
             return FighterAnimationState.Knockdown;
 
@@ -205,7 +210,11 @@ namespace Kageyomi.Core
       {
          ArgumentNullException.ThrowIfNull(fighter);
 
-         if (fighter.IsKnockedDown)
+         bool isLyingKnockedDown =
+             fighter.IsKnockedDown &&
+             action?.AllowedStates.HasFlag(AllowedFighterState.Knockdown) != true;
+
+         if (isLyingKnockedDown)
             return Array.Empty<IntRect>();
 
          var hurtboxes = new List<IntRect>();

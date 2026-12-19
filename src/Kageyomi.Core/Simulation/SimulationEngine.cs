@@ -153,16 +153,19 @@ namespace Kageyomi.Core
             }
 
             bool isWakeupWindow = fighter.IsReadyForWakeup;
+            bool isHitstun = fighter.HitstunFrames > 0;
             choices.Add(new AvailableChoice
             {
                Kind = ChoiceKind.Continue,
                DisplayName = "Продолжить",
                Description = "Сохранить текущее состояние без дополнительного вмешательства.",
                IsAvailable = false,
-               UnavailableReason = isWakeupWindow ? UnavailableReason.InKnockdown : UnavailableReason.NotImplemented,
-               UnavailableMessage = isWakeupWindow
-                   ? "Во время подъёма необходимо выбрать Getup или Tech Roll."
-                   : "Симуляция состояний Hitstun и Knockdown пока не реализована."
+               UnavailableReason = isHitstun ? UnavailableReason.NotImplemented : UnavailableReason.InKnockdown,
+               UnavailableMessage = isHitstun
+                   ? "Реакции в Hitstun (DI и Burst) пока не реализованы."
+                   : (isWakeupWindow
+                       ? "Во время подъёма необходимо выбрать Getup или Tech Roll."
+                       : "Персонаж сбит с ног и ещё не восстановился для подъёма.")
             });
 
             return ImmutableHelpers.Freeze(choices);
@@ -845,7 +848,6 @@ namespace Kageyomi.Core
             fighter.Velocity = IntVector2.Zero;
          fighter.AttackHitRegistry.Clear();
          fighter.StateFrame = 0;
-         fighter.InvulnerabilityFrames = 0;
          fighter.BlockStartedFrame = null;
       }
 
@@ -881,17 +883,59 @@ namespace Kageyomi.Core
 
       private DecisionWindow BuildContinuationDecisionWindow(GameState state)
       {
-         var p1Reason = state.Player1.IsReadyForNewMove ? DecisionReason.Ready : DecisionReason.Continuation;
-         var p2Reason = state.Player2.IsReadyForNewMove ? DecisionReason.Ready : DecisionReason.Continuation;
+         var prompts = new List<PlayerDecisionPrompt>(2);
 
-         return new DecisionWindow(
-             state.TurnIndex,
-             state.FrameIndex,
-             new[]
-             {
-                    new PlayerDecisionPrompt(PlayerId.Player1, new[] { p1Reason }, GetAvailableChoices(state, PlayerId.Player1)),
-                    new PlayerDecisionPrompt(PlayerId.Player2, new[] { p2Reason }, GetAvailableChoices(state, PlayerId.Player2))
-             });
+         TryAddContinuationPromptIfActionable(state, state.Player1, prompts);
+         TryAddContinuationPromptIfActionable(state, state.Player2, prompts);
+
+         // Если оба бойца находятся в вынужденных состояниях (Hitstun/Blockstun/Knockdown),
+         // даём системное продолжение, чтобы App мог безопасно докрутить оставшиеся кадры.
+         if (prompts.Count == 0)
+         {
+            var continuationOnly = ImmutableHelpers.Freeze(new[]
+            {
+               new AvailableChoice
+               {
+                  Kind = ChoiceKind.Continue,
+                  DisplayName = "Продолжить симуляцию",
+                  Description = "Продолжить расчёт оставшихся кадров вынужденного состояния.",
+                  IsAvailable = true
+               }
+            });
+
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Continuation }, continuationOnly));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Continuation }, continuationOnly));
+         }
+
+         return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
+      }
+
+      private void TryAddContinuationPromptIfActionable(
+          GameState state,
+          FighterState fighter,
+          List<PlayerDecisionPrompt> prompts)
+      {
+         if (fighter.IsReadyForNewMove)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Ready },
+                GetAvailableChoices(state, fighter.Id)));
+         }
+         else if (fighter.IsReadyForWakeup)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Wakeup },
+                GetAvailableChoices(state, fighter.Id)));
+         }
+         else if (fighter.CurrentMoveId is not null)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Continuation },
+                GetAvailableChoices(state, fighter.Id)));
+         }
       }
 
       private int? ComputeFrameAdvantageP1(GameState state)

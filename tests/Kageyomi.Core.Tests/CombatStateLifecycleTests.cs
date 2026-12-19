@@ -18,22 +18,6 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void HitstunAndBlockstun_TickDownWithFriction_AndReturnToReadyWindow()
       {
-         var state = _simulator.CreateInitialState();
-         state.Player1.HitstunFrames = 4;
-         state.Player1.Velocity = new IntVector2(-200, 0);
-         state.Player2.BlockstunFrames = 3;
-
-         state.PendingDecisionWindow = new DecisionWindow(
-             1,
-             0,
-             new[]
-             {
-                new PlayerDecisionPrompt(
-                    PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
-                    _simulator.GetAvailableChoices(_simulator.CreateInitialState(), PlayerId.Player1))
-             });
-
          // Создаём корректное окно только для свободного игрока не нужно: симулируем через Wait у P2 при оглушении P1
          var hitState = _simulator.CreateInitialState();
          hitState.Player1.HitstunFrames = 4;
@@ -205,5 +189,48 @@ namespace Kageyomi.Core.Tests
          Assert.True(turn3.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
          Assert.Equal(-SimulationConstants.DefaultSpawnOffsetX + 6 * SimulationConstants.DodgeSpeedPerFrame, turn3.State.Player1.Position.X);
       }
+      [Fact]
+      public void Getup_RecoversInPlaceWithInvulnerabilityAndEndsKnockdown()
+      {
+         var state = _simulator.CreateInitialState();
+         state.Player1.IsKnockedDown = true;
+         state.Player1.KnockdownFrames = 0;
+         state.PendingDecisionWindow = new DecisionWindow(
+             1,
+             0,
+             new[]
+             {
+                new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Wakeup }, _simulator.GetAvailableChoices(state, PlayerId.Player1)),
+                new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Ready }, _simulator.GetAvailableChoices(state, PlayerId.Player2))
+             });
+
+         // Getup: Active=8 (неуязвимость), Recovery=2, всего 10 кадров, без смещения по X
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("getup")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+
+         Assert.Equal(6, turn1.FrameSnapshots.Count);
+         Assert.Equal(FighterAnimationState.Getup, turn1.FrameSnapshots[0].Player1.AnimationState);
+         Assert.Equal(0, turn1.FrameSnapshots[0].Player1.FrameDisplacement.X);
+         Assert.Equal(7, turn1.FrameSnapshots[0].Player1.InvulnerabilityFrames);
+
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
+
+         // На 10-м кадре Getup завершается и открывает Ready для P1
+         Assert.Equal(4, turn2.FrameSnapshots.Count);
+         Assert.Equal(10, turn2.State.FrameIndex);
+         Assert.False(turn2.State.Player1.IsKnockedDown);
+         Assert.Null(turn2.State.Player1.CurrentMoveId);
+         Assert.Equal(0, turn2.State.Player1.InvulnerabilityFrames);
+         Assert.Equal(-SimulationConstants.DefaultSpawnOffsetX, turn2.State.Player1.Position.X);
+         Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.Contains(DecisionReason.Ready, turn2.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.Reasons);
+      }
    }
+
 }
