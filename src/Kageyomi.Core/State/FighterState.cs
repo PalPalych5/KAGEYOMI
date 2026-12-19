@@ -95,6 +95,12 @@ namespace Kageyomi.Core
           HitstunFrames <= 0 &&
           BlockstunFrames <= 0 &&
           !IsKnockedDown;
+      public bool IsReadyForWakeup =>
+          CurrentMoveId is null &&
+          HitstunFrames <= 0 &&
+          BlockstunFrames <= 0 &&
+          IsKnockedDown &&
+          KnockdownFrames <= 0;
 
       public FighterState Clone() => new()
       {

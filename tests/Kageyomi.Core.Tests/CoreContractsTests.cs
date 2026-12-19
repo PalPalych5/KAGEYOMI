@@ -198,12 +198,21 @@ namespace Kageyomi.Core.Tests
          Assert.True(wait.IsAvailable);
 
          var quickStrike = choices.Single(c => c.Action?.Id == "quick_strike");
-         Assert.False(quickStrike.IsAvailable);
-         Assert.Equal(UnavailableReason.NotImplemented, quickStrike.UnavailableReason);
+         Assert.True(quickStrike.IsAvailable);
 
          var airStrike = choices.Single(c => c.Action?.Id == "air_strike");
          Assert.False(airStrike.IsAvailable);
-         Assert.Equal(UnavailableReason.NotImplemented, airStrike.UnavailableReason);
+         Assert.Equal(UnavailableReason.WrongGroundState, airStrike.UnavailableReason);
+
+         var highBlock = choices.Single(c => c.Action?.Id == "high_block");
+         Assert.True(highBlock.IsAvailable);
+
+         var lowBlock = choices.Single(c => c.Action?.Id == "low_block");
+         Assert.True(lowBlock.IsAvailable);
+
+         var airBlock = choices.Single(c => c.Action?.Id == "air_block");
+         Assert.False(airBlock.IsAvailable);
+         Assert.Equal(UnavailableReason.WrongGroundState, airBlock.UnavailableReason);
 
          var energyWave = choices.Single(c => c.Action?.Id == "energy_wave");
          Assert.False(energyWave.IsAvailable);
@@ -248,9 +257,9 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(UnavailableReason.NotImplemented, stepWithFreeCancel.Reason);
 
          // Нереализованные действия и контексты отклоняются
-         var quickStrike = _simulator.ValidateChoice(state, PlayerId.Player1, DecisionChoice.StartMove("quick_strike"));
-         Assert.False(quickStrike.IsValid);
-         Assert.Equal(UnavailableReason.NotImplemented, quickStrike.Reason);
+         var energyWave = _simulator.ValidateChoice(state, PlayerId.Player1, DecisionChoice.StartMove("energy_wave"));
+         Assert.False(energyWave.IsValid);
+         Assert.Equal(UnavailableReason.NotImplemented, energyWave.Reason);
 
          var hitstunState = state.Clone();
          hitstunState.Player1.HitstunFrames = 5;

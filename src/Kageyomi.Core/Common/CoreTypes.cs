@@ -40,6 +40,14 @@ namespace Kageyomi.Core
       public const int AirDashSpeedPerFrame = 240;
       public const int GravityPerFrame = 25;
       public const int MaxFallSpeedPerFrame = -600;
+      public const int ParryWindowFrames = 2;
+      public const int DefaultKnockdownFrames = 12;
+      public const int DodgeSpeedPerFrame = 160;
+      public const int TechRollSpeedPerFrame = 140;
+      public const int GroundKnockbackFrictionPerFrame = 40;
+      public const int BlockPushbackVelocityX = 180;
+      public const int ClashPushbackVelocityX = 240;
+      public const int ClashRecoveryFrames = 6;
    }
 
    public readonly record struct IntVector2(int X, int Y)
@@ -95,12 +103,34 @@ namespace Kageyomi.Core
           SimulationConstants.DefaultArenaRightBound);
    }
 
-   public sealed record MatchOutcome(MatchOutcomeType Type, PlayerId? Winner)
+   public sealed record MatchOutcome(
+          MatchOutcomeType Type,
+          PlayerId? Winner,
+          MatchEndReason Reason = MatchEndReason.None)
    {
-      public static MatchOutcome None => new(MatchOutcomeType.None, null);
-      public static MatchOutcome Knockout(PlayerId winner) => new(MatchOutcomeType.Knockout, winner);
-      public static MatchOutcome TimeoutWin(PlayerId winner) => new(MatchOutcomeType.TimeoutWin, winner);
-      public static MatchOutcome Draw() => new(MatchOutcomeType.Draw, null);
+      public static MatchOutcome None => new(MatchOutcomeType.None, null, MatchEndReason.None);
+      public static MatchOutcome Knockout(PlayerId winner) => new(MatchOutcomeType.Knockout, winner, MatchEndReason.Knockout);
+      public static MatchOutcome TimeoutWin(PlayerId winner) => new(MatchOutcomeType.TimeoutWin, winner, MatchEndReason.TimeExpired);
+      public static MatchOutcome DoubleKnockout() => new(MatchOutcomeType.Draw, null, MatchEndReason.DoubleKnockout);
+      public static MatchOutcome TimeoutDraw() => new(MatchOutcomeType.Draw, null, MatchEndReason.TimeExpired);
+      public static MatchOutcome Draw(MatchEndReason reason = MatchEndReason.TimeExpired) =>
+          new(MatchOutcomeType.Draw, null, reason);
+   }
+
+   public enum MatchOutcomeType
+   {
+      None,
+      Knockout,
+      TimeoutWin,
+      Draw
+   }
+
+   public enum MatchEndReason
+   {
+      None,
+      Knockout,
+      DoubleKnockout,
+      TimeExpired
    }
 
    public enum PlayerId
@@ -120,14 +150,6 @@ namespace Kageyomi.Core
       Planning,
       Simulating,
       Finished
-   }
-
-   public enum MatchOutcomeType
-   {
-      None,
-      Knockout,
-      TimeoutWin,
-      Draw
    }
 
    public enum ActionCategory
