@@ -317,6 +317,8 @@ namespace Kageyomi.Core
          }
          else
          {
+            defender.IsKnockedDown = false;
+            defender.KnockdownFrames = 0;
             defender.HitstunFrames = attack.HitstunFrames;
             defender.BlockstunFrames = 0;
          }

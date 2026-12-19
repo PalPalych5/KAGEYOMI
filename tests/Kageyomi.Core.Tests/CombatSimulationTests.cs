@@ -523,6 +523,18 @@ namespace Kageyomi.Core.Tests
 
          Assert.Equal(86, gTurn2.State.Player2.Health);
          Assert.Contains(gTurn2.CombatEvents, e => e.Type == CombatEventType.Hit);
+         Assert.False(gTurn2.State.Player2.IsKnockedDown);
+         Assert.Equal(0, gTurn2.State.Player2.KnockdownFrames);
+
+         var gHitSnap = gTurn2.FrameSnapshots[8]; // Кадр 11
+         Assert.Equal(11, gHitSnap.FrameIndex);
+         Assert.Equal(FighterAnimationState.Hitstun, gHitSnap.Player2.AnimationState);
+         Assert.NotEmpty(gHitSnap.Player2.WorldHurtboxes);
+
+         // После окончания Hitstun открывается Ready (а не повторный Wakeup)
+         var gAfterHitstun = SimulateUntilPlayerReady(gTurn2.State, PlayerId.Player2);
+         Assert.False(gAfterHitstun.State.Player2.IsKnockedDown);
+         Assert.Contains(DecisionReason.Ready, gAfterHitstun.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons);
 
          // 2. TechRoll вперёд: Active кадры 3..12 (неуязвим на кадрах 11 и 12), Recovery кадры 13..16 -> 3-й активный кадр Heavy Strike (кадр 13) попадает!
          var rollState = CreateCloseRangeState();
@@ -541,6 +553,17 @@ namespace Kageyomi.Core.Tests
 
          Assert.Equal(86, rTurn2.State.Player2.Health);
          Assert.Contains(rTurn2.CombatEvents, e => e.Type == CombatEventType.Hit && e.FrameIndex == 13);
+         Assert.False(rTurn2.State.Player2.IsKnockedDown);
+         Assert.Equal(0, rTurn2.State.Player2.KnockdownFrames);
+
+         var rHitSnap = rTurn2.FrameSnapshots[10]; // Кадр 13
+         Assert.Equal(13, rHitSnap.FrameIndex);
+         Assert.Equal(FighterAnimationState.Hitstun, rHitSnap.Player2.AnimationState);
+         Assert.NotEmpty(rHitSnap.Player2.WorldHurtboxes);
+
+         var rAfterHitstun = SimulateUntilPlayerReady(rTurn2.State, PlayerId.Player2);
+         Assert.False(rAfterHitstun.State.Player2.IsKnockedDown);
+         Assert.Contains(DecisionReason.Ready, rAfterHitstun.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons);
       }
 
       [Fact]
@@ -682,6 +705,64 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(0, turn2.State.Player2.BlockstunFrames);
          Assert.Contains(turn2.CombatEvents, e => e.Type == CombatEventType.Parry && e.ActorId == PlayerId.Player2);
          Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player2));
+      }
+      [Fact]
+      public void Predict_FrameAdvantageP1_MatchesExactFramesUntilWakeup_OnAirborneKnockdown()
+      {
+         // 1. Grab подбрасывает P2: к концу Grab (кадр 20) P2 ещё в воздухе, и Wakeup наступает на кадре 34 (+14)
+         var grabState = CreateCloseRangeState();
+         var grabChoices = new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("grab")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         };
+
+         var grabPrediction = _simulator.Predict(new PredictionRequest
+         {
+            BaseState = grabState,
+            HypotheticalChoices = grabChoices
+         });
+         var grabActual = _simulator.ApplyChoicesAndSimulate(grabState, grabChoices);
+
+         var current = grabActual.State;
+         while (!current.PendingDecisionWindow!.RequiresPlayer(PlayerId.Player2))
+         {
+            current = _simulator.ApplyChoicesAndSimulate(current, new[]
+            {
+               new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
+            }).State;
+         }
+
+         int actualFramesUntilWakeup = current.FrameIndex - grabActual.State.FrameIndex;
+         Assert.Equal(actualFramesUntilWakeup, grabPrediction.FrameAdvantageP1);
+
+         // 2. Боец только что получил вертикальный импульс с уровня пола (Position.Y == 0, Grounded == false, vy = 150)
+         var launchState = CreateCloseRangeState();
+         launchState.Player2.Grounded = false;
+         launchState.Player2.Position = new IntVector2(450, 0);
+         launchState.Player2.Velocity = new IntVector2(180, 150);
+         launchState.Player2.IsKnockedDown = true;
+         launchState.Player2.KnockdownFrames = SimulationConstants.DefaultKnockdownFrames;
+         RefreshPrompts(launchState);
+
+         var waitChoice = new[] { new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")) };
+         var launchPrediction = _simulator.Predict(new PredictionRequest
+         {
+            BaseState = launchState,
+            HypotheticalChoices = waitChoice
+         });
+
+         var actualAfterWait = _simulator.ApplyChoicesAndSimulate(launchState, waitChoice).State;
+         int startFrame = actualAfterWait.FrameIndex;
+         while (!actualAfterWait.PendingDecisionWindow!.RequiresPlayer(PlayerId.Player2))
+         {
+            actualAfterWait = _simulator.ApplyChoicesAndSimulate(actualAfterWait, new[]
+            {
+               new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
+            }).State;
+         }
+
+         Assert.Equal(actualAfterWait.FrameIndex - startFrame, launchPrediction.FrameAdvantageP1);
       }
    }
 }

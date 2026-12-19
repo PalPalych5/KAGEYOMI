@@ -964,30 +964,43 @@ namespace Kageyomi.Core
          }
 
          if (fighter.IsKnockedDown)
-         {
-            return fighter.Grounded
-                ? fighter.KnockdownFrames
-                : EstimateFramesUntilGrounded(fighter, arena) + fighter.KnockdownFrames;
-         }
+            return SimulateFramesUntilWakeup(fighter, arena);
 
          return Math.Max(fighter.HitstunFrames, fighter.BlockstunFrames);
       }
-      private static int EstimateFramesUntilGrounded(FighterState fighter, ArenaState arena)
+      private static int SimulateFramesUntilWakeup(FighterState fighter, ArenaState arena)
       {
-         if (fighter.Grounded || fighter.Position.Y <= arena.FloorY)
-            return 0;
+         if (fighter.Grounded)
+            return Math.Max(0, fighter.KnockdownFrames);
 
          int y = fighter.Position.Y;
          int vy = fighter.Velocity.Y;
+         bool grounded = false;
+         int remainingKnockdown = fighter.KnockdownFrames;
 
          for (int elapsed = 1; elapsed <= SimulationConstants.DefaultMaxTurnSimulationFrames; elapsed++)
          {
-            int nextY = y + vy;
-            if (nextY <= arena.FloorY)
-               return elapsed;
+            if (!grounded)
+            {
+               int nextY = y + vy;
+               if (nextY <= arena.FloorY)
+               {
+                  y = arena.FloorY;
+                  vy = 0;
+                  grounded = true;
+               }
+               else
+               {
+                  y = nextY;
+                  vy = Math.Max(SimulationConstants.MaxFallSpeedPerFrame, vy - SimulationConstants.GravityPerFrame);
+               }
+            }
 
-            y = nextY;
-            vy = Math.Max(SimulationConstants.MaxFallSpeedPerFrame, vy - SimulationConstants.GravityPerFrame);
+            if (grounded && remainingKnockdown > 0)
+               remainingKnockdown--;
+
+            if (grounded && remainingKnockdown <= 0)
+               return elapsed;
          }
 
          return SimulationConstants.DefaultMaxTurnSimulationFrames;
