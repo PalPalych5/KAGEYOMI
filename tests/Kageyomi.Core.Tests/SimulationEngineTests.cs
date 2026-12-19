@@ -335,6 +335,7 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(0, winResult.State.RemainingMatchFrames);
          Assert.Null(winResult.NextDecisionWindow);
          Assert.Equal(MatchOutcome.TimeoutWin(PlayerId.Player1), winResult.Outcome);
+         Assert.Equal(MatchEndReason.TimeExpired, winResult.Outcome.Reason);
          Assert.Contains(winResult.CombatEvents, e => e.Type == CombatEventType.Timeout && e.ActorId == PlayerId.Player1);
          Assert.Equal(FighterAnimationState.Victory, winResult.FrameSnapshots[^1].Player1.AnimationState);
          Assert.Equal(FighterAnimationState.Defeat, winResult.FrameSnapshots[^1].Player2.AnimationState);
@@ -347,7 +348,10 @@ namespace Kageyomi.Core.Tests
             });
 
          Assert.Equal(SimulationStopReason.MatchFinished, drawResult.StopReason);
-         Assert.Equal(MatchOutcome.Draw(), drawResult.Outcome);
+         Assert.Equal(MatchOutcome.TimeoutDraw(), drawResult.Outcome);
+         Assert.Equal(MatchOutcomeType.Draw, drawResult.Outcome.Type);
+         Assert.Equal(MatchEndReason.TimeExpired, drawResult.Outcome.Reason);
+         Assert.True(drawResult.State.IsDraw);
          Assert.Contains(drawResult.CombatEvents, e => e.Type == CombatEventType.Draw);
       }
 

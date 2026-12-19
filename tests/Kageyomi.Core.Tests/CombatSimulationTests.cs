@@ -420,6 +420,7 @@ namespace Kageyomi.Core.Tests
          Assert.Null(koResult.NextDecisionWindow);
          Assert.Equal(0, koResult.State.Player2.Health);
          Assert.Equal(MatchOutcome.Knockout(PlayerId.Player1), koResult.Outcome);
+         Assert.Equal(MatchEndReason.Knockout, koResult.Outcome.Reason);
          Assert.Contains(koResult.CombatEvents, e => e.Type == CombatEventType.Knockout && e.ActorId == PlayerId.Player1);
          Assert.Equal(FighterAnimationState.Victory, koResult.FrameSnapshots[^1].Player1.AnimationState);
          Assert.Equal(FighterAnimationState.Defeat, koResult.FrameSnapshots[^1].Player2.AnimationState);
@@ -431,7 +432,7 @@ namespace Kageyomi.Core.Tests
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
              }));
 
-         // 2. Двойной KO (Trade убивает обоих одновременно -> Draw)
+         // 2. Двойной KO (Trade убивает обоих одновременно -> Draw с причиной DoubleKnockout)
          var doubleKoState = CreateCloseRangeState();
          doubleKoState.Player1.Health = 10; // Получит 10 от Uppercut
          doubleKoState.Player2.Health = 8;  // Получит 8 от Sweep
@@ -451,7 +452,10 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(MatchStatus.Finished, t2.State.MatchStatus);
          Assert.Equal(0, t2.State.Player1.Health);
          Assert.Equal(0, t2.State.Player2.Health);
-         Assert.Equal(MatchOutcome.Draw(), t2.Outcome);
+         Assert.Equal(MatchOutcome.DoubleKnockout(), t2.Outcome);
+         Assert.Equal(MatchOutcomeType.Draw, t2.Outcome.Type);
+         Assert.Equal(MatchEndReason.DoubleKnockout, t2.Outcome.Reason);
+         Assert.True(t2.State.IsDraw);
          Assert.Contains(t2.CombatEvents, e => e.Type == CombatEventType.Draw);
          Assert.Equal(FighterAnimationState.Defeat, t2.FrameSnapshots[^1].Player1.AnimationState);
          Assert.Equal(FighterAnimationState.Defeat, t2.FrameSnapshots[^1].Player2.AnimationState);

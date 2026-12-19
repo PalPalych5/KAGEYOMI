@@ -1077,7 +1077,7 @@ namespace Kageyomi.Core
          }
          else
          {
-            state.Outcome = MatchOutcome.Draw();
+            state.Outcome = MatchOutcome.TimeoutDraw();
             frameEvents.Add(new CombatEvent
             {
                FrameIndex = state.FrameIndex,
@@ -1105,7 +1105,7 @@ namespace Kageyomi.Core
 
          if (p1Down && p2Down)
          {
-            state.Outcome = MatchOutcome.Draw();
+            state.Outcome = MatchOutcome.DoubleKnockout();
             frameEvents.Add(new CombatEvent
             {
                FrameIndex = state.FrameIndex,
