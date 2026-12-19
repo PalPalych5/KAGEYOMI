@@ -27,10 +27,17 @@ public sealed class BattleViewModel : ViewModelBase
     private BattleHudState _hud;
     private ActionOption? _inspectedAction;
     private MovementPosition? _selectedPosition;
+    private DirectionPosition? _selectedDirectionPosition;
     private IReadOnlyList<ActionGroup> _actionGroups = Array.Empty<ActionGroup>();
     private IReadOnlyList<ActionOption> _contextActions = Array.Empty<ActionOption>();
     private IReadOnlyList<MovementPosition> _movementPositions;
+    private IReadOnlyList<SpatialOption> _jumpOptions;
+    private IReadOnlyList<DirectionPosition> _directionPositions;
     private string? _submissionError;
+    private readonly List<CombatEvent> _historyEvents = new();
+    private readonly HashSet<CombatEvent> _recordedCombatEvents = new();
+    private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
+    private IReadOnlyList<BattleHistoryEntry> _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
@@ -58,6 +65,8 @@ public sealed class BattleViewModel : ViewModelBase
         _snapshot = _session.Snapshot;
         _hud = BattleHudState.FromSnapshot(_snapshot, _playerOneName, _playerTwoName);
         _movementPositions = GetMovementPositions();
+        _jumpOptions = GetJumpOptions();
+        _directionPositions = GetDirectionPositions();
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
 
@@ -86,6 +95,11 @@ public sealed class BattleViewModel : ViewModelBase
     public string Timer => _hud.Timer;
     public int Turn => _hud.Turn;
     public int Frame => _hud.Frame;
+    public string DecisionReasonText => FormatDecisionReason();
+    public bool HasDecisionReason => !string.IsNullOrWhiteSpace(DecisionReasonText);
+    public IReadOnlyList<BattleHistoryEntry> BattleHistory => _battleHistory;
+    public IReadOnlyList<BattleHistoryEntry> BattleHistoryRecent => _battleHistoryRecent;
+    public bool HasBattleHistory => _battleHistory.Count > 0;
 
     public string PlayerOneName
     {
@@ -96,6 +110,7 @@ public sealed class BattleViewModel : ViewModelBase
             if (_playerOneName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
             PublishSnapshot(_snapshot);
+            RebuildBattleHistory();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(ActiveRibbonText));
@@ -114,6 +129,7 @@ public sealed class BattleViewModel : ViewModelBase
             if (_playerTwoName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
             PublishSnapshot(_snapshot);
+            RebuildBattleHistory();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(ActiveRibbonText));
@@ -140,16 +156,94 @@ public sealed class BattleViewModel : ViewModelBase
             RedFighter = redChanged ? next.RedFighter : previous.RedFighter
         };
         bool snapshotChanged = !Equals(_snapshot, snapshot);
+        FacingDirection activeFacingBefore = ActiveFighter.Facing;
         _snapshot = snapshot;
+        bool activeFacingChanged = ActiveFighter.Facing != activeFacingBefore;
 
         if (snapshotChanged) this.RaisePropertyChanged(nameof(Snapshot));
+        if (activeFacingChanged) this.RaisePropertyChanged(nameof(IsFacingLeft));
         if (blueChanged) this.RaisePropertyChanged(nameof(BlueFighter));
         if (redChanged) this.RaisePropertyChanged(nameof(RedFighter));
         if (previous.Timer != next.Timer) this.RaisePropertyChanged(nameof(Timer));
         if (previous.Turn != next.Turn) this.RaisePropertyChanged(nameof(Turn));
         if (previous.Frame != next.Frame) this.RaisePropertyChanged(nameof(Frame));
         if (blueChanged || redChanged) this.RaisePropertyChanged(nameof(CancelMarkHelp));
+        RecordCombatEvents(snapshot.Events);
     }
+
+    private void RecordCombatEvents(IReadOnlyList<CombatEvent>? events)
+    {
+        if (events is null || events.Count == 0)
+            return;
+
+        bool added = false;
+        foreach (var combatEvent in events)
+        {
+            if (combatEvent is null || !_recordedCombatEvents.Add(combatEvent))
+                continue;
+
+            _historyEvents.Add(combatEvent);
+            added = true;
+        }
+
+        if (added)
+            RebuildBattleHistory();
+    }
+
+    private void RebuildBattleHistory()
+    {
+        var next = BattleHistoryFormatter.Format(
+            _historyEvents,
+            _playerOneName,
+            _playerTwoName,
+            BattleHistoryFormatter.DefaultEntryLimit);
+        _battleHistory = next;
+        _battleHistoryRecent = next.Count == 0
+            ? Array.Empty<BattleHistoryEntry>()
+            : Array.AsReadOnly(next.Reverse().ToArray());
+        this.RaisePropertyChanged(nameof(BattleHistory));
+        this.RaisePropertyChanged(nameof(BattleHistoryRecent));
+        this.RaisePropertyChanged(nameof(HasBattleHistory));
+    }
+
+    private void ClearBattleHistory()
+    {
+        if (_historyEvents.Count == 0 && _battleHistory.Count == 0)
+            return;
+
+        _historyEvents.Clear();
+        _recordedCombatEvents.Clear();
+        _battleHistory = Array.Empty<BattleHistoryEntry>();
+        _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
+        this.RaisePropertyChanged(nameof(BattleHistory));
+        this.RaisePropertyChanged(nameof(BattleHistoryRecent));
+        this.RaisePropertyChanged(nameof(HasBattleHistory));
+    }
+
+    private string FormatDecisionReason()
+    {
+        if (!CanEdit || ActivePrompt is not { } prompt)
+            return string.Empty;
+
+        var reasons = prompt.Reasons
+            .Where(reason => reason != DecisionReason.Ready)
+            .Select(DescribeDecisionReason)
+            .Where(text => !string.IsNullOrWhiteSpace(text))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return reasons.Length == 0 ? string.Empty : string.Join(" · ", reasons);
+    }
+
+    private static string DescribeDecisionReason(DecisionReason reason) => reason switch
+    {
+        DecisionReason.Continuation => "Продолжение выполнения",
+        DecisionReason.FreeCancelOpportunity => "Возможность свободной отмены",
+        DecisionReason.HitReaction => "Реакция на попадание",
+        DecisionReason.HitCancelOpportunity => "Отмена после попадания",
+        DecisionReason.BurstOpportunity => "Возможность всплеска",
+        DecisionReason.Wakeup => "Подъём после падения",
+        _ => string.Empty
+    };
 
     private PlayerDecisionPrompt? ActivePrompt =>
         HasDecisionInput && _session.ActivePlayer is { } player
@@ -203,6 +297,7 @@ public sealed class BattleViewModel : ViewModelBase
     public bool HasLongActivePlayerName => ActiveRibbonText.Length > 16;
 
     public bool IsSecondPlayer => _session.ActivePlayer == PlayerId.Player2;
+    public bool IsFacingLeft => ActiveFighter.Facing == FacingDirection.Left;
     public bool IsBlueActive => CanEdit && !IsSecondPlayer;
     public bool IsRedActive => CanEdit && IsSecondPlayer;
     public bool IsHandoff => !_stopped && !IsTurnRunning && TurnError is null && _session.IsHandoff;
@@ -235,6 +330,22 @@ public sealed class BattleViewModel : ViewModelBase
     public DirectionOption? SelectedDirection => SelectedPosition?.Direction;
     public IntensityOption? SelectedIntensity => SelectedPosition?.Intensity;
     public IReadOnlyList<MovementPosition> MovementPositions => _movementPositions;
+    public IReadOnlyList<DirectionPosition> DirectionPositions => _directionPositions;
+    public DirectionPosition? SelectedDirectionPosition
+    {
+        get => _selectedDirectionPosition;
+        set
+        {
+            if (!CanEdit || !ShowDirection || value == _selectedDirectionPosition ||
+                (value is not null && !DirectionPositions.Contains(value)))
+            {
+                return;
+            }
+
+            this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, value, nameof(SelectedDirectionPosition));
+            RefreshDecisionPreview();
+        }
+    }
     public string LeftDirection => _movementPositions[0].Direction!.Name;
     public string RightDirection => _movementPositions[^1].Direction!.Name;
 
@@ -262,11 +373,11 @@ public sealed class BattleViewModel : ViewModelBase
     }
 
     public bool ShowJump => InspectedAction?.Picker == PickerKind.Jump;
+    public bool ShowDirection => InspectedAction?.Picker == PickerKind.Direction;
     public bool ShowDi => InspectedAction?.Picker == PickerKind.Di;
-    public bool ShowHint => !ShowParameters && !ShowJump && !ShowDi && ParameterHint is not null;
     public bool CanArmCancel => InspectedAction?.CanArmCancel == true;
-    public bool HasParameters => ShowParameters || ShowJump || ShowHint || CanArmCancel;
-    public IReadOnlyList<SpatialOption> JumpOptions => BattleParameters.Jump;
+    public bool HasParameters => ShowParameters || ShowJump || ShowDirection || CanArmCancel;
+    public IReadOnlyList<SpatialOption> JumpOptions => _jumpOptions;
     public IReadOnlyList<SpatialOption> DiOptions => BattleParameters.Di;
     public SpatialOption DiSelection
     {
@@ -323,7 +434,14 @@ public sealed class BattleViewModel : ViewModelBase
     private string FormatOutcome(MatchOutcome outcome)
     {
         if (outcome.Type == MatchOutcomeType.Draw)
-            return "Ничья.";
+        {
+            return outcome.Reason switch
+            {
+                MatchEndReason.DoubleKnockout => "Двойной нокаут. Ничья.",
+                MatchEndReason.TimeExpired => "Время вышло. Ничья.",
+                _ => "Ничья."
+            };
+        }
 
         if (outcome.Winner is not { } winner)
             return "Матч завершён.";
@@ -346,7 +464,9 @@ public sealed class BattleViewModel : ViewModelBase
             SelectedAction,
             SelectedPosition,
             ActiveFighter.Facing,
-            ArmCancel);
+            ArmCancel,
+            SpatialSelection,
+            SelectedDirectionPosition);
 
     public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
 
@@ -369,12 +489,11 @@ public sealed class BattleViewModel : ViewModelBase
             : IsConfirmed
                 ? "Выборы собраны."
                 : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
-            SpatialSelection?.Name, ArmCancel ? "Отмена отмечена" : null }.OfType<string>());
+            SpatialSelection?.Name, SelectedDirectionPosition?.Name, ArmCancel ? "Отмена отмечена" : null }.OfType<string>());
     public string? ParameterSummary => ShowParameters && SelectedDirection is not null
         ? $"{SelectedDirection.Name} · {SelectedIntensity!.Name}"
-        : SpatialSelection?.Name;
+        : SpatialSelection?.Name ?? SelectedDirectionPosition?.Name;
     public bool ShowParameters => InspectedAction?.UsesMovementParameters == true;
-    public string? ParameterHint => InspectedAction?.ParameterHint;
 
     public bool CancelCurrentSelection()
     {
@@ -400,7 +519,13 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(SelectedDirection));
         this.RaisePropertyChanged(nameof(SelectedIntensity));
         this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
+        this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
         this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+        this.RaiseAndSetIfChanged(ref _movementPositions, GetMovementPositions(), nameof(MovementPositions));
+        this.RaiseAndSetIfChanged(ref _jumpOptions, GetJumpOptions(), nameof(JumpOptions));
+        this.RaiseAndSetIfChanged(ref _directionPositions, GetDirectionPositions(), nameof(DirectionPositions));
+        this.RaisePropertyChanged(nameof(LeftDirection));
+        this.RaisePropertyChanged(nameof(RightDirection));
 
         if (action is not null)
         {
@@ -408,10 +533,9 @@ public sealed class BattleViewModel : ViewModelBase
         }
 
         this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ParameterHint));
         this.RaisePropertyChanged(nameof(ShowJump));
+        this.RaisePropertyChanged(nameof(ShowDirection));
         this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(ShowHint));
         this.RaisePropertyChanged(nameof(CanArmCancel));
         this.RaisePropertyChanged(nameof(HasParameters));
         RefreshDecisionPreview();
@@ -496,6 +620,7 @@ public sealed class BattleViewModel : ViewModelBase
                         PublishSnapshot(frame);
                     }
                 }, token);
+            RecordCombatEvents(turn.CombatEvents);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -583,6 +708,7 @@ public sealed class BattleViewModel : ViewModelBase
         _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
         _turnError = null;
+        ClearBattleHistory();
 
         PublishSnapshot(_session.Snapshot);
 
@@ -591,9 +717,29 @@ public sealed class BattleViewModel : ViewModelBase
         RefreshWindow();
     }
 
-    private IReadOnlyList<MovementPosition> GetMovementPositions() =>
-        BattleParameters.MovementPositions(
-            ActiveFighter.Facing == FacingDirection.Right);
+    private IReadOnlyList<MovementPosition> GetMovementPositions()
+    {
+        bool facesRight = ActiveFighter.Facing == FacingDirection.Right;
+        var action = InspectedAction;
+        if (action?.Picker == PickerKind.Distance)
+            return BattleParameters.MovementPositions(
+                facesRight,
+                action.AllowedDirections,
+                action.AllowedIntensities);
+        return BattleParameters.MovementPositions(facesRight);
+    }
+
+    private IReadOnlyList<SpatialOption> GetJumpOptions() =>
+        InspectedAction?.Picker == PickerKind.Jump
+            ? BattleParameters.JumpOptions(InspectedAction.AllowedDirections, InspectedAction.AllowedIntensities)
+            : BattleParameters.Jump;
+
+    private IReadOnlyList<DirectionPosition> GetDirectionPositions() =>
+        InspectedAction?.Picker == PickerKind.Direction
+            ? BattleParameters.DirectionPositions(
+                ActiveFighter.Facing == FacingDirection.Right,
+                InspectedAction.AllowedDirections)
+            : Array.Empty<DirectionPosition>();
 
     private void LoadPlayerOptions()
     {
@@ -611,8 +757,14 @@ public sealed class BattleViewModel : ViewModelBase
 
         this.RaiseAndSetIfChanged(ref _movementPositions,
             GetMovementPositions(), nameof(MovementPositions));
+        this.RaiseAndSetIfChanged(ref _jumpOptions,
+            GetJumpOptions(), nameof(JumpOptions));
+        this.RaiseAndSetIfChanged(ref _directionPositions,
+            GetDirectionPositions(), nameof(DirectionPositions));
         this.RaisePropertyChanged(nameof(LeftDirection));
         this.RaisePropertyChanged(nameof(RightDirection));
+        this.RaisePropertyChanged(nameof(DecisionReasonText));
+        this.RaisePropertyChanged(nameof(HasDecisionReason));
     }
 
     private void RefreshWindow()
@@ -628,6 +780,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ActiveRibbonText));
         this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
         this.RaisePropertyChanged(nameof(IsSecondPlayer));
+        this.RaisePropertyChanged(nameof(IsFacingLeft));
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
         this.RaisePropertyChanged(nameof(IsHandoff));
         this.RaisePropertyChanged(nameof(CanAcceptHandoff));
@@ -637,6 +790,8 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CanEdit));
         this.RaisePropertyChanged(nameof(IsBlueActive));
         this.RaisePropertyChanged(nameof(IsRedActive));
+        this.RaisePropertyChanged(nameof(DecisionReasonText));
+        this.RaisePropertyChanged(nameof(HasDecisionReason));
         RefreshDecisionPreview();
     }
 }
@@ -673,16 +828,28 @@ public sealed record IntensityOption(string Name, int Level)
     public override string ToString() => Name;
 }
 
-public enum PickerKind { None, Distance, Jump, Di, Pending }
+public sealed record DirectionPosition(string Name, MoveDirection Direction, bool PointsLeft)
+{
+    public string MarkerKey => "distance-1";
+
+    public override string ToString() => Name;
+}
+
+public enum PickerKind { None, Distance, Jump, Direction, Di }
 
 public sealed class ActionOption(string key, string name, string? iconKey,
-    string description, string? parameterHint = null, string? unavailableReason = null,
+    string description, string? unavailableReason = null,
     string? frameDetails = null, string? resourceCost = null, PickerKind picker = PickerKind.None,
     bool canArmCancel = false, bool implemented = true) : ReactiveObject
 {
     private bool _isSelected;
 
     internal AvailableChoice? CoreChoice { get; init; }
+
+    public IReadOnlyList<MoveDirection> AllowedDirections =>
+        CoreChoice?.AllowedDirections ?? Array.Empty<MoveDirection>();
+    public IReadOnlyList<MoveIntensity> AllowedIntensities =>
+        CoreChoice?.AllowedIntensities ?? Array.Empty<MoveIntensity>();
 
     public string Key { get; } = key;
     public string Name { get; } = name;
@@ -759,7 +926,6 @@ public sealed class ActionOption(string key, string name, string? iconKey,
     public PickerKind Picker { get; } = picker;
     public bool UsesMovementParameters => Picker == PickerKind.Distance;
     public bool CanArmCancel { get; } = canArmCancel;
-    public string? ParameterHint { get; } = parameterHint;
 
     public bool IsSelected
     {

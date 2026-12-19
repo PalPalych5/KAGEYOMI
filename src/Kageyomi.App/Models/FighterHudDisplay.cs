@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Kageyomi.App.Localization;
-using System.Collections.Generic;
 
 namespace Kageyomi.App.Models;
 
 public sealed record FighterHudDisplay(
-    string Name, int Health, int MaxHealth, int BurstPercent, int SuperPercent, int AirOptions, int FreeCancels)
+    string Name, int Health, int MaxHealth, int BurstPercent, int SuperPercent, int AirOptions, int FreeCancels,
+    string StatusText = "", string StatusTooltip = "")
 {
     /// <summary>
     /// Длинное имя в HUD получает чуть меньший кегль и всё ещё обрезается

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using Avalonia;
@@ -7,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.ViewModels;
+using Kageyomi.App.Views.Ui;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 
@@ -38,6 +41,15 @@ public partial class BattleView : UserControl
     private bool? _lastCompactCatalog;
     private bool? _lastMediumCatalog;
     private bool? _lastNarrowMediumCatalog;
+    private BattleViewModel? _observedBattle;
+    private double _lastActionLayoutWidth = -1;
+    private double _lastTopRowWidth = -1;
+    private double _lastHistoryWidth = -1;
+    private double _lastHistoryGap = -1;
+    private bool? _lastHistorySpaceAvailable;
+    private bool _rebuildingHistoryEntries;
+    private bool _lastInputWasPointer;
+    private bool _suppressActionTooltip;
 
     public BattleView()
     {
@@ -45,6 +57,8 @@ public partial class BattleView : UserControl
         BattleScene.EnvironmentLayers = SakuraArena.Layers;
         EnvironmentHost.Child = BattleScene.DetachEnvironment();
         AddHandler(KeyDownEvent, OnCancelKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnBattleKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnBattlePointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         BattleSceneHost.PointerMoved += OnArenaPointerMoved;
         BattleSceneHost.PointerWheelChanged += (_, e) =>
         {
@@ -59,7 +73,13 @@ public partial class BattleView : UserControl
             if (_cameraPointer == e.Pointer)
                 _cameraPointer = null;
         };
-        DataContextChanged += (_, _) => ResetCameraAndPendingInput();
+        DataContextChanged += (_, _) =>
+        {
+            AttachBattleModel();
+            ResetCameraAndPendingInput();
+            if (Bounds.Width > 0)
+                UpdateLayoutForWidth(Bounds.Width);
+        };
         MovementAxis.AddHandler(PointerPressedEvent, BeginMovementDrag, RoutingStrategies.Tunnel);
         MovementAxis.AddHandler(PointerMovedEvent, DragMovement, RoutingStrategies.Tunnel);
         MovementAxis.AddHandler(PointerReleasedEvent, EndMovementDrag, RoutingStrategies.Tunnel);
@@ -112,11 +132,40 @@ public partial class BattleView : UserControl
             HudBar.ColumnDefinitions[2].Width = new GridLength(hud.RightReserve);
         }
 
-        var actionWidth = Math.Min(1192, Math.Max(0, width - 24));
+        var deckLayout = BattleDeckLayout.Compute(width, _observedBattle?.HasBattleHistory == true);
+        var actionWidth = deckLayout.ActionWidth;
         if (!EnableResizeGuard || _lastActionWidth != actionWidth)
         {
             _lastActionWidth = actionWidth;
-            ActionLayout.Width = actionWidth;
+            ActionTray.Width = actionWidth;
+        }
+        if (!EnableResizeGuard || _lastActionLayoutWidth != deckLayout.ActionLayoutWidth)
+        {
+            _lastActionLayoutWidth = deckLayout.ActionLayoutWidth;
+            ActionLayout.Width = deckLayout.ActionLayoutWidth;
+        }
+        if (!EnableResizeGuard || _lastTopRowWidth != deckLayout.TopRowWidth)
+        {
+            _lastTopRowWidth = deckLayout.TopRowWidth;
+            DecisionTopRow.Width = deckLayout.TopRowWidth;
+        }
+        var historyWidth = deckLayout.HistoryWidth;
+        if (!EnableResizeGuard || _lastHistoryWidth != historyWidth)
+        {
+            _lastHistoryWidth = historyWidth;
+            BattleHistoryPanel.Width = historyWidth;
+        }
+        var historyGap = deckLayout.ShowHistory ? deckLayout.HistoryGap : 0;
+        if (!EnableResizeGuard || _lastHistoryGap != historyGap)
+        {
+            _lastHistoryGap = historyGap;
+            BattleHistoryPanel.Margin = new Thickness(0, 0, historyGap, 0);
+        }
+        bool historySpaceAvailable = deckLayout.ShowHistory;
+        if (!EnableResizeGuard || _lastHistorySpaceAvailable != historySpaceAvailable)
+        {
+            _lastHistorySpaceAvailable = historySpaceAvailable;
+            UpdateHistoryVisibility();
         }
         // Резервируем промежутки между группами, отступы карточек и дополнительное место для подписи супер-атаки.
         var extra = width < 1080 ? 11 : 0;
@@ -137,6 +186,120 @@ public partial class BattleView : UserControl
         if (!EnableResizeGuard || _lastExpandedWidth != expanded) { _lastExpandedWidth = expanded; Resources["ExpandedWidth"] = expanded; }
         if (!EnableResizeGuard || _lastTileWidth != tile) { _lastTileWidth = tile; Resources["TileWidth"] = tile; }
         if (!EnableResizeGuard || _lastSuperWidth != superWidth) { _lastSuperWidth = superWidth; Resources["SuperWidth"] = superWidth; }
+    }
+
+    private void AttachBattleModel()
+    {
+        if (_observedBattle is not null)
+            _observedBattle.PropertyChanged -= OnBattleViewModelPropertyChanged;
+
+        _observedBattle = DataContext as BattleViewModel;
+        if (_observedBattle is not null)
+            _observedBattle.PropertyChanged += OnBattleViewModelPropertyChanged;
+
+        UpdateHistoryVisibility();
+    }
+
+    private void OnBattleViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BattleViewModel.HasBattleHistory)
+            or nameof(BattleViewModel.BattleHistory)
+            or nameof(BattleViewModel.BattleHistoryRecent))
+        {
+            if (Bounds.Width > 0)
+                UpdateLayoutForWidth(Bounds.Width);
+            UpdateHistoryVisibility();
+        }
+
+        if (e.PropertyName is nameof(BattleViewModel.InspectedAction)
+            or nameof(BattleViewModel.HasSelectedAction)
+            or nameof(BattleViewModel.ActionGroups)
+            or nameof(BattleViewModel.ContextActions)
+            or nameof(BattleViewModel.IsHandoff)
+            or nameof(BattleViewModel.IsConfirmed)
+            or nameof(BattleViewModel.CanEdit)
+            or nameof(BattleViewModel.ShowResolutionStatus)
+            or nameof(BattleViewModel.ShowTerminalStatus)
+            or nameof(BattleViewModel.IsMatchFinished)
+            or nameof(BattleViewModel.TurnError))
+        {
+            CloseTooltips();
+        }
+    }
+
+    private void UpdateHistoryVisibility()
+    {
+        if (BattleHistoryPanel is null)
+            return;
+
+        bool visible = _lastHistorySpaceAvailable == true && _observedBattle?.HasBattleHistory == true;
+        if (BattleHistoryPanel.IsVisible != visible)
+        {
+            BattleHistoryPanel.IsVisible = visible;
+            if (visible)
+                Dispatcher.UIThread.Post(RebuildHistoryEntries, DispatcherPriority.Loaded);
+        }
+
+        if (visible)
+            RebuildHistoryEntries();
+        else if (BattleHistoryEntries is not null)
+            ClearHistoryEntries();
+    }
+
+    private void OnHistoryViewportSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        RebuildHistoryEntries();
+
+    private void ClearHistoryEntries()
+    {
+        if (BattleHistoryEntries is null || BattleHistoryEntries.Children.Count == 0)
+            return;
+
+        CloseTooltips();
+        BattleHistoryEntries.Children.Clear();
+    }
+
+    private void RebuildHistoryEntries()
+    {
+        if (BattleHistoryEntries is null || _rebuildingHistoryEntries)
+            return;
+
+        _rebuildingHistoryEntries = true;
+        try
+        {
+            ClearHistoryEntries();
+            if (!BattleHistoryPanel.IsVisible || _observedBattle is not { HasBattleHistory: true } battle)
+                return;
+
+            double availableWidth = BattleHistoryViewport.Bounds.Width;
+            double availableHeight = BattleHistoryViewport.Bounds.Height;
+            if (availableWidth <= 1 || availableHeight <= 1)
+                return;
+
+            var lines = new List<BattleHistoryLine>();
+            var heights = new List<double>();
+            foreach (var entry in battle.BattleHistoryRecent)
+            {
+                var line = new BattleHistoryLine
+                {
+                    Entry = entry
+                };
+                line.ApplyFontFamily(FontFamily);
+                line.Measure(new Size(availableWidth, double.PositiveInfinity));
+                lines.Add(line);
+                heights.Add(line.DesiredSize.Height);
+            }
+
+            int visibleCount = BattleHistoryFitting.CountFitting(heights, availableHeight);
+            for (int i = 0; i < visibleCount; i++)
+            {
+                lines[i].ShowSeparator = i < visibleCount - 1;
+                BattleHistoryEntries.Children.Add(lines[i]);
+            }
+        }
+        finally
+        {
+            _rebuildingHistoryEntries = false;
+        }
     }
 
     private void OnCatalogSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -361,9 +524,39 @@ public partial class BattleView : UserControl
         base.OnKeyUp(e);
     }
 
+    private void OnBattlePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _lastInputWasPointer = true;
+        CloseTooltips();
+        ClearKeyboardFocusOnPointerClick(e.Source);
+    }
+
+    private void ClearKeyboardFocusOnPointerClick(object? source)
+    {
+        if (source is not Visual sourceVisual)
+            return;
+
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        if (focused is null || ReferenceEquals(focused, this))
+            return;
+        if (!ReferenceEquals(focused, sourceVisual) && !focused.IsVisualAncestorOf(sourceVisual))
+            return;
+
+        // Повторный клик по уже сфокусированному элементу не снимает :focus-visible:
+        // сбрасываем фокус на экран, затем обычная pointer-фокусировка вернёт его элементу.
+        Focus(NavigationMethod.Pointer);
+    }
+
+    private void OnBattleKeyDown(object? sender, KeyEventArgs e)
+    {
+        _lastInputWasPointer = false;
+    }
+
     private void OnActionFocus(object? sender, FocusChangedEventArgs args)
     {
-        if (sender is Control control && args.NavigationMethod != NavigationMethod.Pointer)
+        if (sender is Control control &&
+            !_suppressActionTooltip &&
+            args.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional)
         {
             ToolTip.SetIsOpen(control, true);
         }
@@ -379,6 +572,7 @@ public partial class BattleView : UserControl
 
     private void OnDecisionTransition(object? sender, RoutedEventArgs args)
     {
+        bool pointerInitiated = _lastInputWasPointer;
         CloseTooltips();
 
         Dispatcher.UIThread.Post(() =>
@@ -392,9 +586,27 @@ public partial class BattleView : UserControl
                 battle.IsConfirmed ? this :
                 ActionTray.GetVisualDescendants().OfType<RadioButton>()
                     .FirstOrDefault(button => button.IsEffectivelyEnabled);
-            next?.Focus(NavigationMethod.Tab);
+            if (next is null)
+            {
+                return;
+            }
+
+            _suppressActionTooltip = true;
+            try
+            {
+                next.Focus(TransitionFocusNavigation(pointerInitiated));
+            }
+            finally
+            {
+                _suppressActionTooltip = false;
+            }
+
+            CloseTooltips();
         }, DispatcherPriority.Loaded);
     }
+
+    internal static NavigationMethod TransitionFocusNavigation(bool pointerInitiated) =>
+        pointerInitiated ? NavigationMethod.Pointer : NavigationMethod.Tab;
 
     private bool CloseTooltips()
     {

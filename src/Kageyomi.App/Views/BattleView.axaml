@@ -159,6 +159,29 @@
             <Setter Property="Foreground" Value="#18110D" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
+        <Style Selector="TextBlock.decision-reason-text">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="#2A1F18" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="MaxWidth" Value="240" />
+        </Style>
+        <Style Selector="Border.battle-history">
+            <Setter Property="Height" Value="96" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="Border.battle-history-surface">
+            <Setter Property="Margin" Value="0,30,0,12" />
+            <Setter Property="Padding" Value="10,6,10,6" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Background">
+                <ImageBrush Source="/Assets/Deck/normal.png" Stretch="UniformToFill" />
+            </Setter>
+        </Style>
         <Style Selector="TextBlock.turn-meta-text">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -313,6 +336,12 @@
             <Setter Property="RenderTransform" Value="scale(0.92)" />
         </Style>
         <StyleInclude Source="ShadowInk.axaml" />
+        <Style Selector="Panel.battle-history-heading">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Width" Value="116" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
@@ -336,6 +365,8 @@
                             <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" RenderOptions.BitmapInterpolationMode="HighQuality" />
                             <TextBlock Classes="timer-digits" Text="{Binding Timer}"
                                        Foreground="#18120E"
+                                       ToolTip.Tip="Игровое время матча; время на обдумывание ходов не учитывается."
+                                       ToolTip.Placement="Bottom"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <StackPanel x:Name="TurnMetaRow" Classes="turn-meta-row" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-5,0,0"
@@ -355,6 +386,12 @@
                                            AutomationProperties.Name="{Binding ActivePlayerLabel}" />
                             </Border>
                         </Panel>
+                        <TextBlock x:Name="DecisionReasonText" Classes="decision-reason-text"
+                                   Text="{Binding DecisionReasonText}"
+                                   IsVisible="{Binding HasDecisionReason}"
+                                   ToolTip.Tip="{Binding DecisionReasonText}"
+                                   AutomationProperties.Name="{Binding DecisionReasonText}"
+                                   HorizontalAlignment="Center" />
                     </StackPanel>
                     <views:FighterHud Grid.Column="2" x:Name="RedHud" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top"
                                       Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
@@ -382,8 +419,6 @@
                                           Snapshot="{Binding Snapshot}" IsHitTestVisible="False"
                                           ShowGrid="{DynamicResource BattleShowArenaGrid}" />
         </ContentControl>
-
-
         <Border Classes="deck" Grid.Row="2" Background="#0B0B09" RenderOptions.BitmapInterpolationMode="HighQuality">
             <Panel x:Name="DecisionDeck">
                 <Border IsHitTestVisible="False">
@@ -399,7 +434,30 @@
                 </Border>
                 <Grid x:Name="ActionLayout" Margin="0,2,0,8" RowDefinitions="Auto,Auto" RowSpacing="7"
                       HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding CanEdit}" SizeChanged="OnCatalogSizeChanged">
-                    <Grid Classes="choices" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" MinHeight="96">
+                    <Grid x:Name="DecisionTopRow" Grid.Row="0" HorizontalAlignment="Center" ColumnDefinitions="Auto,*">
+                        <Border x:Name="BattleHistoryPanel" Grid.Column="0" Classes="battle-history" IsVisible="False"
+                                Focusable="False"
+                                RenderOptions.BitmapInterpolationMode="HighQuality"
+                                AutomationProperties.Name="Хроника боя">
+                            <Panel>
+                                <Border Classes="battle-history-surface"
+                                        RenderOptions.BitmapInterpolationMode="HighQuality">
+                                    <Grid x:Name="BattleHistoryViewport"
+                                          SizeChanged="OnHistoryViewportSizeChanged">
+                                        <StackPanel x:Name="BattleHistoryEntries"
+                                                    VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <Panel Classes="category-title caption-brush battle-history-heading"
+                                       AutomationProperties.Name="Хроника боя">
+                                    <Image Classes="category-paper" Stretch="Fill" />
+                                    <TextBlock x:Name="BattleHistoryTitle"
+                                               Classes="category-lettering caption-lettering"
+                                               Text="Хроника боя" />
+                                </Panel>
+                            </Panel>
+                        </Border>
+                        <Grid Grid.Column="1" Classes="choices" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" MinHeight="96">
                         <Image Grid.Column="3" Classes="divider" HorizontalAlignment="Left" />
                         <Image Grid.Column="3" Classes="divider" HorizontalAlignment="Right" />
                         <StackPanel Grid.Column="0" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -551,8 +609,6 @@
                                        TextAlignment="Center"
                                        ToolTip.Tip="{Binding DecisionDescription}" />
                             <Panel Grid.Row="1" MaxWidth="340" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock Classes="decision-description" VerticalAlignment="Center" Text="{Binding ParameterHint}"
-                                           TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowHint}" />
                                 <StackPanel IsVisible="{Binding !HasParameters}" Spacing="4" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding DecisionDescription}" Classes="decision-description" TextWrapping="Wrap"
                                                TextAlignment="Center" />
@@ -596,12 +652,44 @@
                                         </ListBox>
                                     </Panel>
                                 </StackPanel>
+                                <StackPanel IsVisible="{Binding ShowDirection}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap"
+                                               TextAlignment="Center" HorizontalAlignment="Center" />
+                                    <ListBox x:Name="DirectionAxis" Classes="direction-axis" Theme="{StaticResource BattleSegmentGroup}"
+                                             HorizontalAlignment="Center"
+                                             AutomationProperties.Name="Направление действия"
+                                             IsEnabled="{Binding CanEdit}"
+                                             ItemsSource="{Binding DirectionPositions}"
+                                             SelectedItem="{Binding SelectedDirectionPosition, Mode=TwoWay}">
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBoxItem" x:DataType="vm:DirectionPosition">
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                                <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
+                                                <Setter Property="ToolTip.Placement" Value="Top" />
+                                                <Setter Property="ToolTip.VerticalOffset" Value="-6" />
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:DirectionPosition">
+                                                <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
+                                                        OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
+                                                        RenderTransformOrigin="50%,50%">
+                                                    <Border.Styles>
+                                                        <Style Selector="Border.reverse">
+                                                            <Setter Property="RenderTransform" Value="scaleX(-1)" />
+                                                        </Style>
+                                                    </Border.Styles>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
                                 <Grid IsVisible="{Binding ShowJump}" ColumnDefinitions="*,Auto" ColumnSpacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap"
                                                TextAlignment="Center" VerticalAlignment="Center" />
                                     <views:BattleSpatialPicker Grid.Column="1" ItemsSource="{Binding JumpOptions}"
                                                                SelectedItem="{Binding SpatialSelection, Mode=TwoWay}"
-                                                               IsMirrored="{Binding IsSecondPlayer}" AutomationProperties.Name="Направление и высота прыжка" />
+                                                               IsMirrored="{Binding IsFacingLeft}" AutomationProperties.Name="Направление и высота прыжка" />
                                 </Grid>
                                 <StackPanel IsVisible="{Binding CanArmCancel}" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding DecisionDescription}" Classes="decision-description" TextWrapping="Wrap" TextAlignment="Center" />
@@ -621,16 +709,17 @@
                         </Grid>
                         <Button Grid.Column="5" x:Name="ConfirmDecision" Theme="{StaticResource DeckConfirm}"
                                 Classes="player-confirm"
-                                AutomationProperties.Name="{x:Static loc:BattleText.LockIn}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                ToolTip.Placement="TopEdgeAlignedRight" ToolTip.Tip="{Binding ConfirmationHelp}" ToolTip.ShowOnDisabled="True"
+                                AutomationProperties.Name="{x:Static loc:BattleText.LockIn}"
+                                AutomationProperties.HelpText="{Binding ConfirmationHelp}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Click="OnDecisionTransition" Command="{Binding LockInCommand}">
                             <TextBlock Classes="deck-confirm-text" Text="{x:Static loc:BattleText.LockIn}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Button>
                     </Grid>
-                    <Image Source="/Assets/Deck/horizontal.png" Height="2" Stretch="Fill" VerticalAlignment="Bottom"
+                    </Grid>
+                    <Image Grid.Row="0" Source="/Assets/Deck/horizontal.png" Height="2" Stretch="Fill" VerticalAlignment="Bottom"
                            Margin="0,0,0,-4" IsHitTestVisible="False" Opacity="0.21" />
-                    <ScrollViewer Grid.Row="1" x:Name="ActionTray"
+                    <ScrollViewer Grid.Row="1" x:Name="ActionTray" HorizontalAlignment="Center"
                                   HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                   IsEnabled="{Binding CanEdit}">
                         <ItemsControl ItemsSource="{Binding ActionGroups}" HorizontalAlignment="Center">

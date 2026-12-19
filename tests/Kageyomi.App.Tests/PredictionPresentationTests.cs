@@ -912,18 +912,26 @@ public sealed class PredictionPresentationTests
             Assert.DoesNotContain("LocalMatchSession", source);
         }
 
-        // Ни один production-файл App не запускает расчёт прогноза: этим занимается только
-        // будущий внешний контроллер (Issue #40), тесты же используют движок как фикстуру.
+        // Ни один production-файл App, кроме шва сессии для будущего контроллера Issue #40,
+        // не запускает расчёт прогноза. Тесты используют движок как фикстуру.
         var appRoot = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App");
+        string sessionPath = Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "LocalMatchSession.cs"));
         foreach (string path in Directory.EnumerateFiles(appRoot, "*", SearchOption.AllDirectories)
                      .Where(path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
                                  || path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
                      .Where(path => !IsBuildOutput(path)))
         {
+            if (string.Equals(Path.GetFullPath(path), sessionPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
             string source = File.ReadAllText(path);
             Assert.DoesNotContain(".Predict(", source);
             Assert.DoesNotContain("PredictionRequest", source);
         }
+
+        string sessionSource = File.ReadAllText(sessionPath);
+        Assert.Contains("PredictionRequest", sessionSource);
+        Assert.Contains("_simulator.Predict(request)", sessionSource);
     }
 
     [Fact]

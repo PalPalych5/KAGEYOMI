@@ -230,11 +230,10 @@ public partial class BattleSpatialPicker : UserControl
         {
             var direction = (option.X - 1) * (IsMirrored ? -1 : 1);
             // Смещаем крайние узлы внутрь, чтобы 12 px маркеры выбора оставались в пределах дуги прыжка.
-            var horizontalOffset = option.Y == 0 ? 38 : 29;
             var heightAboveFloor = option.Y == 0
                 ? (direction == 0 ? 52 : 38)
                 : (direction == 0 ? 29 : 18);
-            return new Point(JumpCenter.X + direction * horizontalOffset * JumpScale,
+            return new Point(JumpCenter.X + GetJumpNodeOffsetX(option, IsMirrored),
                 JumpCenter.Y - heightAboveFloor * JumpScale);
         }
 
@@ -243,6 +242,13 @@ public partial class BattleSpatialPicker : UserControl
         var distance = Math.Sqrt(x * x + y * y);
         return distance == 0 ? DiCenter :
             new Point(DiCenter.X + x * DiNodeRadius / distance, DiCenter.Y + y * DiNodeRadius / distance);
+    }
+
+    internal static double GetJumpNodeOffsetX(SpatialOption option, bool isMirrored)
+    {
+        var direction = (option.X - 1) * (isMirrored ? -1 : 1);
+        var horizontalOffset = option.Y == 0 ? 38 : 29;
+        return direction * horizontalOffset * JumpScale;
     }
 
     private void MoveFocus(SpatialOption current, KeyEventArgs args)

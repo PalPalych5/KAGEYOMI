@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
@@ -15,15 +16,20 @@ internal static class BattleDecisionAdapter
             BattleActionCatalog.Di => prompt.AvailableChoices.FirstOrDefault(c => c.Kind == ChoiceKind.ReactWithDI),
             BattleActionCatalog.Burst => prompt.AvailableChoices.FirstOrDefault(c => c.Kind == ChoiceKind.Burst),
             BattleActionCatalog.Hold => prompt.AvailableChoices.FirstOrDefault(c => c.Kind == ChoiceKind.Continue),
-            // Free Cancel requires a target action; its UI is outside Issue #8.
+            // Свободная отмена требует выбранный приём; её интерфейс вне Issue #8.
             BattleActionCatalog.FreeCancel => null,
             _ => prompt.AvailableChoices.FirstOrDefault(c => c.Kind == ChoiceKind.StartMove &&
                 c.Action?.Id == key.Replace('-', '_'))
         };
     }
 
-    public static DecisionChoice? CreateDecision(ActionOption? option, MovementPosition? position,
-        FacingDirection facing, bool armCancel)
+    public static DecisionChoice? CreateDecision(
+        ActionOption? option,
+        MovementPosition? position,
+        FacingDirection facing,
+        bool armCancel,
+        SpatialOption? jump = null,
+        DirectionPosition? directionPosition = null)
     {
         if (option?.CoreChoice is not { IsAvailable: true } choice) return null;
         if (choice.Kind == ChoiceKind.Continue) return DecisionChoice.Continue();
@@ -40,13 +46,30 @@ internal static class BattleDecisionAdapter
                 if (position is null || position.IsNeutral || position.Intensity is null) return null;
                 direction = position.PointsLeft == (facing == FacingDirection.Left)
                     ? MoveDirection.Forward : MoveDirection.Backward;
-                switch (position.Intensity.Level)
+                try
                 {
-                    case 1: intensity = MoveIntensity.Low; break;
-                    case 2: intensity = MoveIntensity.Medium; break;
-                    case 3: intensity = MoveIntensity.High; break;
-                    default: return null;
+                    intensity = BattleParameters.FromIntensityLevel(position.Intensity.Level);
                 }
+                catch (ArgumentOutOfRangeException)
+                {
+                    return null;
+                }
+                break;
+            case PickerKind.Jump:
+                if (jump is null) return null;
+                try
+                {
+                    direction = BattleParameters.GetJumpDirection(jump);
+                    intensity = BattleParameters.GetJumpIntensity(jump);
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    return null;
+                }
+                break;
+            case PickerKind.Direction:
+                if (directionPosition is null) return null;
+                direction = directionPosition.Direction;
                 break;
             default:
                 return null;

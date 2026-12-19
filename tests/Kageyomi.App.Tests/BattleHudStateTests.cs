@@ -25,6 +25,9 @@ public sealed class BattleHudStateTests
         Assert.Equal(0, hud.RedFighter.SuperPercent);
         Assert.Equal(snapshot.Player1.AirOptionsRemaining, hud.BlueFighter.AirOptions);
         Assert.Equal(snapshot.Player2.FreeCancelCharges, hud.RedFighter.FreeCancels);
+        Assert.Equal("Готов", hud.BlueFighter.StatusText);
+        Assert.Equal("Готов", hud.RedFighter.StatusText);
+        Assert.Equal("Готов", hud.BlueFighter.StatusTooltip);
     }
 
     [Fact]
@@ -50,11 +53,72 @@ public sealed class BattleHudStateTests
         };
         var hud = BattleHudState.FromSnapshot(snapshot);
 
-        Assert.Equal(new FighterHudDisplay(BattleText.PlayerOne, 68, 120, 75, 45, 1, 0), hud.BlueFighter);
-        Assert.Equal(new FighterHudDisplay(BattleText.PlayerTwo, 42, 90, 50, 80, 0, 2), hud.RedFighter);
+        Assert.Equal(new FighterHudDisplay(BattleText.PlayerOne, 68, 120, 75, 45, 1, 0, "Готов", "Готов"), hud.BlueFighter);
+        Assert.Equal(new FighterHudDisplay(BattleText.PlayerTwo, 42, 90, 50, 80, 0, 2, "Готов", "Готов"), hud.RedFighter);
         Assert.Equal(240, hud.Frame);
         Assert.Equal(18, hud.Turn);
         Assert.Equal("00:41", hud.Timer);
+    }
+
+    [Fact]
+    public void MapsFighterStatesFromCoreSnapshot()
+    {
+        var engine = new SimulationEngine();
+        var initial = engine.CreateSnapshot(engine.CreateInitialState());
+        var hitstun = BattleHudState.FromSnapshot(initial with
+        {
+            Player1 = initial.Player1 with
+            {
+                AnimationState = FighterAnimationState.Hitstun,
+                HitstunFrames = 8
+            }
+        });
+        Assert.Equal("Оглушение", hitstun.BlueFighter.StatusText);
+        Assert.Contains("Оглушение, осталось кадров: 8", hitstun.BlueFighter.StatusTooltip);
+
+        var knockdown = BattleHudState.FromSnapshot(initial with
+        {
+            Player2 = initial.Player2 with
+            {
+                AnimationState = FighterAnimationState.Knockdown,
+                IsKnockedDown = true,
+                KnockdownFrames = 5
+            }
+        });
+        Assert.Equal("Сбит с ног", knockdown.RedFighter.StatusText);
+        Assert.Contains("Восстановление после падения, осталось кадров: 5", knockdown.RedFighter.StatusTooltip);
+
+        var wakeup = BattleHudState.FromSnapshot(initial with
+        {
+            Player2 = initial.Player2 with
+            {
+                AnimationState = FighterAnimationState.Knockdown,
+                IsKnockedDown = true,
+                KnockdownFrames = 0
+            }
+        });
+        Assert.Equal("Можно подняться", wakeup.RedFighter.StatusText);
+        Assert.Contains("Можно подняться", wakeup.RedFighter.StatusTooltip);
+
+        var attack = BattleHudState.FromSnapshot(initial with
+        {
+            Player1 = initial.Player1 with
+            {
+                AnimationState = FighterAnimationState.AttackActive,
+                CurrentActionId = "quick_strike",
+                MovePhase = MovePhase.Active,
+                MoveFrame = 4
+            }
+        });
+        Assert.Equal("Быстрый удар · Активная фаза", attack.BlueFighter.StatusText);
+        Assert.Contains("Действие: Быстрый удар", attack.BlueFighter.StatusTooltip);
+        Assert.Contains("Активная фаза, кадр 4", attack.BlueFighter.StatusTooltip);
+
+        var victory = BattleHudState.FromSnapshot(initial with
+        {
+            Player1 = initial.Player1 with { AnimationState = FighterAnimationState.Victory }
+        });
+        Assert.Equal("Победа", victory.BlueFighter.StatusText);
     }
 
     [Theory]
@@ -91,8 +155,16 @@ public sealed class BattleHudStateTests
             var hud = BattleHudState.FromSnapshot(snapshot);
             Assert.Equal(++expectedFrame, hud.Frame);
             Assert.Equal(snapshot.TurnIndex, hud.Turn);
-            Assert.Equal(initial.BlueFighter, hud.BlueFighter);
-            Assert.Equal(initial.RedFighter, hud.RedFighter);
+            Assert.Equal(initial.BlueFighter.Name, hud.BlueFighter.Name);
+            Assert.Equal(initial.BlueFighter.Health, hud.BlueFighter.Health);
+            Assert.Equal(initial.BlueFighter.MaxHealth, hud.BlueFighter.MaxHealth);
+            Assert.Equal(initial.BlueFighter.BurstPercent, hud.BlueFighter.BurstPercent);
+            Assert.Equal(initial.BlueFighter.SuperPercent, hud.BlueFighter.SuperPercent);
+            Assert.Equal(initial.BlueFighter.AirOptions, hud.BlueFighter.AirOptions);
+            Assert.Equal(initial.BlueFighter.FreeCancels, hud.BlueFighter.FreeCancels);
+            Assert.Equal(initial.RedFighter.Health, hud.RedFighter.Health);
+            Assert.Equal(snapshot.Player1.CurrentActionId == "wait" ? "Ожидание" : "Готов",
+                hud.BlueFighter.StatusText);
             Assert.Equal("00:45", hud.Timer);
         }
         var final = BattleHudState.FromSnapshot(result.FrameSnapshots[^1]);

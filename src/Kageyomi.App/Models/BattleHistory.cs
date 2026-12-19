@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Kageyomi.Core;
+
+namespace Kageyomi.App.Models;
+
+public enum BattleHistoryTone
+{
+    Neutral,
+    PlayerOne,
+    PlayerTwo
+}
+
+public sealed record BattleHistoryEntry(
+    int FrameIndex,
+    string ActorName,
+    BattleHistoryTone ActorTone,
+    string EventText,
+    int? Damage,
+    string? Consequence,
+    bool IsLatest = false)
+{
+    public string ActorLabel => string.IsNullOrWhiteSpace(ActorName) ? string.Empty : $"{ActorName}:";
+
+    public string ConsequenceLabel => string.IsNullOrWhiteSpace(Consequence) ? string.Empty : $"\u00b7 {Consequence}";
+
+    public string DamageText => Damage is { } damage ? $"\u2212{damage}" : string.Empty;
+
+    public string PlainText => string.Join(" ", new[]
+    {
+        ActorLabel,
+        EventText,
+        ConsequenceLabel,
+        DamageText
+    }.Where(part => !string.IsNullOrWhiteSpace(part)));
+}
+
+internal static class BattleHistoryFormatter
+{
+    public const int DefaultEntryLimit = 3;
+
+    public static IReadOnlyList<BattleHistoryEntry> Format(
+        IReadOnlyList<CombatEvent> events,
+        string playerOneName,
+        string playerTwoName,
+        int limit = DefaultEntryLimit)
+    {
+        if (events.Count == 0 || limit <= 0)
+            return Array.Empty<BattleHistoryEntry>();
+
+        var names = new Dictionary<PlayerId, string>
+        {
+            [PlayerId.Player1] = playerOneName,
+            [PlayerId.Player2] = playerTwoName
+        };
+
+        var entries = new List<BattleHistoryEntry>();
+        int index = 0;
+        while (index < events.Count)
+        {
+            int frameIndex = events[index].FrameIndex;
+            var frame = new List<CombatEvent>();
+            while (index < events.Count && events[index].FrameIndex == frameIndex)
+            {
+                frame.Add(events[index]);
+                index++;
+            }
+
+            AppendFrameEntries(entries, frame, frameIndex, names);
+        }
+
+        if (entries.Count > limit)
+            entries = entries.Skip(entries.Count - limit).ToList();
+
+        if (entries.Count == 0)
+            return Array.Empty<BattleHistoryEntry>();
+
+        for (int i = 0; i < entries.Count; i++)
+            entries[i] = entries[i] with { IsLatest = i == entries.Count - 1 };
+
+        return entries.AsReadOnly();
+    }
+
+    private static void AppendFrameEntries(
+        List<BattleHistoryEntry> entries,
+        IReadOnlyList<CombatEvent> frame,
+        int frameIndex,
+        IReadOnlyDictionary<PlayerId, string> names)
+    {
+        foreach (var combatEvent in frame)
+        {
+            if (combatEvent.Type == CombatEventType.Knockdown &&
+                combatEvent.ActorId is { } actorId &&
+                combatEvent.TargetId is { } targetId &&
+                frame.Any(e =>
+                    e.Type is CombatEventType.Hit or CombatEventType.Trade &&
+                    e.ActorId == actorId &&
+                    e.TargetId == targetId))
+            {
+                continue;
+            }
+
+            BattleHistoryEntry? entry = combatEvent.Type switch
+            {
+                CombatEventType.Hit => FormatAttack(
+                    frameIndex,
+                    combatEvent,
+                    frame.Any(e =>
+                        e.Type == CombatEventType.Knockdown &&
+                        e.ActorId == combatEvent.ActorId &&
+                        e.TargetId == combatEvent.TargetId)
+                        ? "нокдаун"
+                        : null,
+                    names),
+                CombatEventType.Trade => FormatAttack(
+                    frameIndex,
+                    combatEvent,
+                    frame.Any(e =>
+                        e.Type == CombatEventType.Knockdown &&
+                        e.ActorId == combatEvent.ActorId &&
+                        e.TargetId == combatEvent.TargetId)
+                        ? "размен, нокдаун"
+                        : "размен",
+                    names),
+                CombatEventType.Block => FormatEvent(frameIndex, combatEvent, "Блок", null, names),
+                CombatEventType.Parry => FormatEvent(frameIndex, combatEvent, "Парирование", null, names),
+                CombatEventType.Clash => FormatEvent(frameIndex, combatEvent, "Столкновение", null, names),
+                CombatEventType.Knockdown => FormatEvent(frameIndex, combatEvent, "Нокдаун", null, names),
+                CombatEventType.Knockout => FormatEvent(frameIndex, combatEvent, "Нокаут", "победа", names),
+                CombatEventType.Timeout => FormatEvent(frameIndex, combatEvent, "Тайм-аут", "победа", names),
+                CombatEventType.Draw => FormatDraw(frameIndex, combatEvent),
+                CombatEventType.Burst => FormatEvent(frameIndex, combatEvent, "Всплеск", null, names),
+                CombatEventType.FreeCancel => FormatEvent(frameIndex, combatEvent, "Свободная отмена", null, names),
+                CombatEventType.HitCancel => FormatEvent(frameIndex, combatEvent, "Продолжение серии", null, names),
+                _ => null
+            };
+
+            if (entry is not null)
+                entries.Add(entry);
+        }
+    }
+
+    private static BattleHistoryEntry FormatAttack(
+        int frameIndex,
+        CombatEvent combatEvent,
+        string? consequence,
+        IReadOnlyDictionary<PlayerId, string> names)
+    {
+        var (actorName, actorTone) = ResolveActor(combatEvent.ActorId, names);
+        int? damage = combatEvent.DamageDealt > 0 ? combatEvent.DamageDealt : null;
+        return new BattleHistoryEntry(
+            frameIndex,
+            actorName,
+            actorTone,
+            ActionName(combatEvent),
+            damage,
+            consequence);
+    }
+
+    private static BattleHistoryEntry FormatEvent(
+        int frameIndex,
+        CombatEvent combatEvent,
+        string eventText,
+        string? consequence,
+        IReadOnlyDictionary<PlayerId, string> names)
+    {
+        var (actorName, actorTone) = ResolveActor(combatEvent.ActorId, names);
+        return new BattleHistoryEntry(
+            frameIndex,
+            actorName,
+            actorTone,
+            eventText,
+            null,
+            consequence);
+    }
+
+    private static BattleHistoryEntry FormatDraw(int frameIndex, CombatEvent combatEvent)
+    {
+        bool doubleKnockout = combatEvent.Message?.Contains("Двойной", StringComparison.OrdinalIgnoreCase) == true;
+        return new BattleHistoryEntry(
+            frameIndex,
+            string.Empty,
+            BattleHistoryTone.Neutral,
+            doubleKnockout ? "Двойной нокаут" : "Тайм-аут",
+            null,
+            "ничья");
+    }
+
+    private static (string Name, BattleHistoryTone Tone) ResolveActor(
+        PlayerId? playerId,
+        IReadOnlyDictionary<PlayerId, string> names)
+    {
+        if (playerId is not { } id || !names.TryGetValue(id, out string? name))
+            return (string.Empty, BattleHistoryTone.Neutral);
+
+        return (name, id == PlayerId.Player1 ? BattleHistoryTone.PlayerOne : BattleHistoryTone.PlayerTwo);
+    }
+
+    private static string ActionName(CombatEvent combatEvent) =>
+        string.IsNullOrWhiteSpace(combatEvent.ActionId)
+            ? "Приём"
+            : BattleActionCatalog.GetActionDisplayName(combatEvent.ActionId);
+}

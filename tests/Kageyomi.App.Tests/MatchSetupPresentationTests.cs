@@ -755,8 +755,12 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("ToolTip.Tip=\"{Binding Name}\"", hud);
         Assert.Contains("ToolTip.Tip=\"{Binding HealthText, StringFormat={x:Static loc:BattleText.HealthHelp}}\"", hud);
         var battle = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "BattleView.axaml"));
-        Assert.Contains("ToolTip.Tip=\"{Binding ConfirmationHelp}\"", battle);
+        Assert.Contains("AutomationProperties.HelpText=\"{Binding ConfirmationHelp}\"", battle);
         Assert.Contains("<Setter Property=\"ToolTip.Tip\" Value=\"{Binding Name}\" />", battle);
+        var battleDoc = XDocument.Parse(battle);
+        var confirmDecision = Named(battleDoc, "ConfirmDecision");
+        Assert.Null(Attribute(confirmDecision, "ToolTip.Tip"));
+        Assert.Null(Attribute(confirmDecision, "ToolTip.ShowOnDisabled"));
         var guide = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "HowToPlayView.axaml"));
         Assert.Contains("AutomationProperties.Name=\"Назад\"", guide);
         Assert.Contains("AutomationProperties.Name=\"{Binding Title}\"", guide);
