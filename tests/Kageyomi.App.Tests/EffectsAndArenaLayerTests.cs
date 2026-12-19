@@ -94,10 +94,12 @@ public sealed class EffectsAndArenaLayerTests
     public void SettingsLabelUsesArenaMarkersName()
     {
         var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var xaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Kageyomi.App", "Views", "MainWindow.axaml"));
+        var settingsXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Kageyomi.App", "Views", "Screens", "SettingsView.axaml"));
+        var windowXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Kageyomi.App", "Views", "MainWindow.axaml"));
 
-        Assert.Contains("Label=\"Разметка арены\"", xaml);
-        Assert.DoesNotContain("Сетка арены", xaml);
+        Assert.Contains("Label=\"Разметка арены\"", settingsXaml);
+        Assert.DoesNotContain("Сетка арены", settingsXaml);
+        Assert.DoesNotContain("Сетка арены", windowXaml);
     }
 
     [Fact]

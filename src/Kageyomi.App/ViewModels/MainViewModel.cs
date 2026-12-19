@@ -1,6 +1,6 @@
 using System;
+using System.ComponentModel;
 using System.IO;
-using System.Text.Json;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
@@ -42,11 +42,8 @@ public sealed class MainViewModel : ViewModelBase
     private LanSetupViewModel? _lanHostSetup;
     private LanSetupViewModel? _lanJoinSetup;
 
-    private readonly string _settingsPath;
-
-    private bool _showActionNames;
-    private DisplayMode _displayMode;
-    private bool _showArenaGrid;
+    private readonly SettingsViewModel _settings;
+    private bool _isSettingsOpen;
 
     public MainViewModel() : this(PrepareSettingsPath(
         Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
@@ -81,112 +78,88 @@ public sealed class MainViewModel : ViewModelBase
         return File.Exists(settingsPath) ? settingsPath : legacyPath;
     }
 
-    internal MainViewModel(string settingsPath)
+    internal MainViewModel(string settingsPath, int settingsSaveDebounceMs = SettingsViewModel.DefaultSaveDebounceMs)
     {
-        _settingsPath = settingsPath;
-        var settings = LoadSettings();
-        _showActionNames = settings.ShowActionNames;
-        _displayMode = settings.Mode;
-        _showArenaGrid = settings.ShowArenaGrid ?? false;
+        _settings = new SettingsViewModel(
+            settingsPath,
+            onActionNamesChanged: value =>
+            {
+                if (Battle is not null) Battle.ShowActionNames = value;
+            },
+            saveDebounceMs: settingsSaveDebounceMs);
+        _settings.PropertyChanged += OnSettingsPropertyChanged;
     }
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(SettingsViewModel.ShowArenaGrid):
+            case nameof(SettingsViewModel.ArenaGridLabel):
+            case nameof(SettingsViewModel.DisplayMode):
+            case nameof(SettingsViewModel.DisplayModeLabel):
+            case nameof(SettingsViewModel.ShowActionNames):
+            case nameof(SettingsViewModel.ActionNamesLabel):
+                this.RaisePropertyChanged(e.PropertyName);
+                break;
+        }
+    }
+
+    public SettingsViewModel Settings => _settings;
 
     public bool ShowArenaGrid
     {
-        get => _showArenaGrid;
-        set
-        {
-            if (_showArenaGrid == value) return;
-            this.RaiseAndSetIfChanged(ref _showArenaGrid, value);
-            this.RaisePropertyChanged(nameof(ArenaGridLabel));
-            SaveSettings();
-        }
+        get => _settings.ShowArenaGrid;
+        set => _settings.ShowArenaGrid = value;
     }
 
-    public string ArenaGridLabel => ShowArenaGrid ? "Включена" : "Выключена";
+    public string ArenaGridLabel => _settings.ArenaGridLabel;
 
     public DisplayMode DisplayMode
     {
-        get => _displayMode;
-        set
-        {
-            if (_displayMode == value) return;
-            this.RaiseAndSetIfChanged(ref _displayMode, value);
-            this.RaisePropertyChanged(nameof(DisplayModeLabel));
-            SaveSettings();
-        }
+        get => _settings.DisplayMode;
+        set => _settings.DisplayMode = value;
     }
 
-    public string DisplayModeLabel => DisplayMode switch
-    {
-        DisplayMode.Fullscreen => "Полный экран",
-        DisplayMode.Windowed => "Окно",
-        _ => "Развёрнутое окно"
-    };
+    public string DisplayModeLabel => _settings.DisplayModeLabel;
 
-    public string ActionNamesLabel => ShowActionNames ? "Включены" : "Выключены";
-
-    private sealed record DisplaySettings(bool ShowActionNames, DisplayMode Mode, bool? ShowArenaGrid = null);
-    private bool _isSettingsOpen;
+    public string ActionNamesLabel => _settings.ActionNamesLabel;
 
     public bool IsSettingsOpen
     {
         get => _isSettingsOpen;
         set
         {
+            if (_isSettingsOpen == value) return;
             this.RaiseAndSetIfChanged(ref _isSettingsOpen, value);
+            if (!value)
+                _settings.FlushPendingSave();
             this.RaisePropertyChanged(nameof(IsMainMenuVisible));
             this.RaisePropertyChanged(nameof(IsPauseVisible));
             this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         }
-
     }
 
     public bool ShowActionNames
     {
-        get => _showActionNames;
-        set
-        {
-            if (_showActionNames == value) return;
-            this.RaiseAndSetIfChanged(ref _showActionNames, value);
-            this.RaisePropertyChanged(nameof(ActionNamesLabel));
-            if (Battle is not null) Battle.ShowActionNames = value;
-
-            SaveSettings();
-        }
+        get => _settings.ShowActionNames;
+        set => _settings.ShowActionNames = value;
     }
 
-    private void SaveSettings()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
-            var settings = new DisplaySettings(ShowActionNames, DisplayMode, ShowArenaGrid);
-            File.WriteAllText(_settingsPath + ".tmp", JsonSerializer.Serialize(settings));
-            File.Move(_settingsPath + ".tmp", _settingsPath, overwrite: true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // Настройки в памяти остаются доступными до конца текущего запуска.
-        }
-    }
+    /// <summary>
+    /// Точка подключения будущей звуковой подсистемы (Issue #45).
+    /// При подключении наблюдателя секция «Звук» становится видимой и получает актуальные значения.
+    /// </summary>
+    public void AttachAudioSettingsObserver(IAudioSettingsObserver observer) =>
+        _settings.AttachAudioObserver(observer);
 
-    private DisplaySettings LoadSettings()
-    {
-        try
-        {
-            using var json = JsonDocument.Parse(File.ReadAllText(_settingsPath));
-            if (json.RootElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                return new(json.RootElement.GetBoolean(), DisplayMode.Maximized);
+    /// <summary>Включает или скрывает предпросмотр секции «Звук» до реализации Issue #45.</summary>
+    internal void SetAudioSettingsPreview(bool enabled) =>
+        _settings.SetAudioPreviewVisible(enabled);
 
-            var settings = json.RootElement.Deserialize<DisplaySettings>();
-            if (settings is not null && Enum.IsDefined(settings.Mode)) return settings;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-        }
+    public void ResetSettingsToDefaults() => _settings.ResetToDefaults();
 
-        return new(true, DisplayMode.Maximized);
-    }
+    public void FlushPendingSettingsSave() => _settings.FlushPendingSave();
 
     public BattleViewModel? Battle
     {

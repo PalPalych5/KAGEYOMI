@@ -20,9 +20,7 @@ public partial class MainWindow : Window
 
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
     private readonly Button[] _pauseMenuButtons;
-    private readonly Control[] _settingsControls;
     private readonly Button[] _confirmButtons;
-    private readonly ExclusiveHighlightGroup _settingsHighlight;
     private readonly ExclusiveHighlightGroup _pauseHighlight;
     private readonly ExclusiveHighlightGroup _confirmHighlight;
     private Action? _pendingNavigation;
@@ -34,6 +32,7 @@ public partial class MainWindow : Window
     private bool _pauseAssetsLoaded;
     private bool _confirmAssetsLoaded;
     private bool _confirmReturnsToPause;
+    private bool _confirmReturnsToSettings;
     private MenuFocusTarget _contentMenuFocus = MenuFocusTarget.Local;
     private CancellationTokenSource? _preparation;
     private bool _isClosed;
@@ -54,13 +53,6 @@ public partial class MainWindow : Window
             PauseRestartButton,
             PauseMenuButton,
             PauseExitButton
-        ];
-        _settingsControls =
-        [
-            DisplaySelector,
-            ArenaGridSelector,
-            ActionNamesSelector,
-            BackFromSettings
         ];
         _confirmButtons =
         [
@@ -84,19 +76,10 @@ public partial class MainWindow : Window
 
         // Единая упрощённая модель выделения (разделение режимов мыши и клавиатуры):
         // при открытии экранов ни один элемент визуально не выделен.
-        _settingsHighlight = new ExclusiveHighlightGroup(SettingsOverlay, _settingsControls, hoverTracksAllItems: false);
         _pauseHighlight = new ExclusiveHighlightGroup(PauseItems, _pauseMenuButtons);
         _confirmHighlight = new ExclusiveHighlightGroup(ConfirmNavigation, _confirmButtons);
 
-        DisplaySelector.StepRequested += ChangeDisplayMode;
-        ArenaGridSelector.StepRequested += _ =>
-        {
-            if (DataContext is MainViewModel model) model.ShowArenaGrid = !model.ShowArenaGrid;
-        };
-        ActionNamesSelector.StepRequested += _ =>
-        {
-            if (DataContext is MainViewModel model) model.ShowActionNames = !model.ShowActionNames;
-        };
+        SettingsScreen.DisplayModeStepRequested += ChangeDisplayMode;
         DataContextChanged += (_, _) => AttachModel();
         Opened += (_, _) =>
         {
@@ -119,6 +102,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _isClosed = true;
+            _model?.FlushPendingSettingsSave();
             DetachModel();
 
             if (_battleView is not null)
@@ -587,16 +571,34 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel model) return;
         EnsureSettingsAssets();
         model.IsSettingsOpen = true;
-        _settingsHighlight.FocusSilently(DisplaySelector);
+        SettingsScreen.FocusInitial();
     }
 
     private void OnCloseSettings(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel model) return;
+        model.FlushPendingSettingsSave();
         model.IsSettingsOpen = false;
-        _settingsHighlight.Reset();
+        SettingsScreen.ResetHighlight();
         if (model.IsBattleMenuOpen) _pauseHighlight.FocusSilently(ContinueBattle);
         else MainMenu.FocusSettings();
+    }
+
+    private void OnResetSettingsRequested(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model) return;
+        Confirm(
+            "Сбросить настройки?",
+            "Сбросить",
+            () =>
+            {
+                model.ResetSettingsToDefaults();
+                ApplyDisplayMode(model.DisplayMode);
+                SettingsScreen.FocusInitial();
+            },
+            fromPause: false,
+            bodyText: "Все параметры будут возвращены к значениям по умолчанию.",
+            fromSettings: true);
     }
 
     private void OnExit(object? sender, RoutedEventArgs e)
@@ -679,12 +681,13 @@ public partial class MainWindow : Window
     }
 
     private void Confirm(string headingText, string actionText, Action action, bool fromPause,
-        string? bodyText = null)
+        string? bodyText = null, bool fromSettings = false)
     {
         if (DataContext is not MainViewModel model) return;
         EnsureConfirmAssets();
         _pendingNavigation = action;
         _confirmReturnsToPause = fromPause && model.IsPauseVisible;
+        _confirmReturnsToSettings = fromSettings && model.IsSettingsOpen;
         model.IsConfirmVisible = true;
         PauseItems.IsVisible = false;
         _pauseHighlight.Reset();
@@ -706,7 +709,12 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
 
-        if (_confirmReturnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
+        if (_confirmReturnsToSettings && DataContext is MainViewModel { IsSettingsOpen: true })
+        {
+            PauseItems.IsVisible = false;
+            SettingsScreen.FocusInitial();
+        }
+        else if (_confirmReturnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
         {
             PauseItems.IsVisible = true;
             _pauseHighlight.FocusSilently(ContinueBattle);
@@ -718,6 +726,7 @@ public partial class MainWindow : Window
         }
 
         _confirmReturnsToPause = false;
+        _confirmReturnsToSettings = false;
     }
 
     /// <summary>
@@ -726,10 +735,13 @@ public partial class MainWindow : Window
     /// </summary>
     private void EnsureSettingsAssets()
     {
-        if (_settingsAssetsLoaded) return;
-        Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
-        Resources["SettingsSheet"] = WashiUiAssets.SettingsSheet;
-        _settingsAssetsLoaded = true;
+        if (!_settingsAssetsLoaded)
+        {
+            Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
+            Resources["SettingsSheet"] = WashiUiAssets.SettingsSheet;
+            _settingsAssetsLoaded = true;
+        }
+        SettingsScreen.EnsureAssets();
     }
 
     private void EnsurePauseAssets()
@@ -754,6 +766,7 @@ public partial class MainWindow : Window
         _confirmHighlight.Reset();
         PauseItems.IsVisible = false;
         _confirmReturnsToPause = false;
+        _confirmReturnsToSettings = false;
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
         action?.Invoke();
@@ -804,11 +817,6 @@ public partial class MainWindow : Window
             var focused = FocusManager?.GetFocusedElement() as Button;
             var target = focused == CancelNavigation ? AcceptNavigation : CancelNavigation;
             _confirmHighlight.FocusFromKeyboard(target, NavigationMethod.Directional);
-            e.Handled = true;
-        }
-        else if (DataContext is MainViewModel { IsSettingsOpen: true } && e.Key is Key.Up or Key.Down)
-        {
-            MoveFocus(_settingsControls, _settingsHighlight, e.Key == Key.Down ? 1 : -1);
             e.Handled = true;
         }
         else if (DataContext is MainViewModel { IsPauseVisible: true } && _pendingNavigation is null && e.Key is Key.Up or Key.Down)

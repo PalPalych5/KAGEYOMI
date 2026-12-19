@@ -110,8 +110,8 @@ internal sealed class ExclusiveHighlightGroup
 
         foreach (var item in _items)
         {
-            // Для строк настроек наведение мыши обрабатывают только сами стрелки, не вся строка.
-            var trackHover = hoverTracksAllItems || item is not SettingSelector;
+            // Для строк настроек и ползунков наведение мыши обрабатывают только внутренние интерактивные зоны.
+            var trackHover = hoverTracksAllItems || item is not (SettingSelector or VolumeSlider);
             if (trackHover)
             {
                 item.PointerEntered += (_, _) =>
@@ -167,6 +167,10 @@ internal sealed class ExclusiveHighlightGroup
             if (item is SettingSelector selector)
             {
                 selector.SetKeyboardFocused(isActive && _state.IsKeyboardVisualActive);
+            }
+            else if (item is VolumeSlider slider)
+            {
+                slider.SetKeyboardFocused(isActive && _state.IsKeyboardVisualActive);
             }
             else
             {
