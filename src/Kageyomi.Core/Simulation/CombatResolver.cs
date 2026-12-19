@@ -44,14 +44,20 @@ namespace Kageyomi.Core
          var p1Hurtboxes = SnapshotMapper.GetWorldHurtboxes(p1, p1Action);
          var p2Hurtboxes = SnapshotMapper.GetWorldHurtboxes(p2, p2Action);
 
-         // 1. Встречный Clash снарядов
+         // 1. Встречный Clash снарядов (каждый снаряд участвует не более чем в одном столкновении)
          ResolveProjectileClashes(state, frameEvents);
 
-         // 2. Сбор попаданий снарядов по бойцам из неизменённого состояния кадра
+         // 2. Сбор попаданий оставшихся снарядов по бойцам из неизменённого состояния кадра
          var projectileImpacts = CollectProjectileImpacts(state, p1Action, p1Hurtboxes, p2Action, p2Hurtboxes);
 
          bool p1Struck = false;
          bool p2Struck = false;
+         bool p1HitByMelee = false;
+         bool p2HitByMelee = false;
+         bool p1BlockedMelee = false;
+         bool p2BlockedMelee = false;
+         bool p1ParriedMelee = false;
+         bool p2ParriedMelee = false;
 
          // 3. Проверка встречного Clash ближних атак
          bool meleeClashOccurred = false;
@@ -65,7 +71,7 @@ namespace Kageyomi.Core
             meleeClashOccurred = true;
          }
 
-         // 4. Сбор попаданий ближних атак (если не было melee Clash)
+         // 4. Сбор и одновременное применение попаданий ближних атак
          IntVector2? p1OnP2Point = !meleeClashOccurred && p1Action is not null && p1Hitboxes.Count > 0 && p2.InvulnerabilityFrames <= 0
              ? TryFindContactPoint(p1Hitboxes, p2Hurtboxes)
              : null;
@@ -85,20 +91,29 @@ namespace Kageyomi.Core
 
             if (p1HitsP2)
             {
-               ResolveIncomingAttack(p1, p1Action!, p1FacingBefore, p2, p2Action, p1OnP2Point!.Value, state.FrameIndex, isTrade, isSuperProjectile: false, frameEvents);
+               var outcome = ResolveIncomingAttack(p1, p1Action!, p1FacingBefore, p2, p2Action, p1OnP2Point!.Value, state.FrameIndex, isTrade, isSuperProjectile: false, frameEvents);
                p2Struck = true;
+               p2HitByMelee = outcome == AttackResolution.Hit;
+               p2BlockedMelee = outcome == AttackResolution.Block;
+               p2ParriedMelee = outcome == AttackResolution.Parry;
             }
 
             if (p2HitsP1)
             {
-               ResolveIncomingAttack(p2, p2Action!, p2FacingBefore, p1, p1Action, p2OnP1Point!.Value, state.FrameIndex, isTrade, isSuperProjectile: false, frameEvents);
+               var outcome = ResolveIncomingAttack(p2, p2Action!, p2FacingBefore, p1, p1Action, p2OnP1Point!.Value, state.FrameIndex, isTrade, isSuperProjectile: false, frameEvents);
                p1Struck = true;
+               p1HitByMelee = outcome == AttackResolution.Hit;
+               p1BlockedMelee = outcome == AttackResolution.Block;
+               p1ParriedMelee = outcome == AttackResolution.Parry;
             }
          }
 
-         // 5. Применение попаданий снарядов по бойцам
+         // 5. Применение попаданий снарядов с учётом актуального результата ближнего боя в этом же кадре
          foreach (var impact in projectileImpacts)
          {
+            if (impact.Projectile.HasHit)
+               continue;
+
             impact.Projectile.HasHit = true;
 
             var projectileDef = CreateProjectileAttackDefinition(impact.Projectile);
@@ -106,12 +121,42 @@ namespace Kageyomi.Core
                 ? FacingDirection.Right
                 : FacingDirection.Left;
 
-            if (impact.DefenderActivelyBlocking && CanBlockAttack(impact.DefenderAction!.Id, projectileDef.AttackHeight))
+            bool isP2 = impact.Defender.Id == PlayerId.Player2;
+            bool hitByMelee = isP2 ? p2HitByMelee : p1HitByMelee;
+            bool blockedMelee = isP2 ? p2BlockedMelee : p1BlockedMelee;
+            bool parriedMelee = isP2 ? p2ParriedMelee : p1ParriedMelee;
+            bool alreadyStruckThisFrame = isP2 ? p2Struck : p1Struck;
+
+            if (hitByMelee)
+            {
+               // Блок уже был пробит или отсутствовал в этом кадре — устаревший Parry/Block не применяем
+               ApplyHit(
+                   impact.Owner,
+                   projectileDef,
+                   projectileFacing,
+                   impact.Defender,
+                   impact.ContactPoint,
+                   state.FrameIndex,
+                   isTrade: false,
+                   isSuperProjectile: true,
+                   frameEvents,
+                   registerAttackerHit: false,
+                   preserveExistingStun: true);
+            }
+            else if (parriedMelee)
+            {
+               ApplyParry(impact.Owner, projectileDef, impact.Defender, impact.ContactPoint, state.FrameIndex, frameEvents, registerAttackerHit: false);
+            }
+            else if (blockedMelee)
+            {
+               ApplyBlock(impact.Owner, projectileDef, projectileFacing, impact.Defender, impact.ContactPoint, state.FrameIndex, frameEvents, registerAttackerHit: false, preserveMaxBlockstun: true);
+            }
+            else if (impact.DefenderActivelyBlocking && CanBlockAttack(impact.DefenderAction!.Id, projectileDef.AttackHeight))
             {
                if (impact.DefenderInParryWindow)
                   ApplyParry(impact.Owner, projectileDef, impact.Defender, impact.ContactPoint, state.FrameIndex, frameEvents, registerAttackerHit: false);
                else
-                  ApplyBlock(impact.Owner, projectileDef, projectileFacing, impact.Defender, impact.ContactPoint, state.FrameIndex, frameEvents, registerAttackerHit: false);
+                  ApplyBlock(impact.Owner, projectileDef, projectileFacing, impact.Defender, impact.ContactPoint, state.FrameIndex, frameEvents, registerAttackerHit: false, preserveMaxBlockstun: alreadyStruckThisFrame);
             }
             else
             {
@@ -125,13 +170,14 @@ namespace Kageyomi.Core
                    isTrade: false,
                    isSuperProjectile: true,
                    frameEvents,
-                   registerAttackerHit: false);
+                   registerAttackerHit: false,
+                   preserveExistingStun: alreadyStruckThisFrame);
             }
 
-            if (impact.Defender.Id == PlayerId.Player1)
-               p1Struck = true;
-            else
+            if (isP2)
                p2Struck = true;
+            else
+               p1Struck = true;
          }
 
          state.Projectiles.RemoveAll(p => p.HasHit);
@@ -151,6 +197,13 @@ namespace Kageyomi.Core
          DIDirection.UpLeft => (-1, 1),
          _ => (0, 0)
       };
+
+      private enum AttackResolution
+      {
+         Hit,
+         Block,
+         Parry
+      }
 
       private static void ResolveProjectileClashes(GameState state, List<CombatEvent> frameEvents)
       {
@@ -181,6 +234,8 @@ namespace Kageyomi.Core
                      Position = overlap.Center,
                      Message = "Столкновение снарядов Energy Wave."
                   });
+
+                  break;
                }
             }
          }
@@ -247,7 +302,7 @@ namespace Kageyomi.Core
          AttackHeight = AttackHeight.Mid
       };
 
-      private static void ResolveIncomingAttack(
+      private static AttackResolution ResolveIncomingAttack(
           FighterState attacker,
           ActionDefinition attack,
           FacingDirection attackerFacing,
@@ -267,14 +322,17 @@ namespace Kageyomi.Core
          if (isActivelyBlocking && CanBlockAttack(defenderAction!.Id, attack.AttackHeight))
          {
             if (IsInParryWindow(defender, frameIndex))
+            {
                ApplyParry(attacker, attack, defender, contactPoint, frameIndex, frameEvents);
-            else
-               ApplyBlock(attacker, attack, attackerFacing, defender, contactPoint, frameIndex, frameEvents);
+               return AttackResolution.Parry;
+            }
 
-            return;
+            ApplyBlock(attacker, attack, attackerFacing, defender, contactPoint, frameIndex, frameEvents);
+            return AttackResolution.Block;
          }
 
          ApplyHit(attacker, attack, attackerFacing, defender, contactPoint, frameIndex, isTrade, isSuperProjectile, frameEvents);
+         return AttackResolution.Hit;
       }
 
       private static bool IsBlockAction(string actionId) =>
@@ -340,7 +398,8 @@ namespace Kageyomi.Core
           IntVector2 contactPoint,
           int frameIndex,
           List<CombatEvent> frameEvents,
-          bool registerAttackerHit = true)
+          bool registerAttackerHit = true,
+          bool preserveMaxBlockstun = false)
       {
          if (registerAttackerHit)
             attacker.AttackHitRegistry.Add(defender.Id);
@@ -348,9 +407,13 @@ namespace Kageyomi.Core
 
          InterruptActiveMove(defender);
          defender.HitstunFrames = 0;
-         defender.BlockstunFrames = attack.BlockstunFrames;
+         defender.BlockstunFrames = preserveMaxBlockstun
+             ? Math.Max(defender.BlockstunFrames, attack.BlockstunFrames)
+             : attack.BlockstunFrames;
          defender.StateFrame = 0;
-         defender.SuperMeter = Math.Min(SimulationConstants.MaxSuperMeter, defender.SuperMeter + SimulationConstants.SuperGainOnBlock);
+
+         if (!preserveMaxBlockstun)
+            defender.SuperMeter = Math.Min(SimulationConstants.MaxSuperMeter, defender.SuperMeter + SimulationConstants.SuperGainOnBlock);
 
          int pushDir = (int)attackerFacing;
          defender.Velocity = new IntVector2(
@@ -466,12 +529,13 @@ namespace Kageyomi.Core
           bool isTrade,
           bool isSuperProjectile,
           List<CombatEvent> frameEvents,
-          bool registerAttackerHit = true)
+          bool registerAttackerHit = true,
+          bool preserveExistingStun = false)
       {
          if (registerAttackerHit)
             attacker.AttackHitRegistry.Add(defender.Id);
 
-         bool isBurstAttack = attack.Id == DefaultActionCatalog.BurstAction.Id;
+         bool isBurstAttack = string.Equals(attack.Id, "burst", StringComparison.Ordinal);
          bool defenderWasInComboState = defender.HitstunFrames > 0 || defender.IsKnockedDown;
          int damage = Math.Max(0, attack.Damage);
          int hitstun = attack.HitstunFrames;
@@ -506,6 +570,7 @@ namespace Kageyomi.Core
                extraComboKnockbackX = (attacker.Combo.HitCount - 1) * SimulationConstants.ComboExtraKnockbackXPerHit;
             }
 
+            // Попадание снарядом Energy Wave не начисляет Super его владельцу
             if (!isSuperProjectile)
             {
                attacker.SuperMeter = Math.Min(
@@ -515,7 +580,7 @@ namespace Kageyomi.Core
 
             attacker.FreeCancelCharges = attacker.MaxFreeCancelCharges;
 
-            if (defender.CurrentMoveId != DefaultActionCatalog.BurstAction.Id)
+            if (!string.Equals(defender.CurrentMoveId, "burst", StringComparison.Ordinal))
             {
                defender.BurstMeter = Math.Min(
                    SimulationConstants.MaxBurstMeter,
@@ -560,7 +625,14 @@ namespace Kageyomi.Core
          if (attack.CausesKnockdown)
          {
             defender.IsKnockedDown = true;
-            defender.KnockdownFrames = SimulationConstants.DefaultKnockdownFrames;
+            defender.KnockdownFrames = preserveExistingStun
+                ? Math.Max(defender.KnockdownFrames, SimulationConstants.DefaultKnockdownFrames)
+                : SimulationConstants.DefaultKnockdownFrames;
+            defender.HitstunFrames = 0;
+            defender.BlockstunFrames = 0;
+         }
+         else if (preserveExistingStun && defender.IsKnockedDown)
+         {
             defender.HitstunFrames = 0;
             defender.BlockstunFrames = 0;
          }
@@ -568,7 +640,9 @@ namespace Kageyomi.Core
          {
             defender.IsKnockedDown = false;
             defender.KnockdownFrames = 0;
-            defender.HitstunFrames = hitstun;
+            defender.HitstunFrames = preserveExistingStun
+                ? Math.Max(defender.HitstunFrames, hitstun)
+                : hitstun;
             defender.BlockstunFrames = 0;
          }
 

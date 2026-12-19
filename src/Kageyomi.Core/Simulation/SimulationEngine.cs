@@ -97,6 +97,13 @@ namespace Kageyomi.Core
          if (fighter.CurrentMoveId is not null)
          {
             var currentAction = _catalog.GetById(fighter.CurrentMoveId);
+            var existingReasons = state.PendingDecisionWindow?.GetPrompt(playerId)?.Reasons;
+            bool isHitCancelWindow =
+                fighter.HasPendingHitCancel ||
+                (existingReasons?.Contains(DecisionReason.HitCancelOpportunity) == true);
+            bool isFreeCancelWindow =
+                existingReasons?.Contains(DecisionReason.FreeCancelOpportunity) == true ||
+                (currentAction is not null && CanOfferFreeCancelInWindow(state, fighter, currentAction));
 
             choices.Add(new AvailableChoice
             {
@@ -106,14 +113,13 @@ namespace Kageyomi.Core
                IsAvailable = true
             });
 
-            if (fighter.HasPendingHitCancel && currentAction is not null)
+            if (isHitCancelWindow && currentAction is not null)
             {
                AddHitCancelChoices(fighter, currentAction, choices);
             }
             else if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
             {
-               bool canFreeCancelNow = CanOfferFreeCancelInWindow(state, fighter, currentAction);
-               AddFreeCancelChoices(fighter, canFreeCancelNow, choices);
+               AddFreeCancelChoices(fighter, isFreeCancelWindow, choices);
             }
 
             return ImmutableHelpers.Freeze(choices);
@@ -402,13 +408,16 @@ namespace Kageyomi.Core
 
             // 2. Перемещение бойцов и снарядов, спавн новых снарядов на активном кадре Energy Wave
             ArenaPhysics.StepMovementAndCollisions(state);
-            AdvanceProjectiles(state, frameEvents);
+            MoveProjectiles(state);
             SpawnProjectilesIfReady(state, frameEvents);
 
             // 3. Одновременное разрешение боевых столкновений бойцов и снарядов
             var combatSummary = CombatResolver.ResolveFrame(state, _catalog, frameEvents);
 
-            // 4. Продвижение счётчиков кадров, сброс комбо и обновление Facing
+            // 4. Удаление снарядов, истёкших по времени или вышедших за границы арены (после проверки столкновений)
+            ExpireProjectiles(state, frameEvents);
+
+            // 5. Продвижение счётчиков кадров, сброс комбо и обновление Facing
             AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim, combatSummary.Player1StruckThisFrame);
             AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim, combatSummary.Player2StruckThisFrame);
             ArenaPhysics.UpdateFacingDirections(state);
@@ -424,7 +433,7 @@ namespace Kageyomi.Core
                RestorePassiveBurst(state.Player2);
             }
 
-            // 5. Проверка нокаута / двойного нокаута (приоритет над таймаутом)
+            // 6. Проверка нокаута / двойного нокаута (приоритет над таймаутом)
             if (TryResolveKnockoutOrDraw(state, frameEvents))
             {
                allEvents.AddRange(frameEvents);
@@ -441,7 +450,7 @@ namespace Kageyomi.Core
                };
             }
 
-            // 6. Проверка завершения матча по времени
+            // 7. Проверка завершения матча по времени
             if (state.RemainingMatchFrames <= 0)
             {
                ResolveTimeout(state, frameEvents);
@@ -459,30 +468,33 @@ namespace Kageyomi.Core
                };
             }
 
-            // 7. Проверка открытия нового окна решений
-            var nextWindow = TryBuildNextDecisionWindow(state);
-            if (nextWindow is not null && stopAtNextDecision)
+            // 8. Проверка открытия нового окна решений (не вызываем на промежуточных кадрах при StopAtNextDecision == false)
+            if (stopAtNextDecision)
             {
-               state.TurnIndex++;
-               nextWindow = nextWindow with { TurnIndex = state.TurnIndex };
-               state.PendingDecisionWindow = nextWindow;
-               state.MatchStatus = MatchStatus.Planning;
-
-               allEvents.AddRange(frameEvents);
-               snapshots.Add(CreateSnapshot(state, frameEvents));
-
-               return new SimulationResult
+               var nextWindow = TryBuildNextDecisionWindow(state);
+               if (nextWindow is not null)
                {
-                  State = state,
-                  FrameSnapshots = snapshots,
-                  CombatEvents = allEvents,
-                  NextDecisionWindow = nextWindow,
-                  StopReason = SimulationStopReason.NextDecisionWindow,
-                  Outcome = state.Outcome
-               };
+                  state.TurnIndex++;
+                  nextWindow = nextWindow with { TurnIndex = state.TurnIndex };
+                  state.PendingDecisionWindow = nextWindow;
+                  state.MatchStatus = MatchStatus.Planning;
+
+                  allEvents.AddRange(frameEvents);
+                  snapshots.Add(CreateSnapshot(state, frameEvents));
+
+                  return new SimulationResult
+                  {
+                     State = state,
+                     FrameSnapshots = snapshots,
+                     CombatEvents = allEvents,
+                     NextDecisionWindow = nextWindow,
+                     StopReason = SimulationStopReason.NextDecisionWindow,
+                     Outcome = state.Outcome
+                  };
+               }
             }
 
-            // 8. Достигнут лимит кадров на шаг симуляции
+            // 9. Достигнут лимит кадров на шаг симуляции
             bool isLastStep = step == maxFrames - 1;
             if (isLastStep)
             {
@@ -556,14 +568,21 @@ namespace Kageyomi.Core
          };
       }
 
-      private static void AdvanceProjectiles(GameState state, List<CombatEvent> frameEvents)
+      private static void MoveProjectiles(GameState state)
       {
-         for (int i = state.Projectiles.Count - 1; i >= 0; i--)
+         for (int i = 0; i < state.Projectiles.Count; i++)
          {
             var p = state.Projectiles[i];
             p.Position += p.Velocity;
             p.RemainingLifetimeFrames--;
+         }
+      }
 
+      private static void ExpireProjectiles(GameState state, List<CombatEvent> frameEvents)
+      {
+         for (int i = state.Projectiles.Count - 1; i >= 0; i--)
+         {
+            var p = state.Projectiles[i];
             bool outOfBounds = p.Position.X < state.Arena.LeftBound || p.Position.X > state.Arena.RightBound;
             if (outOfBounds || p.RemainingLifetimeFrames <= 0)
             {
@@ -742,12 +761,13 @@ namespace Kageyomi.Core
          fighter.AppliedDIDuringCurrentStun = newDirection;
       }
 
-      private static void ActivateBurst(GameState state, FighterState fighter, List<CombatEvent> initialEvents)
+      private void ActivateBurst(GameState state, FighterState fighter, List<CombatEvent> initialEvents)
       {
          if (!fighter.BurstAvailable)
             throw new InvalidOperationException("Недостаточно шкалы Burst.");
 
-         var burst = DefaultActionCatalog.BurstAction;
+         var burst = _catalog.GetById("burst")
+             ?? throw new InvalidOperationException("Действие 'burst' отсутствует в каталоге.");
 
          fighter.BurstMeter = 0;
          fighter.HitstunFrames = 0;
@@ -942,7 +962,7 @@ namespace Kageyomi.Core
 
       private static void RestorePassiveBurst(FighterState fighter)
       {
-         if (fighter.CurrentMoveId != DefaultActionCatalog.BurstAction.Id &&
+         if (!string.Equals(fighter.CurrentMoveId, "burst", StringComparison.Ordinal) &&
              fighter.BurstMeter < SimulationConstants.MaxBurstMeter)
          {
             fighter.BurstMeter = Math.Min(SimulationConstants.MaxBurstMeter, fighter.BurstMeter + 1);
@@ -1271,11 +1291,19 @@ namespace Kageyomi.Core
          int vy = fighter.Velocity.Y;
          bool grounded = false;
          int remainingKnockdown = fighter.KnockdownFrames;
+         var (_, diY) = CombatResolver.GetDIVector(fighter.DISelection);
 
          for (int elapsed = 1; elapsed <= SimulationConstants.DefaultMaxTurnSimulationFrames; elapsed++)
          {
             if (!grounded)
             {
+               if (diY != 0)
+               {
+                  vy = Math.Max(
+                      SimulationConstants.MaxFallSpeedPerFrame,
+                      vy + diY * SimulationConstants.DIPerFrameVertical);
+               }
+
                int nextY = y + vy;
                if (nextY <= arena.FloorY)
                {
@@ -1286,7 +1314,9 @@ namespace Kageyomi.Core
                else
                {
                   y = nextY;
-                  vy = Math.Max(SimulationConstants.MaxFallSpeedPerFrame, vy - SimulationConstants.GravityPerFrame);
+                  vy = Math.Max(
+                      SimulationConstants.MaxFallSpeedPerFrame,
+                      vy - SimulationConstants.GravityPerFrame);
                }
             }
 
@@ -1474,8 +1504,7 @@ namespace Kageyomi.Core
          return opponent.IsReadyForNewMove ||
                 opponent.IsReadyForWakeup ||
                 opponent.HasPendingHitReaction ||
-                opponent.HasPendingHitCancel ||
-                (state.PendingDecisionWindow?.GetPrompt(fighter.Id)?.Reasons.Contains(DecisionReason.FreeCancelOpportunity) == true);
+                opponent.HasPendingHitCancel;
       }
 
       private void AddHitCancelChoices(FighterState fighter, ActionDefinition currentAction, List<AvailableChoice> choices)
