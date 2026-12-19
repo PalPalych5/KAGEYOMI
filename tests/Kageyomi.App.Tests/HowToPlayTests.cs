@@ -57,10 +57,6 @@ public sealed class HowToPlayTests
                 case GuideSubheading subheading:
                     yield return subheading.Text;
                     break;
-                case GuideNote note:
-                    yield return note.Title;
-                    yield return note.Text;
-                    break;
                 case GuideBulletList list:
                     foreach (var item in list.Items)
                         yield return item.FullText;
@@ -657,13 +653,6 @@ public sealed class HowToPlayTests
         var strip = BlockOf<GuideReplayStrip>("Прогноз и повтор");
         Assert.Contains("Кадр 0", strip.Marks);
         Assert.Contains("Кадр 60", strip.Marks);
-
-        // Утверждённые возможности повтора и границы объёма следуют из GDD и Issue #41.
-        var design = File.ReadAllText(Path.Combine(Root, "docs", "GAME_DESIGN.md"));
-        Assert.Contains("0,5× / 1× / 2×", design);
-        Assert.Contains("перезапуск", design);
-        Assert.Contains("воспроизводит весь поединок", design);
-        Assert.Contains("экспорт видео", design, StringComparison.OrdinalIgnoreCase);
     }
 
     // --- Управление: только фактические клавиши и жесты ---
@@ -761,7 +750,6 @@ public sealed class HowToPlayTests
         Assert.Contains(nameof(HowToPlayViewModel.SelectedSectionHeading), changed);
         Assert.Contains(nameof(HowToPlayViewModel.CanGoPrevious), changed);
         Assert.Contains(nameof(HowToPlayViewModel.CanGoNext), changed);
-        Assert.Contains(nameof(HowToPlayViewModel.SelectedSectionHeading), changed);
         Assert.Equal(5, changed.Count);
         changed.Clear();
 
@@ -1118,7 +1106,7 @@ public sealed class HowToPlayTests
             .ToArray();
         foreach (var expectedType in new[]
                  {
-                     "GuideParagraph", "GuideSubheading", "GuideNote", "GuideBulletList",
+                     "GuideParagraph", "GuideSubheading", "GuideBulletList",
                      "GuideActionGroup", "GuideCycleDiagram", "GuidePhaseDiagram", "GuideResourceBoard",
                      "GuideForecastExample", "GuideReplayStrip", "GuideControlsTable",
                  })

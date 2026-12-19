@@ -7,7 +7,6 @@ namespace Kageyomi.App.Models;
 public enum GuideAccent
 {
     Ink,
-    Muted,
     Azure,
     Vermilion
 }
@@ -20,13 +19,6 @@ public sealed record GuideParagraph(string Text) : GuideBlock;
 
 /// <summary>Подзаголовок внутри раздела.</summary>
 public sealed record GuideSubheading(string Text) : GuideBlock;
-
-/// <summary>Пояснение к важному игровому правилу.</summary>
-public sealed record GuideNote(string Title, string Text, GuideAccent Accent = GuideAccent.Ink) : GuideBlock
-{
-    public bool IsAzure => Accent == GuideAccent.Azure;
-    public bool IsVermilion => Accent == GuideAccent.Vermilion;
-}
 
 /// <summary>Пункт списка правил: короткий лид и продолжение.</summary>
 public sealed record GuideBullet(string Lead, string Text)
@@ -534,6 +526,7 @@ public static class HowToPlayContent
                             new("Стрелки вверх / вниз", "Перемещаться по пунктам главного меню, паузы и настроек."),
                             new("Enter / Пробел", "Подтвердить выбранный пункт или нажать кнопку."),
                             new("Tab / Shift+Tab", "Переходить между полями и элементами экрана."),
+                            new("PageUp / PageDown, Home / End", "Прокручивать длинный раздел справки до начала или конца."),
                             new("Esc", "Закрыть настройки, выйти из паузы, вернуться с экрана подготовки; в диалоге подтверждения — отменить действие."),
                             new("«Начать выбор»", "На экране передачи управления подтвердить готовность. До этого выбор предыдущего игрока скрыт."),
                             new("«Смотреть повтор»", "Открыть повтор завершённого матча с экрана результатов."),

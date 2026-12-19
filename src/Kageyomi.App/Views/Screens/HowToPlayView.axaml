@@ -43,24 +43,6 @@
             <TextBlock Classes="guide-subheading" Margin="{DynamicResource GuideSubheadingMargin}" Text="{Binding Text}" />
         </DataTemplate>
 
-        <!-- Примечание без рамки и карточки: только тонкая вертикальная черта и текст. -->
-        <DataTemplate x:DataType="models:GuideNote">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="{DynamicResource GuideNoteMargin}">
-                <Border Classes="note-rule"
-                        Classes.azure="{Binding IsAzure}"
-                        Classes.vermilion="{Binding IsVermilion}"
-                        Width="2"
-                        Margin="{DynamicResource GuideNoteRuleMargin}" />
-                <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Classes="guide-note-title"
-                               Classes.azure="{Binding IsAzure}"
-                               Classes.vermilion="{Binding IsVermilion}"
-                               Text="{Binding Title}" />
-                    <TextBlock Classes="guide-body" Text="{Binding Text}" />
-                </StackPanel>
-            </Grid>
-        </DataTemplate>
-
         <DataTemplate x:DataType="models:GuideBulletList">
             <ItemsControl ItemsSource="{Binding Items}" Margin="{DynamicResource GuideListMargin}">
                 <ItemsControl.ItemTemplate>
@@ -553,32 +535,6 @@
             <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
         </Style>
 
-        <Style Selector="Border.note-rule">
-            <Setter Property="Background" Value="{DynamicResource WashiInkMuted}" />
-            <Setter Property="Opacity" Value="0.55" />
-        </Style>
-        <Style Selector="Border.note-rule.azure">
-            <Setter Property="Background" Value="{DynamicResource GuideAzure}" />
-            <Setter Property="Opacity" Value="0.86" />
-        </Style>
-        <Style Selector="Border.note-rule.vermilion">
-            <Setter Property="Background" Value="{DynamicResource WashiVermilion}" />
-            <Setter Property="Opacity" Value="0.86" />
-        </Style>
-        <Style Selector="TextBlock.guide-note-title">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="{DynamicResource GuideSmallFont}" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="TextBlock.guide-note-title.azure">
-            <Setter Property="Foreground" Value="{DynamicResource GuideAzure}" />
-        </Style>
-        <Style Selector="TextBlock.guide-note-title.vermilion">
-            <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
-        </Style>
-
         <Style Selector="TextBlock.cycle-number">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -589,8 +545,9 @@
         <Style Selector="TextBlock.cycle-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="{DynamicResource GuideGroupHeadingFont}" />
+            <Setter Property="FontSize" Value="{DynamicResource GuideCycleTitleFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,0,-3" />

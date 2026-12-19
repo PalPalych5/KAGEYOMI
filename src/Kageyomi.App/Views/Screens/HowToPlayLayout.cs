@@ -32,6 +32,7 @@ internal sealed record HowToPlayLayoutMetrics(
     double LeadLineHeight,
     double SubheadingFont,
     double GroupHeadingFont,
+    double CycleTitleFont,
     double BodyFont,
     double BodyLineHeight,
     double ActionNameFont,
@@ -95,6 +96,10 @@ internal static class HowToPlayLayout
 
         double subheadingFont = Math.Clamp(width * 0.0185, 24.0, 36.0);
         double groupHeadingFont = Math.Clamp(subheadingFont * 0.90, 22.0, 32.0);
+        double cycleColumnWidth = Math.Max(
+            0.0,
+            (width - 2.0 * horizontalMargin - sidebarWidth - gutterWidth - contentPaddingRight - 10.0) / 4.0);
+        double cycleTitleFont = Math.Min(groupHeadingFont, Math.Clamp(cycleColumnWidth / 5.9, 18.0, 32.0));
 
         double bodyFont = Math.Clamp(width * 0.0125, MinBodyFont, 22.0);
         double bodyLineHeight = Round(bodyFont * 1.52);
@@ -142,6 +147,7 @@ internal static class HowToPlayLayout
             leadLineHeight,
             subheadingFont,
             groupHeadingFont,
+            cycleTitleFont,
             bodyFont,
             bodyLineHeight,
             actionNameFont,

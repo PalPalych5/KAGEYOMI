@@ -108,7 +108,7 @@ public partial class HowToPlayView : UserControl
                 return;
             }
 
-            // В вертикальном оглавлении вверх/вниз ведут по разделам так же, как клик.
+            // Вертикальное оглавление: стрелки вверх/вниз ведут по разделам так же, как клик.
             if (focusedSection >= 0 && e.Key is Key.Up or Key.Down)
             {
                 var delta = e.Key == Key.Down ? 1 : -1;
@@ -116,6 +116,24 @@ public partial class HowToPlayView : UserControl
                 if (target != model.SelectedIndex)
                     model.SelectSection(target);
                 FocusSectionButton(target, NavigationMethod.Directional);
+                e.Handled = true;
+                return;
+            }
+
+            // Клавиатурная прокрутка длинного раздела (стандартные клавиши чтения).
+            if (e.Key is Key.PageDown or Key.PageUp or Key.Home or Key.End)
+            {
+                var maximum = Math.Max(0, TopicScroll.Extent.Height - TopicScroll.Viewport.Height);
+                var page = Math.Max(1, TopicScroll.Viewport.Height * 0.85);
+                var target = e.Key switch
+                {
+                    Key.PageDown => Math.Min(maximum, TopicScroll.Offset.Y + page),
+                    Key.PageUp => Math.Max(0, TopicScroll.Offset.Y - page),
+                    Key.Home => 0,
+                    _ => maximum
+                };
+                if (Math.Abs(TopicScroll.Offset.Y - target) > 0.01)
+                    TopicScroll.Offset = new Vector(TopicScroll.Offset.X, target);
                 e.Handled = true;
                 return;
             }
@@ -144,6 +162,7 @@ public partial class HowToPlayView : UserControl
         Resources["GuideLeadLineHeight"] = m.LeadLineHeight;
         Resources["GuideSubheadingFont"] = m.SubheadingFont;
         Resources["GuideGroupHeadingFont"] = m.GroupHeadingFont;
+        Resources["GuideCycleTitleFont"] = m.CycleTitleFont;
         Resources["GuideBodyFont"] = m.BodyFont;
         Resources["GuideBodyLineHeight"] = m.BodyLineHeight;
         Resources["GuideActionNameFont"] = m.ActionNameFont;
@@ -178,12 +197,6 @@ public partial class HowToPlayView : UserControl
             Math.Round(m.BlockGap * 0.75, 1),
             0,
             Math.Round(m.BlockGap * 0.48, 1));
-        Resources["GuideNoteMargin"] = new Thickness(
-            0,
-            Math.Round(m.BlockGap * 0.25, 1),
-            0,
-            Math.Round(m.BlockGap * 0.9, 1));
-        Resources["GuideNoteRuleMargin"] = new Thickness(0, 3, 0, 3);
         Resources["GuideListMargin"] = new Thickness(0, 0, 0, Math.Round(m.BlockGap * 0.6, 1));
         Resources["GuideBulletMargin"] = new Thickness(0, 0, 0, m.BulletGap);
         Resources["GuideBulletDotMargin"] = new Thickness(0, Math.Round((m.BodyLineHeight - 4) / 2, 1), 0, 0);
@@ -310,7 +323,7 @@ public partial class HowToPlayView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (nameof(HowToPlayViewModel.SelectedIndex) or nameof(HowToPlayViewModel.SelectedSection)))
+        if (e.PropertyName != nameof(HowToPlayViewModel.SelectedIndex))
             return;
 
         SyncSectionState();
