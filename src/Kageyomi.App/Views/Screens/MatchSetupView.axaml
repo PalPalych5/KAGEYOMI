@@ -33,24 +33,6 @@
             <Setter Property="Padding" Value="8,0,16,0" />
         </Style>
 
-        <Style Selector="TextBlock.setup-validation">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="21" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#7A2418" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="MaxWidth" Value="780" />
-        </Style>
-
-        <Style Selector="Border.setup-validation-plate">
-            <Setter Property="Background" Value="#E6F7F0E2" />
-            <Setter Property="Padding" Value="12,3" />
-            <Setter Property="CornerRadius" Value="2" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-
         <!-- Кистевые поверхности декоративны и не перехватывают ввод. -->
         <Style Selector="Image.brush-surface">
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -317,7 +299,6 @@
                             Classes="brush-button start-button"
                             Canvas.Left="1520" Canvas.Top="942"
                             Width="360" Height="88"
-                            IsEnabled="{Binding CanStart}"
                             Click="OnStart"
                             AutomationProperties.Name="{Binding PrimaryActionLabel}">
                         <Grid Width="360" Height="88"
@@ -342,7 +323,7 @@
                     </Button>
                 </Canvas>
 
-                <!-- Заголовок: только название; ошибка валидации показывается под ним. -->
+                <!-- Заголовок: только название. -->
                 <StackPanel x:Name="TitleBlock"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Margin="0,42,0,0">
@@ -355,15 +336,6 @@
                             Classes="washi-underline"
                             Width="360" Height="5" Opacity="0.62"
                             HorizontalAlignment="Center" Margin="0,-18,0,0" />
-                    <Border x:Name="ValidationPlate"
-                            Classes="setup-validation-plate"
-                            IsVisible="{Binding HasValidationError}"
-                            Margin="0,12,0,0">
-                        <TextBlock x:Name="ValidationMessageText"
-                                   Classes="typo-label setup-validation"
-                                   Text="{Binding ValidationMessage}"
-                                   HorizontalAlignment="Center" />
-                    </Border>
                 </StackPanel>
             </Grid>
         </Viewbox>

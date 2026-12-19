@@ -137,7 +137,6 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.True(config.IsTraining);
         Assert.Equal(BattleText.PlayerOne, config.PlayerOneName);
         Assert.Equal("Самурай", config.PlayerTwoName);
-        Assert.True(setup.CanStart);
     }
 
     [Fact]
@@ -149,9 +148,6 @@ public sealed class GameScreensNavigationTests : IDisposable
         setup.PlayerOneName = longFirst;
         setup.PlayerTwoName = longSecond;
 
-        Assert.True(setup.CanStart);
-        Assert.False(setup.HasValidationError);
-        Assert.Null(setup.ValidationMessage);
         Assert.Equal(longFirst, setup.PlayerOneName);
         Assert.Equal(longSecond, setup.PlayerTwoName);
 

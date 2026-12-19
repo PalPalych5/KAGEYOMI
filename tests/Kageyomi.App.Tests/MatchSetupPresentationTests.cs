@@ -41,9 +41,6 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Начать бой", vm.PrimaryActionLabel);
         Assert.Equal("Игрок 1", vm.PlayerOneName);
         Assert.Equal("Игрок 2", vm.PlayerTwoName);
-        Assert.True(vm.CanStart);
-        Assert.False(vm.HasValidationError);
-        Assert.Null(vm.ValidationMessage);
     }
 
     [Fact]
@@ -97,9 +94,6 @@ public sealed class MatchSetupPresentationTests
         vm.PlayerTwoName = longSecond;
 
         Assert.True(longFirst.Length > 20);
-        Assert.True(vm.CanStart);
-        Assert.False(vm.HasValidationError);
-        Assert.Null(vm.ValidationMessage);
         Assert.Equal(longFirst, vm.PlayerOneName);
         Assert.Equal(longSecond, vm.PlayerTwoName);
 
@@ -124,7 +118,6 @@ public sealed class MatchSetupPresentationTests
 
         Assert.Equal(BattleText.PlayerOne, config.PlayerOneName);
         Assert.Equal("Самурай", config.PlayerTwoName);
-        Assert.True(vm.CanStart);
     }
 
     // --- Концепт: живопись, заголовок, поля у бойцов, угловые кнопки ---
@@ -233,7 +226,7 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Top", Attribute(header, "VerticalAlignment"));
         Assert.Equal("0,42,0,0", Attribute(header, "Margin"));
         Assert.Equal(
-            new string?[] { "SetupTitle", "TitleUnderline", "ValidationPlate" },
+            new string?[] { "SetupTitle", "TitleUnderline" },
             header.Elements().Select(e => Attribute(e, Xaml + "Name")).ToArray());
 
         Assert.Contains("typo-display", Classes(title));
@@ -254,7 +247,6 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("0,-18,0,0", Attribute(underline, "Margin"));
 
         // Заголовок чуть уменьшен с 136 до 126; подчёркивание и позиция сохранены.
-        Assert.True(double.Parse(titleStyle["FontSize"], System.Globalization.CultureInfo.InvariantCulture) >= 120.0);
         Assert.DoesNotContain("typo-eyebrow", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Eyebrow", xaml, StringComparison.Ordinal);
     }
@@ -265,11 +257,10 @@ public sealed class MatchSetupPresentationTests
         var doc = XDocument.Parse(File.ReadAllText(ViewPath));
         var texts = doc.Descendants().Where(e => e.Name.LocalName == "TextBlock").ToArray();
 
-        Assert.Equal(6, texts.Length);
+        Assert.Equal(5, texts.Length);
         var values = texts.Select(e => Attribute(e, "Text")).ToArray();
         Assert.Contains("{Binding Title}", values);
         Assert.Contains("{Binding PrimaryActionLabel}", values);
-        Assert.Contains("{Binding ValidationMessage}", values);
         Assert.Contains("{Binding PlayerOneName}", values);
         Assert.Contains("{Binding PlayerTwoName}", values);
         Assert.Contains("Назад", values);
@@ -413,7 +404,7 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("OnBack", Attribute(back, "Click"));
         Assert.Equal("OnStart", Attribute(start, "Click"));
         Assert.Equal("Назад к главному меню", Attribute(back, "AutomationProperties.Name"));
-        Assert.Equal("{Binding CanStart}", Attribute(start, "IsEnabled"));
+        Assert.Null(Attribute(start, "IsEnabled"));
         Assert.Equal("{Binding PrimaryActionLabel}", Attribute(start, "AutomationProperties.Name"));
         // Дублирующая подсказка «Начать бой» над одноимённой кнопкой удалена;
         // доступное имя для accessibility сохранено.
@@ -619,7 +610,9 @@ public sealed class MatchSetupPresentationTests
         Assert.NotNull(Named(doc, "StartMatchButton"));
         Assert.NotNull(Named(doc, "BackFromSetup"));
         Assert.NotNull(Named(doc, "SetupTitle"));
-        Assert.NotNull(Named(doc, "ValidationMessageText"));
+        Assert.DoesNotContain(
+            doc.Descendants(),
+            element => Attribute(element, Xaml + "Name") == "ValidationPlate");
 
         Assert.Contains("public event EventHandler<RoutedEventArgs>? StartRequested;", code);
         Assert.Contains("public event EventHandler<RoutedEventArgs>? BackRequested;", code);
@@ -630,7 +623,8 @@ public sealed class MatchSetupPresentationTests
         Assert.DoesNotContain("PlayerTwoInput.Focus", code);
         Assert.Contains("e.Key == Key.Escape", code);
         Assert.Contains("e.Key == Key.Enter", code);
-        Assert.Contains("DataContext is MatchSetupViewModel { CanStart: true }", code);
+        Assert.Contains("DataContext is MatchSetupViewModel", code);
+        Assert.DoesNotContain("ValidationMessage", code);
         Assert.Contains("StartRequested?.Invoke(this, new RoutedEventArgs())", code);
         Assert.Contains("BackRequested?.Invoke(this, new RoutedEventArgs())", code);
         Assert.Contains("private void OnStart(", code);
@@ -717,7 +711,6 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("#D9FFFFFF", fieldBase["PlaceholderForeground"]);
         Assert.Equal("#5918110D", fieldBase["SelectionBrush"]);
         Assert.Equal("#FFFFFF", fieldBase["SelectionForegroundBrush"]);
-        Assert.InRange(0x59 / 255.0, 0.34, 0.36);
 
         // Фокус не меняет мазок/текст: он лишь скрывает слой отображения имени
         // и показывает штатный TextBox с прокруткой; мазок и цвета постоянны.

@@ -445,9 +445,7 @@ public sealed class MatchSetupLayoutTests
         Assert.Contains("Foreground\" Value=\"#F3E2C2\"", xaml);
         Assert.Contains("Foreground\" Value=\"#DCC39A\"", xaml);
         Assert.Contains("Foreground\" Value=\"#655A4F\"", xaml);
-        Assert.Contains("Foreground\" Value=\"#7A2418\"", xaml);
         Assert.Contains("PlaceholderForeground\" Value=\"#D9FFFFFF\"", xaml);
-        Assert.Contains("Background\" Value=\"#E6F7F0E2\"", xaml);
         Assert.Contains("Opacity\" Value=\"1\"", xaml);
         Assert.Contains("Opacity\" Value=\"0.90\"", xaml);
         Assert.Contains("Color=\"#E6F3E8D6\"", xaml);

@@ -1,4 +1,3 @@
-using System;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using ReactiveUI;
@@ -14,7 +13,6 @@ public sealed class MatchSetupViewModel : ViewModelBase
     private MatchMode _mode;
     private string _playerOneName = BattleText.PlayerOne;
     private string _playerTwoName = BattleText.PlayerTwo;
-    private string? _validationMessage;
 
     public MatchSetupViewModel() : this(MatchMode.Local) { }
 
@@ -36,6 +34,8 @@ public sealed class MatchSetupViewModel : ViewModelBase
     public string Title => IsTraining ? "Тренировка" : "Подготовка к бою";
     public string PrimaryActionLabel => IsTraining ? "Начать тренировку" : "Начать бой";
 
+    // Длина имени не ограничивается: полное значение хранится в VM/конфигурации,
+    // а поле прокручивает длинный текст.
     public string PlayerOneName
     {
         get => _playerOneName;
@@ -43,7 +43,6 @@ public sealed class MatchSetupViewModel : ViewModelBase
         {
             if (_playerOneName == value) return;
             this.RaiseAndSetIfChanged(ref _playerOneName, value ?? string.Empty);
-            Validate();
         }
     }
 
@@ -54,23 +53,7 @@ public sealed class MatchSetupViewModel : ViewModelBase
         {
             if (_playerTwoName == value) return;
             this.RaiseAndSetIfChanged(ref _playerTwoName, value ?? string.Empty);
-            Validate();
         }
-    }
-
-    public string? ValidationMessage => _validationMessage;
-    public bool HasValidationError => _validationMessage is not null;
-    public bool CanStart => _validationMessage is null;
-
-    public void Validate()
-    {
-        // Локальная подготовка не ограничивает длину имени: полное значение
-        // хранится в VM/конфигурации, а поле прокручивает длинный текст.
-        if (_validationMessage is null) return;
-        _validationMessage = null;
-        this.RaisePropertyChanged(nameof(ValidationMessage));
-        this.RaisePropertyChanged(nameof(HasValidationError));
-        this.RaisePropertyChanged(nameof(CanStart));
     }
 
     public MatchConfiguration BuildConfiguration() =>

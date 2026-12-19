@@ -86,11 +86,8 @@ public partial class MatchSetupView : UserControl
 
     private void OnStart(object? sender, RoutedEventArgs e) => RequestStart();
 
-    private void RequestStart()
-    {
-        if (DataContext is MatchSetupViewModel { CanStart: true })
-            StartRequested?.Invoke(this, new RoutedEventArgs());
-    }
+    private void RequestStart() =>
+        StartRequested?.Invoke(this, new RoutedEventArgs());
 
     private void OnBack(object? sender, RoutedEventArgs e) =>
         BackRequested?.Invoke(this, new RoutedEventArgs());
@@ -104,8 +101,7 @@ public partial class MatchSetupView : UserControl
             return;
         }
 
-        if (!e.Handled && e.Key == Key.Enter &&
-            DataContext is MatchSetupViewModel { CanStart: true })
+        if (!e.Handled && e.Key == Key.Enter && DataContext is MatchSetupViewModel)
         {
             e.Handled = true;
             RequestStart();

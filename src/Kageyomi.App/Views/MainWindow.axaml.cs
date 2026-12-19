@@ -102,8 +102,10 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _isClosed = true;
-            _model?.FlushPendingSettingsSave();
+            var model = _model;
+            model?.FlushPendingSettingsSave();
             DetachModel();
+            model?.Dispose();
 
             if (_battleView is not null)
             {
@@ -226,15 +228,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// PR #53 (feature/issue-41-replay) добавляет ReplayView внутрь BattleView.
-    /// До его интеграции повтор из результатов недоступен и кнопка не показывается.
-    /// Точка подключения: вернуть true и открыть ReplayView после появления записи матча.
+    /// Повтор подключается вместе с записью матча. До этого он с экрана результатов
+    /// недоступен и кнопка не показывается.
     /// </summary>
     private bool CanReplayFromResults() => false;
 
     private void OnResultsReplay(object? sender, RoutedEventArgs e)
     {
-        // Кнопка видна только при CanReplay=true; сама навигация подключается вместе с PR #53.
+        // Кнопка видна только при CanReplay=true; навигация подключается вместе с повтором.
     }
 
     private void SyncContentScreen()
@@ -456,6 +457,17 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel model || model.HasBattle)
             return;
 
+        if (model.CurrentScreen is AppScreen.LanHost or AppScreen.LanJoin)
+        {
+            var lan = model.CurrentScreen == AppScreen.LanHost ? model.LanHostSetup : model.LanJoinSetup;
+            if (lan.IsBusy)
+            {
+                // Пока идёт ожидание/подключение, Esc и «Назад» только отменяют операцию.
+                lan.CancelConnection();
+                return;
+            }
+        }
+
         model.NavigateToMainMenu();
         FocusMainMenuItem(_contentMenuFocus);
     }
@@ -491,11 +503,7 @@ public partial class MainWindow : Window
 
         bool fromSetup = model.CurrentScreen is AppScreen.LocalSetup or AppScreen.TrainingSetup;
         if (fromSetup)
-        {
-            if (model.MatchSetup.ValidationMessage is not null)
-                return;
             configuration ??= model.MatchSetup.BuildConfiguration();
-        }
         else if (model.CurrentScreen != AppScreen.MainMenu)
         {
             return;
@@ -738,7 +746,6 @@ public partial class MainWindow : Window
         if (!_settingsAssetsLoaded)
         {
             Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
-            Resources["SettingsSheet"] = WashiUiAssets.SettingsSheet;
             _settingsAssetsLoaded = true;
         }
         SettingsScreen.EnsureAssets();
