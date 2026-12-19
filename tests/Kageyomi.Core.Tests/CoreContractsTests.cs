@@ -121,7 +121,6 @@ namespace Kageyomi.Core.Tests
 
          var snapshot = _simulator.CreateSnapshot(state, eventsList);
 
-         // Мутируем исходные списки и исходный GameState после создания снимка
          eventsList.Add(new CombatEvent { FrameIndex = 1, Type = CombatEventType.Knockout });
          directionsList.Add(MoveDirection.Backward);
          choicesList.Clear();
@@ -150,11 +149,9 @@ namespace Kageyomi.Core.Tests
          Assert.True(main.Intersects(new IntRect(50, 50, 100, 100)));
          Assert.False(main.Intersects(new IntRect(200, 0, 50, 50)));
 
-         // Касание границ не считается пересечением
          Assert.False(main.Intersects(new IntRect(100, 0, 50, 100)));
          Assert.False(main.Intersects(new IntRect(0, 100, 100, 50)));
 
-         // Вырожденные прямоугольники нулевой ширины/высоты не пересекаются даже внутри области
          Assert.False(main.Intersects(new IntRect(50, 50, 0, 20)));
          Assert.False(main.Intersects(new IntRect(50, 50, 20, 0)));
          Assert.False(new IntRect(50, 50, 0, 0).Intersects(main));
@@ -199,10 +196,11 @@ namespace Kageyomi.Core.Tests
 
          var step = choices.Single(c => c.Action?.Id == "step");
          Assert.True(step.IsAvailable);
-         Assert.False(step.CanArmFreeCancel); // FreeCancel включается в Commit 2
+         Assert.True(step.CanArmFreeCancel);
 
          var wait = choices.Single(c => c.Action?.Id == "wait");
          Assert.True(wait.IsAvailable);
+         Assert.False(wait.CanArmFreeCancel);
 
          var quickStrike = choices.Single(c => c.Action?.Id == "quick_strike");
          Assert.True(quickStrike.IsAvailable);
@@ -221,7 +219,6 @@ namespace Kageyomi.Core.Tests
          Assert.False(airBlock.IsAvailable);
          Assert.Equal(UnavailableReason.WrongGroundState, airBlock.UnavailableReason);
 
-         // Energy Wave пока отключён до Commit 3
          var energyWave = choices.Single(c => c.Action?.Id == "energy_wave");
          Assert.False(energyWave.IsAvailable);
          Assert.Equal(UnavailableReason.NotImplemented, energyWave.UnavailableReason);
@@ -255,7 +252,6 @@ namespace Kageyomi.Core.Tests
          Assert.False(groundAirDash.IsAvailable);
          Assert.Equal(UnavailableReason.WrongGroundState, groundAirDash.UnavailableReason);
 
-         // В воздухе с доступным AirOption
          var airState = state.Clone();
          airState.Player1.Grounded = false;
          airState.Player1.Position = new IntVector2(-1500, 1000);
@@ -267,7 +263,6 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "dash").UnavailableReason);
          Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "jump").UnavailableReason);
 
-         // В воздухе без AirOptions
          airState.Player1.AirOptionsRemaining = 0;
          var exhaustedAirChoices = _simulator.GetAvailableChoices(airState, PlayerId.Player1);
          var exhaustedAirDash = exhaustedAirChoices.Single(c => c.Action?.Id == "air_dash");
@@ -296,13 +291,33 @@ namespace Kageyomi.Core.Tests
          Assert.False(waitWithIntensity.IsValid);
          Assert.Equal(UnavailableReason.InvalidParameters, waitWithIntensity.Reason);
 
-         // ArmFreeCancel для Step пока отключён до Commit 2
-         var stepWithFreeCancel = _simulator.ValidateChoice(
-             state, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true));
-         Assert.False(stepWithFreeCancel.IsValid);
-         Assert.Equal(UnavailableReason.NotImplemented, stepWithFreeCancel.Reason);
+         // Пометка ArmFreeCancel разрешена на Step при наличии зарядов и отклоняется при отсутствии зарядов или на Wait
+         Assert.True(_simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true)).IsValid);
 
-         // Нереализованный Energy Wave отклоняется до Commit 3
+         var waitWithFreeCancel = _simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("wait", armFreeCancel: true));
+         Assert.False(waitWithFreeCancel.IsValid);
+         Assert.Equal(UnavailableReason.NoFreeCancelCharges, waitWithFreeCancel.Reason);
+
+         var zeroChargeState = state.Clone();
+         zeroChargeState.Player1.FreeCancelCharges = 0;
+         zeroChargeState.PendingDecisionWindow = new DecisionWindow(
+             1,
+             0,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(zeroChargeState, PlayerId.Player1))
+             });
+         var stepWithoutCharges = _simulator.ValidateChoice(
+             zeroChargeState, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true));
+         Assert.False(stepWithoutCharges.IsValid);
+         Assert.Equal(UnavailableReason.NoFreeCancelCharges, stepWithoutCharges.Reason);
+
+         // Неподключённые действия отклоняются
          var energyWave = _simulator.ValidateChoice(state, PlayerId.Player1, DecisionChoice.StartMove("energy_wave"));
          Assert.False(energyWave.IsValid);
          Assert.Equal(UnavailableReason.NotImplemented, energyWave.Reason);

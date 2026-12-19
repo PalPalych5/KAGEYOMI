@@ -6,7 +6,7 @@ namespace Kageyomi.Core
 {
    public sealed class SimulationEngine : IGameSimulator
    {
-      private const bool FreeCancelEnabled = false;
+      private const bool FreeCancelEnabled = true;
 
       private static readonly HashSet<string> ImplementedActionIds =
           new(StringComparer.Ordinal)
@@ -93,7 +93,7 @@ namespace Kageyomi.Core
          var fighter = state.GetFighter(playerId);
          var choices = new List<AvailableChoice>();
 
-         // Если боец уже выполняет действие (включая Getup/TechRoll/Burst), доступно только продолжение
+         // Если боец уже выполняет действие (включая Getup/TechRoll/Burst)
          if (fighter.CurrentMoveId is not null)
          {
             var currentAction = _catalog.GetById(fighter.CurrentMoveId);
@@ -106,12 +106,14 @@ namespace Kageyomi.Core
                IsAvailable = true
             });
 
-            if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
+            if (fighter.HasPendingHitCancel && currentAction is not null)
             {
-               foreach (var action in _catalog.GetAll().Where(a => !a.AllowedStates.HasFlag(AllowedFighterState.Knockdown)))
-               {
-                  choices.Add(BuildUnavailableFreeCancelChoice(action));
-               }
+               AddHitCancelChoices(fighter, currentAction, choices);
+            }
+            else if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
+            {
+               bool canFreeCancelNow = CanOfferFreeCancelInWindow(state, fighter, currentAction);
+               AddFreeCancelChoices(fighter, canFreeCancelNow, choices);
             }
 
             return ImmutableHelpers.Freeze(choices);
@@ -564,10 +566,24 @@ namespace Kageyomi.Core
          switch (choice)
          {
             case DecisionChoice.StartMoveChoice start:
+               bool isHitCancel = fighter.CurrentMoveId is not null;
                StartAction(fighter, start.ActionId, start.Direction, start.Intensity, start.ArmFreeCancel, currentFrameIndex);
+               if (isHitCancel)
+               {
+                  initialEvents.Add(new CombatEvent
+                  {
+                     FrameIndex = currentFrameIndex + 1,
+                     Type = CombatEventType.HitCancel,
+                     ActorId = fighter.Id,
+                     ActionId = start.ActionId,
+                     Position = fighter.Position,
+                     Message = $"Hit Cancel в '{start.ActionId}'."
+                  });
+               }
                break;
 
             case DecisionChoice.ContinueChoice:
+               fighter.HasPendingHitCancel = false;
                fighter.FreeCancelOfferedInCurrentWindow = true;
                break;
 
@@ -579,8 +595,25 @@ namespace Kageyomi.Core
                ActivateBurst(state, fighter, initialEvents);
                break;
 
+            case DecisionChoice.FreeCancelChoice cancel:
+               if (fighter.FreeCancelCharges <= 0)
+                  throw new InvalidOperationException("Нет зарядов Free Cancel.");
+
+               fighter.FreeCancelCharges--;
+               StartAction(fighter, cancel.NextActionId, cancel.Direction, cancel.Intensity, cancel.ArmFreeCancel, currentFrameIndex);
+               initialEvents.Add(new CombatEvent
+               {
+                  FrameIndex = currentFrameIndex + 1,
+                  Type = CombatEventType.FreeCancel,
+                  ActorId = fighter.Id,
+                  ActionId = cancel.NextActionId,
+                  Position = fighter.Position,
+                  Message = $"Free Cancel в '{cancel.NextActionId}'."
+               });
+               break;
+
             default:
-               throw new NotSupportedException($"Решение типа '{choice.Kind}' пока не поддерживается базовым циклом симуляции.");
+               throw new NotSupportedException($"Неизвестный тип решения '{choice.Kind}'.");
          }
       }
 
@@ -938,6 +971,7 @@ namespace Kageyomi.Core
 
          var previousPhase = fighter.MovePhase;
          fighter.MoveFrame++;
+         fighter.FreeCancelOfferedInCurrentWindow = false;
 
          if (fighter.MoveFrame >= action.TotalFrames)
          {
@@ -985,37 +1019,52 @@ namespace Kageyomi.Core
 
       private DecisionWindow? TryBuildNextDecisionWindow(GameState state)
       {
-         var prompts = new List<PlayerDecisionPrompt>(2);
+         var p1Primary = TryCreatePrimaryPrompt(state, state.Player1);
+         var p2Primary = TryCreatePrimaryPrompt(state, state.Player2);
 
-         TryAddDecisionPrompt(state, state.Player1, prompts);
-         TryAddDecisionPrompt(state, state.Player2, prompts);
-
-         if (prompts.Count == 0)
+         if (p1Primary is null && p2Primary is null)
             return null;
+
+         var p1Prompt = p1Primary ?? TryCreateFreeCancelPrompt(state, state.Player1);
+         var p2Prompt = p2Primary ?? TryCreateFreeCancelPrompt(state, state.Player2);
+
+         var prompts = new List<PlayerDecisionPrompt>(2);
+         if (p1Prompt is not null) prompts.Add(p1Prompt);
+         if (p2Prompt is not null) prompts.Add(p2Prompt);
 
          return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
       }
 
-      private void TryAddDecisionPrompt(GameState state, FighterState fighter, List<PlayerDecisionPrompt> prompts)
+      private PlayerDecisionPrompt? TryCreatePrimaryPrompt(GameState state, FighterState fighter)
       {
          if (fighter.IsReadyForNewMove)
          {
             fighter.HasPendingHitReaction = false;
-            prompts.Add(new PlayerDecisionPrompt(
+            fighter.HasPendingHitCancel = false;
+            return new PlayerDecisionPrompt(
                 fighter.Id,
                 new[] { DecisionReason.Ready },
-                GetAvailableChoices(state, fighter.Id)));
-            return;
+                GetAvailableChoices(state, fighter.Id));
          }
 
          if (fighter.IsReadyForWakeup)
          {
             fighter.HasPendingHitReaction = false;
-            prompts.Add(new PlayerDecisionPrompt(
+            fighter.HasPendingHitCancel = false;
+            return new PlayerDecisionPrompt(
                 fighter.Id,
                 new[] { DecisionReason.Wakeup },
-                GetAvailableChoices(state, fighter.Id)));
-            return;
+                GetAvailableChoices(state, fighter.Id));
+         }
+
+         if (fighter.HasPendingHitCancel && fighter.CurrentMoveId is not null)
+         {
+            var choices = GetAvailableChoices(state, fighter.Id);
+            fighter.HasPendingHitCancel = false;
+            return new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.HitCancelOpportunity },
+                choices);
          }
 
          if (fighter.HasPendingHitReaction && (fighter.HitstunFrames > 0 || fighter.IsKnockedDown))
@@ -1025,11 +1074,41 @@ namespace Kageyomi.Core
             if (fighter.BurstAvailable)
                reasons.Add(DecisionReason.BurstOpportunity);
 
-            prompts.Add(new PlayerDecisionPrompt(
+            return new PlayerDecisionPrompt(
                 fighter.Id,
                 reasons,
-                GetAvailableChoices(state, fighter.Id)));
+                GetAvailableChoices(state, fighter.Id));
          }
+
+         return null;
+      }
+
+      private PlayerDecisionPrompt? TryCreateFreeCancelPrompt(GameState state, FighterState fighter)
+      {
+         if (fighter.CurrentMoveId is null)
+            return null;
+
+         var currentAction = _catalog.GetById(fighter.CurrentMoveId);
+         if (currentAction is null || !CanOfferFreeCancel(fighter, currentAction))
+            return null;
+
+         var choices = new List<AvailableChoice>
+         {
+            new()
+            {
+               Kind = ChoiceKind.Continue,
+               DisplayName = "Hold (продолжить)",
+               Description = "Продолжить выполнение текущего действия без траты заряда.",
+               IsAvailable = true
+            }
+         };
+         AddFreeCancelChoices(fighter, canFreeCancelNow: true, choices);
+
+         fighter.FreeCancelOfferedInCurrentWindow = true;
+         return new PlayerDecisionPrompt(
+             fighter.Id,
+             new[] { DecisionReason.FreeCancelOpportunity },
+             ImmutableHelpers.Freeze(choices));
       }
 
       private DecisionWindow BuildContinuationDecisionWindow(GameState state)
@@ -1064,35 +1143,14 @@ namespace Kageyomi.Core
           FighterState fighter,
           List<PlayerDecisionPrompt> prompts)
       {
-         if (fighter.IsReadyForNewMove)
+         var primary = TryCreatePrimaryPrompt(state, fighter);
+         if (primary is not null)
          {
-            fighter.HasPendingHitReaction = false;
-            prompts.Add(new PlayerDecisionPrompt(
-                fighter.Id,
-                new[] { DecisionReason.Ready },
-                GetAvailableChoices(state, fighter.Id)));
+            prompts.Add(primary);
+            return;
          }
-         else if (fighter.IsReadyForWakeup)
-         {
-            fighter.HasPendingHitReaction = false;
-            prompts.Add(new PlayerDecisionPrompt(
-                fighter.Id,
-                new[] { DecisionReason.Wakeup },
-                GetAvailableChoices(state, fighter.Id)));
-         }
-         else if (fighter.HasPendingHitReaction && (fighter.HitstunFrames > 0 || fighter.IsKnockedDown))
-         {
-            fighter.HasPendingHitReaction = false;
-            var reasons = new List<DecisionReason> { DecisionReason.HitReaction };
-            if (fighter.BurstAvailable)
-               reasons.Add(DecisionReason.BurstOpportunity);
 
-            prompts.Add(new PlayerDecisionPrompt(
-                fighter.Id,
-                reasons,
-                GetAvailableChoices(state, fighter.Id)));
-         }
-         else if (fighter.CurrentMoveId is not null)
+         if (fighter.CurrentMoveId is not null)
          {
             prompts.Add(new PlayerDecisionPrompt(
                 fighter.Id,
@@ -1326,19 +1384,85 @@ namespace Kageyomi.Core
          return MovePhase.None;
       }
 
-      private static AvailableChoice BuildUnavailableFreeCancelChoice(ActionDefinition action) => new()
+      private static bool CanOfferFreeCancel(FighterState fighter, ActionDefinition currentAction) =>
+          FreeCancelEnabled &&
+          fighter.CurrentMoveId is not null &&
+          fighter.IsFreeCancelArmed &&
+          fighter.FreeCancelCharges > 0 &&
+          !fighter.FreeCancelOfferedInCurrentWindow &&
+          currentAction.CancelRules.AllowFreeCancel &&
+          fighter.MoveFrame >= currentAction.CancelRules.FreeCancelMinFrame;
+
+      private bool CanOfferFreeCancelInWindow(GameState state, FighterState fighter, ActionDefinition currentAction)
       {
-         Kind = ChoiceKind.FreeCancel,
-         Action = action,
-         DisplayName = action.DisplayName,
-         Description = action.Description,
-         IsAvailable = false,
-         UnavailableReason = UnavailableReason.NotImplemented,
-         UnavailableMessage = "Механика Free Cancel пока не реализована.",
-         AllowedDirections = action.ParamSchema.AllowedDirections,
-         AllowedIntensities = action.ParamSchema.AllowedIntensities,
-         CanArmFreeCancel = false
-      };
+         if (!CanOfferFreeCancel(fighter, currentAction))
+            return false;
+
+         var opponent = state.GetFighter(fighter.Id == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1);
+         return opponent.IsReadyForNewMove ||
+                opponent.IsReadyForWakeup ||
+                opponent.HasPendingHitReaction ||
+                opponent.HasPendingHitCancel ||
+                (state.PendingDecisionWindow?.GetPrompt(fighter.Id)?.Reasons.Contains(DecisionReason.FreeCancelOpportunity) == true);
+      }
+
+      private void AddHitCancelChoices(FighterState fighter, ActionDefinition currentAction, List<AvailableChoice> choices)
+      {
+         var targetIds = currentAction.CancelRules.HitCancelTargetIds;
+
+         foreach (var action in _catalog.GetAll())
+         {
+            if (action.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
+               continue;
+
+            if (targetIds.Count > 0)
+            {
+               if (!targetIds.Contains(action.Id, StringComparer.Ordinal))
+                  continue;
+            }
+            else if (action.Category is not (ActionCategory.Attack or ActionCategory.Super or ActionCategory.Movement))
+            {
+               continue;
+            }
+
+            choices.Add(BuildCancelMoveChoice(ChoiceKind.StartMove, fighter, action));
+         }
+      }
+
+      private void AddFreeCancelChoices(FighterState fighter, bool canFreeCancelNow, List<AvailableChoice> choices)
+      {
+         foreach (var action in _catalog.GetAll())
+         {
+            if (action.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
+               continue;
+
+            if (canFreeCancelNow)
+            {
+               choices.Add(BuildCancelMoveChoice(ChoiceKind.FreeCancel, fighter, action));
+               continue;
+            }
+
+            var (reason, message) = !ImplementedActionIds.Contains(action.Id)
+                ? (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.")
+                : fighter.FreeCancelCharges <= 0
+                    ? (UnavailableReason.NoFreeCancelCharges, "Недостаточно зарядов Free Cancel.")
+                    : (UnavailableReason.MoveNotCancelable, "Окно Free Cancel сейчас недоступно.");
+
+            choices.Add(new AvailableChoice
+            {
+               Kind = ChoiceKind.FreeCancel,
+               Action = action,
+               DisplayName = action.DisplayName,
+               Description = action.Description,
+               IsAvailable = false,
+               UnavailableReason = reason,
+               UnavailableMessage = message,
+               AllowedDirections = action.ParamSchema.AllowedDirections,
+               AllowedIntensities = action.ParamSchema.AllowedIntensities,
+               CanArmFreeCancel = false
+            });
+         }
+      }
 
       private static AvailableChoice BuildActionChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
       {
@@ -1355,6 +1479,28 @@ namespace Kageyomi.Core
             AllowedDirections = action.ParamSchema.AllowedDirections,
             AllowedIntensities = action.ParamSchema.AllowedIntensities,
             CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
+         };
+      }
+
+      private static AvailableChoice BuildCancelMoveChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
+      {
+         var (reason, message) = CheckCancelTargetAvailability(fighter, action);
+         int remainingChargesAfterCancel = kind == ChoiceKind.FreeCancel
+             ? fighter.FreeCancelCharges - 1
+             : fighter.FreeCancelCharges;
+
+         return new AvailableChoice
+         {
+            Kind = kind,
+            Action = action,
+            DisplayName = action.DisplayName,
+            Description = action.Description,
+            IsAvailable = reason == UnavailableReason.None,
+            UnavailableReason = reason,
+            UnavailableMessage = message,
+            AllowedDirections = action.ParamSchema.AllowedDirections,
+            AllowedIntensities = action.ParamSchema.AllowedIntensities,
+            CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && remainingChargesAfterCancel > 0
          };
       }
 
@@ -1391,6 +1537,32 @@ namespace Kageyomi.Core
          bool kdOk = fighter.IsKnockedDown && action.AllowedStates.HasFlag(AllowedFighterState.Knockdown);
 
          if (!groundOk && !airOk && !kdOk)
+         {
+            return fighter.Grounded
+                ? (UnavailableReason.WrongGroundState, "Приём можно выполнить только в воздухе.")
+                : (UnavailableReason.WrongGroundState, "Приём можно выполнить только на земле.");
+         }
+
+         if (fighter.SuperMeter < action.ResourceCost.SuperCost)
+            return (UnavailableReason.InsufficientSuper, $"Требуется шкала Super ({action.ResourceCost.SuperCost}).");
+
+         if (fighter.AirOptionsRemaining < action.ResourceCost.AirOptionCost)
+            return (UnavailableReason.NoAirOptions, "Воздушный рывок уже использован до приземления.");
+
+         return (UnavailableReason.None, null);
+      }
+
+      private static (UnavailableReason Reason, string? Message) CheckCancelTargetAvailability(
+          FighterState fighter,
+          ActionDefinition action)
+      {
+         if (!ImplementedActionIds.Contains(action.Id))
+            return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
+
+         bool groundOk = fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Ground);
+         bool airOk = !fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Air);
+
+         if (!groundOk && !airOk)
          {
             return fighter.Grounded
                 ? (UnavailableReason.WrongGroundState, "Приём можно выполнить только в воздухе.")
@@ -1450,7 +1622,8 @@ namespace Kageyomi.Core
             if (!FreeCancelEnabled)
                return ValidationResult.Fail(UnavailableReason.NotImplemented, "Отмена Free Cancel пока не реализована.");
 
-            if (!entry.CanArmFreeCancel || fighter.FreeCancelCharges <= 0)
+            int requiredCharges = expectedKind == ChoiceKind.FreeCancel ? 2 : 1;
+            if (!entry.CanArmFreeCancel || fighter.FreeCancelCharges < requiredCharges)
                return ValidationResult.Fail(UnavailableReason.NoFreeCancelCharges, "Нельзя пометить приём для Free Cancel (нет зарядов или приём не отменяется).");
          }
 

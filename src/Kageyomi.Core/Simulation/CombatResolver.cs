@@ -9,7 +9,7 @@ namespace Kageyomi.Core
 
    /// <summary>
    /// Одновременное разрешение боевых столкновений кадра:
-   /// Clash, Trade, Hit, Block (по высоте), Parry (2-кадровое окно) и обход блока захватом (Grab).
+   /// Clash, Trade, Hit, Block (по высоте), Parry (2-кадровое окно), Burst, Combo/Proration и обход блока захватом.
    /// </summary>
    internal static class CombatResolver
    {
@@ -75,6 +75,19 @@ namespace Kageyomi.Core
              Player2StruckThisFrame: p1HitsP2);
       }
 
+      internal static (int Dx, int Dy) GetDIVector(DIDirection direction) => direction switch
+      {
+         DIDirection.Up => (0, 1),
+         DIDirection.UpRight => (1, 1),
+         DIDirection.Right => (1, 0),
+         DIDirection.DownRight => (1, -1),
+         DIDirection.Down => (0, -1),
+         DIDirection.DownLeft => (-1, -1),
+         DIDirection.Left => (-1, 0),
+         DIDirection.UpLeft => (-1, 1),
+         _ => (0, 0)
+      };
+
       private static void ResolveIncomingAttack(
           FighterState attacker,
           ActionDefinition attack,
@@ -125,19 +138,6 @@ namespace Kageyomi.Core
       private static bool IsInParryWindow(FighterState defender, int currentFrameIndex) =>
           defender.BlockStartedFrame.HasValue &&
           currentFrameIndex - defender.BlockStartedFrame.Value < SimulationConstants.ParryWindowFrames;
-
-      internal static (int Dx, int Dy) GetDIVector(DIDirection direction) => direction switch
-      {
-         DIDirection.Up => (0, 1),
-         DIDirection.UpRight => (1, 1),
-         DIDirection.Right => (1, 0),
-         DIDirection.DownRight => (1, -1),
-         DIDirection.Down => (0, -1),
-         DIDirection.DownLeft => (-1, -1),
-         DIDirection.Left => (-1, 0),
-         DIDirection.UpLeft => (-1, 1),
-         _ => (0, 0)
-      };
 
       private static void ApplyParry(
           FighterState attacker,
@@ -205,136 +205,6 @@ namespace Kageyomi.Core
             DamageDealt = 0,
             Message = $"Блокирование атаки '{attack.DisplayName}'."
          });
-      }
-
-      private static void ApplyHit(
-          FighterState attacker,
-          ActionDefinition attack,
-          FacingDirection attackerFacing,
-          FighterState defender,
-          IntVector2 contactPoint,
-          int frameIndex,
-          bool isTrade,
-          List<CombatEvent> frameEvents)
-      {
-         attacker.AttackHitRegistry.Add(defender.Id);
-         bool isBurstAttack = attack.Id == DefaultActionCatalog.BurstAction.Id;
-
-         bool defenderWasInComboState = defender.HitstunFrames > 0 || defender.IsKnockedDown;
-         int damage = Math.Max(0, attack.Damage);
-         int hitstun = attack.HitstunFrames;
-         int extraComboKnockbackX = 0;
-
-         if (!isBurstAttack)
-         {
-            if (defenderWasInComboState)
-            {
-               attacker.Combo.HitCount++;
-               attacker.Combo.DamageScalingMilli = Math.Max(
-                   SimulationConstants.MinComboDamageScalingMilli,
-                   attacker.Combo.DamageScalingMilli - SimulationConstants.ComboProrationStepMilli);
-            }
-            else
-            {
-               attacker.Combo.Reset();
-               attacker.Combo.HitCount = 1;
-            }
-
-            if (damage > 0 && attacker.Combo.HitCount > 1)
-            {
-               damage = Math.Max(
-                   1,
-                   (damage * attacker.Combo.DamageScalingMilli + 500) / SimulationConstants.UnitsPerWorldUnit);
-            }
-
-            if (attacker.Combo.HitCount > 1 && hitstun > 0)
-            {
-               int hitstunDecay = (attacker.Combo.HitCount - 1) * SimulationConstants.ComboHitstunDecayPerHit;
-               hitstun = Math.Max(SimulationConstants.MinComboHitstunFrames, hitstun - hitstunDecay);
-               extraComboKnockbackX = (attacker.Combo.HitCount - 1) * SimulationConstants.ComboExtraKnockbackXPerHit;
-            }
-
-            attacker.SuperMeter = Math.Min(
-                SimulationConstants.MaxSuperMeter,
-                attacker.SuperMeter + SimulationConstants.SuperGainOnHit);
-
-            if (defender.CurrentMoveId != DefaultActionCatalog.BurstAction.Id)
-            {
-               defender.BurstMeter = Math.Min(
-                   SimulationConstants.MaxBurstMeter,
-                   defender.BurstMeter + SimulationConstants.BurstGainOnHitTaken);
-            }
-         }
-
-         defender.Health = Math.Max(0, defender.Health - damage);
-
-         InterruptActiveMove(defender);
-         defender.StateFrame = 0;
-
-         int knockDir = isBurstAttack
-             ? (defender.Position.X >= attacker.Position.X ? 1 : -1)
-             : (int)attackerFacing;
-
-         var (diX, diY) = GetDIVector(defender.DISelection);
-         int knockX = knockDir * (attack.Knockback.X + extraComboKnockbackX) + diX * SimulationConstants.DIInitialImpulse;
-         bool willBeAirborne = attack.Knockback.Y > 0 || !defender.Grounded;
-         int knockY = attack.Knockback.Y > 0
-             ? Math.Max(25, attack.Knockback.Y + diY * SimulationConstants.DIInitialImpulse)
-             : (defender.Grounded ? 0 : defender.Velocity.Y + diY * SimulationConstants.DIInitialImpulse);
-
-         if (willBeAirborne && knockY != 0)
-            defender.Grounded = false;
-         else if (attack.Knockback.Y > 0)
-            defender.Grounded = false;
-
-         defender.Velocity = new IntVector2(knockX, knockY);
-         defender.AppliedDIDuringCurrentStun = defender.DISelection;
-
-         if (attack.CausesKnockdown)
-         {
-            defender.IsKnockedDown = true;
-            defender.KnockdownFrames = SimulationConstants.DefaultKnockdownFrames;
-            defender.HitstunFrames = 0;
-            defender.BlockstunFrames = 0;
-         }
-         else
-         {
-            defender.IsKnockedDown = false;
-            defender.KnockdownFrames = 0;
-            defender.HitstunFrames = hitstun;
-            defender.BlockstunFrames = 0;
-         }
-
-         if (defender.Health > 0)
-            defender.HasPendingHitReaction = true;
-
-         frameEvents.Add(new CombatEvent
-         {
-            FrameIndex = frameIndex,
-            Type = isTrade ? CombatEventType.Trade : CombatEventType.Hit,
-            ActorId = attacker.Id,
-            TargetId = defender.Id,
-            ActionId = attack.Id,
-            Position = contactPoint,
-            DamageDealt = damage,
-            Message = isTrade
-                ? $"Взаимное попадание (Trade): {attack.DisplayName} ({damage} урона)."
-                : $"Попадание: {attack.DisplayName} ({damage} урона)."
-         });
-
-         if (attack.CausesKnockdown)
-         {
-            frameEvents.Add(new CombatEvent
-            {
-               FrameIndex = frameIndex,
-               Type = CombatEventType.Knockdown,
-               ActorId = attacker.Id,
-               TargetId = defender.Id,
-               ActionId = attack.Id,
-               Position = contactPoint,
-               Message = "Цель сбита с ног (Knockdown)."
-            });
-         }
       }
 
       private static bool TryFindClashIntersection(
@@ -423,7 +293,147 @@ namespace Kageyomi.Core
          });
       }
 
-    
+      private static void ApplyHit(
+          FighterState attacker,
+          ActionDefinition attack,
+          FacingDirection attackerFacing,
+          FighterState defender,
+          IntVector2 contactPoint,
+          int frameIndex,
+          bool isTrade,
+          List<CombatEvent> frameEvents)
+      {
+         attacker.AttackHitRegistry.Add(defender.Id);
+         bool isBurstAttack = attack.Id == DefaultActionCatalog.BurstAction.Id;
+
+         bool defenderWasInComboState = defender.HitstunFrames > 0 || defender.IsKnockedDown;
+         int damage = Math.Max(0, attack.Damage);
+         int hitstun = attack.HitstunFrames;
+         int extraComboKnockbackX = 0;
+
+         if (!isBurstAttack)
+         {
+            if (defenderWasInComboState)
+            {
+               attacker.Combo.HitCount++;
+               attacker.Combo.DamageScalingMilli = Math.Max(
+                   SimulationConstants.MinComboDamageScalingMilli,
+                   attacker.Combo.DamageScalingMilli - SimulationConstants.ComboProrationStepMilli);
+            }
+            else
+            {
+               attacker.Combo.Reset();
+               attacker.Combo.HitCount = 1;
+            }
+
+            if (damage > 0 && attacker.Combo.HitCount > 1)
+            {
+               damage = Math.Max(
+                   1,
+                   (damage * attacker.Combo.DamageScalingMilli + 500) / SimulationConstants.UnitsPerWorldUnit);
+            }
+
+            if (attacker.Combo.HitCount > 1 && hitstun > 0)
+            {
+               int hitstunDecay = (attacker.Combo.HitCount - 1) * SimulationConstants.ComboHitstunDecayPerHit;
+               hitstun = Math.Max(SimulationConstants.MinComboHitstunFrames, hitstun - hitstunDecay);
+               extraComboKnockbackX = (attacker.Combo.HitCount - 1) * SimulationConstants.ComboExtraKnockbackXPerHit;
+            }
+
+            attacker.SuperMeter = Math.Min(
+                SimulationConstants.MaxSuperMeter,
+                attacker.SuperMeter + SimulationConstants.SuperGainOnHit);
+
+            attacker.FreeCancelCharges = attacker.MaxFreeCancelCharges;
+
+            if (defender.CurrentMoveId != DefaultActionCatalog.BurstAction.Id)
+            {
+               defender.BurstMeter = Math.Min(
+                   SimulationConstants.MaxBurstMeter,
+                   defender.BurstMeter + SimulationConstants.BurstGainOnHitTaken);
+            }
+         }
+
+         defender.Health = Math.Max(0, defender.Health - damage);
+
+         if (!isBurstAttack &&
+             attack.CancelRules.AllowHitCancel &&
+             defender.Health > 0 &&
+             attacker.CurrentMoveId == attack.Id &&
+             attacker.MoveFrame + 1 < attack.TotalFrames)
+         {
+            attacker.HasPendingHitCancel = true;
+         }
+
+         InterruptActiveMove(defender);
+         defender.StateFrame = 0;
+
+         int knockDir = isBurstAttack
+             ? (defender.Position.X >= attacker.Position.X ? 1 : -1)
+             : (int)attackerFacing;
+
+         var (diX, diY) = GetDIVector(defender.DISelection);
+         int knockX = knockDir * (attack.Knockback.X + extraComboKnockbackX) + diX * SimulationConstants.DIInitialImpulse;
+         bool willBeAirborne = attack.Knockback.Y > 0 || !defender.Grounded;
+         int knockY = attack.Knockback.Y > 0
+             ? Math.Max(25, attack.Knockback.Y + diY * SimulationConstants.DIInitialImpulse)
+             : (defender.Grounded ? 0 : defender.Velocity.Y + diY * SimulationConstants.DIInitialImpulse);
+
+         if (willBeAirborne && knockY != 0)
+            defender.Grounded = false;
+         else if (attack.Knockback.Y > 0)
+            defender.Grounded = false;
+
+         defender.Velocity = new IntVector2(knockX, knockY);
+         defender.AppliedDIDuringCurrentStun = defender.DISelection;
+
+         if (attack.CausesKnockdown)
+         {
+            defender.IsKnockedDown = true;
+            defender.KnockdownFrames = SimulationConstants.DefaultKnockdownFrames;
+            defender.HitstunFrames = 0;
+            defender.BlockstunFrames = 0;
+         }
+         else
+         {
+            defender.IsKnockedDown = false;
+            defender.KnockdownFrames = 0;
+            defender.HitstunFrames = hitstun;
+            defender.BlockstunFrames = 0;
+         }
+
+         if (defender.Health > 0)
+            defender.HasPendingHitReaction = true;
+
+         frameEvents.Add(new CombatEvent
+         {
+            FrameIndex = frameIndex,
+            Type = isTrade ? CombatEventType.Trade : CombatEventType.Hit,
+            ActorId = attacker.Id,
+            TargetId = defender.Id,
+            ActionId = attack.Id,
+            Position = contactPoint,
+            DamageDealt = damage,
+            Message = isTrade
+                ? $"Взаимное попадание (Trade): {attack.DisplayName} ({damage} урона)."
+                : $"Попадание: {attack.DisplayName} ({damage} урона)."
+         });
+
+         if (attack.CausesKnockdown)
+         {
+            frameEvents.Add(new CombatEvent
+            {
+               FrameIndex = frameIndex,
+               Type = CombatEventType.Knockdown,
+               ActorId = attacker.Id,
+               TargetId = defender.Id,
+               ActionId = attack.Id,
+               Position = contactPoint,
+               Message = "Цель сбита с ног (Knockdown)."
+            });
+         }
+      }
+
       private static void InterruptActiveMove(FighterState fighter)
       {
          fighter.CurrentMoveId = null;
@@ -433,6 +443,7 @@ namespace Kageyomi.Core
          fighter.CurrentMoveIntensity = MoveIntensity.Medium;
          fighter.IsFreeCancelArmed = false;
          fighter.FreeCancelOfferedInCurrentWindow = false;
+         fighter.HasPendingHitCancel = false;
          fighter.InvulnerabilityFrames = 0;
          fighter.BlockStartedFrame = null;
          fighter.AttackHitRegistry.Clear();
