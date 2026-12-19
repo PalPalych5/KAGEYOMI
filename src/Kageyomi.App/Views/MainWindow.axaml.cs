@@ -300,7 +300,6 @@ public partial class MainWindow : Window
             ClearContentScreen();
             var view = new LanSetupView { DataContext = setup };
             view.BackRequested += OnContentBack;
-            view.StartRequested += OnLanStartRequested;
             ScreenHost.Content = view;
             return;
         }
@@ -337,7 +336,6 @@ public partial class MainWindow : Window
         else if (ScreenHost.Content is LanSetupView lanView)
         {
             lanView.BackRequested -= OnContentBack;
-            lanView.StartRequested -= OnLanStartRequested;
         }
         else if (ScreenHost.Content is ResultsView resultsView)
         {
@@ -432,16 +430,6 @@ public partial class MainWindow : Window
             return;
 
         Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
-    }
-
-    /// <summary>
-    /// Точка подключения LAN-сессии (Issue #35). В текущей сборке транспорт недоступен,
-    /// поэтому View не поднимает событие; при подключении здесь нужно передать
-    /// LanSetupViewModel.PreparedSettings в сетевой координатор.
-    /// </summary>
-    private void OnLanStartRequested(object? sender, RoutedEventArgs e)
-    {
-        System.Diagnostics.Trace.TraceInformation("LAN start requested, but the network transport is not connected.");
     }
 
     private void OnOpenHowToPlay(object? sender, RoutedEventArgs e)

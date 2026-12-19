@@ -40,16 +40,27 @@ public sealed class DesignSystemConsistencyTests
     }
 
     [Fact]
-    public void LanSetupKeepsPaperCompositionWhileGuideUsesApprovedFullBleedLayout()
+    public void LanUsesApprovedFullBleedLandscapeAndGuideKeepsItsLayout()
     {
-        // LAN остаётся на бумажной системе второго прохода.
+        // Сетевые экраны перешли на тот же полноэкранный светлый пейзаж и кистевые
+        // компоненты, что подготовка боя, результаты и руководство.
         var lan = File.ReadAllText(Path.Combine(Screens, "LanSetupView.axaml"));
-        Assert.Contains("Margin=\"54,40,54,32\"", lan);
-        Assert.Contains("typo-eyebrow", lan);
-        Assert.Contains("typo-page-title", lan);
-        Assert.Contains("typo-action", lan);
-        Assert.Contains("washi-underline-btn", lan);
-        Assert.Contains("washi-btn highlighted", lan);
+        Assert.Contains("ResultsAssets.Background", lan);
+        Assert.Contains("Stretch=\"UniformToFill\"", lan);
+        Assert.Contains("Classes=\"lan-title\"", lan);
+        Assert.Contains("Classes=\"brush-field\"", lan);
+        Assert.Contains("MatchSetupAssets.ButtonBack", lan);
+        Assert.Contains("MatchSetupAssets.ButtonStart", lan);
+        Assert.Contains("MatchSetupAssets.InputPlayerOne", lan);
+        Assert.Contains("MatchSetupAssets.InputPlayerTwo", lan);
+        Assert.DoesNotContain("washi_sheet_confirm", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("sumie_dark_backdrop", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"54,40,54,32\"", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("typo-eyebrow", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("typo-action", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-underline-btn", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-btn", lan, StringComparison.Ordinal);
+        Assert.DoesNotContain("washi-input", lan, StringComparison.Ordinal);
 
         // Руководство перешло на утверждённую полноэкранную светлую васи-композицию:
         // без тёмного фона, бумажной карточки, служебного eyebrow и кнопок-мазков.
@@ -138,7 +149,7 @@ public sealed class DesignSystemConsistencyTests
     }
 
     [Fact]
-    public void LanInputsUseSharedLoraWashiInput()
+    public void LanInputsUseApprovedBrushFieldStyleLikeLocalSetup()
     {
         foreach (var file in new[] { "LanSetupView.axaml" })
         {
@@ -146,28 +157,30 @@ public sealed class DesignSystemConsistencyTests
             var textBoxes = document.Descendants()
                 .Where(element => element.Name.LocalName == "TextBox")
                 .ToList();
-            Assert.NotEmpty(textBoxes);
+            Assert.Equal(5, textBoxes.Count);
 
             foreach (var box in textBoxes)
             {
                 var classes = (string?)box.Attribute("Classes") ?? string.Empty;
-                Assert.Contains("washi-input", classes.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-                var fontFamily = (string?)box.Attribute("FontFamily") ?? string.Empty;
-                Assert.DoesNotContain("DisplayFont", fontFamily, StringComparison.Ordinal);
-                var fontSize = (string?)box.Attribute("FontSize");
-                if (fontSize is not null)
-                    Assert.True(double.Parse(fontSize, System.Globalization.CultureInfo.InvariantCulture) <= 23);
+                Assert.Contains("brush-field-input", classes.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                Assert.DoesNotContain("washi-input", classes, StringComparison.Ordinal);
             }
         }
 
-        var ui = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Ui", "WashiUiStyles.axaml"));
-        var inputStart = ui.IndexOf("TextBox.washi-input\"", StringComparison.Ordinal);
+        var xaml = File.ReadAllText(Path.Combine(Screens, "LanSetupView.axaml"));
+        var inputStart = xaml.IndexOf("TextBox.brush-field-input\"", StringComparison.Ordinal);
         Assert.True(inputStart >= 0);
-        var inputEnd = ui.IndexOf("</Style>", inputStart, StringComparison.Ordinal);
-        var inputStyle = ui[inputStart..inputEnd];
-        Assert.Contains("{DynamicResource UiFont}", inputStyle);
-        Assert.Contains("Value=\"23\"", inputStyle);
-        Assert.DoesNotContain("DisplayFont", inputStyle);
+        var inputEnd = xaml.IndexOf("</Style>", inputStart, StringComparison.Ordinal);
+        var inputStyle = xaml[inputStart..inputEnd];
+        Assert.Contains("{DynamicResource DisplayFont}", inputStyle);
+        Assert.Contains("Value=\"42\"", inputStyle);
+        Assert.Contains("Property=\"FontWeight\" Value=\"Bold\"", inputStyle);
+        Assert.DoesNotContain("UiFont", inputStyle);
+
+        // Нативные состояния Fluent перекрыты: ни рамок, ни прямоугольных заливок.
+        Assert.Contains("TextBox.brush-field-input:pointerover /template/ Border#PART_BorderElement", xaml);
+        Assert.Contains("TextBox.brush-field-input:focus /template/ Border#PART_BorderElement", xaml);
+        Assert.Contains("<Setter Property=\"Background\" Value=\"Transparent\" />", inputStyle);
     }
 
     [Fact]

@@ -1,26 +1,48 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Kageyomi.App.Models;
 
-/// <summary>Режим единого экрана LAN: создание матча или подключение к нему.</summary>
+/// <summary>Режим экрана LAN: создание матча или подключение к нему.</summary>
 public enum LanSetupMode
 {
     Host,
     Join
 }
 
+/// <summary>Происхождение адреса, который хост может сообщить второму игроку.</summary>
+public enum LanAddressKind
+{
+    LocalNetwork,
+    VirtualAdapter,
+    Loopback
+}
+
 /// <summary>
-/// Подготовленные, но ещё не отправленные параметры LAN-матча. DTO передаётся в событии
-/// StartRequested и станет входом будущей сетевой сессии (Issue #35).
+/// Один IPv4-адрес локального компьютера вместе с интерфейсом, на котором он
+/// настроен. Виртуальные интерфейсы не отбрасываются: пользователь сам выбирает,
+/// какой адрес передать, а loopback остаётся отдельным вариантом для одного ПК.
+/// </summary>
+public sealed record LanAddressCandidate(
+    string Address,
+    string InterfaceName,
+    LanAddressKind Kind);
+
+/// <summary>
+/// Подготовленные параметры LAN-матча. Для Join Address — адрес хоста, к которому
+/// подключается гость. Для Host Address всегда пустой: хост принимает подключения
+/// на всех интерфейсах, а не только на произвольно выбранном первом адресе.
 /// </summary>
 /// <param name="Mode">Хост или гость.</param>
-/// <param name="PlayerName">Имя бойца после нормализации (пустое заменено именем по умолчанию).</param>
-/// <param name="Address">Для Join — введённый IPv4-адрес хоста; для Host — основной локальный адрес.</param>
+/// <param name="PlayerName">Имя бойца после нормализации.</param>
+/// <param name="Address">Адрес хоста для Join; для Host — пустая строка.</param>
 /// <param name="Port">Проверенный порт в диапазоне 1..65535.</param>
 public sealed record LanEndpointSettings(
     LanSetupMode Mode,
@@ -28,9 +50,34 @@ public sealed record LanEndpointSettings(
     string Address,
     int Port);
 
+/// <summary>Пользовательская причина неудачного запуска или подключения.</summary>
+public sealed class LanConnectionException : Exception
+{
+    public LanConnectionException(string message) : base(message)
+    {
+    }
+
+    public LanConnectionException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
 /// <summary>
-/// Проверка и нормализация пользовательского ввода LAN-экрана. Правила не зависят от UI
-/// и не открывают сокетов: для списка адресов читается только таблица интерфейсов ОС.
+/// Контракт между готовым экраном LAN и будущей сетевой сессией (Issue #35).
+/// Реализация сама создаёт матч или подключается к хосту; UI не открывает сокеты и
+/// не подменяет транспорт. Успешное завершение задачи означает, что сессия готова
+/// и оркестратор может перейти к бою. До успеха экран показывает ожидание либо
+/// подключение и позволяет отменить операцию через переданный CancellationToken.
+/// </summary>
+public interface ILanMatchConnector
+{
+    Task ConnectAsync(LanEndpointSettings settings, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Проверка и нормализация пользовательского ввода LAN-экранов. Правила не зависят
+/// от UI и не открывают сокетов: для списка адресов читается только таблица интерфейсов ОС.
 /// </summary>
 public static class LanSetupRules
 {
@@ -75,7 +122,7 @@ public static class LanSetupRules
         var trimmed = (rawPort ?? string.Empty).Trim();
         if (trimmed.Length == 0)
         {
-            error = "Укажите порт — от 1 до 65535.";
+            error = "Укажите порт.";
             return false;
         }
 
@@ -120,20 +167,19 @@ public static class LanSetupRules
         return true;
     }
 
-    /// <summary>Возвращает null для корректного адреса или конкретное сообщение об ошибке.</summary>
+    /// <summary>Возвращает null для корректного адреса или краткое объяснение ошибки.</summary>
     public static string? ValidateJoinAddress(string? rawAddress)
     {
         var trimmed = (rawAddress ?? string.Empty).Trim();
         if (trimmed.Length == 0)
-            return "Укажите IPv4-адрес компьютера-хоста.";
+            return "Укажите IP-адрес соперника.";
 
         if (!TryParseIPv4(trimmed, out var parsed))
-            return $"Введите IPv4-адрес вида {JoinAddressExample} — без букв и имени хоста.";
+            return $"Неверный IP-адрес. Пример: {JoinAddressExample}.";
 
         return IsUsableJoinTarget(parsed!)
             ? null
-            : "Этот IPv4-адрес нельзя указать как адрес хоста. Укажите адрес компьютера в локальной сети " +
-              "или 127.0.0.1 для проверки на одном ПК.";
+            : "Укажите адрес компьютера-хоста в локальной сети.";
     }
 
     /// <summary>
@@ -156,8 +202,8 @@ public static class LanSetupRules
     }
 
     /// <summary>
-    /// Нормализует список адресов для показа хосту: только валидные IPv4, без повторов,
-    /// без loopback из интерфейсов и с 127.0.0.1 в конце как отдельным вариантом для одного ПК.
+    /// Нормализует строковый список для совместимости: валидные IPv4 без повторов,
+    /// без loopback из интерфейсов и с 127.0.0.1 в конце как отдельным вариантом.
     /// </summary>
     public static IReadOnlyList<string> NormalizeLocalAddresses(IEnumerable<string?>? addresses)
     {
@@ -169,8 +215,6 @@ public static class LanSetupRules
             {
                 var trimmed = (raw ?? string.Empty).Trim();
                 if (!TryParseIPv4(trimmed, out var parsed) || IPAddress.IsLoopback(parsed!))
-                    continue;
-                if (string.Equals(trimmed, LoopbackAddress, StringComparison.Ordinal))
                     continue;
                 if (seen.Add(trimmed))
                     result.Add(trimmed);
@@ -184,13 +228,66 @@ public static class LanSetupRules
     }
 
     /// <summary>
-    /// Перечисляет IPv4-адреса активных не-loopback интерфейсов. Никаких подключений:
-    /// только чтение сведений о сетевых интерфейсах ОС. Ошибки платформы не должны ронять экран.
+    /// Нормализует адреса с классификацией: локальные интерфейсы идут первыми,
+    /// виртуальные — следом, loopback всегда последний. При повторе адреса на разных
+    /// адаптерах предпочтение получает физический локальный интерфейс.
     /// </summary>
-    public static IReadOnlyList<string> DiscoverLocalIPv4Addresses()
+    public static IReadOnlyList<LanAddressCandidate> NormalizeLocalAddressCandidates(
+        IEnumerable<LanAddressCandidate?>? addresses)
     {
-        var discovered = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var unique = new List<LanAddressCandidate>();
+        var byAddress = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (addresses is not null)
+        {
+            foreach (var candidate in addresses)
+            {
+                if (candidate is null)
+                    continue;
+
+                var trimmed = (candidate.Address ?? string.Empty).Trim();
+                if (!TryParseIPv4(trimmed, out var parsed) || IPAddress.IsLoopback(parsed!))
+                    continue;
+
+                var kind = candidate.Kind == LanAddressKind.VirtualAdapter
+                    ? LanAddressKind.VirtualAdapter
+                    : LanAddressKind.LocalNetwork;
+                var normalized = new LanAddressCandidate(
+                    trimmed,
+                    (candidate.InterfaceName ?? string.Empty).Trim(),
+                    kind);
+
+                if (byAddress.TryGetValue(trimmed, out var existingIndex))
+                {
+                    if (kind == LanAddressKind.LocalNetwork &&
+                        unique[existingIndex].Kind != LanAddressKind.LocalNetwork)
+                    {
+                        unique[existingIndex] = normalized;
+                    }
+                }
+                else
+                {
+                    byAddress.Add(trimmed, unique.Count);
+                    unique.Add(normalized);
+                }
+            }
+        }
+
+        var ordered = unique.Where(item => item.Kind == LanAddressKind.LocalNetwork)
+            .Concat(unique.Where(item => item.Kind == LanAddressKind.VirtualAdapter))
+            .ToList();
+        ordered.Add(new LanAddressCandidate(LoopbackAddress, string.Empty, LanAddressKind.Loopback));
+        return ordered;
+    }
+
+    /// <summary>
+    /// Перечисляет IPv4-адреса активных интерфейсов, не скрывая виртуальные адаптеры:
+    /// Hyper-V, WSL, VPN и другие активные интерфейсы видны пользователю как отдельные
+    /// варианты с подписью. Loopback добавляется последним. Никаких подключений:
+    /// только чтение сведений об интерфейсах ОС. Ошибки платформы не роняют экран.
+    /// </summary>
+    public static IReadOnlyList<LanAddressCandidate> DiscoverLocalAddressCandidates()
+    {
+        var discovered = new List<LanAddressCandidate>();
         try
         {
             foreach (var networkInterface in NetworkInterface.GetAllNetworkInterfaces())
@@ -210,24 +307,64 @@ public static class LanSetupRules
                     continue;
                 }
 
+                var kind = IsVirtualAdapter(networkInterface.Name, networkInterface.Description,
+                    networkInterface.NetworkInterfaceType)
+                    ? LanAddressKind.VirtualAdapter
+                    : LanAddressKind.LocalNetwork;
+
                 foreach (var unicast in properties.UnicastAddresses)
                 {
                     var address = unicast.Address;
                     if (address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(address))
                         continue;
 
-                    var text = address.ToString();
-                    if (seen.Add(text))
-                        discovered.Add(text);
+                    discovered.Add(new LanAddressCandidate(
+                        address.ToString(),
+                        networkInterface.Name ?? string.Empty,
+                        kind));
                 }
             }
         }
         catch (Exception error) when (error is NetworkInformationException or PlatformNotSupportedException or SocketException)
         {
-            // Список адресов — вспомогательная информация: при недоступности сетевых сведений
-            // экран всё равно покажет 127.0.0.1 и честное состояние сетевого модуля.
+            // Список адресов — вспомогательная информация: при недоступности сетевых
+            // сведений экран всё равно покажет loopback.
         }
 
-        return discovered;
+        return NormalizeLocalAddressCandidates(discovered);
     }
+
+    /// <summary>Строковый вариант Discovery для диагностики и совместимых вызовов.</summary>
+    public static IReadOnlyList<string> DiscoverLocalIPv4Addresses() =>
+        DiscoverLocalAddressCandidates().Select(candidate => candidate.Address).ToArray();
+
+    /// <summary>
+    /// Определяет вероятный виртуальный адаптер по типу интерфейса и его имени/описанию.
+    /// Это классификация для подписи в интерфейсе, а не фильтр: все адреса всё равно
+    /// показываются пользователю.
+    /// </summary>
+    internal static bool IsVirtualAdapter(
+        string? name,
+        string? description,
+        NetworkInterfaceType interfaceType)
+    {
+        if (interfaceType is NetworkInterfaceType.Tunnel or NetworkInterfaceType.Ppp)
+            return true;
+
+        var identity = $"{name} {description}".ToLowerInvariant();
+        foreach (var marker in VirtualAdapterMarkers)
+        {
+            if (identity.Contains(marker, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static readonly string[] VirtualAdapterMarkers =
+    [
+        "virtual", "hyper-v", "vethernet", "vmware", "virtualbox", "vbox",
+        "docker", "wsl", "tailscale", "zerotier", "wireguard", "openvpn",
+        "tap-windows", "anyconnect", "radmin", "hamachi", "vpn", "tunnel", "pseudo"
+    ];
 }

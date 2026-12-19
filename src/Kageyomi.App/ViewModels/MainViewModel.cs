@@ -281,7 +281,8 @@ public sealed class MainViewModel : ViewModelBase
         if (Battle is not null || IsSettingsOpen)
             return false;
 
-        _ = LanHostSetup;
+        var setup = LanHostSetup;
+        setup.PrepareForOpen();
         SetScreen(AppScreen.LanHost);
         return true;
     }
@@ -292,7 +293,8 @@ public sealed class MainViewModel : ViewModelBase
         if (Battle is not null || IsSettingsOpen)
             return false;
 
-        _ = LanJoinSetup;
+        var setup = LanJoinSetup;
+        setup.PrepareForOpen();
         SetScreen(AppScreen.LanJoin);
         return true;
     }
@@ -331,7 +333,11 @@ public sealed class MainViewModel : ViewModelBase
     public void NavigateToMainMenu()
     {
         if (Battle is null)
+        {
+            _lanHostSetup?.CancelConnection();
+            _lanJoinSetup?.CancelConnection();
             SetScreen(AppScreen.MainMenu);
+        }
     }
 
     /// <param name="timeLimitFrames">Диагностический лимит кадров; в обычном запуске не задаётся.</param>

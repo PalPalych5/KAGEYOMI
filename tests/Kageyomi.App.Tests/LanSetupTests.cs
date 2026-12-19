@@ -1,137 +1,120 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Xunit;
 
 namespace Kageyomi.App.Tests;
 
+/// <summary>
+/// Модель экранов LAN: поля и валидация, классификация адресов, копирование,
+/// реальные состояния ожидания/подключения/отмены/ошибки через контракт коннектора.
+/// Без коннектора экран ничего не имитирует и не показывает технических заглушек.
+/// </summary>
 public sealed class LanSetupTests
 {
-    private static readonly string[] SampleAddresses = ["192.168.1.10", "10.0.0.5"];
+    private static readonly LanAddressCandidate[] SampleCandidates =
+    [
+        new("192.168.1.10", "Wi‑Fi", LanAddressKind.LocalNetwork),
+        new("172.24.0.1", "vEthernet (WSL)", LanAddressKind.VirtualAdapter)
+    ];
 
     private static LanSetupViewModel CreateHost(
-        bool transportAvailable = false,
-        Func<IReadOnlyList<string>>? localAddressesProvider = null) =>
-        new(
-            LanSetupMode.Host,
-            transportAvailable,
-            localAddressesProvider ?? (() => SampleAddresses));
+        ILanMatchConnector? connector = null,
+        Func<IReadOnlyList<LanAddressCandidate>>? provider = null) =>
+        new(LanSetupMode.Host, connector, provider ?? (() => SampleCandidates));
 
-    private static LanSetupViewModel CreateJoin(bool transportAvailable = false) =>
-        new(LanSetupMode.Join, transportAvailable);
+    private static LanSetupViewModel CreateJoin(ILanMatchConnector? connector = null) =>
+        new(LanSetupMode.Join, connector);
 
-    // --- Режимы, defaults, честное состояние зависимости ---
+    // --- Исходные состояния и тексты ---
 
     [Fact]
-    public void HostDefaults_DescribeHostRoleAndStayUnavailableWithoutTransport()
+    public void HostDefaults_ShowCleanFinishedCopyAndDisabledActionWithoutConnector()
     {
         var vm = CreateHost();
 
         Assert.Equal(LanSetupMode.Host, vm.Mode);
         Assert.True(vm.IsHost);
         Assert.False(vm.IsJoin);
-        Assert.Equal("СЕТЕВОЙ МАТЧ", vm.Eyebrow);
         Assert.Equal("Создать матч", vm.Title);
         Assert.Equal("Создать матч", vm.ActionLabel);
-        Assert.Equal("Хост", vm.RoleLabel);
-        Assert.Equal("Вы создаёте матч. Передайте второму игроку адрес и порт.", vm.RoleDescription);
+        Assert.Equal("Создать матч", vm.PrimaryActionLabel);
+        Assert.Equal("Передайте второму игроку адрес и порт.", vm.Subtitle);
         Assert.Equal("Игрок 1", vm.PlayerName);
         Assert.Equal("Игрок 1", vm.DefaultPlayerName);
         Assert.Equal("7777", vm.PortText);
         Assert.Equal(string.Empty, vm.HostAddress);
-
-        Assert.False(vm.IsTransportAvailable);
-        Assert.True(vm.IsTransportUnavailable);
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.False(vm.IsBusy);
         Assert.False(vm.CanStart);
-        Assert.Null(vm.ValidationMessage);
+        Assert.False(vm.CanUsePrimaryAction);
+        Assert.True(vm.CanGoBack);
+        Assert.Null(vm.NameError);
+        Assert.Null(vm.PortError);
+        Assert.Null(vm.AddressError);
+        Assert.False(vm.ShowNameError);
+        Assert.False(vm.ShowPortError);
+        Assert.False(vm.ShowAddressError);
         Assert.Null(vm.PreparedSettings);
     }
 
     [Fact]
-    public void JoinDefaults_UseSecondPlayerAndRequireAHostAddress()
+    public void JoinDefaults_DoNotExposeEmptyAddressErrorOnOpen()
     {
         var vm = CreateJoin();
 
-        Assert.Equal(LanSetupMode.Join, vm.Mode);
         Assert.True(vm.IsJoin);
-        Assert.False(vm.IsHost);
-        Assert.Equal("СЕТЕВОЙ МАТЧ", vm.Eyebrow);
         Assert.Equal("Подключиться", vm.Title);
         Assert.Equal("Подключиться", vm.ActionLabel);
-        Assert.Equal("Гость", vm.RoleLabel);
-        Assert.Equal("Введите адрес и порт хоста.", vm.RoleDescription);
+        Assert.Equal(string.Empty, vm.Subtitle);
         Assert.Equal("Игрок 2", vm.PlayerName);
-        Assert.Equal("Игрок 2", vm.DefaultPlayerName);
         Assert.Equal("7777", vm.PortText);
         Assert.Equal(string.Empty, vm.HostAddress);
-
         Assert.True(vm.HasAddressError);
         Assert.NotNull(vm.AddressError);
-        Assert.Equal(vm.AddressError, vm.ValidationMessage);
+        Assert.False(vm.ShowAddressError);
+        Assert.False(vm.IsBusy);
         Assert.False(vm.CanStart);
-        Assert.False(vm.IsTransportAvailable);
-        Assert.True(vm.IsTransportUnavailable);
+        Assert.False(vm.CanUsePrimaryAction);
     }
 
     [Fact]
-    public void TransportDependency_IsExplainedHonestlyInNoticeAndDisabledReason()
+    public void LegacyTechnicalAndDecorativeProperties_AreRemoved()
+    {
+        var type = typeof(LanSetupViewModel);
+        foreach (var removed in new[]
+                 {
+                     "Eyebrow", "RoleLabel", "RoleDescription", "TransportNoticeTitle",
+                     "TransportNoticeBody", "NameHint", "StartDisabledReason",
+                     "IsTransportAvailable", "IsTransportUnavailable", "PrimaryLocalAddress",
+                     "StartRequested"
+                 })
+        {
+            Assert.Null(type.GetProperty(removed, BindingFlags.Public | BindingFlags.Instance));
+            Assert.Null(type.GetEvent(removed, BindingFlags.Public | BindingFlags.Instance));
+        }
+    }
+
+    [Fact]
+    public async Task WithoutConnector_SubmitDoesNotStartOrFakeSuccess()
     {
         var vm = CreateHost();
+        var succeeded = 0;
+        vm.ConnectionSucceeded += (_, _) => succeeded++;
 
-        Assert.Equal("Сетевой модуль ещё не подключён", vm.TransportNoticeTitle);
-        Assert.Equal(
-            "Создание и подключение матча по сети появятся после подключения сетевой подсистемы.",
-            vm.TransportNoticeBody);
-        Assert.Contains("после подключения сетевой подсистемы", vm.TransportNoticeBody);
-        Assert.DoesNotContain("Issue", vm.TransportNoticeBody);
-        Assert.DoesNotContain("#35", vm.TransportNoticeBody);
+        Assert.False(await vm.SubmitPrimaryAsync());
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.False(vm.IsBusy);
+        Assert.Null(vm.PreparedSettings);
+        Assert.Equal(0, succeeded);
 
-        var reason = vm.StartDisabledReason;
-        Assert.NotNull(reason);
-        Assert.Equal($"{vm.TransportNoticeTitle} {vm.TransportNoticeBody}", reason);
-        Assert.Contains("Сетевой модуль ещё не подключён", reason);
-        Assert.Contains("после подключения сетевой подсистемы", reason);
-        Assert.DoesNotContain("Issue", reason);
-        Assert.DoesNotContain("#35", reason);
-    }
-
-    [Fact]
-    public void UserFacingCopy_DoesNotExposeTaskOrIssueNumbers()
-    {
-        foreach (var mode in new[] { LanSetupMode.Host, LanSetupMode.Join })
-        {
-            var vm = new LanSetupViewModel(
-                mode,
-                transportAvailable: false,
-                localAddressesProvider: () => SampleAddresses);
-
-            string?[] copy =
-            [
-                vm.Eyebrow,
-                vm.Title,
-                vm.RoleLabel,
-                vm.RoleDescription,
-                vm.ActionLabel,
-                vm.NameHint,
-                vm.TransportNoticeTitle,
-                vm.TransportNoticeBody,
-                vm.StartDisabledReason,
-                vm.NameError,
-                vm.PortError,
-                vm.AddressError
-            ];
-
-            foreach (var text in copy)
-            {
-                if (text is null)
-                    continue;
-
-                Assert.DoesNotContain("Issue", text, StringComparison.OrdinalIgnoreCase);
-                Assert.DoesNotContain("#", text, StringComparison.Ordinal);
-            }
-        }
+        vm.MarkAddressTouched();
+        Assert.False(vm.HasAddressError);
     }
 
     [Fact]
@@ -140,150 +123,292 @@ public sealed class LanSetupTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new LanSetupViewModel((LanSetupMode)99));
     }
 
-    // --- Доступность транспорта и seam запуска ---
+    // --- Состояния ожидания, подключения, отмены, ошибки и успеха ---
 
     [Fact]
-    public void UnavailableTransport_NeverStartsEvenWithValidHostInput()
+    public async Task Host_StartsWaitingThroughConnector_AndCanBeCancelled()
     {
-        var vm = CreateHost(transportAvailable: false);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
-        Assert.True(vm.IsHost);
-        Assert.Null(vm.ValidationMessage);
-        Assert.False(vm.CanStart);
-        Assert.Contains("после подключения сетевой подсистемы", vm.StartDisabledReason);
-        Assert.DoesNotContain("Issue", vm.StartDisabledReason);
-
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
-        Assert.Null(vm.PreparedSettings);
-    }
-
-    [Fact]
-    public void UnavailableTransport_NeverStartsEvenWithValidJoinInput()
-    {
-        var vm = CreateJoin(transportAvailable: false);
-        vm.HostAddress = "192.168.1.10";
-        vm.PlayerName = "Кэн";
-        vm.PortText = "8080";
-
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
-        Assert.Null(vm.AddressError);
-        Assert.Null(vm.ValidationMessage);
-        Assert.False(vm.CanStart);
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
-        Assert.Null(vm.PreparedSettings);
-    }
-
-    [Fact]
-    public void AvailableTransport_HostWithDefaults_StartsAndPublishesPreparedSettings()
-    {
-        var vm = CreateHost(transportAvailable: true);
-        LanEndpointSettings? received = null;
-        object? sender = null;
-        vm.StartRequested += (source, settings) =>
-        {
-            sender = source;
-            received = settings;
-        };
-
-        Assert.True(vm.IsTransportAvailable);
-        Assert.False(vm.IsTransportUnavailable);
+        var connector = new ControlledConnector();
+        var vm = CreateHost(connector);
         Assert.True(vm.CanStart);
-        Assert.Null(vm.StartDisabledReason);
-        Assert.Null(vm.PreparedSettings);
+        Assert.True(vm.CanUsePrimaryAction);
 
-        Assert.True(vm.TryStart());
+        var submission = vm.SubmitPrimaryAsync();
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
-        var expected = new LanEndpointSettings(LanSetupMode.Host, "Игрок 1", "192.168.1.10", 7777);
-        Assert.Same(vm, sender);
-        Assert.Equal(expected, received);
-        Assert.Equal(expected, vm.PreparedSettings);
-    }
-
-    [Fact]
-    public void AvailableTransport_JoinIsBlockedUntilAddressIsValid_ThenStarts()
-    {
-        var vm = CreateJoin(transportAvailable: true);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
+        Assert.Equal(new LanEndpointSettings(LanSetupMode.Host, "Игрок 1", string.Empty, 7777), settings);
+        Assert.Equal(settings, vm.PreparedSettings);
+        Assert.Equal(LanSetupPhase.WaitingForOpponent, vm.Phase);
+        Assert.True(vm.IsWaitingForOpponent);
+        Assert.True(vm.IsBusy);
+        Assert.False(vm.IsConnecting);
+        Assert.False(vm.IsEditingFormVisible);
+        Assert.Equal("Отменить", vm.PrimaryActionLabel);
+        Assert.False(vm.CanGoBack);
+        Assert.True(vm.CanUsePrimaryAction);
         Assert.False(vm.CanStart);
-        Assert.NotNull(vm.AddressError);
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
-        Assert.NotNull(vm.StartDisabledReason);
-        Assert.Contains("Проверьте поля формы", vm.StartDisabledReason);
+        Assert.Equal("Ожидание соперника", vm.StatusTitle);
+        Assert.Equal("Порт 7777", vm.StatusDetail);
+        Assert.Equal(string.Empty, vm.ErrorTitle);
 
-        vm.HostAddress = "192.168.1.10";
+        vm.CancelConnection();
 
-        Assert.Null(vm.AddressError);
-        Assert.True(vm.CanStart);
-        Assert.Null(vm.StartDisabledReason);
-        Assert.Null(vm.ValidationMessage);
-
-        Assert.True(vm.TryStart());
-        Assert.Single(events);
-        Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Игрок 2", "192.168.1.10", 7777), events[0]);
-    }
-
-    [Fact]
-    public void TryStart_RaisesStartRequestedOnlyForValidInput()
-    {
-        var vm = CreateHost(transportAvailable: true);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
-        vm.PortText = "0";
-        Assert.False(vm.CanStart);
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.False(vm.IsBusy);
+        Assert.True(vm.IsEditingFormVisible);
+        Assert.True(vm.CanGoBack);
+        Assert.Equal("Создать матч", vm.PrimaryActionLabel);
+        Assert.Equal(string.Empty, vm.StatusTitle);
+        Assert.Equal(string.Empty, vm.StatusDetail);
         Assert.Null(vm.PreparedSettings);
-
-        vm.PortText = "65535";
-        Assert.True(vm.CanStart);
-        Assert.True(vm.TryStart());
-        Assert.Single(events);
-        Assert.Equal(65535, events[0].Port);
-        Assert.Equal(events[0], vm.PreparedSettings);
+        Assert.Equal(1, connector.CallCount);
     }
 
     [Fact]
-    public void JoinTryStart_TrimsNameAndAddress_AndConvertsPortToInt()
+    public async Task Join_StartsConnectingWithTrimmedEndpoint_AndCancelRestoresForm()
     {
-        var vm = CreateJoin(transportAvailable: true);
-        LanEndpointSettings? received = null;
-        vm.StartRequested += (_, settings) => received = settings;
-
-        vm.PlayerName = "  Самурай  ";
-        vm.HostAddress = "  127.0.0.1  ";
+        var connector = new ControlledConnector();
+        var vm = CreateJoin(connector);
+        vm.PlayerName = "  Кэн  ";
+        vm.HostAddress = " 127.0.0.1 ";
         vm.PortText = " 8080 ";
-
         Assert.True(vm.CanStart);
-        Assert.True(vm.TryStart());
-        Assert.Equal(
-            new LanEndpointSettings(LanSetupMode.Join, "Самурай", "127.0.0.1", 8080),
-            received);
-        Assert.Equal(received, vm.PreparedSettings);
+
+        var submission = vm.SubmitPrimaryAsync();
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Кэн", "127.0.0.1", 8080), settings);
+        Assert.Equal(LanSetupPhase.Connecting, vm.Phase);
+        Assert.True(vm.IsConnecting);
+        Assert.True(vm.IsBusy);
+        Assert.False(vm.IsWaitingForOpponent);
+        Assert.Equal("Отменить", vm.PrimaryActionLabel);
+        Assert.Equal("Подключение…", vm.StatusTitle);
+        Assert.Equal("127.0.0.1 · порт 8080", vm.StatusDetail);
+        Assert.False(vm.CanGoBack);
+
+        vm.CancelConnection();
+
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.Equal("Подключиться", vm.PrimaryActionLabel);
+        Assert.Equal("  Кэн  ", vm.PlayerName);
+        Assert.Equal(" 127.0.0.1 ", vm.HostAddress);
+        Assert.Equal(" 8080 ", vm.PortText);
+        Assert.Null(vm.PreparedSettings);
     }
 
     [Fact]
-    public void EditingInputAfterSuccessfulStart_ClearsStalePreparedSettings()
+    public async Task SubmittingAgainWhileBusy_CancelsInsteadOfStartingSecondAttempt()
     {
-        var vm = CreateHost(transportAvailable: true);
+        var connector = new ControlledConnector();
+        var vm = CreateHost(connector);
+        var first = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
-        Assert.True(vm.TryStart());
+        Assert.True(await vm.SubmitPrimaryAsync().WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await first.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.Equal(1, connector.CallCount);
+    }
+
+    [Fact]
+    public async Task HostFailure_ShowsConnectorReasonAndAllowsRetry()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateHost(connector);
+        var submission = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        connector.Fail(new LanConnectionException("Не удалось открыть порт 7777."));
+
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(LanSetupPhase.Failed, vm.Phase);
+        Assert.True(vm.IsFailed);
+        Assert.False(vm.IsBusy);
+        Assert.True(vm.IsEditingFormVisible);
+        Assert.True(vm.CanGoBack);
+        Assert.Equal("Создать матч", vm.PrimaryActionLabel);
+        Assert.Equal("Не удалось создать матч", vm.ErrorTitle);
+        Assert.Equal("Не удалось открыть порт 7777.", vm.ErrorDetail);
+        Assert.True(vm.CanStart);
+        Assert.True(vm.CanUsePrimaryAction);
         Assert.NotNull(vm.PreparedSettings);
 
         vm.PortText = "7778";
 
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.Equal(string.Empty, vm.ErrorTitle);
+        Assert.Equal(string.Empty, vm.ErrorDetail);
         Assert.Null(vm.PreparedSettings);
-        Assert.True(vm.TryStart());
-        Assert.Equal(7778, vm.PreparedSettings!.Port);
+    }
+
+    [Fact]
+    public async Task JoinFailure_ShowsConnectionTitleAndConnectorMessage()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateJoin(connector);
+        vm.HostAddress = "192.168.1.10";
+        var submission = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        connector.Fail(new LanConnectionException("Соперник не отвечает."));
+
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(vm.IsFailed);
+        Assert.Equal("Не удалось подключиться", vm.ErrorTitle);
+        Assert.Equal("Соперник не отвечает.", vm.ErrorDetail);
+        Assert.True(vm.CanStart);
+        Assert.Equal("Подключиться", vm.PrimaryActionLabel);
+        Assert.False(vm.ShowAddressError);
+    }
+
+    [Fact]
+    public async Task UnexpectedFailure_DoesNotLeakTechnicalExceptionText()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateJoin(connector);
+        vm.HostAddress = "192.168.1.10";
+        var submission = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        connector.Fail(new InvalidOperationException("socket exploded at 0xDEADBEEF"));
+
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(LanSetupViewModel.DefaultFailureDetail, vm.ErrorDetail);
+        Assert.DoesNotContain("socket", vm.ErrorDetail, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DEADBEEF", vm.ErrorDetail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SuccessfulConnectorCompletion_RaisesConnectionSucceededWithPreparedSettings()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateJoin(connector);
+        vm.HostAddress = "127.0.0.1";
+        var received = new List<LanEndpointSettings>();
+        var succeeded = 0;
+        vm.ConnectionSucceeded += (_, settings) =>
+        {
+            succeeded++;
+            received.Add(settings);
+        };
+
+        var submission = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        connector.Complete();
+
+        Assert.True(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(1, succeeded);
+        Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Игрок 2", "127.0.0.1", 7777), received[0]);
+        Assert.Equal(received[0], vm.PreparedSettings);
+    }
+
+    [Fact]
+    public async Task ExternalCancellationWithoutOurRequest_IsReportedAsFailureNotSuccess()
+    {
+        var external = new CancellationTokenSource();
+        var connector = new ExternallyCanceledConnector(external.Token);
+        var vm = CreateJoin(connector);
+        vm.HostAddress = "127.0.0.1";
+
+        var submission = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        external.Cancel();
+
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(vm.IsFailed);
+        Assert.Equal(LanSetupViewModel.DefaultFailureDetail, vm.ErrorDetail);
+        Assert.Equal("Подключиться", vm.PrimaryActionLabel);
+    }
+
+    [Fact]
+    public void CancelConnection_WhenNotBusy_DoesNotRaiseOrChangeState()
+    {
+        var vm = CreateHost();
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, change) => changed.Add(change.PropertyName);
+
+        vm.CancelConnection();
+
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.Empty(changed);
+    }
+
+    [Fact]
+    public async Task PrepareForOpen_CancelsPendingAttemptAndClearsTransientFeedback()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateJoin(connector);
+        vm.HostAddress = "999.1.1.1";
+        Assert.True(vm.ShowAddressError);
+
+        var submission = vm.SubmitPrimaryAsync();
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+
+        vm.HostAddress = "127.0.0.1";
+        var pending = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(vm.IsBusy);
+
+        vm.PrepareForOpen();
+
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(LanSetupPhase.Editing, vm.Phase);
+        Assert.False(vm.ShowAddressError);
+        Assert.False(vm.ShowNameError);
+        Assert.False(vm.ShowPortError);
+        Assert.Null(vm.PreparedSettings);
+    }
+
+    // --- Поля, ошибки только после взаимодействия ---
+
+    [Fact]
+    public async Task InvalidJoinSubmit_RevealsErrorsOnlyWhenUserAttemptsToContinue()
+    {
+        var vm = CreateJoin(new ImmediateConnector());
+        Assert.False(vm.ShowAddressError);
+
+        Assert.False(await vm.SubmitPrimaryAsync());
+
+        Assert.True(vm.ShowAddressError);
+        Assert.Equal("Укажите IP-адрес соперника.", vm.AddressError);
+        Assert.False(vm.ShowNameError);
+        Assert.False(vm.ShowPortError);
+    }
+
+    [Fact]
+    public void TouchingFields_RevealsOnlyTheirOwnErrors()
+    {
+        var vm = CreateJoin();
+
+        vm.MarkAddressTouched();
+        Assert.True(vm.ShowAddressError);
+        Assert.False(vm.ShowNameError);
+        Assert.False(vm.ShowPortError);
+
+        vm.PortText = "0";
+        Assert.True(vm.ShowPortError);
+        Assert.Equal("Порт — от 1 до 65535.", vm.PortError);
+
+        vm.PlayerName = new string('Я', LanSetupRules.MaxPlayerNameLength + 1);
+        Assert.True(vm.ShowNameError);
+        Assert.Contains("24", vm.NameError);
+    }
+
+    [Fact]
+    public void EditingAfterInvalidValue_ClearsErrorForThatFieldWithoutTouchingOthers()
+    {
+        var vm = CreateJoin();
+        vm.HostAddress = "999.1.1.1";
+        Assert.True(vm.ShowAddressError);
+
+        vm.HostAddress = "192.168.1.10";
+
+        Assert.Null(vm.AddressError);
+        Assert.False(vm.ShowAddressError);
+        Assert.Null(vm.ValidationMessage);
     }
 
     // --- IPv4 ---
@@ -293,11 +418,9 @@ public sealed class LanSetupTests
     [InlineData("127.0.0.1")]
     [InlineData("10.0.0.5")]
     [InlineData("172.16.0.1")]
-    [InlineData("  192.168.1.10  ")]
     public void Join_AcceptsCanonicalIPv4Addresses(string address)
     {
-        var vm = CreateJoin(transportAvailable: true);
-
+        var vm = CreateJoin(new ImmediateConnector());
         vm.HostAddress = address;
 
         Assert.Null(vm.AddressError);
@@ -317,17 +440,13 @@ public sealed class LanSetupTests
     [InlineData("255.255.255.255")]
     public void Join_RejectsAddressesThatCannotIdentifyAHost(string address)
     {
-        var vm = CreateJoin(transportAvailable: true);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
+        var vm = CreateJoin(new ImmediateConnector());
         vm.HostAddress = address;
 
         Assert.True(vm.HasAddressError);
-        Assert.Contains("нельзя указать как адрес хоста", vm.AddressError);
+        Assert.True(vm.ShowAddressError);
+        Assert.Equal("Укажите адрес компьютера-хоста в локальной сети.", vm.AddressError);
         Assert.False(vm.CanStart);
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
     }
 
     [Theory]
@@ -349,32 +468,29 @@ public sealed class LanSetupTests
     [InlineData("1.2.3.4.5")]
     public void Join_RejectsEmptyShorthandHostnameAndNonIPv4Input(string address)
     {
-        var vm = CreateJoin(transportAvailable: true);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
+        var vm = CreateJoin(new ImmediateConnector());
         vm.HostAddress = address;
+        vm.MarkAddressTouched();
 
-        Assert.True(vm.HasAddressError);
+        Assert.True(vm.ShowAddressError);
         Assert.NotNull(vm.AddressError);
         Assert.Equal(vm.AddressError, vm.ValidationMessage);
         Assert.False(vm.CanStart);
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
     }
 
     [Fact]
-    public void Join_EmptyAndMalformedAddresses_HaveDistinctActionableMessages()
+    public void AddressMessages_DistinguishEmptyMalformedAndUnusableTargets()
     {
-        var vm = CreateJoin(transportAvailable: true);
+        var vm = CreateJoin(new ImmediateConnector());
 
-        Assert.Contains("Укажите IPv4-адрес", vm.AddressError);
+        Assert.Equal("Укажите IP-адрес соперника.", vm.AddressError);
 
         vm.HostAddress = "example.com";
+        Assert.Equal("Неверный IP-адрес. Пример: 192.168.1.10.", vm.AddressError);
+        Assert.DoesNotContain("127.0.0.1", vm.AddressError, StringComparison.Ordinal);
 
-        Assert.NotNull(vm.AddressError);
-        Assert.Contains("192.168.1.10", vm.AddressError);
-        Assert.Contains("IPv4", vm.AddressError);
+        vm.HostAddress = "239.255.255.250";
+        Assert.Equal("Укажите адрес компьютера-хоста в локальной сети.", vm.AddressError);
     }
 
     // --- Порт ---
@@ -386,12 +502,12 @@ public sealed class LanSetupTests
     [InlineData(" 8080 ", 8080)]
     public void Port_AcceptsBoundariesAndSurroundingWhitespace(string text, int expected)
     {
-        var vm = CreateJoin(transportAvailable: true);
+        var vm = CreateJoin(new ImmediateConnector());
         vm.HostAddress = "127.0.0.1";
         vm.PortText = text;
 
         Assert.Null(vm.PortError);
-        Assert.False(vm.HasPortError);
+        Assert.False(vm.ShowPortError);
         Assert.Equal(expected, vm.ParsedPort);
         Assert.True(vm.CanStart);
     }
@@ -408,151 +524,187 @@ public sealed class LanSetupTests
     [InlineData("999999999999999999999")]
     public void Port_RejectsOutOfRangeNonNumericAndEmptyValues(string text)
     {
-        var vm = CreateHost(transportAvailable: true);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
-
+        var vm = CreateHost(new ImmediateConnector());
         vm.PortText = text;
 
-        Assert.True(vm.HasPortError);
+        Assert.True(vm.ShowPortError);
         Assert.NotNull(vm.PortError);
         Assert.Equal(vm.PortError, vm.ValidationMessage);
         Assert.Null(vm.ParsedPort);
         Assert.False(vm.CanStart);
-        Assert.False(vm.TryStart());
-        Assert.Empty(events);
     }
 
     [Fact]
-    public void PortMessages_ExplainRangeIntegerAndEmptyErrors()
+    public void PortMessages_AreShortAndActionableOnlyOnError()
     {
-        var vm = CreateHost(transportAvailable: true);
+        var vm = CreateHost(new ImmediateConnector());
 
         vm.PortText = "0";
-        Assert.Contains("1 до 65535", vm.PortError);
-
-        vm.PortText = "65536";
-        Assert.Contains("1 до 65535", vm.PortError);
+        Assert.Equal("Порт — от 1 до 65535.", vm.PortError);
 
         vm.PortText = "abc";
-        Assert.Contains("целое", vm.PortError);
+        Assert.Equal("Порт — целое число от 1 до 65535.", vm.PortError);
 
         vm.PortText = " ";
-        Assert.Contains("Укажите порт", vm.PortError);
+        Assert.Equal("Укажите порт.", vm.PortError);
     }
 
     // --- Имя ---
 
     [Fact]
-    public void EmptyOrWhitespaceName_FallsBackToModeDefault()
+    public void EmptyOrWhitespaceName_FallsBackToModeDefaultWithoutError()
     {
-        var host = CreateHost(transportAvailable: true);
-        host.PortText = "7777";
+        var host = CreateHost(new ImmediateConnector());
         host.PlayerName = "   ";
-
         Assert.Null(host.NameError);
+        Assert.False(host.ShowNameError);
         Assert.Equal("Игрок 1", host.EffectivePlayerName);
-        Assert.True(host.TryStart());
-        Assert.Equal("Игрок 1", host.PreparedSettings!.PlayerName);
 
-        var join = CreateJoin(transportAvailable: true);
+        var join = CreateJoin(new ImmediateConnector());
         join.HostAddress = "127.0.0.1";
         join.PlayerName = "\t ";
-
         Assert.Null(join.NameError);
+        Assert.False(join.ShowNameError);
         Assert.Equal("Игрок 2", join.EffectivePlayerName);
-        Assert.True(join.TryStart());
-        Assert.Equal("Игрок 2", join.PreparedSettings!.PlayerName);
+        Assert.True(join.CanStart);
     }
 
     [Fact]
-    public void Name_IsTrimmedBeforeValidationAndReporting()
-    {
-        var join = CreateJoin(transportAvailable: true);
-        join.HostAddress = "127.0.0.1";
-        join.PlayerName = "  Кэн  ";
-
-        Assert.Null(join.NameError);
-        Assert.Equal("Кэн", join.EffectivePlayerName);
-
-        Assert.True(join.TryStart());
-        Assert.Equal("Кэн", join.PreparedSettings!.PlayerName);
-    }
-
-    [Fact]
-    public void Name_AtLimitIsAccepted_OneCharacterOverIsRejected()
+    public void Name_AtLimitIsAccepted_OneCharacterOverShowsError()
     {
         var atLimit = new string('Я', LanSetupRules.MaxPlayerNameLength);
-        var vm = CreateJoin(transportAvailable: true);
+        var vm = CreateJoin(new ImmediateConnector());
         vm.HostAddress = "127.0.0.1";
 
         vm.PlayerName = atLimit;
         Assert.Null(vm.NameError);
+        Assert.False(vm.ShowNameError);
         Assert.True(vm.CanStart);
-        Assert.True(vm.TryStart());
-        Assert.Equal(atLimit, vm.PreparedSettings!.PlayerName);
 
         vm.PlayerName = atLimit + "!";
-        Assert.True(vm.HasNameError);
-        Assert.NotNull(vm.NameError);
+        Assert.True(vm.ShowNameError);
         Assert.Contains("24", vm.NameError);
-        Assert.Equal(vm.NameError, vm.ValidationMessage);
         Assert.False(vm.CanStart);
-        Assert.Null(vm.PreparedSettings);
-        Assert.False(vm.TryStart());
     }
 
     [Fact]
-    public void Name_SurroundingWhitespaceDoesNotCountTowardLimit()
+    public void Name_LongInputIsKeptWholeInModelForFieldScrolling()
     {
-        var atLimit = new string('А', LanSetupRules.MaxPlayerNameLength);
-        var vm = CreateHost(transportAvailable: true);
+        var longName = new string('А', LanSetupRules.MaxPlayerNameLength);
+        var vm = CreateJoin(new ImmediateConnector());
+        vm.PlayerName = longName;
 
-        vm.PlayerName = $"  {atLimit}  ";
-
+        Assert.Equal(longName, vm.PlayerName);
+        Assert.Equal(longName, vm.EffectivePlayerName);
         Assert.Null(vm.NameError);
-        Assert.Equal(atLimit, vm.EffectivePlayerName);
-        Assert.True(vm.CanStart);
     }
 
-    // --- Адреса Host и Join ---
+    // --- Адреса интерфейсов и копирование ---
 
     [Fact]
-    public void Host_ShowsActiveNonLoopbackIPv4Addresses_WithLoopbackLast()
+    public void NormalizeCandidates_OrdersLocalVirtualLoopbackAndDeduplicatesPreferringLocal()
     {
-        string[] provided =
+        LanAddressCandidate?[] input =
         [
-            "192.168.1.20",
-            "10.0.0.7",
-            "127.0.0.1",
-            "fe80::1",
-            "",
-            "192.168.1.20",
-            " 172.16.4.2 ",
-            "256.1.1.1",
-            "127.1"
+            new("127.0.0.1", "Loopback Pseudo-Interface", LanAddressKind.Loopback),
+            new("172.24.0.1", "vEthernet (WSL)", LanAddressKind.VirtualAdapter),
+            new("192.168.1.20", "Ethernet", LanAddressKind.LocalNetwork),
+            new("172.24.0.1", "Ethernet alias", LanAddressKind.LocalNetwork),
+            new("fe80::1", "Ethernet", LanAddressKind.LocalNetwork),
+            new("256.1.1.1", "bad", LanAddressKind.LocalNetwork),
+            new("10.0.0.7", "Wi‑Fi", LanAddressKind.VirtualAdapter),
+            new("127.1", "loopback short", LanAddressKind.LocalNetwork),
+            null
         ];
-        var vm = new LanSetupViewModel(LanSetupMode.Host, localAddressesProvider: () => provided);
+
+        var result = LanSetupRules.NormalizeLocalAddressCandidates(input);
 
         Assert.Equal(
-            ["192.168.1.20", "10.0.0.7", "172.16.4.2", "127.0.0.1"],
-            vm.LocalAddresses);
-        Assert.Equal("192.168.1.20", vm.PrimaryLocalAddress);
+            ["172.24.0.1", "192.168.1.20", "10.0.0.7", "127.0.0.1"],
+            result.Select(item => item.Address).ToArray());
+        Assert.Equal(
+            [LanAddressKind.LocalNetwork, LanAddressKind.LocalNetwork,
+             LanAddressKind.VirtualAdapter, LanAddressKind.Loopback],
+            result.Select(item => item.Kind).ToArray());
+        // Повтор виртуального адреса на локальном адаптере классифицируется как локальный.
+        Assert.Equal("Ethernet alias", result[0].InterfaceName);
+        Assert.Equal("Ethernet", result[1].InterfaceName);
     }
 
     [Fact]
-    public void Host_WithNoAdapterAddresses_StillOffersLoopbackForSinglePcCheck()
+    public void NoCandidates_StillOffersLoopbackForSinglePcCheck()
     {
-        var vm = new LanSetupViewModel(
-            LanSetupMode.Host,
-            transportAvailable: true,
-            localAddressesProvider: () => Array.Empty<string>());
+        var result = LanSetupRules.NormalizeLocalAddressCandidates(Array.Empty<LanAddressCandidate>());
 
-        Assert.Equal(["127.0.0.1"], vm.LocalAddresses);
-        Assert.Equal("127.0.0.1", vm.PrimaryLocalAddress);
-        Assert.True(vm.CanStart);
-        Assert.True(vm.TryStart());
-        Assert.Equal("127.0.0.1", vm.PreparedSettings!.Address);
+        var only = Assert.Single(result);
+        Assert.Equal(LanSetupRules.LoopbackAddress, only.Address);
+        Assert.Equal(LanAddressKind.Loopback, only.Kind);
+    }
+
+    [Theory]
+    [InlineData("vEthernet (Default Switch)", "Hyper-V Virtual Ethernet Adapter")]
+    [InlineData("Wi-Fi", "TAP-Windows Adapter V9")]
+    [InlineData("Ethernet 2", "Docker Desktop Virtual Ethernet")]
+    [InlineData("Ethernet 3", "WSL tunnel")]
+    [InlineData("Private", "Tailscale")]
+    [InlineData("VPN", "WireGuard Tunnel")]
+    [InlineData("Ethernet 4", "OpenVPN Data Channel Offload")]
+    [InlineData("Ethernet 5", "AnyConnect Virtual Miniport")]
+    public void VirtualAdapters_AreClassifiedButNotDiscarded(string name, string description)
+    {
+        Assert.True(LanSetupRules.IsVirtualAdapter(name, description,
+            System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
+    }
+
+    [Theory]
+    [InlineData("Wi‑Fi", "Intel(R) Wi-Fi 6 AX201 160MHz")]
+    [InlineData("Ethernet", "Realtek PCIe GbE Family Controller")]
+    [InlineData("Ethernet 2", "USB GbE Adapter")]
+    public void PhysicalAdapters_AreClassifiedAsLocalNetwork(string name, string description)
+    {
+        Assert.False(LanSetupRules.IsVirtualAdapter(name, description,
+            System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
+    }
+
+    [Fact]
+    public void TunnelAndPppInterfaceTypes_AreVirtualWithoutNameHints()
+    {
+        Assert.True(LanSetupRules.IsVirtualAdapter("Adapter", "Generic",
+            System.Net.NetworkInformation.NetworkInterfaceType.Tunnel));
+        Assert.True(LanSetupRules.IsVirtualAdapter("Adapter", "Generic",
+            System.Net.NetworkInformation.NetworkInterfaceType.Ppp));
+    }
+
+    [Fact]
+    public void Host_AddressOptionsDescribeLocalVirtualAndLoopbackWithoutPickingPrimary()
+    {
+        var vm = CreateHost(provider: () => SampleCandidates.Reverse().ToArray());
+
+        var options = vm.AddressOptions;
+
+        Assert.Equal(["192.168.1.10", "172.24.0.1", "127.0.0.1"], options.Select(item => item.Address).ToArray());
+        Assert.Equal("Wi‑Fi · локальная сеть", options[0].Descriptor);
+        Assert.Equal("vEthernet (WSL) · виртуальный адаптер", options[1].Descriptor);
+        Assert.Equal("Этот же компьютер", options[2].Descriptor);
+        Assert.Equal(["192.168.1.10", "172.24.0.1", "127.0.0.1"], vm.LocalAddresses);
+        Assert.Null(typeof(LanSetupViewModel).GetProperty("PrimaryLocalAddress"));
+    }
+
+    [Fact]
+    public async Task Host_WithMultipleInterfaces_DoesNotPublishArbitraryFirstAddress()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateHost(connector);
+        var submission = vm.SubmitPrimaryAsync();
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(string.Empty, settings.Address);
+        Assert.Equal(3, vm.AddressOptions.Count);
+        Assert.Contains("192.168.1.10", vm.LocalAddresses);
+        Assert.Contains("172.24.0.1", vm.LocalAddresses);
+        Assert.Contains("127.0.0.1", vm.LocalAddresses);
+        vm.CancelConnection();
+        await submission;
     }
 
     [Fact]
@@ -561,32 +713,30 @@ public sealed class LanSetupTests
         var hostCalls = 0;
         var host = new LanSetupViewModel(
             LanSetupMode.Host,
-            localAddressesProvider: () =>
+            localAddressProvider: () =>
             {
                 hostCalls++;
-                return SampleAddresses;
+                return SampleCandidates;
             });
 
         Assert.Equal(0, hostCalls);
-        Assert.Equal(SampleAddresses[0], host.PrimaryLocalAddress);
+        _ = host.AddressOptions;
         Assert.Equal(1, hostCalls);
-        Assert.Equal(["192.168.1.10", "10.0.0.5", "127.0.0.1"], host.LocalAddresses);
-        Assert.Equal(1, hostCalls);
-        Assert.Equal(["192.168.1.10", "10.0.0.5", "127.0.0.1"], host.LocalAddresses);
+        _ = host.AddressOptions;
+        _ = host.LocalAddresses;
         Assert.Equal(1, hostCalls);
 
         var joinCalls = 0;
         var join = new LanSetupViewModel(
             LanSetupMode.Join,
-            transportAvailable: true,
-            localAddressesProvider: () =>
+            localAddressProvider: () =>
             {
                 joinCalls++;
-                return SampleAddresses;
+                return SampleCandidates;
             });
 
+        Assert.Empty(join.AddressOptions);
         Assert.Empty(join.LocalAddresses);
-        Assert.Equal(string.Empty, join.PrimaryLocalAddress);
         Assert.Equal(0, joinCalls);
     }
 
@@ -595,146 +745,203 @@ public sealed class LanSetupTests
     {
         var vm = new LanSetupViewModel(
             LanSetupMode.Host,
-            localAddressesProvider: () => throw new InvalidOperationException("interfaces unavailable"));
+            localAddressProvider: () => throw new InvalidOperationException("interfaces unavailable"));
 
-        Assert.Equal(["127.0.0.1"], vm.LocalAddresses);
-        Assert.Equal("127.0.0.1", vm.PrimaryLocalAddress);
+        var only = Assert.Single(vm.AddressOptions);
+        Assert.Equal("127.0.0.1", only.Address);
+        Assert.Equal(LanAddressKind.Loopback, only.Kind);
     }
 
     [Fact]
     public void Host_DefaultProvider_ReturnsValidDistinctIPv4WithLoopbackLast()
     {
-        var vm = new LanSetupViewModel(LanSetupMode.Host);
+        var candidates = LanSetupRules.DiscoverLocalAddressCandidates();
 
-        var addresses = vm.LocalAddresses;
-
-        Assert.NotEmpty(addresses);
-        Assert.Equal(LanSetupRules.LoopbackAddress, addresses[^1]);
-        Assert.All(addresses, address => Assert.True(LanSetupRules.TryParseIPv4(address, out _), address));
-        Assert.Equal(addresses.Count, addresses.Distinct(StringComparer.Ordinal).Count());
+        Assert.NotEmpty(candidates);
+        Assert.Equal(LanSetupRules.LoopbackAddress, candidates[^1].Address);
+        Assert.Equal(LanAddressKind.Loopback, candidates[^1].Kind);
+        Assert.All(candidates, item => Assert.True(LanSetupRules.TryParseIPv4(item.Address, out _), item.Address));
+        Assert.Equal(candidates.Count, candidates.Select(item => item.Address).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(candidates, item => Assert.NotEqual(string.Empty, item.Kind.ToString()));
     }
 
     [Fact]
-    public void Host_DoesNotRequireOrValidateHostAddress_AndPublishesPrimaryLocalAddress()
+    public async Task CopyAddress_WritesExactAddressToClipboardAndMarksOnlyThatRow()
     {
-        var vm = CreateHost(transportAvailable: true);
-        var events = new List<LanEndpointSettings>();
-        vm.StartRequested += (_, settings) => events.Add(settings);
+        var vm = CreateHost();
+        string? clipboard = null;
+        var writes = 0;
+        Task Writer(string value)
+        {
+            writes++;
+            clipboard = value;
+            return Task.CompletedTask;
+        }
 
-        vm.HostAddress = "это не адрес";
+        var first = vm.AddressOptions[0];
+        var second = vm.AddressOptions[1];
 
-        Assert.False(vm.HasAddressError);
-        Assert.Null(vm.AddressError);
-        Assert.Null(vm.ValidationMessage);
-        Assert.True(vm.CanStart);
-        Assert.True(vm.TryStart());
-        Assert.Single(events);
-        Assert.Equal("192.168.1.10", events[0].Address);
-        Assert.Equal(LanSetupMode.Host, events[0].Mode);
-    }
+        Assert.True(await vm.CopyAddressAsync(first.Address, Writer));
+        Assert.Equal(first.Address, clipboard);
+        Assert.True(first.IsCopied);
+        Assert.Equal("Скопировано", first.CopyLabel);
+        Assert.False(second.IsCopied);
+        Assert.Equal("Копировать", second.CopyLabel);
 
-    // --- Общая валидация и уведомления ---
-
-    [Fact]
-    public void ValidationMessage_ReportsFirstErrorInFieldOrder()
-    {
-        var overlong = new string('И', LanSetupRules.MaxPlayerNameLength + 1);
-        var join = CreateJoin(transportAvailable: true);
-
-        join.PlayerName = overlong;
-        join.PortText = "0";
-        join.HostAddress = "bad";
-        Assert.Equal(join.NameError, join.ValidationMessage);
-
-        join.PlayerName = "Игрок 2";
-        Assert.Equal(join.PortError, join.ValidationMessage);
-
-        join.PortText = "7777";
-        Assert.Equal(join.AddressError, join.ValidationMessage);
-
-        join.HostAddress = "127.0.0.1";
-        Assert.Null(join.ValidationMessage);
-        Assert.False(join.HasValidationError);
-        Assert.True(join.CanStart);
+        Assert.True(await vm.CopyAddressAsync(second.Address, Writer));
+        Assert.Equal(second.Address, clipboard);
+        Assert.Equal(2, writes);
+        Assert.False(first.IsCopied);
+        Assert.True(second.IsCopied);
+        Assert.Equal("Копировать", first.CopyLabel);
+        Assert.Equal("Скопировано", second.CopyLabel);
+        Assert.DoesNotContain(":", clipboard, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ChangingFields_RaisesComputedValidationAndCanStartNotifications()
+    public async Task CopyAddress_UnknownAddressOrJoin_DoesNotWriteClipboard()
     {
-        var vm = CreateJoin(transportAvailable: true);
+        var hostWrites = 0;
+        var host = CreateHost();
+        Assert.False(await host.CopyAddressAsync("203.0.113.9", _ =>
+        {
+            hostWrites++;
+            return Task.CompletedTask;
+        }));
+        Assert.Equal(0, hostWrites);
+        Assert.All(host.AddressOptions, item => Assert.False(item.IsCopied));
+
+        var join = CreateJoin();
+        var joinWrites = 0;
+        var joinWriter = new Func<string, Task>(_ =>
+        {
+            joinWrites++;
+            return Task.CompletedTask;
+        });
+        Assert.False(await join.CopyAddressAsync("127.0.0.1", joinWriter));
+        Assert.Equal(0, joinWrites);
+    }
+
+    [Fact]
+    public async Task CopyAddress_ClipboardFailure_DoesNotClaimCopied()
+    {
+        var vm = CreateHost();
+        var copied = await vm.CopyAddressAsync(vm.AddressOptions[0].Address,
+            _ => Task.FromException(new InvalidOperationException("clipboard busy")));
+
+        Assert.False(copied);
+        Assert.All(vm.AddressOptions, item => Assert.False(item.IsCopied));
+    }
+
+    [Fact]
+    public async Task PrepareForOpen_ResetsCopiedFeedback()
+    {
+        var vm = CreateHost();
+        await vm.CopyAddressAsync(vm.AddressOptions[0].Address, _ => Task.CompletedTask);
+        Assert.True(vm.AddressOptions[0].IsCopied);
+
+        vm.PrepareForOpen();
+
+        Assert.All(vm.AddressOptions, item => Assert.False(item.IsCopied));
+        Assert.Equal("Копировать", vm.AddressOptions[0].CopyLabel);
+    }
+
+    // --- Уведомления ---
+
+    [Fact]
+    public async Task PhaseTransitions_RaiseComputedStateNotifications()
+    {
+        var connector = new ControlledConnector();
+        var vm = CreateHost(connector);
         var properties = new List<string?>();
         vm.PropertyChanged += (_, change) => properties.Add(change.PropertyName);
 
-        vm.HostAddress = "192.168.1.10";
+        var submission = vm.SubmitPrimaryAsync();
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
-        Assert.Contains(nameof(LanSetupViewModel.HostAddress), properties);
-        Assert.Contains(nameof(LanSetupViewModel.AddressError), properties);
-        Assert.Contains(nameof(LanSetupViewModel.HasAddressError), properties);
-        Assert.Contains(nameof(LanSetupViewModel.ValidationMessage), properties);
-        Assert.Contains(nameof(LanSetupViewModel.HasValidationError), properties);
-        Assert.Contains(nameof(LanSetupViewModel.CanStart), properties);
-        Assert.Contains(nameof(LanSetupViewModel.StartDisabledReason), properties);
+        foreach (var property in new[]
+                 {
+                     nameof(LanSetupViewModel.Phase), nameof(LanSetupViewModel.IsWaitingForOpponent),
+                     nameof(LanSetupViewModel.IsBusy), nameof(LanSetupViewModel.IsEditingFormVisible),
+                     nameof(LanSetupViewModel.PrimaryActionLabel), nameof(LanSetupViewModel.CanGoBack),
+                     nameof(LanSetupViewModel.StatusTitle), nameof(LanSetupViewModel.StatusDetail),
+                     nameof(LanSetupViewModel.CanStart), nameof(LanSetupViewModel.CanUsePrimaryAction)
+                 })
+        {
+            Assert.Contains(property, properties);
+        }
 
         properties.Clear();
+        vm.CancelConnection();
+        await submission;
+        Assert.Contains(nameof(LanSetupViewModel.IsEditingFormVisible), properties);
+        Assert.Contains(nameof(LanSetupViewModel.IsBusy), properties);
+        Assert.Contains(nameof(LanSetupViewModel.PrimaryActionLabel), properties);
+        Assert.Contains(nameof(LanSetupViewModel.PreparedSettings), properties);
+    }
+
+    [Fact]
+    public void ChangingHostPort_RaisesCanStartAndErrorNotifications()
+    {
+        var vm = CreateHost(new ImmediateConnector());
+        var properties = new List<string?>();
+        vm.PropertyChanged += (_, change) => properties.Add(change.PropertyName);
+
         vm.PortText = "0";
 
         Assert.Contains(nameof(LanSetupViewModel.PortError), properties);
-        Assert.Contains(nameof(LanSetupViewModel.HasPortError), properties);
+        Assert.Contains(nameof(LanSetupViewModel.ShowPortError), properties);
         Assert.Contains(nameof(LanSetupViewModel.ParsedPort), properties);
+        Assert.Contains(nameof(LanSetupViewModel.ValidationMessage), properties);
         Assert.Contains(nameof(LanSetupViewModel.CanStart), properties);
-        Assert.Contains(nameof(LanSetupViewModel.StartDisabledReason), properties);
+        Assert.Contains(nameof(LanSetupViewModel.CanUsePrimaryAction), properties);
 
         properties.Clear();
-        vm.PlayerName = "Самурай";
-
-        Assert.Contains(nameof(LanSetupViewModel.EffectivePlayerName), properties);
-        Assert.Contains(nameof(LanSetupViewModel.ValidationMessage), properties);
-    }
-
-    [Fact]
-    public void SettingSameFieldValue_DoesNotRaiseNotifications()
-    {
-        var vm = CreateJoin(transportAvailable: true);
-        var raised = new List<string?>();
-        vm.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
-
-        vm.HostAddress = vm.HostAddress;
         vm.PortText = "7777";
-        vm.PlayerName = "Игрок 2";
-
-        Assert.Empty(raised);
+        Assert.Contains(nameof(LanSetupViewModel.CanStart), properties);
+        Assert.True(vm.CanStart);
     }
 
-    [Fact]
-    public void StartDisabledReason_ExplainsInvalidFieldsWhenTransportIsAvailable()
+    private sealed class ControlledConnector : ILanMatchConnector
     {
-        var host = CreateHost(transportAvailable: true);
-        host.PortText = "0";
+        public int CallCount { get; private set; }
+        public TaskCompletionSource<LanEndpointSettings> Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Assert.False(host.CanStart);
-        Assert.NotNull(host.StartDisabledReason);
-        Assert.Contains("Проверьте поля формы", host.StartDisabledReason);
-        Assert.Contains("1 до 65535", host.StartDisabledReason);
+        public async Task ConnectAsync(LanEndpointSettings settings, CancellationToken cancellationToken)
+        {
+            CallCount++;
+            Started.TrySetResult(settings);
+            await Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
 
-        host.PortText = "7777";
-        Assert.Null(host.StartDisabledReason);
+        public void Complete() => Completion.TrySetResult();
+
+        public void Fail(Exception error) => Completion.TrySetException(error);
     }
 
-    [Fact]
-    public void PreparedSettings_ExposeDtoFieldsForFutureNetworkingIntegration()
+    private sealed class ImmediateConnector : ILanMatchConnector
     {
-        var host = CreateHost(transportAvailable: true);
-        host.PlayerName = "Асука";
-        host.PortText = "9000";
+        public Task ConnectAsync(LanEndpointSettings settings, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+    }
 
-        Assert.Null(host.PreparedSettings);
-        Assert.True(host.TryStart());
-        var settings = host.PreparedSettings;
+    private sealed class ExternallyCanceledConnector : ILanMatchConnector
+    {
+        private readonly CancellationToken _externalToken;
 
-        Assert.NotNull(settings);
-        Assert.Equal(LanSetupMode.Host, settings.Mode);
-        Assert.Equal("Асука", settings.PlayerName);
-        Assert.Equal("192.168.1.10", settings.Address);
-        Assert.Equal(9000, settings.Port);
+        public ExternallyCanceledConnector(CancellationToken externalToken) => _externalToken = externalToken;
+
+        public TaskCompletionSource<LanEndpointSettings> Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task ConnectAsync(LanEndpointSettings settings, CancellationToken cancellationToken)
+        {
+            Started.TrySetResult(settings);
+            // Тест имитирует внешний обрыв, не связанный с отменой экрана.
+            await Task.Delay(Timeout.Infinite, _externalToken);
+        }
     }
 }

@@ -768,7 +768,11 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("AutomationProperties.Name=\"Назад\"", guide);
         Assert.Contains("AutomationProperties.Name=\"{Binding Title}\"", guide);
         var lan = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "LanSetupView.axaml"));
-        Assert.Contains("ToolTip.ShowOnDisabled=\"True\"", lan);
+        // LAN: удалённых причин disabled с технической заглушкой больше нет;
+        // подсказка остаётся только у обрезанных метаданных адреса и длинной ошибки.
+        Assert.DoesNotContain("ToolTip.ShowOnDisabled=\"True\"", lan);
+        Assert.Contains("ToolTip.Tip=\"{Binding Descriptor}\"", lan);
+        Assert.Contains("ToolTip.Tip=\"{Binding ErrorDetail}\"", lan);
     }
 
     // --- Текстуры: обрезка по видимым границам, оптимизация, кэш ---

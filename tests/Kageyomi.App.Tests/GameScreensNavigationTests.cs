@@ -225,15 +225,22 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.True(model.OpenLanHost());
         Assert.Equal(AppScreen.LanHost, model.CurrentScreen);
         Assert.True(model.LanHostSetup.IsHost);
-        Assert.True(model.LanHostSetup.IsTransportUnavailable);
         Assert.False(model.LanHostSetup.CanStart);
-        Assert.NotNull(model.LanHostSetup.StartDisabledReason);
+        Assert.Equal(LanSetupPhase.Editing, model.LanHostSetup.Phase);
         model.NavigateToMainMenu();
 
         Assert.True(model.OpenLanJoin());
         Assert.Equal(AppScreen.LanJoin, model.CurrentScreen);
         Assert.True(model.LanJoinSetup.IsJoin);
         Assert.False(model.LanJoinSetup.CanStart);
+        Assert.False(model.LanJoinSetup.ShowAddressError);
+        model.LanJoinSetup.HostAddress = "999.1.1.1";
+        Assert.True(model.LanJoinSetup.ShowAddressError);
+        model.NavigateToMainMenu();
+
+        Assert.True(model.OpenLanJoin());
+        Assert.False(model.LanJoinSetup.ShowAddressError);
+        Assert.Equal("999.1.1.1", model.LanJoinSetup.HostAddress);
         model.NavigateToMainMenu();
 
         Assert.Equal(AppScreen.MainMenu, model.CurrentScreen);

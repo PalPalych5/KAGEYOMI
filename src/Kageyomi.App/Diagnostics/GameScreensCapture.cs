@@ -477,14 +477,18 @@ internal static class GameScreensCapture
             await WaitFrames(4);
             await Task.Delay(150);
             await WaitFrames(2);
-            if (model.CurrentScreen != AppScreen.LanHost || model.LanHostSetup.IsTransportAvailable)
-                throw new InvalidOperationException("LAN host screen did not open in dependency-gated state.");
-            if (FocusedLabel() != "Имя бойца")
-                throw new InvalidOperationException($"Unexpected LAN host focus: {FocusedLabel()}.");
+            if (model.CurrentScreen != AppScreen.LanHost || model.LanHostSetup.CanStart)
+                throw new InvalidOperationException("LAN host screen did not open without an attached connector.");
+            if (FocusedLabel() == "Имя бойца")
+                throw new InvalidOperationException("LAN host must not focus a field on open.");
             var startLan = window.GetVisualDescendants().OfType<Button>()
                 .FirstOrDefault(button => button.Name == "StartLanButton");
-            if (startLan is not { IsEffectivelyEnabled: false })
-                throw new InvalidOperationException("LAN start must be disabled while the transport is unavailable.");
+            if (startLan is not null)
+                throw new InvalidOperationException("Legacy StartLanButton should be replaced by PrimaryButton.");
+            var primaryLan = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(button => button.Name == "PrimaryButton");
+            if (primaryLan is not { IsEffectivelyEnabled: false })
+                throw new InvalidOperationException("LAN primary action must be disabled without a connector.");
             report.AppendLine($"LanHost=OK LocalAddresses={model.LanHostSetup.LocalAddresses.Count} CanStart={model.LanHostSetup.CanStart}");
             Shot(window, Path.Combine(dir, "lan_host_1280x720.png"));
             await ResizeAndWait(window, 800, 600);
@@ -498,10 +502,12 @@ internal static class GameScreensCapture
             await WaitFrames(4);
             await Task.Delay(150);
             await WaitFrames(2);
-            if (model.CurrentScreen != AppScreen.LanJoin || model.LanJoinSetup.IsTransportAvailable)
-                throw new InvalidOperationException("LAN join screen did not open in dependency-gated state.");
-            if (FocusedLabel() != "Имя бойца")
-                throw new InvalidOperationException($"Unexpected LAN join focus: {FocusedLabel()}.");
+            if (model.CurrentScreen != AppScreen.LanJoin || model.LanJoinSetup.CanStart)
+                throw new InvalidOperationException("LAN join screen did not open without an attached connector.");
+            if (FocusedLabel() == "Имя бойца")
+                throw new InvalidOperationException("LAN join must not focus a field on open.");
+            if (model.LanJoinSetup.ShowAddressError)
+                throw new InvalidOperationException("LAN join must not show an empty-address error on open.");
             Shot(window, Path.Combine(dir, "lan_join_1280x720.png"));
             await ResizeAndWait(window, 800, 600);
             await WaitFrames(2);
@@ -509,7 +515,7 @@ internal static class GameScreensCapture
             await ResizeAndWait(window, 1280, 720);
             model.LanJoinSetup.HostAddress = "999.1.1.1";
             await WaitFrames(3);
-            if (!model.LanJoinSetup.HasAddressError || model.LanJoinSetup.CanStart)
+            if (!model.LanJoinSetup.ShowAddressError || model.LanJoinSetup.CanStart)
                 throw new InvalidOperationException("LAN join did not validate the IPv4 address.");
             report.AppendLine($"LanJoinValidation={model.LanJoinSetup.AddressError}");
             Shot(window, Path.Combine(dir, "lan_join_invalid_1280x720.png"));
