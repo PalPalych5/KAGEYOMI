@@ -34,14 +34,15 @@ namespace Kageyomi.Core
       };
    }
 
-      /// <summary>
-      /// Полное состояние матча в Core, достаточное для продолжения симуляции без обращения к UI.
-      /// </summary>
-      public sealed class GameState
+   /// <summary>
+   /// Полное состояние матча в Core, достаточное для продолжения симуляции без обращения к UI.
+   /// </summary>
+   public sealed class GameState
    {
       public int FrameIndex { get; set; }
       public int TurnIndex { get; set; }
       public int RemainingMatchFrames { get; set; } = SimulationConstants.DefaultMatchTimeLimitFrames;
+      public int NextProjectileId { get; set; } = 1;
       public MatchStatus MatchStatus { get; set; } = MatchStatus.Planning;
       public ArenaState Arena { get; set; } = ArenaState.Default;
 
@@ -67,6 +68,7 @@ namespace Kageyomi.Core
          FrameIndex = FrameIndex,
          TurnIndex = TurnIndex,
          RemainingMatchFrames = RemainingMatchFrames,
+         NextProjectileId = NextProjectileId,
          MatchStatus = MatchStatus,
          Arena = Arena,
          Player1 = Player1.Clone(),

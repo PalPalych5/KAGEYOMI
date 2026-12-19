@@ -14,6 +14,7 @@ namespace Kageyomi.Core
              "step", "wait", "dash", "jump", "air_dash",
              "dodge", "getup", "tech_roll",
              "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab",
+             "energy_wave",
              "high_block", "low_block", "air_block"
           };
 
@@ -93,7 +94,6 @@ namespace Kageyomi.Core
          var fighter = state.GetFighter(playerId);
          var choices = new List<AvailableChoice>();
 
-         // Если боец уже выполняет действие (включая Getup/TechRoll/Burst)
          if (fighter.CurrentMoveId is not null)
          {
             var currentAction = _catalog.GetById(fighter.CurrentMoveId);
@@ -119,7 +119,6 @@ namespace Kageyomi.Core
             return ImmutableHelpers.Freeze(choices);
          }
 
-         // Вынужденные состояния (Hitstun / Knockdown / Wakeup)
          if (fighter.HitstunFrames > 0 || fighter.IsKnockedDown)
          {
             if (fighter.HitstunFrames > 0 || (fighter.IsKnockedDown && fighter.KnockdownFrames > 0))
@@ -169,7 +168,6 @@ namespace Kageyomi.Core
             return ImmutableHelpers.Freeze(choices);
          }
 
-         // Обычный выбор действия из состояния готовности
          foreach (var action in _catalog.GetAll())
          {
             if (action.AllowedStates == AllowedFighterState.Knockdown)
@@ -402,13 +400,15 @@ namespace Kageyomi.Core
             ApplyAirborneDIPerFrame(state.Player1);
             ApplyAirborneDIPerFrame(state.Player2);
 
-            // 2. Перемещение, границы арены, pushbox и запись фактического FrameDisplacement
+            // 2. Перемещение бойцов и снарядов, спавн новых снарядов на активном кадре Energy Wave
             ArenaPhysics.StepMovementAndCollisions(state);
+            AdvanceProjectiles(state, frameEvents);
+            SpawnProjectilesIfReady(state, frameEvents);
 
-            // 3. Одновременное разрешение боевых столкновений кадра
+            // 3. Одновременное разрешение боевых столкновений бойцов и снарядов
             var combatSummary = CombatResolver.ResolveFrame(state, _catalog, frameEvents);
 
-            // 4. Продвижение счётчиков кадров, сброс комбо при выходе из вынужденного состояния и обновление Facing
+            // 4. Продвижение счётчиков кадров, сброс комбо и обновление Facing
             AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim, combatSummary.Player1StruckThisFrame);
             AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim, combatSummary.Player2StruckThisFrame);
             ArenaPhysics.UpdateFacingDirections(state);
@@ -554,6 +554,78 @@ namespace Kageyomi.Core
             StopReason = SimulationStopReason.FrameLimitReached,
             Outcome = state.Outcome
          };
+      }
+
+      private static void AdvanceProjectiles(GameState state, List<CombatEvent> frameEvents)
+      {
+         for (int i = state.Projectiles.Count - 1; i >= 0; i--)
+         {
+            var p = state.Projectiles[i];
+            p.Position += p.Velocity;
+            p.RemainingLifetimeFrames--;
+
+            bool outOfBounds = p.Position.X < state.Arena.LeftBound || p.Position.X > state.Arena.RightBound;
+            if (outOfBounds || p.RemainingLifetimeFrames <= 0)
+            {
+               frameEvents.Add(new CombatEvent
+               {
+                  FrameIndex = state.FrameIndex,
+                  Type = CombatEventType.ProjectileExpired,
+                  ActorId = p.OwnerId,
+                  ActionId = "energy_wave",
+                  Position = p.Position,
+                  Message = "Снаряд Energy Wave исчез."
+               });
+               state.Projectiles.RemoveAt(i);
+            }
+         }
+      }
+
+      private void SpawnProjectilesIfReady(GameState state, List<CombatEvent> frameEvents)
+      {
+         TrySpawnFighterProjectile(state, state.Player1, frameEvents);
+         TrySpawnFighterProjectile(state, state.Player2, frameEvents);
+      }
+
+      private void TrySpawnFighterProjectile(GameState state, FighterState fighter, List<CombatEvent> frameEvents)
+      {
+         if (fighter.CurrentMoveId is null)
+            return;
+
+         var action = _catalog.GetById(fighter.CurrentMoveId);
+         if (action is null || !action.SpawnsProjectile || fighter.MoveFrame != action.StartupFrames)
+            return;
+
+         int facingSign = (int)fighter.Facing;
+         var spawnPos = new IntVector2(fighter.Position.X + facingSign * 600, fighter.Position.Y + 900);
+         var velocity = new IntVector2(facingSign * SimulationConstants.EnergyWaveSpeedPerFrame, 0);
+
+         var projectile = new ProjectileState
+         {
+            Id = state.NextProjectileId++,
+            OwnerId = fighter.Id,
+            Position = spawnPos,
+            Velocity = velocity,
+            Damage = action.Damage,
+            HitstunFrames = action.HitstunFrames,
+            BlockstunFrames = action.BlockstunFrames,
+            Knockback = action.Knockback,
+            LocalHitbox = new IntRect(-200, -250, 400, 500),
+            HasHit = false,
+            RemainingLifetimeFrames = SimulationConstants.EnergyWaveLifetimeFrames
+         };
+
+         state.Projectiles.Add(projectile);
+
+         frameEvents.Add(new CombatEvent
+         {
+            FrameIndex = state.FrameIndex,
+            Type = CombatEventType.ProjectileSpawned,
+            ActorId = fighter.Id,
+            ActionId = action.Id,
+            Position = spawnPos,
+            Message = "Выпущен снаряд Energy Wave."
+         });
       }
 
       private void ApplySingleChoice(
