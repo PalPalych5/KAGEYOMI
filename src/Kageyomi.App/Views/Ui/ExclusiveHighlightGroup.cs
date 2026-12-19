@@ -110,8 +110,8 @@ internal sealed class ExclusiveHighlightGroup
 
         foreach (var item in _items)
         {
-            // Для строк настроек наведение мыши обрабатывают только сами стрелки, не вся строка.
-            var trackHover = hoverTracksAllItems || item is not SettingSelector;
+            // Для строк настроек и ползунков наведение мыши обрабатывают только внутренние интерактивные зоны.
+            var trackHover = hoverTracksAllItems || item is not (SettingSelector or VolumeSlider);
             if (trackHover)
             {
                 item.PointerEntered += (_, _) =>
@@ -141,10 +141,11 @@ internal sealed class ExclusiveHighlightGroup
     /// <summary>
     /// Устанавливает внутренний фокус без визуального выделения (при открытии экрана).
     /// </summary>
-    public void FocusSilently(Control item)
+    public bool FocusSilently(Control item)
     {
-        item.Focus(NavigationMethod.Unspecified);
+        var focused = item.Focus(NavigationMethod.Unspecified);
         _state.Reset(item, showFocusVisual: false);
+        return focused;
     }
 
     /// <summary>
@@ -167,6 +168,10 @@ internal sealed class ExclusiveHighlightGroup
             if (item is SettingSelector selector)
             {
                 selector.SetKeyboardFocused(isActive && _state.IsKeyboardVisualActive);
+            }
+            else if (item is VolumeSlider slider)
+            {
+                slider.SetKeyboardFocused(isActive && _state.IsKeyboardVisualActive);
             }
             else
             {

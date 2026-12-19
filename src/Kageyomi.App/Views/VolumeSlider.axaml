@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Kageyomi.App.Views.VolumeSlider"
+             x:Name="SliderRoot"
+             Focusable="True"
+             FocusAdorner="{x:Null}"
+             Height="46" MinHeight="44" MaxHeight="52"
+             ClipToBounds="False"
+             Transitions="{x:Null}"
+             AutomationProperties.Name="{Binding #SliderRoot.Label}"
+             AutomationProperties.ItemStatus="{Binding #SliderRoot.ValueText}">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.slider-label">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Padding" Value="6,1,12,5" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="TextBlock.slider-value">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="25" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Padding" Value="4,1,12,5" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock.slider-label">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="4,1,10,4" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock.slider-value">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="Padding" Value="2,1,10,4" />
+        </Style>
+        <Style Selector="Border.kb-focus-mark">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Border.kb-focus-mark.kb-active">
+            <Setter Property="Opacity" Value="0.62" />
+        </Style>
+        <Style Selector="Border.ink-track-fill">
+            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
+            <Setter Property="Opacity" Value="0.88" />
+        </Style>
+        <Style Selector="Border.ink-track-thumb">
+            <Setter Property="Background" Value="{DynamicResource WashiInk}" />
+            <Setter Property="BorderBrush" Value="#F3E7CE" />
+        </Style>
+        <Style Selector="Border#TrackHitArea.hover Border.ink-track-fill,
+                         Border#TrackHitArea.kb-active Border.ink-track-fill">
+            <Setter Property="Background" Value="{DynamicResource WashiVermilion}" />
+            <Setter Property="Opacity" Value="0.96" />
+        </Style>
+        <Style Selector="Border#TrackHitArea.hover Border.ink-track-thumb,
+                         Border#TrackHitArea.kb-active Border.ink-track-thumb">
+            <Setter Property="Background" Value="{DynamicResource WashiVermilion}" />
+            <Setter Property="BorderBrush" Value="#F7EEDB" />
+        </Style>
+        <Style Selector="Border#TrackHitArea.dragging Border.ink-track-fill">
+            <Setter Property="Background" Value="{DynamicResource WashiVermilionPressed}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border#TrackHitArea.dragging Border.ink-track-thumb">
+            <Setter Property="Background" Value="{DynamicResource WashiVermilionPressed}" />
+            <Setter Property="BorderBrush" Value="#F7EEDB" />
+        </Style>
+        <Style Selector="Border#TrackHitArea.muted Border.ink-track-thumb">
+            <Setter Property="Background" Value="#F3E7CE" />
+            <Setter Property="BorderBrush" Value="{DynamicResource WashiInk}" />
+        </Style>
+        <Style Selector="Border#TrackHitArea.muted.hover Border.ink-track-thumb,
+                         Border#TrackHitArea.muted.kb-active Border.ink-track-thumb">
+            <Setter Property="BorderBrush" Value="{DynamicResource WashiVermilion}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="RootGrid" ColumnDefinitions="*,Auto,Auto" Margin="10,0" ClipToBounds="False">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="1" ClipToBounds="False">
+            <TextBlock x:Name="LabelText" Text="{Binding #SliderRoot.Label}" Classes="slider-label" />
+            <Border x:Name="KeyboardFocusMark"
+                    Classes="kb-focus-mark"
+                    Height="2.5"
+                    Background="{DynamicResource WashiInk}"
+                    IsHitTestVisible="False">
+                <Border.OpacityMask>
+                    <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                </Border.OpacityMask>
+            </Border>
+        </StackPanel>
+
+        <Border Grid.Column="1"
+                x:Name="TrackHitArea"
+                Width="156"
+                Height="38"
+                Background="Transparent"
+                Cursor="Hand"
+                VerticalAlignment="Center"
+                Margin="8,0,6,0"
+                ClipToBounds="False">
+            <Grid x:Name="TrackSurface" VerticalAlignment="Center" Height="22" ClipToBounds="False">
+                <!-- Пустая дорожка: приглушённая полупрозрачная тушевая линия на всю длину -->
+                <Border x:Name="TrackBase"
+                        Height="2.5"
+                        CornerRadius="1.25"
+                        Margin="6,0"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource WashiInk}"
+                        Opacity="0.34"
+                        IsHitTestVisible="False" />
+                <!-- Заполнение: насыщенный мазок туши/киновари -->
+                <Border x:Name="TrackFill"
+                        Classes="ink-track-fill"
+                        Height="5"
+                        Width="0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False">
+                    <Border.OpacityMask>
+                        <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                    </Border.OpacityMask>
+                </Border>
+                <!-- Лаконичный маркер-ромб, всегда остаётся в границах дорожки -->
+                <Border x:Name="TrackThumb"
+                        Classes="ink-track-thumb"
+                        Width="12"
+                        Height="12"
+                        BorderThickness="1.5"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False"
+                        RenderTransformOrigin="50%,50%">
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <RotateTransform Angle="45" />
+                            <TranslateTransform X="0" Y="0" />
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                </Border>
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Column="2"
+                   x:Name="ValueTextBlock"
+                   Width="68"
+                   Text="{Binding #SliderRoot.ValueText}"
+                   Classes="slider-value" />
+    </Grid>
+</UserControl>

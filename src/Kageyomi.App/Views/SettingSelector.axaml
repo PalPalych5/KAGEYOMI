@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Kageyomi.App.Views.SettingSelector"
              x:Name="Row" Focusable="True" FocusAdorner="{x:Null}"
-             Height="48" MinHeight="48" MaxHeight="48"
+             Height="48" MinHeight="48" MaxHeight="52"
+             ClipToBounds="False"
              Transitions="{x:Null}"
              AutomationProperties.Name="{Binding #Row.Label}"
              AutomationProperties.ItemStatus="{Binding #Row.Value}">
@@ -37,15 +38,27 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.setting-text">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="29" />
+            <Setter Property="FontSize" Value="27" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Padding" Value="4,1,10,4" />
+            <Setter Property="Padding" Value="6,1,12,5" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="Transitions" Value="{x:Null}" />
         </Style>
         <Style Selector="TextBlock.setting-value">
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="FontSize" Value="28" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="Padding" Value="6,1,12,5" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock.setting-text">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="4,1,10,4" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock.setting-value">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="Padding" Value="4,1,10,4" />
         </Style>
         <Style Selector="Border.kb-focus-mark">
             <Setter Property="Opacity" Value="0" />
@@ -55,8 +68,8 @@
             <Setter Property="Opacity" Value="0.58" />
         </Style>
     </UserControl.Styles>
-    <Grid ColumnDefinitions="*,Auto" Margin="20,0" Height="48">
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="1">
+    <Grid x:Name="RootGrid" ColumnDefinitions="*,Auto" Margin="10,0" Height="48" ClipToBounds="False">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="1" Margin="0,0,10,0" ClipToBounds="False">
             <TextBlock x:Name="LabelText" Text="{Binding #Row.Label}" Classes="setting-text" />
             <!-- Локальный индикатор только для клавиатурной навигации (не реагирует на мышь) -->
             <Border x:Name="KeyboardFocusMark"
@@ -71,7 +84,7 @@
             </Border>
         </StackPanel>
         <!-- Переиспользуем одиночную кистевую стрелку из нижней боевой панели (/Assets/Deck/Controls/distance-1.png) -->
-        <Grid Grid.Column="1" ColumnDefinitions="Auto,196,Auto" VerticalAlignment="Center">
+        <Grid x:Name="ValueGrid" Grid.Column="1" ColumnDefinitions="Auto,208,Auto" VerticalAlignment="Center" ClipToBounds="False">
             <Button x:Name="PrevArrow" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnPrevious"
                     AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: предыдущее значение'}">
                 <Border Width="13" Height="22"
