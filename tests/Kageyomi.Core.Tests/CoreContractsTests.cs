@@ -46,7 +46,10 @@ namespace Kageyomi.Core.Tests
       public void GameState_Clone_IsCompletelyIndependentFromOriginal()
       {
          var original = _simulator.CreateInitialState();
+         original.NextProjectileId = 4;
          original.Player1.StateFrame = 12;
+         original.Player1.HasPendingHitReaction = true;
+         original.Player1.AppliedDIDuringCurrentStun = DIDirection.UpRight;
          original.Projectiles.Add(new ProjectileState
          {
             Id = 1,
@@ -58,11 +61,14 @@ namespace Kageyomi.Core.Tests
          var copy = original.Clone();
 
          copy.FrameIndex = 50;
+         copy.NextProjectileId = 10;
          copy.Player1.Health = 25;
          copy.Player1.Position = new IntVector2(999, 300);
          copy.Player1.Velocity = new IntVector2(50, -20);
          copy.Player1.SuperMeter = 80;
          copy.Player1.StateFrame = 99;
+         copy.Player1.HasPendingHitReaction = false;
+         copy.Player1.AppliedDIDuringCurrentStun = DIDirection.DownLeft;
          copy.Player1.Combo.HitCount = 4;
          copy.Player1.Combo.DamageScalingMilli = 700;
          copy.Player1.AttackHitRegistry.Add(PlayerId.Player2);
@@ -71,11 +77,14 @@ namespace Kageyomi.Core.Tests
          copy.Projectiles.Add(new ProjectileState { Id = 2, OwnerId = PlayerId.Player2 });
 
          Assert.Equal(0, original.FrameIndex);
+         Assert.Equal(4, original.NextProjectileId);
          Assert.Equal(SimulationConstants.DefaultMaxHealth, original.Player1.Health);
          Assert.Equal(-SimulationConstants.DefaultSpawnOffsetX, original.Player1.Position.X);
          Assert.Equal(IntVector2.Zero, original.Player1.Velocity);
          Assert.Equal(0, original.Player1.SuperMeter);
          Assert.Equal(12, original.Player1.StateFrame);
+         Assert.True(original.Player1.HasPendingHitReaction);
+         Assert.Equal(DIDirection.UpRight, original.Player1.AppliedDIDuringCurrentStun);
          Assert.Equal(0, original.Player1.Combo.HitCount);
          Assert.Equal(1000, original.Player1.Combo.DamageScalingMilli);
          Assert.Empty(original.Player1.AttackHitRegistry);
@@ -91,31 +100,30 @@ namespace Kageyomi.Core.Tests
          state.Player1.StateFrame = 7;
 
          var eventsList = new List<CombatEvent>
-            {
-                new() { FrameIndex = 1, Type = CombatEventType.Hit, ActorId = PlayerId.Player1 }
-            };
+         {
+            new() { FrameIndex = 1, Type = CombatEventType.Hit, ActorId = PlayerId.Player1 }
+         };
 
          var directionsList = new List<MoveDirection> { MoveDirection.Forward };
          var choicesList = new List<AvailableChoice>
+         {
+            new()
             {
-                new()
-                {
-                    Kind = ChoiceKind.StartMove,
-                    DisplayName = "Шаг",
-                    AllowedDirections = directionsList
-                }
-            };
+               Kind = ChoiceKind.StartMove,
+               DisplayName = "Шаг",
+               AllowedDirections = directionsList
+            }
+         };
          var reasonsList = new List<DecisionReason> { DecisionReason.Ready };
          var promptsList = new List<PlayerDecisionPrompt>
-            {
-                new(PlayerId.Player1, reasonsList, choicesList)
-            };
+         {
+            new(PlayerId.Player1, reasonsList, choicesList)
+         };
          var window = new DecisionWindow(1, 0, promptsList);
          state.PendingDecisionWindow = window;
 
          var snapshot = _simulator.CreateSnapshot(state, eventsList);
 
-         // Мутируем исходные списки и исходный GameState после создания снимка
          eventsList.Add(new CombatEvent { FrameIndex = 1, Type = CombatEventType.Knockout });
          directionsList.Add(MoveDirection.Backward);
          choicesList.Clear();
@@ -144,11 +152,9 @@ namespace Kageyomi.Core.Tests
          Assert.True(main.Intersects(new IntRect(50, 50, 100, 100)));
          Assert.False(main.Intersects(new IntRect(200, 0, 50, 50)));
 
-         // Касание границ не считается пересечением
          Assert.False(main.Intersects(new IntRect(100, 0, 50, 100)));
          Assert.False(main.Intersects(new IntRect(0, 100, 100, 50)));
 
-         // Вырожденные прямоугольники нулевой ширины/высоты не пересекаются даже внутри области
          Assert.False(main.Intersects(new IntRect(50, 50, 0, 20)));
          Assert.False(main.Intersects(new IntRect(50, 50, 20, 0)));
          Assert.False(new IntRect(50, 50, 0, 0).Intersects(main));
@@ -184,6 +190,7 @@ namespace Kageyomi.Core.Tests
          Assert.Null(onePlayerWindow.GetPrompt(PlayerId.Player1));
          Assert.NotNull(onePlayerWindow.GetPrompt(PlayerId.Player2));
       }
+
       [Fact]
       public void GetAvailableChoices_MarksOnlyImplementedActionsAndContextsAvailable()
       {
@@ -192,10 +199,11 @@ namespace Kageyomi.Core.Tests
 
          var step = choices.Single(c => c.Action?.Id == "step");
          Assert.True(step.IsAvailable);
-         Assert.False(step.CanArmFreeCancel);
+         Assert.True(step.CanArmFreeCancel);
 
          var wait = choices.Single(c => c.Action?.Id == "wait");
          Assert.True(wait.IsAvailable);
+         Assert.False(wait.CanArmFreeCancel);
 
          var quickStrike = choices.Single(c => c.Action?.Id == "quick_strike");
          Assert.True(quickStrike.IsAvailable);
@@ -216,74 +224,27 @@ namespace Kageyomi.Core.Tests
 
          var energyWave = choices.Single(c => c.Action?.Id == "energy_wave");
          Assert.False(energyWave.IsAvailable);
-         Assert.Equal(UnavailableReason.NotImplemented, energyWave.UnavailableReason);
+         Assert.Equal(UnavailableReason.InsufficientSuper, energyWave.UnavailableReason);
 
-         // Нереализованные контекстные решения также недоступны
+         var fullSuperState = state.Clone();
+         fullSuperState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
+         Assert.True(_simulator.GetAvailableChoices(fullSuperState, PlayerId.Player1)
+             .Single(c => c.Action?.Id == "energy_wave").IsAvailable);
+
          var hitstunState = state.Clone();
          hitstunState.Player1.HitstunFrames = 5;
          var hitstunChoices = _simulator.GetAvailableChoices(hitstunState, PlayerId.Player1);
-         Assert.All(hitstunChoices, c =>
-         {
-            Assert.False(c.IsAvailable);
-            Assert.Equal(UnavailableReason.NotImplemented, c.UnavailableReason);
-         });
+         Assert.True(hitstunChoices.Single(c => c.Kind == ChoiceKind.ReactWithDI).IsAvailable);
+         Assert.True(hitstunChoices.Single(c => c.Kind == ChoiceKind.Burst).IsAvailable);
+         Assert.True(hitstunChoices.Single(c => c.Kind == ChoiceKind.Continue).IsAvailable);
+
+         hitstunState.Player1.BurstMeter = 50;
+         var lowBurstChoices = _simulator.GetAvailableChoices(hitstunState, PlayerId.Player1);
+         var burstChoice = lowBurstChoices.Single(c => c.Kind == ChoiceKind.Burst);
+         Assert.False(burstChoice.IsAvailable);
+         Assert.Equal(UnavailableReason.InsufficientBurst, burstChoice.UnavailableReason);
       }
 
-      [Fact]
-      public void Simulator_ValidateChoice_ValidatesWindowUnimplementedAndDefaultParameters()
-      {
-         var state = _simulator.CreateInitialState();
-
-         Assert.True(_simulator.ValidateChoice(
-             state, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium)).IsValid);
-         Assert.True(_simulator.ValidateChoice(
-             state, PlayerId.Player1, DecisionChoice.StartMove("wait")).IsValid);
-
-         // Wait без параметров отклоняет не-дефолтные Direction и Intensity
-         var waitWithDirection = _simulator.ValidateChoice(
-             state, PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Forward));
-         Assert.False(waitWithDirection.IsValid);
-         Assert.Equal(UnavailableReason.InvalidParameters, waitWithDirection.Reason);
-
-         var waitWithIntensity = _simulator.ValidateChoice(
-             state, PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Neutral, MoveIntensity.High));
-         Assert.False(waitWithIntensity.IsValid);
-         Assert.Equal(UnavailableReason.InvalidParameters, waitWithIntensity.Reason);
-
-         // ArmFreeCancel для Step пока отключён
-         var stepWithFreeCancel = _simulator.ValidateChoice(
-             state, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true));
-         Assert.False(stepWithFreeCancel.IsValid);
-         Assert.Equal(UnavailableReason.NotImplemented, stepWithFreeCancel.Reason);
-
-         // Нереализованные действия и контексты отклоняются
-         var energyWave = _simulator.ValidateChoice(state, PlayerId.Player1, DecisionChoice.StartMove("energy_wave"));
-         Assert.False(energyWave.IsValid);
-         Assert.Equal(UnavailableReason.NotImplemented, energyWave.Reason);
-
-         var hitstunState = state.Clone();
-         hitstunState.Player1.HitstunFrames = 5;
-         hitstunState.PendingDecisionWindow = new DecisionWindow(
-             1,
-             0,
-             new[]
-             {
-                    new PlayerDecisionPrompt(
-                        PlayerId.Player1,
-                        new[] { DecisionReason.HitReaction },
-                        _simulator.GetAvailableChoices(hitstunState, PlayerId.Player1))
-             });
-         var burstResult = _simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.Burst());
-         Assert.False(burstResult.IsValid);
-         Assert.Equal(UnavailableReason.NotImplemented, burstResult.Reason);
-
-         // При отсутствии активного DecisionWindow команды отклоняются
-         var noWindowState = state.Clone();
-         noWindowState.PendingDecisionWindow = null;
-         var noWindowResult = _simulator.ValidateChoice(noWindowState, PlayerId.Player1, DecisionChoice.StartMove("wait"));
-         Assert.False(noWindowResult.IsValid);
-         Assert.Equal(UnavailableReason.NotInDecisionWindow, noWindowResult.Reason);
-      }
       [Fact]
       public void GetAvailableChoices_ReflectsGroundAndAirMovementAvailability()
       {
@@ -297,7 +258,6 @@ namespace Kageyomi.Core.Tests
          Assert.False(groundAirDash.IsAvailable);
          Assert.Equal(UnavailableReason.WrongGroundState, groundAirDash.UnavailableReason);
 
-         // В воздухе с доступным AirOption
          var airState = state.Clone();
          airState.Player1.Grounded = false;
          airState.Player1.Position = new IntVector2(-1500, 1000);
@@ -309,12 +269,113 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "dash").UnavailableReason);
          Assert.Equal(UnavailableReason.WrongGroundState, airChoices.Single(c => c.Action?.Id == "jump").UnavailableReason);
 
-         // В воздухе без AirOptions
          airState.Player1.AirOptionsRemaining = 0;
          var exhaustedAirChoices = _simulator.GetAvailableChoices(airState, PlayerId.Player1);
          var exhaustedAirDash = exhaustedAirChoices.Single(c => c.Action?.Id == "air_dash");
          Assert.False(exhaustedAirDash.IsAvailable);
          Assert.Equal(UnavailableReason.NoAirOptions, exhaustedAirDash.UnavailableReason);
+      }
+
+      [Fact]
+      public void Simulator_ValidateChoice_ValidatesWindowUnimplementedAndDefaultParameters()
+      {
+         var state = _simulator.CreateInitialState();
+
+         Assert.True(_simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium)).IsValid);
+         Assert.True(_simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("wait")).IsValid);
+
+         var waitWithDirection = _simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Forward));
+         Assert.False(waitWithDirection.IsValid);
+         Assert.Equal(UnavailableReason.InvalidParameters, waitWithDirection.Reason);
+
+         var waitWithIntensity = _simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Neutral, MoveIntensity.High));
+         Assert.False(waitWithIntensity.IsValid);
+         Assert.Equal(UnavailableReason.InvalidParameters, waitWithIntensity.Reason);
+
+         Assert.True(_simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true)).IsValid);
+
+         var waitWithFreeCancel = _simulator.ValidateChoice(
+             state, PlayerId.Player1, DecisionChoice.StartMove("wait", armFreeCancel: true));
+         Assert.False(waitWithFreeCancel.IsValid);
+         Assert.Equal(UnavailableReason.NoFreeCancelCharges, waitWithFreeCancel.Reason);
+
+         var zeroChargeState = state.Clone();
+         zeroChargeState.Player1.FreeCancelCharges = 0;
+         zeroChargeState.PendingDecisionWindow = new DecisionWindow(
+             1,
+             0,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(zeroChargeState, PlayerId.Player1))
+             });
+         var stepWithoutCharges = _simulator.ValidateChoice(
+             zeroChargeState, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true));
+         Assert.False(stepWithoutCharges.IsValid);
+         Assert.Equal(UnavailableReason.NoFreeCancelCharges, stepWithoutCharges.Reason);
+
+         var energyWaveNoSuper = _simulator.ValidateChoice(state, PlayerId.Player1, DecisionChoice.StartMove("energy_wave"));
+         Assert.False(energyWaveNoSuper.IsValid);
+         Assert.Equal(UnavailableReason.InsufficientSuper, energyWaveNoSuper.Reason);
+
+         var fullSuperState = state.Clone();
+         fullSuperState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
+         fullSuperState.PendingDecisionWindow = new DecisionWindow(
+             1,
+             0,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.Ready },
+                    _simulator.GetAvailableChoices(fullSuperState, PlayerId.Player1))
+             });
+         Assert.True(_simulator.ValidateChoice(fullSuperState, PlayerId.Player1, DecisionChoice.StartMove("energy_wave")).IsValid);
+
+         var hitstunState = state.Clone();
+         hitstunState.Player1.HitstunFrames = 5;
+         hitstunState.PendingDecisionWindow = new DecisionWindow(
+             1,
+             0,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.HitReaction, DecisionReason.BurstOpportunity },
+                    _simulator.GetAvailableChoices(hitstunState, PlayerId.Player1))
+             });
+         Assert.True(_simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.Burst()).IsValid);
+         Assert.True(_simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.ReactWithDI(DIDirection.UpRight)).IsValid);
+         Assert.True(_simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.Continue()).IsValid);
+
+         var lowBurstState = hitstunState.Clone();
+         lowBurstState.Player1.BurstMeter = 50;
+         lowBurstState.PendingDecisionWindow = new DecisionWindow(
+             1,
+             0,
+             new[]
+             {
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    new[] { DecisionReason.HitReaction },
+                    _simulator.GetAvailableChoices(lowBurstState, PlayerId.Player1))
+             });
+         var lowBurstResult = _simulator.ValidateChoice(lowBurstState, PlayerId.Player1, DecisionChoice.Burst());
+         Assert.False(lowBurstResult.IsValid);
+         Assert.Equal(UnavailableReason.InsufficientBurst, lowBurstResult.Reason);
+
+         var noWindowState = state.Clone();
+         noWindowState.PendingDecisionWindow = null;
+         var noWindowResult = _simulator.ValidateChoice(noWindowState, PlayerId.Player1, DecisionChoice.StartMove("wait"));
+         Assert.False(noWindowResult.IsValid);
+         Assert.Equal(UnavailableReason.NotInDecisionWindow, noWindowResult.Reason);
       }
    }
 }

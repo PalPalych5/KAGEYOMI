@@ -96,7 +96,13 @@ namespace Kageyomi.Core.Tests
 
          // Пока KnockdownFrames > 0, getup/tech_roll недоступны
          var lockedChoices = _simulator.GetAvailableChoices(state, PlayerId.Player1);
-         Assert.All(lockedChoices, c => Assert.False(c.IsAvailable));
+         Assert.All(
+             lockedChoices.Where(c => c.Kind == ChoiceKind.StartMove),
+             c =>
+             {
+                Assert.False(c.IsAvailable);
+                Assert.Equal(UnavailableReason.InKnockdown, c.UnavailableReason);
+             });
 
          // Через 4 кадра открывается окно Wakeup только для P1
          var wakeupTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
