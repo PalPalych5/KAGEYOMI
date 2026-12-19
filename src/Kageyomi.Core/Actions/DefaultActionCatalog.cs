@@ -24,6 +24,38 @@ namespace Kageyomi.Core
       private static readonly IReadOnlyList<TimedBox> DefaultStandingHurtboxTimeline =
           new[] { new TimedBox(0, 120, SimulationConstants.DefaultStandingHurtbox) };
 
+      /// <summary>
+      /// Контекстное действие Burst: доступно по GetById("burst") для SnapshotMapper и CombatResolver,
+      /// но не включается в GetAll(), чтобы не отображаться как обычная атакующая кнопка.
+      /// </summary>
+      public static ActionDefinition BurstAction { get; } = new()
+      {
+         Id = "burst",
+         DisplayName = "Burst",
+         Description = "Защитно-отталкивающий импульс за полную шкалу Burst; прерывает серию, но допускает блок, парирование и уклонение.",
+         Category = ActionCategory.Defense,
+         AllowedStates = AllowedFighterState.Hitstun | AllowedFighterState.Knockdown,
+         StartupFrames = SimulationConstants.BurstStartupFrames,
+         ActiveFrames = SimulationConstants.BurstActiveFrames,
+         RecoveryFrames = SimulationConstants.BurstRecoveryFrames,
+         Damage = 0,
+         HitstunFrames = SimulationConstants.BurstHitstunFrames,
+         BlockstunFrames = SimulationConstants.BurstBlockstunFrames,
+         Knockback = new IntVector2(SimulationConstants.BurstKnockbackX, SimulationConstants.BurstKnockbackY),
+         AttackHeight = AttackHeight.Mid,
+         ResourceCost = new ActionResourceCost(BurstCost: SimulationConstants.MaxBurstMeter),
+         HitboxTimeline = new[]
+         {
+            new TimedBox(
+                SimulationConstants.BurstStartupFrames,
+                SimulationConstants.BurstStartupFrames + SimulationConstants.BurstActiveFrames - 1,
+                new IntRect(-900, 0, 1800, 1800),
+                HitboxKind.Burst)
+         },
+         HurtboxTimeline = DefaultStandingHurtboxTimeline,
+         AnimationState = FighterAnimationState.Burst
+      };
+
       private readonly Dictionary<string, ActionDefinition> _actions;
       private readonly IReadOnlyList<ActionDefinition> _ordered;
 
@@ -329,8 +361,13 @@ namespace Kageyomi.Core
          _actions = list.ToDictionary(a => a.Id, StringComparer.Ordinal);
       }
 
-      public ActionDefinition? GetById(string actionId) =>
-          _actions.TryGetValue(actionId, out var def) ? def : null;
+      public ActionDefinition? GetById(string actionId)
+      {
+         if (string.Equals(actionId, BurstAction.Id, StringComparison.Ordinal))
+            return BurstAction;
+
+         return _actions.TryGetValue(actionId, out var def) ? def : null;
+      }
 
       public IReadOnlyList<ActionDefinition> GetAll() => _ordered;
    }
