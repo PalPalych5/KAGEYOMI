@@ -9,7 +9,13 @@ namespace Kageyomi.Core
       private const bool FreeCancelEnabled = false;
 
       private static readonly HashSet<string> ImplementedActionIds =
-          new(StringComparer.Ordinal) { "step", "wait", "dash", "jump", "air_dash" };
+                new(StringComparer.Ordinal)
+                {
+             "step", "wait", "dash", "jump", "air_dash",
+             "dodge", "getup", "tech_roll",
+             "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab",
+             "high_block", "low_block", "air_block"
+                };
 
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
@@ -87,6 +93,30 @@ namespace Kageyomi.Core
          var fighter = state.GetFighter(playerId);
          var choices = new List<AvailableChoice>();
 
+         // Боец продолжает начатое действие (например, при окне продолжения)
+         if (fighter.CurrentMoveId is not null)
+         {
+            var currentAction = _catalog.GetById(fighter.CurrentMoveId);
+
+            choices.Add(new AvailableChoice
+            {
+               Kind = ChoiceKind.Continue,
+               DisplayName = "Hold (продолжить)",
+               Description = "Продолжить выполнение текущего действия.",
+               IsAvailable = true
+            });
+
+            if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
+            {
+               foreach (var action in _catalog.GetAll().Where(a => !a.AllowedStates.HasFlag(AllowedFighterState.Knockdown)))
+               {
+                  choices.Add(BuildUnavailableFreeCancelChoice(action));
+               }
+            }
+
+            return ImmutableHelpers.Freeze(choices);
+         }
+
          // Механики Hitstun / Knockdown / DI / Burst ещё не реализованы
          if (fighter.HitstunFrames > 0 || fighter.IsKnockedDown)
          {
@@ -122,43 +152,26 @@ namespace Kageyomi.Core
                }
             }
 
+            bool isWakeupWindow = fighter.IsReadyForWakeup;
+            bool isHitstun = fighter.HitstunFrames > 0;
             choices.Add(new AvailableChoice
             {
                Kind = ChoiceKind.Continue,
                DisplayName = "Продолжить",
                Description = "Сохранить текущее состояние без дополнительного вмешательства.",
                IsAvailable = false,
-               UnavailableReason = UnavailableReason.NotImplemented,
-               UnavailableMessage = "Симуляция состояний Hitstun и Knockdown пока не реализована."
+               UnavailableReason = isHitstun ? UnavailableReason.NotImplemented : UnavailableReason.InKnockdown,
+               UnavailableMessage = isHitstun
+                   ? "Реакции в Hitstun (DI и Burst) пока не реализованы."
+                   : (isWakeupWindow
+                       ? "Во время подъёма необходимо выбрать Getup или Tech Roll."
+                       : "Персонаж сбит с ног и ещё не восстановился для подъёма.")
             });
 
             return ImmutableHelpers.Freeze(choices);
          }
 
-         // Боец продолжает начатое действие (например, при окне продолжения)
-         if (fighter.CurrentMoveId is not null)
-         {
-            var currentAction = _catalog.GetById(fighter.CurrentMoveId);
-
-            choices.Add(new AvailableChoice
-            {
-               Kind = ChoiceKind.Continue,
-               DisplayName = "Hold (продолжить)",
-               Description = "Продолжить выполнение текущего действия.",
-               IsAvailable = true
-            });
-
-            if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
-            {
-               foreach (var action in _catalog.GetAll().Where(a => !a.AllowedStates.HasFlag(AllowedFighterState.Knockdown)))
-               {
-                  choices.Add(BuildUnavailableFreeCancelChoice(action));
-               }
-            }
-
-            return ImmutableHelpers.Freeze(choices);
-         }
-
+      
          // Обычный выбор действия из состояния готовности
          foreach (var action in _catalog.GetAll())
          {
@@ -176,7 +189,9 @@ namespace Kageyomi.Core
          ArgumentNullException.ThrowIfNull(state);
          ArgumentNullException.ThrowIfNull(choice);
 
-         if (state.MatchStatus == MatchStatus.Finished)
+         if (state.MatchStatus == MatchStatus.Finished ||
+             state.Player1.Health <= 0 ||
+             state.Player2.Health <= 0)
             return ValidationResult.Fail(UnavailableReason.MatchFinished, "Матч уже завершён.");
 
          if (state.PendingDecisionWindow is null)
@@ -215,7 +230,10 @@ namespace Kageyomi.Core
          ArgumentNullException.ThrowIfNull(state);
          ArgumentNullException.ThrowIfNull(choices);
 
-         if (state.MatchStatus == MatchStatus.Finished || state.RemainingMatchFrames <= 0)
+         if (state.MatchStatus == MatchStatus.Finished ||
+             state.RemainingMatchFrames <= 0 ||
+             state.Player1.Health <= 0 ||
+             state.Player2.Health <= 0)
             throw new InvalidOperationException("Матч уже завершён.");
 
          var window = state.PendingDecisionWindow
@@ -243,7 +261,10 @@ namespace Kageyomi.Core
          if (request.FrameLimit <= 0)
             throw new ArgumentOutOfRangeException(nameof(request), "Лимит кадров прогноза должен быть положительным.");
 
-         if (request.BaseState.MatchStatus == MatchStatus.Finished || request.BaseState.RemainingMatchFrames <= 0)
+         if (request.BaseState.MatchStatus == MatchStatus.Finished ||
+             request.BaseState.RemainingMatchFrames <= 0 ||
+             request.BaseState.Player1.Health <= 0 ||
+             request.BaseState.Player2.Health <= 0)
             throw new InvalidOperationException("Нельзя построить прогноз для завершённого матча.");
 
          var window = request.BaseState.PendingDecisionWindow
@@ -338,14 +359,14 @@ namespace Kageyomi.Core
       }
 
       private void ApplyChoicesSimultaneously(
-          GameState state,
-          IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer)
+                GameState state,
+                IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer)
       {
          if (choicesByPlayer.TryGetValue(PlayerId.Player1, out var p1Choice))
-            ApplySingleChoice(state.Player1, p1Choice);
+            ApplySingleChoice(state.Player1, p1Choice, state.FrameIndex);
 
          if (choicesByPlayer.TryGetValue(PlayerId.Player2, out var p2Choice))
-            ApplySingleChoice(state.Player2, p2Choice);
+            ApplySingleChoice(state.Player2, p2Choice, state.FrameIndex);
       }
 
       private SimulationResult SimulateFrames(
@@ -376,12 +397,32 @@ namespace Kageyomi.Core
             // 2. Перемещение, границы арены, pushbox и запись фактического FrameDisplacement
             ArenaPhysics.StepMovementAndCollisions(state);
 
-            // 3. Продвижение счётчиков кадров и обновление Facing
-            AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim);
-            AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim);
+            // 3. Одновременное разрешение боевых столкновений кадра
+            var combatSummary = CombatResolver.ResolveFrame(state, _catalog, frameEvents);
+
+            // 4. Продвижение счётчиков кадров и обновление Facing
+            AdvanceFighterFrame(state.Player1, state.Outcome, p1PrevAnim, combatSummary.Player1StruckThisFrame);
+            AdvanceFighterFrame(state.Player2, state.Outcome, p2PrevAnim, combatSummary.Player2StruckThisFrame);
             ArenaPhysics.UpdateFacingDirections(state);
 
-            // 4. Проверка завершения матча по времени
+            // 5. Проверка нокаута / двойного нокаута (приоритет над таймаутом)
+            if (TryResolveKnockoutOrDraw(state, frameEvents))
+            {
+               allEvents.AddRange(frameEvents);
+               snapshots.Add(CreateSnapshot(state, frameEvents));
+
+               return new SimulationResult
+               {
+                  State = state,
+                  FrameSnapshots = snapshots,
+                  CombatEvents = allEvents,
+                  NextDecisionWindow = null,
+                  StopReason = SimulationStopReason.MatchFinished,
+                  Outcome = state.Outcome
+               };
+            }
+
+            // 6. Проверка завершения матча по времени
             if (state.RemainingMatchFrames <= 0)
             {
                ResolveTimeout(state, frameEvents);
@@ -496,12 +537,12 @@ namespace Kageyomi.Core
          };
       }
 
-      private void ApplySingleChoice(FighterState fighter, DecisionChoice choice)
+      private void ApplySingleChoice(FighterState fighter, DecisionChoice choice, int currentFrameIndex)
       {
          switch (choice)
          {
             case DecisionChoice.StartMoveChoice start:
-               StartAction(fighter, start.ActionId, start.Direction, start.Intensity, start.ArmFreeCancel);
+               StartAction(fighter, start.ActionId, start.Direction, start.Intensity, start.ArmFreeCancel, currentFrameIndex);
                break;
 
             case DecisionChoice.ContinueChoice:
@@ -518,7 +559,8 @@ namespace Kageyomi.Core
           string actionId,
           MoveDirection direction,
           MoveIntensity intensity,
-          bool armFreeCancel)
+          bool armFreeCancel,
+          int currentFrameIndex)
       {
          var action = _catalog.GetById(actionId)
              ?? throw new InvalidOperationException($"Неизвестное действие '{actionId}'.");
@@ -526,6 +568,13 @@ namespace Kageyomi.Core
          fighter.CurrentMoveId = action.Id;
          fighter.MoveFrame = 0;
          fighter.MovePhase = ResolveMovePhase(action, 0);
+         fighter.InvulnerabilityFrames =
+             action.StartupFrames == 0 && IsInvulnerableActiveMove(action.Id)
+                 ? action.ActiveFrames
+                 : 0;
+         fighter.BlockStartedFrame = IsBlockAction(action.Id)
+             ? currentFrameIndex + 1
+             : null;
          fighter.CurrentMoveDirection = direction;
          fighter.CurrentMoveIntensity = intensity;
          fighter.IsFreeCancelArmed = FreeCancelEnabled && armFreeCancel;
@@ -537,14 +586,25 @@ namespace Kageyomi.Core
          fighter.AirOptionsRemaining = Math.Max(0, fighter.AirOptionsRemaining - action.ResourceCost.AirOptionCost);
       }
 
+      private static bool IsBlockAction(string actionId) =>
+          actionId is "high_block" or "low_block" or "air_block";
+
       private void UpdateFighterMotionIntent(FighterState fighter)
       {
          if (fighter.CurrentMoveId is null)
          {
             if (fighter.Grounded)
-               fighter.Velocity = IntVector2.Zero;
+            {
+               bool isForcedGroundSlide =
+                   fighter.HitstunFrames > 0 ||
+                   fighter.BlockstunFrames > 0 ||
+                   fighter.IsKnockedDown;
+
+               if (!isForcedGroundSlide)
+                  fighter.Velocity = IntVector2.Zero;
+            }
             return;
-         }
+      }
 
          switch (fighter.CurrentMoveId)
          {
@@ -583,6 +643,38 @@ namespace Kageyomi.Core
                }
                break;
 
+            case "dodge":
+               if (fighter.MovePhase == MovePhase.Active)
+               {
+                  int directionSign = GetHorizontalDirectionSign(fighter.CurrentMoveDirection);
+                  fighter.Velocity = new IntVector2(
+                      (int)fighter.Facing * directionSign * SimulationConstants.DodgeSpeedPerFrame,
+                      0);
+               }
+               else
+               {
+                  fighter.Velocity = IntVector2.Zero;
+               }
+               break;
+
+            case "tech_roll":
+               if (fighter.MovePhase == MovePhase.Active)
+               {
+                  int directionSign = GetHorizontalDirectionSign(fighter.CurrentMoveDirection);
+                  fighter.Velocity = new IntVector2(
+                      (int)fighter.Facing * directionSign * SimulationConstants.TechRollSpeedPerFrame,
+                      0);
+               }
+               else
+               {
+                  fighter.Velocity = IntVector2.Zero;
+               }
+               break;
+
+            case "getup":
+               fighter.Velocity = IntVector2.Zero;
+               break;
+
             case "jump":
                var jumpDef = _catalog.GetById("jump")!;
                if (fighter.MoveFrame < jumpDef.StartupFrames)
@@ -599,7 +691,6 @@ namespace Kageyomi.Core
 
                   fighter.Velocity = new IntVector2((int)fighter.Facing * directionSign * horizSpeed, vy);
                }
-               // На последующих кадрах jump скорость меняется только гравитацией и границами арены
                break;
 
             case "air_dash":
@@ -616,7 +707,6 @@ namespace Kageyomi.Core
                }
                else
                {
-                  // В фазе Recovery горизонтальный импульс рывка гасится, возобновляется свободное падение
                   fighter.Velocity = new IntVector2(0, fighter.Velocity.Y);
                }
                break;
@@ -632,6 +722,14 @@ namespace Kageyomi.Core
                break;
          }
       }
+      private static int MoveTowardZero(int value, int delta)
+      {
+         if (value > 0) return Math.Max(0, value - delta);
+         if (value < 0) return Math.Min(0, value + delta);
+         return 0;
+      }
+      private static bool IsInvulnerableActiveMove(string actionId) =>
+          actionId is "dodge" or "getup" or "tech_roll";
 
       private static int GetHorizontalDirectionSign(MoveDirection direction) => direction switch
       {
@@ -650,14 +748,45 @@ namespace Kageyomi.Core
       }
 
       private void AdvanceFighterFrame(
-          FighterState fighter,
-          MatchOutcome outcome,
-          FighterAnimationState previousAnim)
+               FighterState fighter,
+               MatchOutcome outcome,
+               FighterAnimationState previousAnim,
+               bool skipStunTick)
       {
+         if (fighter.InvulnerabilityFrames > 0)
+            fighter.InvulnerabilityFrames--;
+
          if (fighter.CurrentMoveId is null)
          {
-            var nextIdleAnim = GetCurrentAnimationState(fighter, outcome);
-            fighter.StateFrame = nextIdleAnim == previousAnim ? fighter.StateFrame + 1 : 0;
+            if (!skipStunTick)
+            {
+               if (fighter.Grounded && (fighter.HitstunFrames > 0 || fighter.BlockstunFrames > 0 || fighter.IsKnockedDown))
+               {
+                  fighter.Velocity = new IntVector2(
+                      MoveTowardZero(fighter.Velocity.X, SimulationConstants.GroundKnockbackFrictionPerFrame),
+                      0);
+               }
+
+               if (fighter.HitstunFrames > 0)
+               {
+                  fighter.HitstunFrames--;
+                  if (fighter.HitstunFrames == 0 && fighter.Grounded && !fighter.IsKnockedDown)
+                     fighter.Velocity = IntVector2.Zero;
+               }
+               else if (fighter.BlockstunFrames > 0)
+               {
+                  fighter.BlockstunFrames--;
+                  if (fighter.BlockstunFrames == 0 && fighter.Grounded)
+                     fighter.Velocity = IntVector2.Zero;
+               }
+               else if (fighter.IsKnockedDown && fighter.KnockdownFrames > 0 && fighter.Grounded)
+               {
+                  fighter.KnockdownFrames--;
+               }
+
+               var nextIdleAnim = GetCurrentAnimationState(fighter, outcome);
+               fighter.StateFrame = nextIdleAnim == previousAnim ? fighter.StateFrame + 1 : 0;
+            }
             return;
          }
 
@@ -668,8 +797,9 @@ namespace Kageyomi.Core
             return;
          }
 
-         // При приземлении чисто воздушные действия (например, Air Dash) и активная фаза Jump завершаются сразу
-         bool isAirOnlyMove = !action.AllowedStates.HasFlag(AllowedFighterState.Ground);
+         bool isAirOnlyMove =
+             action.AllowedStates.HasFlag(AllowedFighterState.Air) &&
+             !action.AllowedStates.HasFlag(AllowedFighterState.Ground);
          bool isAirborneJumpPhase = action.Id == "jump" && fighter.MoveFrame >= action.StartupFrames;
          if (fighter.Grounded && (isAirOnlyMove || isAirborneJumpPhase))
          {
@@ -677,20 +807,35 @@ namespace Kageyomi.Core
             return;
          }
 
+         var previousPhase = fighter.MovePhase;
          fighter.MoveFrame++;
 
          if (fighter.MoveFrame >= action.TotalFrames)
          {
-            ResetCompletedMove(fighter);
+            ResetCompletedMove(fighter, action);
             return;
          }
 
          fighter.MovePhase = ResolveMovePhase(action, fighter.MoveFrame);
+
+         if (previousPhase == MovePhase.Startup &&
+             fighter.MovePhase == MovePhase.Active &&
+             IsInvulnerableActiveMove(action.Id))
+         {
+            fighter.InvulnerabilityFrames = action.ActiveFrames;
+         }
+
          var nextAnim = SnapshotMapper.ResolveAnimationState(fighter, action, outcome);
          fighter.StateFrame = nextAnim == previousAnim ? fighter.StateFrame + 1 : 0;
       }
-      private static void ResetCompletedMove(FighterState fighter)
+      private static void ResetCompletedMove(FighterState fighter, ActionDefinition? completedAction = null)
       {
+         if (completedAction is not null && completedAction.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
+         {
+            fighter.IsKnockedDown = false;
+            fighter.KnockdownFrames = 0;
+         }
+
          fighter.CurrentMoveId = null;
          fighter.MoveFrame = 0;
          fighter.MovePhase = MovePhase.None;
@@ -698,51 +843,99 @@ namespace Kageyomi.Core
          fighter.CurrentMoveIntensity = MoveIntensity.Medium;
          fighter.IsFreeCancelArmed = false;
          fighter.FreeCancelOfferedInCurrentWindow = false;
+         fighter.InvulnerabilityFrames = 0;
          if (fighter.Grounded)
             fighter.Velocity = IntVector2.Zero;
          fighter.AttackHitRegistry.Clear();
          fighter.StateFrame = 0;
+         fighter.BlockStartedFrame = null;
       }
 
       private DecisionWindow? TryBuildNextDecisionWindow(GameState state)
       {
          var prompts = new List<PlayerDecisionPrompt>(2);
 
-         if (state.Player1.IsReadyForNewMove)
-         {
-            prompts.Add(new PlayerDecisionPrompt(
-                PlayerId.Player1,
-                new[] { DecisionReason.Ready },
-                GetAvailableChoices(state, PlayerId.Player1)));
-         }
-
-         if (state.Player2.IsReadyForNewMove)
-         {
-            prompts.Add(new PlayerDecisionPrompt(
-                PlayerId.Player2,
-                new[] { DecisionReason.Ready },
-                GetAvailableChoices(state, PlayerId.Player2)));
-         }
+         TryAddDecisionPrompt(state, state.Player1, prompts);
+         TryAddDecisionPrompt(state, state.Player2, prompts);
 
          if (prompts.Count == 0)
             return null;
 
          return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
       }
+      private void TryAddDecisionPrompt(GameState state, FighterState fighter, List<PlayerDecisionPrompt> prompts)
+      {
+         if (fighter.IsReadyForNewMove)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Ready },
+                GetAvailableChoices(state, fighter.Id)));
+         }
+         else if (fighter.IsReadyForWakeup)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Wakeup },
+                GetAvailableChoices(state, fighter.Id)));
+         }
+      }
 
       private DecisionWindow BuildContinuationDecisionWindow(GameState state)
       {
-         var p1Reason = state.Player1.IsReadyForNewMove ? DecisionReason.Ready : DecisionReason.Continuation;
-         var p2Reason = state.Player2.IsReadyForNewMove ? DecisionReason.Ready : DecisionReason.Continuation;
+         var prompts = new List<PlayerDecisionPrompt>(2);
 
-         return new DecisionWindow(
-             state.TurnIndex,
-             state.FrameIndex,
-             new[]
-             {
-                    new PlayerDecisionPrompt(PlayerId.Player1, new[] { p1Reason }, GetAvailableChoices(state, PlayerId.Player1)),
-                    new PlayerDecisionPrompt(PlayerId.Player2, new[] { p2Reason }, GetAvailableChoices(state, PlayerId.Player2))
-             });
+         TryAddContinuationPromptIfActionable(state, state.Player1, prompts);
+         TryAddContinuationPromptIfActionable(state, state.Player2, prompts);
+
+         // Если оба бойца находятся в вынужденных состояниях (Hitstun/Blockstun/Knockdown),
+         // даём системное продолжение, чтобы App мог безопасно докрутить оставшиеся кадры.
+         if (prompts.Count == 0)
+         {
+            var continuationOnly = ImmutableHelpers.Freeze(new[]
+            {
+               new AvailableChoice
+               {
+                  Kind = ChoiceKind.Continue,
+                  DisplayName = "Продолжить симуляцию",
+                  Description = "Продолжить расчёт оставшихся кадров вынужденного состояния.",
+                  IsAvailable = true
+               }
+            });
+
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Continuation }, continuationOnly));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Continuation }, continuationOnly));
+         }
+
+         return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
+      }
+
+      private void TryAddContinuationPromptIfActionable(
+          GameState state,
+          FighterState fighter,
+          List<PlayerDecisionPrompt> prompts)
+      {
+         if (fighter.IsReadyForNewMove)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Ready },
+                GetAvailableChoices(state, fighter.Id)));
+         }
+         else if (fighter.IsReadyForWakeup)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Wakeup },
+                GetAvailableChoices(state, fighter.Id)));
+         }
+         else if (fighter.CurrentMoveId is not null)
+         {
+            prompts.Add(new PlayerDecisionPrompt(
+                fighter.Id,
+                new[] { DecisionReason.Continuation },
+                GetAvailableChoices(state, fighter.Id)));
+         }
       }
 
       private int? ComputeFrameAdvantageP1(GameState state)
@@ -761,7 +954,7 @@ namespace Kageyomi.Core
 
       private int? GetRemainingBusyFrames(FighterState fighter, ArenaState arena)
       {
-         if (fighter.IsReadyForNewMove)
+         if (fighter.IsReadyForNewMove || fighter.IsReadyForWakeup)
             return 0;
 
          if (fighter.CurrentMoveId is not null)
@@ -771,11 +964,47 @@ namespace Kageyomi.Core
          }
 
          if (fighter.IsKnockedDown)
-            return fighter.KnockdownFrames;
+            return SimulateFramesUntilWakeup(fighter, arena);
 
          return Math.Max(fighter.HitstunFrames, fighter.BlockstunFrames);
       }
+      private static int SimulateFramesUntilWakeup(FighterState fighter, ArenaState arena)
+      {
+         if (fighter.Grounded)
+            return Math.Max(0, fighter.KnockdownFrames);
 
+         int y = fighter.Position.Y;
+         int vy = fighter.Velocity.Y;
+         bool grounded = false;
+         int remainingKnockdown = fighter.KnockdownFrames;
+
+         for (int elapsed = 1; elapsed <= SimulationConstants.DefaultMaxTurnSimulationFrames; elapsed++)
+         {
+            if (!grounded)
+            {
+               int nextY = y + vy;
+               if (nextY <= arena.FloorY)
+               {
+                  y = arena.FloorY;
+                  vy = 0;
+                  grounded = true;
+               }
+               else
+               {
+                  y = nextY;
+                  vy = Math.Max(SimulationConstants.MaxFallSpeedPerFrame, vy - SimulationConstants.GravityPerFrame);
+               }
+            }
+
+            if (grounded && remainingKnockdown > 0)
+               remainingKnockdown--;
+
+            if (grounded && remainingKnockdown <= 0)
+               return elapsed;
+         }
+
+         return SimulationConstants.DefaultMaxTurnSimulationFrames;
+      }
       private static int SimulateFramesUntilMoveEnds(
           FighterState fighter,
           ActionDefinition action,
@@ -848,7 +1077,7 @@ namespace Kageyomi.Core
          }
          else
          {
-            state.Outcome = MatchOutcome.Draw();
+            state.Outcome = MatchOutcome.TimeoutDraw();
             frameEvents.Add(new CombatEvent
             {
                FrameIndex = state.FrameIndex,
@@ -858,6 +1087,60 @@ namespace Kageyomi.Core
                Message = "Время матча истекло: ничья."
             });
          }
+      }
+      private static bool TryResolveKnockoutOrDraw(GameState state, List<CombatEvent> frameEvents)
+      {
+         bool p1Down = state.Player1.Health <= 0;
+         bool p2Down = state.Player2.Health <= 0;
+
+         if (!p1Down && !p2Down)
+            return false;
+
+         state.MatchStatus = MatchStatus.Finished;
+         state.PendingDecisionWindow = null;
+         state.Player1.Velocity = IntVector2.Zero;
+         state.Player2.Velocity = IntVector2.Zero;
+         state.Player1.StateFrame = 0;
+         state.Player2.StateFrame = 0;
+
+         if (p1Down && p2Down)
+         {
+            state.Outcome = MatchOutcome.DoubleKnockout();
+            frameEvents.Add(new CombatEvent
+            {
+               FrameIndex = state.FrameIndex,
+               Type = CombatEventType.Draw,
+               ActorId = PlayerId.Player1,
+               TargetId = PlayerId.Player2,
+               Message = "Двойной нокаут: ничья."
+            });
+         }
+         else if (p2Down)
+         {
+            state.Outcome = MatchOutcome.Knockout(PlayerId.Player1);
+            frameEvents.Add(new CombatEvent
+            {
+               FrameIndex = state.FrameIndex,
+               Type = CombatEventType.Knockout,
+               ActorId = PlayerId.Player1,
+               TargetId = PlayerId.Player2,
+               Message = "Нокаут: победа Player1."
+            });
+         }
+         else
+         {
+            state.Outcome = MatchOutcome.Knockout(PlayerId.Player2);
+            frameEvents.Add(new CombatEvent
+            {
+               FrameIndex = state.FrameIndex,
+               Type = CombatEventType.Knockout,
+               ActorId = PlayerId.Player2,
+               TargetId = PlayerId.Player1,
+               Message = "Нокаут: победа Player2."
+            });
+         }
+
+         return true;
       }
 
       private static MovePhase ResolveMovePhase(ActionDefinition action, int moveFrame)
@@ -913,14 +1196,23 @@ namespace Kageyomi.Core
          if (!ImplementedActionIds.Contains(action.Id))
             return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
 
+         if (fighter.CurrentMoveId is not null)
+            return (UnavailableReason.MoveInProgress, "Персонаж уже выполняет действие.");
+
          if (fighter.HitstunFrames > 0)
             return (UnavailableReason.InHitstun, "Недоступно во время оглушения (Hitstun).");
 
          if (fighter.BlockstunFrames > 0)
             return (UnavailableReason.InBlockstun, "Недоступно во время блокстана.");
 
-         if (fighter.IsKnockedDown && !action.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
-            return (UnavailableReason.InKnockdown, "Недоступно в состоянии падения (Knockdown).");
+         if (fighter.IsKnockedDown)
+         {
+            if (!action.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
+               return (UnavailableReason.InKnockdown, "Недоступно в состоянии падения (Knockdown).");
+
+            if (fighter.KnockdownFrames > 0)
+               return (UnavailableReason.InKnockdown, "Персонаж ещё восстанавливается после падения.");
+         }
 
          if (!fighter.IsKnockedDown && action.AllowedStates == AllowedFighterState.Knockdown)
             return (UnavailableReason.WrongGroundState, "Доступно только после падения.");
