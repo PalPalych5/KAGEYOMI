@@ -47,11 +47,8 @@ public sealed class LanAddressOption : ReactiveObject
                 return;
 
             this.RaiseAndSetIfChanged(ref _isCopied, value);
-            this.RaisePropertyChanged(nameof(CopyLabel));
         }
     }
-
-    public string CopyLabel => IsCopied ? "Скопировано" : "Копировать";
 
     public string CopyAutomationName => $"Копировать адрес {Address}";
 }

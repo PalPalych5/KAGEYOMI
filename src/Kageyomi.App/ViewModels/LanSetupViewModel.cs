@@ -39,7 +39,6 @@ public sealed class LanSetupViewModel : ViewModelBase
     private string _playerName;
     private string _portText;
     private string _hostAddress;
-    private bool _nameTouched;
     private bool _portTouched;
     private bool _addressTouched;
     private LanSetupPhase _phase = LanSetupPhase.Editing;
@@ -192,7 +191,6 @@ public sealed class LanSetupViewModel : ViewModelBase
                 return;
 
             this.RaiseAndSetIfChanged(ref _playerName, normalized);
-            _nameTouched = true;
             OnInputChanged();
         }
     }
@@ -232,30 +230,11 @@ public sealed class LanSetupViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Ошибка имени или null. Слишком длинное имя отклоняется, пустое — допустимо.</summary>
-    public string? NameError
-    {
-        get
-        {
-            LanSetupRules.TryNormalizePlayerName(_playerName, _defaultPlayerName, out _, out var error);
-            return error;
-        }
-    }
-
-    public bool HasNameError => NameError is not null;
-
-    /// <summary>Ошибка имени показывается только после ввода или потери фокуса полем.</summary>
-    public bool ShowNameError => HasNameError && _nameTouched;
-
-    /// <summary>Имя после обрезки пробелов; для пустого ввода — имя по умолчанию.</summary>
-    public string EffectivePlayerName
-    {
-        get
-        {
-            LanSetupRules.TryNormalizePlayerName(_playerName, _defaultPlayerName, out var name, out _);
-            return name;
-        }
-    }
+    /// <summary>
+    /// Имя после обрезки внешних пробелов; пустой ввод заменяется именем по умолчанию.
+    /// Длина не ограничивается: полное значение сохраняется в модели и контракте сети.
+    /// </summary>
+    public string EffectivePlayerName => LanSetupRules.NormalizePlayerName(_playerName, _defaultPlayerName);
 
     /// <summary>Ошибка порта или null.</summary>
     public string? PortError
@@ -285,8 +264,8 @@ public sealed class LanSetupViewModel : ViewModelBase
     /// <summary>Пустой адрес при открытии не считается показанной пользователю ошибкой.</summary>
     public bool ShowAddressError => HasAddressError && _addressTouched;
 
-    /// <summary>Первая ошибка полей в порядке «имя → порт → адрес»; null, если ввод корректен.</summary>
-    public string? ValidationMessage => NameError ?? PortError ?? AddressError;
+    /// <summary>Первая ошибка полей в порядке «порт → адрес»; null, если ввод корректен.</summary>
+    public string? ValidationMessage => PortError ?? AddressError;
 
     public bool HasValidationError => ValidationMessage is not null;
 
@@ -321,16 +300,6 @@ public sealed class LanSetupViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _preparedSettings, value);
     }
 
-    /// <summary>Помечает поле имени как затронутое (потеря фокуса) и показывает его ошибку.</summary>
-    public void MarkNameTouched()
-    {
-        if (_nameTouched)
-            return;
-
-        _nameTouched = true;
-        this.RaisePropertyChanged(nameof(ShowNameError));
-    }
-
     public void MarkPortTouched()
     {
         if (_portTouched)
@@ -349,16 +318,14 @@ public sealed class LanSetupViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ShowAddressError));
     }
 
-    /// <summary>Показывает ошибки всех полей, когда пользователь попытался отправить форму.</summary>
+    /// <summary>Показывает ошибки проверяемых полей, когда пользователь попытался отправить форму.</summary>
     public void MarkAllFieldsTouched()
     {
-        var changed = !_nameTouched || !_portTouched || !_addressTouched;
-        _nameTouched = true;
+        var changed = !_portTouched || !_addressTouched;
         _portTouched = true;
         _addressTouched = true;
         if (changed)
         {
-            this.RaisePropertyChanged(nameof(ShowNameError));
             this.RaisePropertyChanged(nameof(ShowPortError));
             this.RaisePropertyChanged(nameof(ShowAddressError));
         }
@@ -374,17 +341,13 @@ public sealed class LanSetupViewModel : ViewModelBase
         if (IsBusy)
             CancelConnection();
 
-        _nameTouched = false;
         _portTouched = false;
         _addressTouched = false;
         _errorDetail = null;
         if (_preparedSettings is not null)
             PreparedSettings = null;
         if (IsHost)
-        {
-            foreach (var option in AddressOptions)
-                option.IsCopied = false;
-        }
+            ClearCopyConfirmation();
 
         if (_phase != LanSetupPhase.Editing)
             SetPhase(LanSetupPhase.Editing);
@@ -395,7 +358,7 @@ public sealed class LanSetupViewModel : ViewModelBase
     /// <summary>
     /// Копирует выбранный адрес через предоставленную операцию буфера обмена. В UI это
     /// системный буфер Avalonia; тесты передают свой писатель. При ошибке копирования
-    /// отметка «Скопировано» не появляется. Копируется только адрес, без порта.
+    /// подтверждающая отметка не появляется. Копируется только адрес, без порта.
     /// </summary>
     public async Task<bool> CopyAddressAsync(string address, Func<string, Task> writeClipboard)
     {
@@ -422,6 +385,19 @@ public sealed class LanSetupViewModel : ViewModelBase
         foreach (var item in AddressOptions)
             item.IsCopied = ReferenceEquals(item, option);
         return true;
+    }
+
+    /// <summary>
+    /// Снимает подтверждение копирования со всех адресов. Вызывается представлением
+    /// после короткого показа галочки, а также при повторном открытии экрана.
+    /// </summary>
+    public void ClearCopyConfirmation()
+    {
+        if (_addressOptions is not { IsValueCreated: true })
+            return;
+
+        foreach (var option in _addressOptions.Value)
+            option.IsCopied = false;
     }
 
     /// <summary>
@@ -563,9 +539,6 @@ public sealed class LanSetupViewModel : ViewModelBase
 
     private void RaiseValidationChanged()
     {
-        this.RaisePropertyChanged(nameof(NameError));
-        this.RaisePropertyChanged(nameof(HasNameError));
-        this.RaisePropertyChanged(nameof(ShowNameError));
         this.RaisePropertyChanged(nameof(EffectivePlayerName));
         this.RaisePropertyChanged(nameof(PortError));
         this.RaisePropertyChanged(nameof(HasPortError));

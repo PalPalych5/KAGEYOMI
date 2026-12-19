@@ -98,7 +98,7 @@ public sealed class LanSetupPresentationTests
         var back = Named(doc, "BackButton");
         var primary = Named(doc, "PrimaryButton");
 
-        Assert.Equal("3", Attr(actionRow, "Grid.Row"));
+        Assert.Equal("2", Attr(actionRow, "Grid.Row"));
         Assert.Equal("0", Attr(back, "Grid.Column"));
         Assert.Equal("2", Attr(primary, "Grid.Column"));
         Assert.Equal("Left", Attr(back, "HorizontalAlignment"));
@@ -131,10 +131,13 @@ public sealed class LanSetupPresentationTests
         Assert.Equal("{Binding AddressOptions}", Attr(list, "ItemsSource"));
         Assert.Contains("Text=\"{Binding Address}\"", host.ToString(SaveOptions.DisableFormatting));
         Assert.Contains("Text=\"{Binding Descriptor}\"", host.ToString(SaveOptions.DisableFormatting));
-        Assert.Contains("Text=\"{Binding CopyLabel}\"", host.ToString(SaveOptions.DisableFormatting));
         Assert.Contains("Click=\"OnCopyAddressClick\"", host.ToString(SaveOptions.DisableFormatting));
         Assert.Contains("{Binding IsCopied}", Compact(XamlText));
         Assert.Contains("x:DataType=\"vm:LanAddressOption\"", XamlText, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.Name=\"{Binding CopyAutomationName}\"", XamlText);
+        Assert.Contains("AutomationProperties.HelpText=\"Копировать адрес\"", XamlText);
+        Assert.Contains("ToolTip.Tip=\"Копировать адрес\"", XamlText);
+        Assert.DoesNotContain("Text=\"{Binding CopyLabel}\"", XamlText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -201,17 +204,66 @@ public sealed class LanSetupPresentationTests
     public void BrushFields_RepeatApprovedInputChromeAndAllowLongNamesToScrollWhenFocused()
     {
         var compact = Compact(XamlText);
+        var doc = XDocument.Parse(XamlText);
 
         Assert.Contains("Grid.brush-field Image.brush-surface", compact);
         Assert.Contains("Opacity\" Value=\"1\"", compact);
+        Assert.DoesNotContain("Grid.brush-field-viewport", compact);
+        Assert.Contains("Grid.brush-field\"> <Setter Property=\"ClipToBounds\" Value=\"False\" />", compact);
         Assert.Contains("TextBox.brush-field-input", compact);
         Assert.Contains("FontFamily\" Value=\"{DynamicResource DisplayFont}\"", compact);
         Assert.Contains("Value=\"#FFFFFF\"", compact);
+        Assert.Contains("Property=\"CaretBrush\" Value=\"#FFFFFF\"", compact);
+        Assert.DoesNotContain("LanFieldLineHeight", compact);
+        Assert.DoesNotContain("Property=\"LineHeight\"", compact.Substring(compact.IndexOf("TextBox.brush-field-input", StringComparison.Ordinal)));
+        Assert.Contains("Property=\"Margin\" Value=\"{DynamicResource LanFieldPresenterMargin}\"", compact);
         Assert.Contains("TextBlock.brush-field-display", compact);
         Assert.Contains("TextTrimming\" Value=\"CharacterEllipsis\"", compact);
         Assert.Contains("Grid.brush-field:focus-within TextBlock.brush-field-display", compact);
+        Assert.Contains("TextBox.brush-field-input /template/ TextBlock#PART_Placeholder", compact);
+        Assert.Contains("Property=\"ClipToBounds\" Value=\"False\" /> <Setter Property=\"Padding\" Value=\"{DynamicResource LanFieldPresenterMargin}\"", compact);
+        Assert.Contains("TextBlock.lan-title", compact);
+        Assert.Contains("Property=\"Padding\" Value=\"8,0,16,8\"", compact);
+        Assert.Contains("TextBox.brush-field-input:focus /template/ TextBlock#PART_Placeholder", compact);
+        Assert.Contains("<Setter Property=\"Opacity\" Value=\"0\" />", compact);
         Assert.Contains("<Setter Property=\"IsVisible\" Value=\"False\" />", compact);
-        Assert.DoesNotContain("MaxLength=\"24\"", XamlText, StringComparison.Ordinal);
+        foreach (var name in new[] { "HostNameField", "HostPortField", "JoinNameField", "JoinAddressField", "JoinPortField" })
+        {
+            var field = Named(doc, name);
+            var image = field.Elements().Single(child => child.Name.LocalName == "Image");
+            Assert.NotNull(field.Elements().SingleOrDefault(child => child.Name.LocalName == "TextBox"));
+            Assert.NotNull(field.Elements().SingleOrDefault(child => child.Name.LocalName == "TextBlock"));
+            Assert.NotNull(image);
+        }
+
+        // Пояснение перенесено к списку адресов компьютера сразу под его заголовком.
+        var addressPanel = Named(doc, "HostAddressesPanel");
+        var addressChildren = addressPanel.Elements().Single().Elements().ToArray();
+        Assert.Equal("AddressHeading", addressChildren[0].Attribute(Xaml + "Name")?.Value);
+        Assert.Equal("PageSubtitle", addressChildren[1].Attribute(Xaml + "Name")?.Value);
+
+        // Поле порта на экране подключения компактное и центрировано относительно колонки.
+        var joinPortField = Named(doc, "JoinPortField");
+        Assert.Equal("Center", Attr(joinPortField, "HorizontalAlignment"));
+        Assert.Equal("232", Attr(joinPortField, "Width"));
+        Assert.Equal("Center", Attr(Named(doc, "JoinPortError"), "HorizontalAlignment"));
+        Assert.Equal("Center", Attr(Named(doc, "JoinPortError"), "TextAlignment"));
+
+        // Блоки имён резервируют тот же вертикальный зазор, что и поля с ошибками.
+        Assert.Equal("{DynamicResource LanErrorReserve}",
+            Named(doc, "HostNameField").Parent!.Elements().Last().Attribute("MinHeight")?.Value);
+        Assert.Equal("{DynamicResource LanErrorReserve}",
+            Named(doc, "JoinNameField").Parent!.Elements().Last().Attribute("MinHeight")?.Value);
+
+        foreach (var nameBox in new[] { Named(doc, "HostNameBox"), Named(doc, "JoinNameBox") })
+        {
+            Assert.Null(nameBox.Attribute("MaxLength"));
+            Assert.DoesNotContain("NameError", nameBox.Attribute("Text")?.Value ?? string.Empty);
+        }
+        Assert.DoesNotContain("NameError", XamlText, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowNameError", XamlText, StringComparison.Ordinal);
+        Assert.DoesNotContain("HostNameError", XamlText, StringComparison.Ordinal);
+        Assert.DoesNotContain("JoinNameError", XamlText, StringComparison.Ordinal);
         Assert.DoesNotContain("washi-input", XamlText, StringComparison.Ordinal);
         Assert.Contains("TextBox.brush-field-input:pointerover /template/ Border#PART_BorderElement", compact);
         Assert.Contains("TextBox.brush-field-input:focus /template/ Border#PART_BorderElement", compact);
@@ -220,18 +272,32 @@ public sealed class LanSetupPresentationTests
     }
 
     [Fact]
-    public void CopyCommand_HasNoRectangularHighlightAndRevealsBrushFocusUnderline()
+    public void CopyCommand_IsMonochromeOverlappingRectanglesWithCheckmarkAndNoText()
     {
         var compact = Compact(XamlText);
 
         Assert.Contains("Button.copy-address", compact);
         Assert.Contains("Button.copy-address /template/ ContentPresenter#PART_ContentPresenter, Button.copy-address:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.copy-address:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.copy-address:focus /template/ ContentPresenter#PART_ContentPresenter, Button.copy-address:focus-visible /template/ ContentPresenter#PART_ContentPresenter, Button.copy-address:disabled /template/ ContentPresenter#PART_ContentPresenter", compact);
+        Assert.Contains("Name=\"CopyGlyph\"", compact);
+        Assert.Contains("Name=\"CheckGlyph\"", compact);
+        Assert.Contains("Fill=\"{TemplateBinding Foreground}\"", compact);
+        Assert.Contains("Data=\"M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z\"", compact);
+        Assert.Contains("Button.copy-address.copied /template/ Path#CopyGlyph", compact);
+        Assert.Contains("Button.copy-address.copied /template/ Path#CheckGlyph", compact);
+        Assert.Contains("<Setter Property=\"Opacity\" Value=\"0\" />", compact);
+        Assert.Contains("<Setter Property=\"Opacity\" Value=\"1\" />", compact);
         Assert.Contains("Button.copy-address:pointerover:not(:disabled) /template/ Border#PART_Underline", compact);
         Assert.Contains("Button.copy-address:focus-visible:not(:disabled) /template/ Border#PART_Underline", compact);
         Assert.Contains("Button.copy-address:pressed:not(:disabled) /template/ Border#PART_Underline", compact);
-        Assert.Contains("Button.copy-address.copied TextBlock", compact);
-        Assert.Contains("Button.copy-address TextBlock", compact);
+        Assert.DoesNotContain("Button.copy-address TextBlock", compact);
+        Assert.DoesNotContain("Text=\"{Binding CopyLabel}\"", compact);
         Assert.Contains("Source=\"/Assets/Deck/horizontal.png\"", compact);
+
+        var button = Named(XDocument.Parse(XamlText), "AddressList")
+            .Descendants().Single(element => element.Name.LocalName == "Button");
+        Assert.Null(button.Attribute("Content"));
+        Assert.Equal("Копировать адрес", button.Attribute("ToolTip.Tip")?.Value);
+        Assert.Equal("Копировать адрес", button.Attribute("AutomationProperties.HelpText")?.Value);
     }
 
     [Fact]
@@ -245,13 +311,23 @@ public sealed class LanSetupPresentationTests
         Assert.DoesNotContain("PlayerNameBox.Focus", code, StringComparison.Ordinal);
         Assert.DoesNotContain("SelectAll()", code, StringComparison.Ordinal);
         Assert.Contains("LostFocus=\"OnFieldLostFocus\"", xaml);
-        Assert.Contains("ShowNameError", xaml);
+        Assert.DoesNotContain("ShowNameError", xaml, StringComparison.Ordinal);
         Assert.Contains("ShowPortError", xaml);
         Assert.Contains("ShowAddressError", xaml);
         Assert.Contains("OnFieldLostFocus", code);
         Assert.Contains("CopyAddressAsync", code);
         Assert.Contains("clipboard.SetTextAsync", code);
         Assert.Contains("OnCopyAddressClick", code);
+        Assert.Contains("BeginCopyFeedback", code);
+        Assert.Contains("ClearCopyConfirmation", code);
+        Assert.Contains("DispatcherTimer", code);
+        Assert.Contains("CopyFeedbackLifetime", code);
+        Assert.Contains("WireLongTextEditing", code);
+        Assert.Contains("UpdateFieldLayout", code);
+        Assert.Contains("HorizontalContentAlignment", code);
+        Assert.Contains("TextAlignment.Left", code);
+        Assert.Contains("PART_TextPresenter", code);
+        Assert.Contains("PART_ScrollViewer", code);
         Assert.Contains("CancelConnection()", code);
         Assert.Contains("OnDetachedFromVisualTree", code);
         Assert.Contains("IsBusy", code);

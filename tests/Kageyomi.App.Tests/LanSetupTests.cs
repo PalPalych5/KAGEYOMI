@@ -54,10 +54,8 @@ public sealed class LanSetupTests
         Assert.False(vm.CanStart);
         Assert.False(vm.CanUsePrimaryAction);
         Assert.True(vm.CanGoBack);
-        Assert.Null(vm.NameError);
         Assert.Null(vm.PortError);
         Assert.Null(vm.AddressError);
-        Assert.False(vm.ShowNameError);
         Assert.False(vm.ShowPortError);
         Assert.False(vm.ShowAddressError);
         Assert.Null(vm.PreparedSettings);
@@ -92,7 +90,8 @@ public sealed class LanSetupTests
                      "Eyebrow", "RoleLabel", "RoleDescription", "TransportNoticeTitle",
                      "TransportNoticeBody", "NameHint", "StartDisabledReason",
                      "IsTransportAvailable", "IsTransportUnavailable", "PrimaryLocalAddress",
-                     "StartRequested"
+                     "StartRequested", "NameError", "HasNameError", "ShowNameError",
+                     "MarkNameTouched"
                  })
         {
             Assert.Null(type.GetProperty(removed, BindingFlags.Public | BindingFlags.Instance));
@@ -357,7 +356,6 @@ public sealed class LanSetupTests
         Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.False(vm.ShowAddressError);
-        Assert.False(vm.ShowNameError);
         Assert.False(vm.ShowPortError);
         Assert.Null(vm.PreparedSettings);
     }
@@ -374,7 +372,6 @@ public sealed class LanSetupTests
 
         Assert.True(vm.ShowAddressError);
         Assert.Equal("Укажите IP-адрес соперника.", vm.AddressError);
-        Assert.False(vm.ShowNameError);
         Assert.False(vm.ShowPortError);
     }
 
@@ -385,16 +382,11 @@ public sealed class LanSetupTests
 
         vm.MarkAddressTouched();
         Assert.True(vm.ShowAddressError);
-        Assert.False(vm.ShowNameError);
         Assert.False(vm.ShowPortError);
 
         vm.PortText = "0";
         Assert.True(vm.ShowPortError);
         Assert.Equal("Порт — от 1 до 65535.", vm.PortError);
-
-        vm.PlayerName = new string('Я', LanSetupRules.MaxPlayerNameLength + 1);
-        Assert.True(vm.ShowNameError);
-        Assert.Contains("24", vm.NameError);
     }
 
     [Fact]
@@ -425,7 +417,6 @@ public sealed class LanSetupTests
 
         Assert.Null(vm.AddressError);
         Assert.False(vm.HasAddressError);
-        Assert.Null(vm.NameError);
         Assert.Null(vm.PortError);
         Assert.True(vm.CanStart);
         Assert.Null(vm.ValidationMessage);
@@ -556,47 +547,74 @@ public sealed class LanSetupTests
     {
         var host = CreateHost(new ImmediateConnector());
         host.PlayerName = "   ";
-        Assert.Null(host.NameError);
-        Assert.False(host.ShowNameError);
+        Assert.Equal("   ", host.PlayerName);
         Assert.Equal("Игрок 1", host.EffectivePlayerName);
+        Assert.True(host.CanStart);
 
         var join = CreateJoin(new ImmediateConnector());
         join.HostAddress = "127.0.0.1";
         join.PlayerName = "\t ";
-        Assert.Null(join.NameError);
-        Assert.False(join.ShowNameError);
+        Assert.Equal("\t ", join.PlayerName);
         Assert.Equal("Игрок 2", join.EffectivePlayerName);
         Assert.True(join.CanStart);
     }
 
     [Fact]
-    public void Name_AtLimitIsAccepted_OneCharacterOverShowsError()
+    public void Name_HasNoArtificialLengthLimitOrValidationErrorInContract()
     {
-        var atLimit = new string('Я', LanSetupRules.MaxPlayerNameLength);
+        var ruleType = typeof(LanSetupRules);
+        Assert.Null(ruleType.GetField("MaxPlayerNameLength",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static));
+        Assert.Null(typeof(LanSetupViewModel).GetProperty("NameError",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance));
+        Assert.Null(typeof(LanSetupViewModel).GetMethod("MarkNameTouched",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance));
+        Assert.Null(typeof(LanSetupRules).GetMethod("TryNormalizePlayerName",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static));
+
+        var longName = new string('Я', 101) + " Wide WWWW " + new string('i', 37);
+        Assert.Equal(longName.Trim(), LanSetupRules.NormalizePlayerName($"  {longName}  ", "Игрок 1"));
+    }
+
+    [Theory]
+    [InlineData(25)]
+    [InlineData(100)]
+    [InlineData(101)]
+    [InlineData(240)]
+    public void Name_AnyLengthIsKeptWholeInModelAndValidation(int length)
+    {
+        var wideAndNarrow = new string('Ш', length / 2) + new string('i', length - length / 2);
         var vm = CreateJoin(new ImmediateConnector());
+        vm.PlayerName = wideAndNarrow;
         vm.HostAddress = "127.0.0.1";
 
-        vm.PlayerName = atLimit;
-        Assert.Null(vm.NameError);
-        Assert.False(vm.ShowNameError);
+        Assert.Equal(wideAndNarrow, vm.PlayerName);
+        Assert.Equal(wideAndNarrow, vm.EffectivePlayerName);
+        Assert.Null(vm.ValidationMessage);
         Assert.True(vm.CanStart);
-
-        vm.PlayerName = atLimit + "!";
-        Assert.True(vm.ShowNameError);
-        Assert.Contains("24", vm.NameError);
-        Assert.False(vm.CanStart);
     }
 
     [Fact]
-    public void Name_LongInputIsKeptWholeInModelForFieldScrolling()
+    public async Task LongNames_ReachPreparedSettingsCompletelyOnBothScreens()
     {
-        var longName = new string('А', LanSetupRules.MaxPlayerNameLength);
-        var vm = CreateJoin(new ImmediateConnector());
-        vm.PlayerName = longName;
+        var longWide = "  " + new string('Ш', 64) + " " + new string('W', 41) + "  ";
+        var longNarrow = new string('и', 73) + " " + new string('l', 63);
+        var expectedWide = longWide.Trim();
+        var expectedNarrow = longNarrow.Trim();
 
-        Assert.Equal(longName, vm.PlayerName);
-        Assert.Equal(longName, vm.EffectivePlayerName);
-        Assert.Null(vm.NameError);
+        var host = CreateHost(new ImmediateConnector());
+        host.PlayerName = longWide;
+        Assert.True(await host.SubmitPrimaryAsync());
+        Assert.Equal(expectedWide, host.PreparedSettings!.PlayerName);
+        Assert.Equal(106, host.PreparedSettings.PlayerName.Length);
+
+        var join = CreateJoin(new ImmediateConnector());
+        join.PlayerName = longNarrow;
+        join.HostAddress = "127.0.0.1";
+        Assert.True(await join.SubmitPrimaryAsync());
+        Assert.Equal(expectedNarrow, join.PreparedSettings!.PlayerName);
+        Assert.Equal(137, join.PreparedSettings.PlayerName.Length);
+        Assert.All(join.PreparedSettings.PlayerName, ch => Assert.True(char.IsLetter(ch) || ch == ' '));
     }
 
     // --- Адреса интерфейсов и копирование ---
@@ -784,18 +802,15 @@ public sealed class LanSetupTests
         Assert.True(await vm.CopyAddressAsync(first.Address, Writer));
         Assert.Equal(first.Address, clipboard);
         Assert.True(first.IsCopied);
-        Assert.Equal("Скопировано", first.CopyLabel);
         Assert.False(second.IsCopied);
-        Assert.Equal("Копировать", second.CopyLabel);
 
         Assert.True(await vm.CopyAddressAsync(second.Address, Writer));
         Assert.Equal(second.Address, clipboard);
         Assert.Equal(2, writes);
         Assert.False(first.IsCopied);
         Assert.True(second.IsCopied);
-        Assert.Equal("Копировать", first.CopyLabel);
-        Assert.Equal("Скопировано", second.CopyLabel);
         Assert.DoesNotContain(":", clipboard, StringComparison.Ordinal);
+        Assert.Equal("Копировать адрес 192.168.1.10", first.CopyAutomationName);
     }
 
     [Fact]
@@ -843,7 +858,19 @@ public sealed class LanSetupTests
         vm.PrepareForOpen();
 
         Assert.All(vm.AddressOptions, item => Assert.False(item.IsCopied));
-        Assert.Equal("Копировать", vm.AddressOptions[0].CopyLabel);
+    }
+
+    [Fact]
+    public async Task ClearCopyConfirmation_RemovesCheckMarkWithoutChangingClipboardPath()
+    {
+        var vm = CreateHost();
+        await vm.CopyAddressAsync(vm.AddressOptions[0].Address, _ => Task.CompletedTask);
+        Assert.True(vm.AddressOptions[0].IsCopied);
+
+        vm.ClearCopyConfirmation();
+
+        Assert.All(vm.AddressOptions, item => Assert.False(item.IsCopied));
+        Assert.Null(typeof(LanAddressOption).GetProperty("CopyLabel"));
     }
 
     // --- Уведомления ---

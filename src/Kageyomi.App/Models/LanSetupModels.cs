@@ -84,7 +84,6 @@ public static class LanSetupRules
     public const int DefaultPort = 7777;
     public const int MinPort = 1;
     public const int MaxPort = 65535;
-    public const int MaxPlayerNameLength = 24;
     public const string HostPlayerName = "Игрок 1";
     public const string JoinPlayerName = "Игрок 2";
     public const string LoopbackAddress = "127.0.0.1";
@@ -93,26 +92,15 @@ public static class LanSetupRules
     public static string GetDefaultPlayerName(LanSetupMode mode) =>
         mode == LanSetupMode.Host ? HostPlayerName : JoinPlayerName;
 
-    /// <summary>Пустое или пробельное имя заменяется именем по умолчанию; длинное — отклоняется.</summary>
-    public static bool TryNormalizePlayerName(string? rawName, string fallbackName, out string name, out string? error)
+    /// <summary>
+    /// Нормализует имя бойца: обрезает внешние пробелы, а пустое или пробельное значение
+    /// заменяет именем по умолчанию. Искусственного ограничения длины нет — имя
+    /// сохраняется целиком, как на утверждённой подготовке локального матча.
+    /// </summary>
+    public static string NormalizePlayerName(string? rawName, string fallbackName)
     {
         var trimmed = (rawName ?? string.Empty).Trim();
-        if (trimmed.Length == 0)
-        {
-            name = fallbackName;
-            error = null;
-            return true;
-        }
-
-        name = trimmed;
-        if (trimmed.Length > MaxPlayerNameLength)
-        {
-            error = $"Имя — не длиннее {MaxPlayerNameLength} символов.";
-            return false;
-        }
-
-        error = null;
-        return true;
+        return trimmed.Length == 0 ? fallbackName : trimmed;
     }
 
     /// <summary>Порт должен быть целым числом в диапазоне 1..65535.</summary>

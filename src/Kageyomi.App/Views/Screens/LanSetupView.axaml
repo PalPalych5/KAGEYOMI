@@ -29,15 +29,17 @@
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="Padding" Value="8,0,16,0" />
+            <Setter Property="Padding" Value="8,0,16,8" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="TextBlock.lan-subtitle">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="FontSize" Value="{DynamicResource LanSubtitleFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Left" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="{DynamicResource LanSubtitleMargin}" />
         </Style>
         <Style Selector="TextBlock.lan-label">
@@ -64,6 +66,7 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="{DynamicResource LanErrorHeadingFont}" />
             <Setter Property="Foreground" Value="#7A2418" />
+            <Setter Property="Padding" Value="4,0,10,4" />
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
@@ -86,6 +89,7 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="{DynamicResource LanStatusHeadingFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="Padding" Value="4,0,10,4" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="TextAlignment" Value="Left" />
         </Style>
@@ -161,7 +165,7 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="56" />
             <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="Padding" Value="4,0,10,2" />
+            <Setter Property="Padding" Value="4,0,12,4" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
@@ -184,11 +188,11 @@
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Поля имени/адреса/порта повторяют имя-мазок подготовки к бою: синяя кисть
-             для хоста (игрок 1), киноварная для гостя (игрок 2), Caveat Bold, белый текст.
-             Нативные рамки и прямоугольные состояния Fluent полностью перекрыты. -->
+        <!-- Поля имени/адреса/порта повторяют эталон подготовки локального матча:
+             синяя кисть для хоста (игрок 1), киноварная для гостя (игрок 2), Caveat Bold,
+             белый текст и естественный LineHeight шрифта без обрезки выносов. -->
         <Style Selector="Grid.brush-field">
-            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Grid.brush-field Image.brush-surface">
@@ -198,7 +202,7 @@
         <Style Selector="TextBox.brush-field-input">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="38,0" />
+            <Setter Property="Padding" Value="42,0" />
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontSize" Value="42" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -228,23 +232,40 @@
             <Setter Property="CornerRadius" Value="0" />
         </Style>
         <!-- Вне редактирования показываем начало значения с многоточием; при фокусе
-             TextBox показывает весь текст с горизонтальной прокруткой за кареткой. -->
+             TextBox показывает весь текст с горизонтальной прокруткой за кареткой.
+             Симметричный горизонтальный Margin внутри ScrollViewer защищает наклонные
+             выносы Caveat и каретку на границах строки. -->
         <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Margin" Value="{DynamicResource LanFieldPresenterMargin}" />
         </Style>
         <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- В пустом сфокусированном поле центрированная каретка оказывается ровно
+             поверх подсказки. На время фокуса подсказка скрывается, чтобы каретка
+             не пересекала её буквы; без фокуса пустое поле по-прежнему показывает
+             имя/адрес по умолчанию. Отступ и снятый clip защищают правый наклон
+             последнего символа Caveat («1», «0», «7»). -->
+        <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Placeholder">
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Padding" Value="{DynamicResource LanFieldPresenterMargin}" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input:focus /template/ TextBlock#PART_Placeholder">
+            <Setter Property="Opacity" Value="0" />
         </Style>
         <Style Selector="TextBlock.brush-field-display">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontSize" Value="42" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Padding" Value="38,0" />
+            <Setter Property="Padding" Value="42,0" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Focusable" Value="False" />
         </Style>
@@ -253,8 +274,8 @@
         </Style>
 
         <!-- Адреса: функциональные подписи Lora, основной адрес крупнее метаданных.
-             Копирование — текстовая команда с кистевым подчёркиванием только в
-             наведении/фокусе; прямоугольной заливки нет ни в одном состоянии. -->
+             Копирование — монохромная пиктограмма из двух наложенных листов справа
+             вплотную к адресу; после успеха она сменяется галочкой. -->
         <Style Selector="TextBlock.lan-address-heading">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -287,17 +308,18 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.copy-address">
+            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="4,3" />
-            <Setter Property="Margin" Value="12,0,0,0" />
-            <Setter Property="MinWidth" Value="{DynamicResource LanCopyActionWidth}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="{DynamicResource LanCopyHitSize}" />
+            <Setter Property="Height" Value="{DynamicResource LanCopyHitSize}" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel Background="Transparent" ClipToBounds="False">
@@ -306,16 +328,31 @@
                                           BorderBrush="Transparent"
                                           BorderThickness="0"
                                           Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <Viewbox Width="{DynamicResource LanCopyIconSize}"
+                                 Height="{DynamicResource LanCopyIconSize}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Stretch="Uniform">
+                            <Grid Width="24" Height="24">
+                                <Path Name="CopyGlyph"
+                                      Width="24" Height="24" Stretch="Uniform"
+                                      Fill="{TemplateBinding Foreground}"
+                                      Data="M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z" />
+                                <Path Name="CheckGlyph"
+                                      Width="24" Height="24" Stretch="Uniform"
+                                      Fill="{TemplateBinding Foreground}"
+                                      Opacity="0"
+                                      Data="M9 16.17L4.83 12L3.41 13.41L9 19L21 7L19.59 5.59L9 16.17Z" />
+                            </Grid>
+                        </Viewbox>
                         <Border Name="PART_Underline"
+                                Width="{DynamicResource LanCopyUnderlineWidth}"
                                 Height="2"
                                 VerticalAlignment="Bottom"
-                                HorizontalAlignment="Stretch"
-                                Margin="2,0,2,0"
-                                Background="{DynamicResource WashiVermilion}"
+                                HorizontalAlignment="Center"
+                                Margin="0,0,0,1"
+                                Background="{TemplateBinding Foreground}"
                                 Opacity="0"
                                 IsHitTestVisible="False">
                             <Border.OpacityMask>
@@ -325,13 +362,6 @@
                     </Panel>
                 </ControlTemplate>
             </Setter>
-        </Style>
-        <Style Selector="Button.copy-address TextBlock">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="{DynamicResource LanCopyFont}" />
-            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-            <Setter Property="TextAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.copy-address /template/ ContentPresenter#PART_ContentPresenter,
                          Button.copy-address:pointerover /template/ ContentPresenter#PART_ContentPresenter,
@@ -343,29 +373,35 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
-        <Style Selector="Button.copy-address:pointerover:not(:disabled) TextBlock">
+        <Style Selector="Button.copy-address:pointerover:not(:disabled)">
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
         </Style>
         <Style Selector="Button.copy-address:pointerover:not(:disabled) /template/ Border#PART_Underline">
             <Setter Property="Opacity" Value="0.78" />
         </Style>
-        <Style Selector="Button.copy-address:focus-visible:not(:disabled) TextBlock">
+        <Style Selector="Button.copy-address:focus-visible:not(:disabled)">
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
         </Style>
         <Style Selector="Button.copy-address:focus-visible:not(:disabled) /template/ Border#PART_Underline">
             <Setter Property="Opacity" Value="0.78" />
         </Style>
-        <Style Selector="Button.copy-address:pressed:not(:disabled) TextBlock">
+        <Style Selector="Button.copy-address:pressed:not(:disabled)">
             <Setter Property="Foreground" Value="{DynamicResource WashiVermilionPressed}" />
         </Style>
         <Style Selector="Button.copy-address:pressed:not(:disabled) /template/ Border#PART_Underline">
             <Setter Property="Opacity" Value="0.55" />
         </Style>
-        <Style Selector="Button.copy-address:disabled TextBlock">
+        <Style Selector="Button.copy-address:disabled">
             <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
         </Style>
-        <Style Selector="Button.copy-address.copied TextBlock">
+        <Style Selector="Button.copy-address.copied">
             <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
+        </Style>
+        <Style Selector="Button.copy-address.copied /template/ Path#CopyGlyph">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Button.copy-address.copied /template/ Path#CheckGlyph">
+            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Button.copy-address.copied /template/ Border#PART_Underline">
             <Setter Property="Opacity" Value="0.42" />
@@ -414,21 +450,15 @@
                RenderOptions.BitmapInterpolationMode="HighQuality" />
 
         <Grid x:Name="ContentGrid" Margin="96,56,96,40"
-              ClipToBounds="True" RowDefinitions="Auto,Auto,*,Auto">
+              ClipToBounds="True" RowDefinitions="Auto,*,Auto">
             <TextBlock x:Name="PageTitle"
                        Grid.Row="0"
                        Classes="lan-title"
                        Text="{Binding Title}"
                        AutomationProperties.HeadingLevel="1" />
 
-            <TextBlock x:Name="PageSubtitle"
-                       Grid.Row="1"
-                       Classes="lan-subtitle"
-                       Text="{Binding Subtitle}"
-                       IsVisible="{Binding IsHost}" />
-
             <!-- Центральная область: у хоста форма и адреса; у гостя одна колонка полей. -->
-            <Grid x:Name="MainArea" Grid.Row="2" ClipToBounds="False">
+            <Grid x:Name="MainArea" Grid.Row="1" ClipToBounds="False">
                 <Ellipse x:Name="HostContentWash"
                          Classes="content-paper-wash"
                          Width="1560" Height="620"
@@ -510,12 +540,7 @@
                                                Classes="brush-field-display"
                                                Text="{Binding PlayerName}" />
                                 </Grid>
-                                <Grid MinHeight="{DynamicResource LanErrorReserve}" Margin="2,0,0,0">
-                                    <TextBlock x:Name="HostNameError"
-                                               Classes="lan-error"
-                                               Text="{Binding NameError}"
-                                               IsVisible="{Binding ShowNameError}" />
-                                </Grid>
+                                <Grid MinHeight="{DynamicResource LanErrorReserve}" />
                             </StackPanel>
 
                             <StackPanel x:Name="HostPortBlock" Margin="{DynamicResource LanFieldBlockMargin}">
@@ -565,9 +590,15 @@
                             <TextBlock x:Name="AddressHeading"
                                        Classes="lan-address-heading"
                                        Text="Адреса этого компьютера"
+                                       Margin="0,0,0,4"
                                        AutomationProperties.HeadingLevel="2" />
+                            <TextBlock x:Name="PageSubtitle"
+                                       Classes="lan-subtitle"
+                                       Text="{Binding Subtitle}" />
                             <ScrollViewer x:Name="AddressScroll"
                                           Classes="address-scroll"
+                                          Width="320"
+                                          HorizontalAlignment="Left"
                                           MaxHeight="{DynamicResource LanAddressViewport}"
                                           Margin="{DynamicResource LanAddressScrollMargin}"
                                           HorizontalScrollBarVisibility="Disabled"
@@ -578,24 +609,26 @@
                                               AutomationProperties.Name="Адреса этого компьютера">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:LanAddressOption">
-                                            <Grid MinHeight="{DynamicResource LanAddressRowHeight}"
-                                                  Margin="{DynamicResource LanAddressRowMargin}"
-                                                  ColumnDefinitions="*,Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="1">
+                                            <StackPanel MinHeight="{DynamicResource LanAddressRowHeight}"
+                                                        Margin="{DynamicResource LanAddressRowMargin}"
+                                                        HorizontalAlignment="Left">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="{DynamicResource LanAddressCopyGap}"
+                                                            VerticalAlignment="Center">
                                                     <TextBlock Classes="lan-address-value"
+                                                               VerticalAlignment="Center"
                                                                Text="{Binding Address}" />
-                                                    <TextBlock Classes="lan-address-meta"
-                                                               Text="{Binding Descriptor}"
-                                                               ToolTip.Tip="{Binding Descriptor}" />
+                                                    <Button Classes="copy-address"
+                                                            Classes.copied="{Binding IsCopied}"
+                                                            Click="OnCopyAddressClick"
+                                                            ToolTip.Tip="Копировать адрес"
+                                                            AutomationProperties.Name="{Binding CopyAutomationName}"
+                                                            AutomationProperties.HelpText="Копировать адрес" />
                                                 </StackPanel>
-                                                <Button Grid.Column="1"
-                                                        Classes="copy-address"
-                                                        Classes.copied="{Binding IsCopied}"
-                                                        Click="OnCopyAddressClick"
-                                                        AutomationProperties.Name="{Binding CopyAutomationName}">
-                                                    <TextBlock Text="{Binding CopyLabel}" />
-                                                </Button>
-                                            </Grid>
+                                                <TextBlock Classes="lan-address-meta"
+                                                           Text="{Binding Descriptor}"
+                                                           ToolTip.Tip="{Binding Descriptor}" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -650,12 +683,7 @@
                                            Classes="brush-field-display"
                                            Text="{Binding PlayerName}" />
                             </Grid>
-                            <Grid MinHeight="{DynamicResource LanErrorReserve}" Margin="2,0,0,0">
-                                <TextBlock x:Name="JoinNameError"
-                                           Classes="lan-error"
-                                           Text="{Binding NameError}"
-                                           IsVisible="{Binding ShowNameError}" />
-                            </Grid>
+                            <Grid MinHeight="{DynamicResource LanErrorReserve}" />
                         </StackPanel>
 
                         <StackPanel x:Name="JoinAddressBlock" Margin="{DynamicResource LanFieldBlockMargin}">
@@ -684,9 +712,9 @@
                         </StackPanel>
 
                         <StackPanel x:Name="JoinPortBlock" Margin="{DynamicResource LanFieldBlockMargin}">
-                            <TextBlock Classes="lan-label" Text="Порт" />
+                            <TextBlock Classes="lan-label" Text="Порт" HorizontalAlignment="Center" />
                             <Grid x:Name="JoinPortField" Classes="brush-field"
-                                  Width="720" Height="88">
+                                  Width="232" Height="88" HorizontalAlignment="Center">
                                 <Image Source="{x:Static screens:MatchSetupAssets.InputPlayerTwo}"
                                        Classes="brush-surface" Stretch="Fill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -704,6 +732,8 @@
                             <Grid MinHeight="{DynamicResource LanErrorReserve}" Margin="2,0,0,0">
                                 <TextBlock x:Name="JoinPortError"
                                            Classes="lan-error"
+                                           HorizontalAlignment="Center"
+                                           TextAlignment="Center"
                                            Text="{Binding PortError}"
                                            IsVisible="{Binding ShowPortError}" />
                             </Grid>
@@ -731,7 +761,7 @@
             </Grid>
 
             <!-- Нижние углы: «Назад» слева, основное действие справа. -->
-            <Grid x:Name="ActionRow" Grid.Row="3" ColumnDefinitions="Auto,*,Auto">
+            <Grid x:Name="ActionRow" Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
                 <Button x:Name="BackButton"
                         Grid.Column="0"
                         Classes="brush-button"

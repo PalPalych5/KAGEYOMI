@@ -1,13 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Kageyomi.App.ViewModels;
 
 namespace Kageyomi.App.Views.Screens;
@@ -19,9 +25,14 @@ namespace Kageyomi.App.Views.Screens;
 /// </summary>
 public partial class LanSetupView : UserControl
 {
+    private static readonly TimeSpan CopyFeedbackLifetime = TimeSpan.FromSeconds(2);
+    private DispatcherTimer? _copyFeedbackTimer;
+    private TextBox[]? _inputFields;
+
     public LanSetupView()
     {
         InitializeComponent();
+        WireLongTextEditing();
 
         // До первого SizeChanged задаём широкую контрольную точку, чтобы привязки
         // и шаблоны не успели применить нулевые динамические размеры.
@@ -81,6 +92,8 @@ public partial class LanSetupView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _copyFeedbackTimer?.Stop();
+        _copyFeedbackTimer = null;
         if (DataContext is LanSetupViewModel model)
             model.CancelConnection();
         base.OnDetachedFromVisualTree(e);
@@ -101,11 +114,10 @@ public partial class LanSetupView : UserControl
 
         Resources["LanTitleFont"] = m.TitleFont;
         Resources["LanSubtitleFont"] = m.SubtitleFont;
-        Resources["LanSubtitleMargin"] = new Thickness(0, 0, 0, Math.Round(m.FieldBlockGap * 0.7, 1));
+        Resources["LanSubtitleMargin"] = new Thickness(0, 0, 0, m.FieldBlockGap);
         Resources["LanLabelFont"] = m.LabelFont;
         Resources["LanLabelMargin"] = new Thickness(0, 0, 0, m.LabelGap);
-        Resources["LanFieldFont"] = m.FieldFont;
-        Resources["LanFieldPaddingX"] = m.FieldPaddingX;
+        Resources["LanFieldPresenterMargin"] = new Thickness(m.FieldGlyphOverhangX, 0, m.FieldGlyphOverhangX, 0);
         Resources["LanFieldBlockMargin"] = new Thickness(0, m.FieldBlockGap, 0, 0);
         Resources["LanErrorFont"] = m.ErrorFont;
         Resources["LanErrorLineHeight"] = m.ErrorLineHeight;
@@ -126,8 +138,10 @@ public partial class LanSetupView : UserControl
         Resources["LanAddressRowMargin"] = new Thickness(0, 0, 0, m.AddressRowGap);
         Resources["LanAddressViewport"] = m.AddressViewportHeight;
         Resources["LanAddressScrollMargin"] = new Thickness(0, 0, 0, 0);
-        Resources["LanCopyFont"] = m.CopyFont;
-        Resources["LanCopyActionWidth"] = m.CopyActionWidth;
+        Resources["LanAddressCopyGap"] = m.CopyGap;
+        Resources["LanCopyIconSize"] = m.CopyIconSize;
+        Resources["LanCopyHitSize"] = m.CopyHitSize;
+        Resources["LanCopyUnderlineWidth"] = m.CopyUnderlineWidth;
 
         ContentGrid.Margin = new Thickness(m.HorizontalMargin, m.TopMargin, m.HorizontalMargin, m.BottomMargin);
 
@@ -136,30 +150,148 @@ public partial class LanSetupView : UserControl
             CultureInfo.InvariantCulture,
             $"{m.FormWidth:0.##},{m.ColumnGap:0.##},*"));
         JoinContent.Width = m.JoinWidth;
+        AddressScroll.Width = m.AddressWidth;
+        PageSubtitle.MaxWidth = m.AddressWidth;
         HostContentWash.Width = m.HostContentWidth + 360;
         HostContentWash.Height = Math.Round(Math.Clamp(height * 0.72, 380.0, 720.0), 1);
         JoinContentWash.Width = m.JoinWidth + 360;
         JoinContentWash.Height = Math.Round(Math.Clamp(height * 0.74, 420.0, 700.0), 1);
 
-        ApplyField(HostNameField, HostNameBox, HostNameDisplay, m.FormWidth, m.FieldHeight, m.FieldFont, m.FieldPaddingX);
-        ApplyField(HostPortField, HostPortBox, HostPortDisplay, m.PortWidth, m.FieldHeight, m.FieldFont, m.FieldPaddingX);
-        ApplyField(JoinNameField, JoinNameBox, JoinNameDisplay, m.JoinWidth, m.FieldHeight, m.FieldFont, m.FieldPaddingX);
-        ApplyField(JoinAddressField, JoinAddressBox, JoinAddressDisplay, m.JoinWidth, m.FieldHeight, m.FieldFont, m.FieldPaddingX);
-        ApplyField(JoinPortField, JoinPortBox, JoinPortDisplay, m.JoinWidth, m.FieldHeight, m.FieldFont, m.FieldPaddingX);
+        ApplyField(HostNameField, HostNameBox, HostNameDisplay,
+            m.FormWidth, m.FieldHeight, m.FieldFont, m.HostFieldTextInsetX, m.FieldBottomOpticalPadding);
+        ApplyField(HostPortField, HostPortBox, HostPortDisplay,
+            m.PortWidth, m.FieldHeight, m.FieldFont, m.PortFieldTextInsetX, m.FieldBottomOpticalPadding);
+        ApplyField(JoinNameField, JoinNameBox, JoinNameDisplay,
+            m.JoinWidth, m.FieldHeight, m.FieldFont, m.JoinFieldTextInsetX, m.FieldBottomOpticalPadding);
+        ApplyField(JoinAddressField, JoinAddressBox, JoinAddressDisplay,
+            m.JoinWidth, m.FieldHeight, m.FieldFont, m.JoinFieldTextInsetX, m.FieldBottomOpticalPadding);
+        ApplyField(JoinPortField, JoinPortBox, JoinPortDisplay,
+            m.PortWidth, m.FieldHeight, m.FieldFont, m.PortFieldTextInsetX, m.FieldBottomOpticalPadding);
+        if (_inputFields is not null)
+        {
+            foreach (var box in _inputFields)
+                ScheduleFieldLayout(box);
+        }
 
         ApplyButton(BackButton, BackButtonSurface, BackWash, BackLabel, m);
         ApplyButton(PrimaryButton, PrimaryButtonSurface, PrimaryWash, PrimaryLabel, m);
     }
 
     private static void ApplyField(Grid field, TextBox input, TextBlock display,
-        double width, double height, double fontSize, double horizontalPadding)
+        double width, double height, double fontSize, double textInset, double bottomOpticalPadding)
     {
         field.Width = width;
         field.Height = height;
+        var padding = new Thickness(textInset, 0, textInset, bottomOpticalPadding);
         input.FontSize = fontSize;
         display.FontSize = fontSize;
-        input.Padding = new Thickness(horizontalPadding, 0, horizontalPadding, 0);
-        display.Padding = new Thickness(horizontalPadding, 0, horizontalPadding, 0);
+        input.Padding = padding;
+        display.Padding = padding;
+    }
+
+    /// <summary>
+    /// Готовит однострочные поля к длинным значениям. Пока текст помещается в безопасную
+    /// область, он центрируется как раньше. Как только значение становится шире поля,
+    /// TextBox переходит в левое выравнивание с горизонтальной прокруткой, а представление
+    /// держит каретку внутри области с запасом от краёв. Внутренние отступы мазка и
+    /// оптический отступ снизу не перезаписываются.
+    /// </summary>
+    private void WireLongTextEditing()
+    {
+        _inputFields =
+        [
+            HostNameBox,
+            HostPortBox,
+            JoinNameBox,
+            JoinAddressBox,
+            JoinPortBox
+        ];
+
+        foreach (var box in _inputFields)
+        {
+            box.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == TextBox.TextProperty ||
+                    args.Property == TextBox.CaretIndexProperty ||
+                    args.Property == TextBox.SelectionStartProperty ||
+                    args.Property == TextBox.SelectionEndProperty)
+                {
+                    ScheduleFieldLayout(box);
+                }
+            };
+            box.GotFocus += (_, _) => ScheduleFieldLayout(box);
+            box.LostFocus += (_, _) => ScheduleFieldLayout(box);
+        }
+    }
+
+    private void ScheduleFieldLayout(TextBox box)
+    {
+        Dispatcher.UIThread.Post(() => UpdateFieldLayout(box), DispatcherPriority.Render);
+    }
+
+    private void UpdateFieldLayout(TextBox box)
+    {
+        if (!box.IsAttachedToVisualTree() || box.Bounds.Width <= 1)
+            return;
+
+        var presenter = box.GetVisualDescendants().OfType<TextPresenter>()
+            .FirstOrDefault(item => item.Name == "PART_TextPresenter");
+        var scroll = box.GetVisualDescendants().OfType<ScrollViewer>()
+            .FirstOrDefault(item => item.Name == "PART_ScrollViewer");
+        if (presenter is null || scroll is null)
+            return;
+
+        var available = box.Bounds.Width - box.Padding.Left - box.Padding.Right -
+                        presenter.Margin.Left - presenter.Margin.Right;
+        if (available <= 1)
+            return;
+
+        var textWidth = presenter.TextLayout.Width;
+        var overflowing = !string.IsNullOrEmpty(box.Text) && textWidth > available + 0.25;
+
+        var desiredAlignment = overflowing ? TextAlignment.Left : TextAlignment.Center;
+        var desiredContentAlignment = overflowing ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        var layoutChanged = false;
+        if (box.TextAlignment != desiredAlignment)
+        {
+            box.TextAlignment = desiredAlignment;
+            layoutChanged = true;
+        }
+        if (box.HorizontalContentAlignment != desiredContentAlignment)
+        {
+            box.HorizontalContentAlignment = desiredContentAlignment;
+            layoutChanged = true;
+        }
+        if (layoutChanged)
+        {
+            // После переключения выравнивания нужен ещё один проход раскладки,
+            // прежде чем позиционировать прокрутку по актуальной геометрии каретки.
+            ScheduleFieldLayout(box);
+            return;
+        }
+
+        if (!overflowing)
+        {
+            if (scroll.Offset.X != 0)
+                scroll.Offset = new Vector(0, scroll.Offset.Y);
+            return;
+        }
+        if (!box.IsFocused || scroll.Viewport.Width <= 1)
+            return;
+
+        var caretX = presenter.CursorRectangle.X + presenter.Margin.Left;
+        var viewportWidth = scroll.Viewport.Width;
+        var margin = Math.Min(16.0, viewportWidth * 0.08);
+        var offsetX = scroll.Offset.X;
+        if (caretX < offsetX + margin)
+            offsetX = Math.Max(0, caretX - margin);
+        else if (caretX > offsetX + viewportWidth - margin)
+            offsetX = caretX - viewportWidth + margin;
+
+        var maximum = Math.Max(0, scroll.Extent.Width - viewportWidth);
+        offsetX = Math.Clamp(offsetX, 0, maximum);
+        if (Math.Abs(scroll.Offset.X - offsetX) > 0.1)
+            scroll.Offset = new Vector(offsetX, scroll.Offset.Y);
     }
 
     private static void ApplyButton(Button button, Grid surface, Ellipse wash, TextBlock label,
@@ -181,9 +313,7 @@ public partial class LanSetupView : UserControl
         if (DataContext is not LanSetupViewModel model)
             return;
 
-        if (ReferenceEquals(sender, HostNameBox) || ReferenceEquals(sender, JoinNameBox))
-            model.MarkNameTouched();
-        else if (ReferenceEquals(sender, HostPortBox) || ReferenceEquals(sender, JoinPortBox))
+        if (ReferenceEquals(sender, HostPortBox) || ReferenceEquals(sender, JoinPortBox))
             model.MarkPortTouched();
         else if (ReferenceEquals(sender, JoinAddressBox))
             model.MarkAddressTouched();
@@ -199,12 +329,29 @@ public partial class LanSetupView : UserControl
         if (clipboard is null)
             return;
 
-        await model.CopyAddressAsync(option.Address, async text =>
+        var copied = await model.CopyAddressAsync(option.Address, async text =>
         {
             var operation = clipboard.SetTextAsync(text);
             if (operation is not null)
                 await operation;
         });
+        if (copied)
+            BeginCopyFeedback(model);
+    }
+
+    private void BeginCopyFeedback(LanSetupViewModel model)
+    {
+        _copyFeedbackTimer?.Stop();
+        var timer = new DispatcherTimer { Interval = CopyFeedbackLifetime };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (ReferenceEquals(_copyFeedbackTimer, timer))
+                _copyFeedbackTimer = null;
+            model.ClearCopyConfirmation();
+        };
+        _copyFeedbackTimer = timer;
+        timer.Start();
     }
 
     private async void OnPrimaryClick(object? sender, RoutedEventArgs e)

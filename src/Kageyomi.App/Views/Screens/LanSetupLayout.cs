@@ -17,7 +17,11 @@ internal readonly record struct LanSetupMetrics(
     double LabelFont,
     double FieldFont,
     double FieldHeight,
-    double FieldPaddingX,
+    double HostFieldTextInsetX,
+    double JoinFieldTextInsetX,
+    double PortFieldTextInsetX,
+    double FieldBottomOpticalPadding,
+    double FieldGlyphOverhangX,
     double LabelGap,
     double FieldBlockGap,
     double ErrorFont,
@@ -39,8 +43,10 @@ internal readonly record struct LanSetupMetrics(
     double AddressRowHeight,
     double AddressRowGap,
     double AddressViewportHeight,
-    double CopyFont,
-    double CopyActionWidth,
+    double CopyIconSize,
+    double CopyHitSize,
+    double CopyGap,
+    double CopyUnderlineWidth,
     double ButtonFont,
     double ButtonWidth,
     double ButtonHeight,
@@ -63,11 +69,18 @@ internal static class LanSetupLayout
         var bottomMargin = Clamp(height * 0.036, 18.0, 40.0);
 
         var titleFont = Clamp(width * 0.060, 52.0, 118.0);
-        var subtitleFont = Clamp(width * 0.0145, 18.0, 28.0);
+        var subtitleFont = Clamp(width * 0.0112, 14.0, 19.0);
         var labelFont = Clamp(width * 0.013, 18.0, 26.0);
         var fieldFont = Clamp(width * 0.024, 26.0, 46.0);
         var fieldHeight = Clamp(height * 0.078, 52.0, 88.0);
-        var fieldPaddingX = Clamp(width * 0.018, 18.0, 36.0);
+        // Caveat Bold имеет естественный запас сверху (ascent -0.96 em при реальном росте
+        // прописных ~0.72 em), поэтому наивное вертикальное центрирование слегка опускает
+        // надпись внутри мазка. Оптический отступ снизу (0.14 em) поднимает строку на
+        // 0.07 em ровно в центр мазка при сохранении нативного LineHeight (без обрезки).
+        var fieldBottomOpticalPadding = Round(fieldFont * 0.14);
+        // Наклонные выносы Caveat достигают ~0.24 em справа и ~0.10 em слева; симметричный
+        // запас внутри TextPresenter защищает крайние символы и каретку при прокрутке.
+        var fieldGlyphOverhangX = Math.Ceiling(fieldFont * 0.24);
 
         var errorFont = Clamp(width * 0.0105, 15.0, 20.0);
         var errorLine = Round(errorFont * 1.32);
@@ -76,14 +89,23 @@ internal static class LanSetupLayout
         var errorDetailFont = Clamp(width * 0.0105, 15.0, 19.0);
         var errorDetailLine = Round(errorDetailFont * 1.35);
 
-        var availableWidth = Math.Max(1.0, width - 2.0 * horizontalMargin);
-        var hostContentWidth = Math.Min(availableWidth, 1320.0);
         var formWidth = Clamp(width * 0.30, 310.0, 520.0);
         var columnGap = Clamp(width * 0.048, 28.0, 90.0);
         var portWidth = Clamp(formWidth * 0.45, 144.0, 232.0);
         // Одна колонка примерно на 18% шире имени-мазка хоста: достаточно для
         // сообщений валидации, но не превращается в три гигантских красных ленты.
         var joinWidth = Clamp(formWidth * 1.18, 380.0, 600.0);
+        // 42 px при базовой ширине 520/600 на 1920×1080; на меньших окнах
+        // масштабируются вместе с полезной шириной поля, минимум — 24–26 px.
+        var hostFieldTextInsetX = Round(Clamp(42.0 * formWidth / 520.0, 24.0, 48.0));
+        var joinFieldTextInsetX = Round(Clamp(42.0 * joinWidth / 600.0, 24.0, 48.0));
+        // Компактное поле порта использует пропорциональный отступ (>=11% ширины),
+        // чтобы цифры оставались внутри плотной части мазка (>7.95%) и не урезали «65535».
+        var portFieldTextInsetX = Round(Clamp(portWidth * 0.11, 18.0, 28.0));
+
+        // Список адресов — компактная колонка по содержимому, а не вся доступная ширина.
+        var addressListWidth = Round(Clamp(width * 0.25, 300.0, 460.0));
+        var hostContentWidth = formWidth + columnGap + addressListWidth;
 
         var addressHeadingFont = Clamp(width * 0.014, 18.0, 27.0);
         var addressFont = Clamp(width * 0.019, 20.0, 34.0);
@@ -102,8 +124,10 @@ internal static class LanSetupLayout
         // +3 px не показывают четвёртую строку, но убирают ложную прокрутку трёх.
         var addressViewport = Round(
             (addressRowHeight + addressRowGap) * 3.0 + (width < 900.0 ? 3.0 : 1.0));
-        var copyFont = Clamp(width * 0.014, 16.0, 23.0);
-        var copyWidth = Clamp(width * 0.079, 112.0, 152.0);
+        var copyIconSize = Round(Clamp(addressFont * 0.82, 20.0, 28.0));
+        var copyHitSize = Round(Clamp(copyIconSize + 8.0, 32.0, 38.0));
+        var copyGap = Round(Clamp(addressFont * 0.26, 5.0, 9.0));
+        var copyUnderlineWidth = Math.Max(24.0, copyIconSize + 4.0);
 
         var buttonFont = Clamp(width * 0.0292, 30.0, 56.0);
         var buttonWidth = Round(buttonFont * 360.0 / 56.0);
@@ -121,7 +145,11 @@ internal static class LanSetupLayout
             Round(labelFont),
             Round(fieldFont),
             Round(fieldHeight),
-            Round(fieldPaddingX),
+            hostFieldTextInsetX,
+            joinFieldTextInsetX,
+            portFieldTextInsetX,
+            fieldBottomOpticalPadding,
+            fieldGlyphOverhangX,
             Round(Clamp(height * 0.0045, 2.0, 5.0)),
             Round(Clamp(height * 0.011, 6.0, 12.0)),
             Round(errorFont),
@@ -143,8 +171,10 @@ internal static class LanSetupLayout
             Round(addressRowHeight),
             Round(addressRowGap),
             addressViewport,
-            Round(copyFont),
-            Round(copyWidth),
+            copyIconSize,
+            copyHitSize,
+            copyGap,
+            copyUnderlineWidth,
             Round(buttonFont),
             buttonWidth,
             buttonHeight,
