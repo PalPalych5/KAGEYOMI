@@ -109,6 +109,14 @@ public sealed class PredictionPresentation
     /// <summary>Есть ли рассчитанный прогноз, который можно показывать.</summary>
     public bool HasForecast { get; private init; }
 
+    /// <summary>Игрок, с позиции которого показан прогноз.</summary>
+    public PlayerId ActivePlayerId { get; private init; } = PlayerId.Player1;
+
+    /// <summary>Соперник активного игрока.</summary>
+    public PlayerId OpponentPlayerId => ActivePlayerId == PlayerId.Player1
+        ? PlayerId.Player2
+        : PlayerId.Player1;
+
     public string PlayerName { get; private init; } = DefaultPlayerName;
     public string OpponentName { get; private init; } = DefaultOpponentName;
 
@@ -133,8 +141,15 @@ public sealed class PredictionPresentation
     public bool HasResourceData { get; private init; }
     public string ResourceDataMissingText => NoResourceDataText;
 
-    /// <summary>Сырое значение PredictionResult.FrameAdvantageP1 (&gt;0 — раньше игрок, &lt;0 — раньше соперник).</summary>
+    /// <summary>
+    /// Преимущество активного игрока в кадрах (&gt;0 — раньше получает решение активный игрок,
+    /// &lt;0 — соперник). Для Player1 совпадает с PredictionResult.FrameAdvantageP1,
+    /// для Player2 знак инвертируется.
+    /// </summary>
     public int? FrameAdvantage { get; private init; }
+
+    /// <summary>Сырое значение PredictionResult.FrameAdvantageP1 (&gt;0 — раньше Player1, &lt;0 — раньше Player2).</summary>
+    public int? FrameAdvantageP1 { get; private init; }
     /// <summary>Модуль преимущества в кадрах; null, если преимущество не определено.</summary>
     public int? FrameAdvantageFrames { get; private init; }
     public PredictionFrameAdvantageKind FrameAdvantageKind { get; private init; } = PredictionFrameAdvantageKind.Unknown;
@@ -166,13 +181,15 @@ public sealed class PredictionPresentation
     /// </summary>
     /// <param name="result">Готовый результат расчёта; панель его не пересчитывает.</param>
     /// <param name="baseSnapshot">Снимок, от которого рассчитан прогноз (даёт ход и кадр старта).</param>
-    /// <param name="playerActionName">Подпись выбранного действия игрока.</param>
+    /// <param name="activePlayerId">Игрок, с позиции которого отображается прогноз.</param>
+    /// <param name="playerActionName">Подпись выбранного действия активного игрока.</param>
     /// <param name="opponentActionName">Подпись предполагаемого действия соперника.</param>
-    /// <param name="playerName">Имя игрока; по умолчанию «Игрок 1».</param>
-    /// <param name="opponentName">Имя соперника; по умолчанию «Игрок 2».</param>
+    /// <param name="playerName">Имя активного игрока; по умолчанию «Игрок 1» или «Игрок 2» по идентификатору.</param>
+    /// <param name="opponentName">Имя соперника; по умолчанию имя второго участника относительно активного игрока.</param>
     public static PredictionPresentation Create(
         PredictionResult result,
         FrameSnapshot baseSnapshot,
+        PlayerId activePlayerId,
         string? playerActionName = null,
         string? opponentActionName = null,
         string? playerName = null,
@@ -180,20 +197,27 @@ public sealed class PredictionPresentation
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(baseSnapshot);
+        ValidatePlayerId(activePlayerId, nameof(activePlayerId));
 
-        var resolvedPlayerName = NormalizeName(playerName, DefaultPlayerName);
-        var resolvedOpponentName = NormalizeName(opponentName, DefaultOpponentName);
+        PlayerId opponentPlayerId = activePlayerId == PlayerId.Player1
+            ? PlayerId.Player2
+            : PlayerId.Player1;
 
-        var playerChanges = BuildResourceChanges(result.ResourceDeltas, PlayerId.Player1);
-        var opponentChanges = BuildResourceChanges(result.ResourceDeltas, PlayerId.Player2);
+        var resolvedPlayerName = NormalizeName(playerName, DefaultNameFor(activePlayerId));
+        var resolvedOpponentName = NormalizeName(opponentName, DefaultNameFor(opponentPlayerId));
+
+        var playerChanges = BuildResourceChanges(result.ResourceDeltas, activePlayerId);
+        var opponentChanges = BuildResourceChanges(result.ResourceDeltas, opponentPlayerId);
         var events = BuildEvents(result.CombatEvents);
         var frameCount = result.FrameSnapshots.Count;
-        var advantage = DescribeFrameAdvantage(result.FrameAdvantageP1, resolvedOpponentName);
-        var endpoint = DescribeEndpoint(result, resolvedPlayerName, resolvedOpponentName);
+        int? frameAdvantage = ToActivePlayerPerspective(result.FrameAdvantageP1, activePlayerId);
+        var advantage = DescribeFrameAdvantage(frameAdvantage, resolvedOpponentName);
+        var endpoint = DescribeEndpoint(result, activePlayerId, resolvedPlayerName, resolvedOpponentName);
 
         return new PredictionPresentation
         {
             HasForecast = true,
+            ActivePlayerId = activePlayerId,
             PlayerName = resolvedPlayerName,
             OpponentName = resolvedOpponentName,
             PlayerActionName = NormalizeAction(playerActionName),
@@ -208,7 +232,8 @@ public sealed class PredictionPresentation
             PlayerChanges = playerChanges,
             OpponentChanges = opponentChanges,
             HasResourceData = result.ResourceDeltas.Count > 0,
-            FrameAdvantage = result.FrameAdvantageP1,
+            FrameAdvantage = frameAdvantage,
+            FrameAdvantageP1 = result.FrameAdvantageP1,
             FrameAdvantageFrames = advantage.Frames,
             FrameAdvantageKind = advantage.Kind,
             FrameAdvantageText = advantage.Text,
@@ -221,12 +246,20 @@ public sealed class PredictionPresentation
         };
     }
 
+    private static int? ToActivePlayerPerspective(int? frameAdvantageP1, PlayerId activePlayerId)
+    {
+        if (frameAdvantageP1 is not { } value)
+            return null;
+
+        return activePlayerId == PlayerId.Player1 ? value : -value;
+    }
+
     private static (
         PredictionFrameAdvantageKind Kind,
         int? Frames,
-        string Text) DescribeFrameAdvantage(int? frameAdvantageP1, string opponentName)
+        string Text) DescribeFrameAdvantage(int? frameAdvantage, string opponentName)
     {
-        if (frameAdvantageP1 is not { } value)
+        if (frameAdvantage is not { } value)
             return (PredictionFrameAdvantageKind.Unknown, null, UndefinedText);
 
         if (value == 0)
@@ -244,6 +277,7 @@ public sealed class PredictionPresentation
 
     private static (PredictionEndpointKind Kind, string Label, string Text) DescribeEndpoint(
         PredictionResult result,
+        PlayerId activePlayerId,
         string playerName,
         string opponentName)
     {
@@ -264,7 +298,10 @@ public sealed class PredictionPresentation
             || outcome is not null && outcome.Type != MatchOutcomeType.None;
 
         if (isFinished)
-            return (PredictionEndpointKind.MatchFinished, "Завершение матча", DescribeOutcome(outcome, playerName, opponentName));
+        {
+            return (PredictionEndpointKind.MatchFinished, "Завершение матча",
+                DescribeOutcome(outcome, activePlayerId, playerName, opponentName));
+        }
 
         if (result.Truncated)
             return (PredictionEndpointKind.NotReached, "Следующее окно решений", EndpointNotReachedText);
@@ -272,7 +309,11 @@ public sealed class PredictionPresentation
         return (PredictionEndpointKind.Unknown, "Следующее окно решений", UndefinedText);
     }
 
-    private static string DescribeOutcome(MatchOutcome? outcome, string playerName, string opponentName)
+    private static string DescribeOutcome(
+        MatchOutcome? outcome,
+        PlayerId activePlayerId,
+        string playerName,
+        string opponentName)
     {
         if (outcome is null || outcome.Type == MatchOutcomeType.None)
             return MatchFinishedText;
@@ -280,12 +321,14 @@ public sealed class PredictionPresentation
         if (outcome.Type == MatchOutcomeType.Draw)
             return "Ничья";
 
-        string? winner = outcome.Winner switch
-        {
-            PlayerId.Player1 => playerName,
-            PlayerId.Player2 => opponentName,
-            _ => null
-        };
+        PlayerId opponentPlayerId = activePlayerId == PlayerId.Player1
+            ? PlayerId.Player2
+            : PlayerId.Player1;
+        string? winner = outcome.Winner == activePlayerId
+            ? playerName
+            : outcome.Winner == opponentPlayerId
+                ? opponentName
+                : null;
 
         if (winner is null)
             return MatchFinishedText;
@@ -394,6 +437,19 @@ public sealed class PredictionPresentation
         };
 
         return string.Create(CultureInfo.InvariantCulture, $"{count} {word}");
+    }
+
+    private static string DefaultNameFor(PlayerId playerId) => playerId switch
+    {
+        PlayerId.Player1 => DefaultPlayerName,
+        PlayerId.Player2 => DefaultOpponentName,
+        _ => throw new ArgumentOutOfRangeException(nameof(playerId), playerId, "Неизвестный идентификатор игрока.")
+    };
+
+    private static void ValidatePlayerId(PlayerId playerId, string parameterName)
+    {
+        if (playerId is not (PlayerId.Player1 or PlayerId.Player2))
+            throw new ArgumentOutOfRangeException(parameterName, playerId, "Неизвестный идентификатор игрока.");
     }
 
     private static string NormalizeName(string? value, string fallback) =>

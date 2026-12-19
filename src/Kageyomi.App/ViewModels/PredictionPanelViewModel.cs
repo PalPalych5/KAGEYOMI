@@ -21,8 +21,9 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     private IReadOnlyList<PredictionHypothesis> _opponentOptions = Array.Empty<PredictionHypothesis>();
     private PredictionHypothesis? _selectedOpponent;
     private PredictionPresentation _forecast = PredictionPresentation.None;
-    private string _playerName = PredictionPresentation.DefaultPlayerName;
-    private string _opponentName = PredictionPresentation.DefaultOpponentName;
+    private PlayerId _activePlayerId = PlayerId.Player1;
+    private string? _playerName;
+    private string? _opponentName;
     private string _emptyStateText = DefaultEmptyStateText;
     private bool _isStale;
     private PredictionResult? _forecastResult;
@@ -36,33 +37,51 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     /// </summary>
     public event EventHandler<PredictionHypothesis?>? OpponentChanged;
 
-    /// <summary>Имя локального игрока (по умолчанию «Игрок 1»). Используется в текстах исхода.</summary>
+    /// <summary>
+    /// Игрок, с позиции которого строится и показывается прогноз.
+    /// Имена по умолчанию и подписи исхода выбираются относительно этого идентификатора.
+    /// </summary>
+    public PlayerId ActivePlayerId
+    {
+        get => _activePlayerId;
+        set => ChangeActivePlayerId(value, rebuildForecast: true);
+    }
+
+    /// <summary>Имя активного игрока; по умолчанию «Игрок 1» или «Игрок 2» по идентификатору.</summary>
     public string PlayerName
     {
-        get => _playerName;
+        get => _playerName ?? DefaultPlayerNameFor(_activePlayerId);
         set
         {
-            string normalized = NormalizeName(value, PredictionPresentation.DefaultPlayerName);
+            string? normalized = NormalizeNameOverride(value, DefaultPlayerNameFor(_activePlayerId));
             if (_playerName == normalized)
                 return;
 
+            string previous = PlayerName;
             _playerName = normalized;
+            if (previous == PlayerName)
+                return;
+
             this.RaisePropertyChanged(nameof(PlayerName));
             RebuildForecastIfPresent();
         }
     }
 
-    /// <summary>Имя соперника (по умолчанию «Игрок 2»). Входит в тексты преимущества и исхода.</summary>
+    /// <summary>Имя соперника; по умолчанию имя второго участника относительно активного игрока.</summary>
     public string OpponentName
     {
-        get => _opponentName;
+        get => _opponentName ?? DefaultOpponentNameFor(_activePlayerId);
         set
         {
-            string normalized = NormalizeName(value, PredictionPresentation.DefaultOpponentName);
+            string? normalized = NormalizeNameOverride(value, DefaultOpponentNameFor(_activePlayerId));
             if (_opponentName == normalized)
                 return;
 
+            string previous = OpponentName;
             _opponentName = normalized;
+            if (previous == OpponentName)
+                return;
+
             this.RaisePropertyChanged(nameof(OpponentName));
             RebuildForecastIfPresent();
         }
@@ -125,11 +144,12 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         bool nameChanged = false;
         if (opponentName is not null)
         {
-            string normalizedName = NormalizeName(opponentName, PredictionPresentation.DefaultOpponentName);
+            string? normalizedName = NormalizeNameOverride(opponentName, DefaultOpponentNameFor(_activePlayerId));
             if (_opponentName != normalizedName)
             {
+                string previous = OpponentName;
                 _opponentName = normalizedName;
-                nameChanged = true;
+                nameChanged = previous != OpponentName;
             }
         }
 
@@ -199,10 +219,14 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         PredictionResult result,
         FrameSnapshot baseSnapshot,
         string? playerActionName = null,
-        string? opponentActionName = null)
+        string? opponentActionName = null,
+        PlayerId? activePlayerId = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(baseSnapshot);
+
+        if (activePlayerId is { } playerId)
+            ChangeActivePlayerId(playerId, rebuildForecast: false);
 
         _forecastResult = result;
         _forecastBaseSnapshot = baseSnapshot;
@@ -275,10 +299,29 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         return PredictionPresentation.Create(
             _forecastResult!,
             _forecastBaseSnapshot!,
+            _activePlayerId,
             _forecastPlayerActionName,
             opponentActionName,
-            _playerName,
-            _opponentName);
+            PlayerName,
+            OpponentName);
+    }
+
+    private void ChangeActivePlayerId(PlayerId activePlayerId, bool rebuildForecast)
+    {
+        ValidatePlayerId(activePlayerId);
+        if (_activePlayerId == activePlayerId)
+            return;
+
+        string previousPlayerName = PlayerName;
+        string previousOpponentName = OpponentName;
+        _activePlayerId = activePlayerId;
+        this.RaisePropertyChanged(nameof(ActivePlayerId));
+        if (previousPlayerName != PlayerName)
+            this.RaisePropertyChanged(nameof(PlayerName));
+        if (previousOpponentName != OpponentName)
+            this.RaisePropertyChanged(nameof(OpponentName));
+        if (rebuildForecast)
+            RebuildForecastIfPresent();
     }
 
     private void RebuildForecastIfPresent()
@@ -291,6 +334,28 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasForecast));
     }
 
-    private static string NormalizeName(string? value, string fallback) =>
-        string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    private static string DefaultPlayerNameFor(PlayerId activePlayerId) =>
+        activePlayerId == PlayerId.Player2
+            ? PredictionPresentation.DefaultOpponentName
+            : PredictionPresentation.DefaultPlayerName;
+
+    private static string DefaultOpponentNameFor(PlayerId activePlayerId) =>
+        activePlayerId == PlayerId.Player2
+            ? PredictionPresentation.DefaultPlayerName
+            : PredictionPresentation.DefaultOpponentName;
+
+    private static string? NormalizeNameOverride(string? value, string defaultName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        string trimmed = value.Trim();
+        return trimmed == defaultName ? null : trimmed;
+    }
+
+    private static void ValidatePlayerId(PlayerId activePlayerId)
+    {
+        if (activePlayerId is not (PlayerId.Player1 or PlayerId.Player2))
+            throw new ArgumentOutOfRangeException(nameof(activePlayerId), activePlayerId, "Неизвестный идентификатор игрока.");
+    }
 }

@@ -83,7 +83,7 @@ public sealed class PredictionPresentationTests
         var (baseSnapshot, result) = PredictWaitVsStep();
 
         var forecast = PredictionPresentation.Create(
-            result, baseSnapshot, "Ожидание", "Шаг вперёд (средняя)");
+            result, baseSnapshot, PlayerId.Player1, "Ожидание", "Шаг вперёд (средняя)");
 
         Assert.True(forecast.HasForecast);
         Assert.Equal("Ожидание", forecast.PlayerActionName);
@@ -150,7 +150,7 @@ public sealed class PredictionPresentationTests
         var (baseSnapshot, result) = PredictWaitVsWait();
 
         Assert.Equal(0, result.FrameAdvantageP1);
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Ожидание", "Ожидание");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Ожидание", "Ожидание");
 
         Assert.Equal(PredictionFrameAdvantageKind.Equal, forecast.FrameAdvantageKind);
         Assert.Equal(0, forecast.FrameAdvantage);
@@ -172,7 +172,7 @@ public sealed class PredictionPresentationTests
 
         Assert.Equal(-4, result.FrameAdvantageP1);
         var forecast = PredictionPresentation.Create(
-            result, baseSnapshot, "Шаг вперёд", "Ожидание", playerName: "Рэн", opponentName: "Каэдэ");
+            result, baseSnapshot, PlayerId.Player1, "Шаг вперёд", "Ожидание", playerName: "Рэн", opponentName: "Каэдэ");
 
         Assert.Equal(PredictionFrameAdvantageKind.OpponentEarlier, forecast.FrameAdvantageKind);
         Assert.Equal(-4, forecast.FrameAdvantage);
@@ -193,7 +193,7 @@ public sealed class PredictionPresentationTests
         var (baseSnapshot, result) = PredictWaitVsStep(frameLimit: 3);
 
         Assert.True(result.Truncated);
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Ожидание", "Шаг вперёд");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Ожидание", "Шаг вперёд");
 
         Assert.True(forecast.HasForecast);
         Assert.True(forecast.IsTruncated);
@@ -222,7 +222,7 @@ public sealed class PredictionPresentationTests
         Assert.Equal(3, result.FrameSnapshots.Count);
         Assert.Equal(MatchOutcomeType.Draw, result.FinalState!.Outcome.Type);
 
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Ожидание", "Ожидание");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Ожидание", "Ожидание");
 
         Assert.Equal(PredictionEndpointKind.MatchFinished, forecast.EndpointKind);
         Assert.Equal("Завершение матча", forecast.EndpointLabel);
@@ -260,7 +260,7 @@ public sealed class PredictionPresentationTests
         };
 
         var forecast = PredictionPresentation.Create(
-            result, baseSnapshot, "Ожидание", "Ожидание", playerName: "Рэн", opponentName: "Каэдэ");
+            result, baseSnapshot, PlayerId.Player1, "Ожидание", "Ожидание", playerName: "Рэн", opponentName: "Каэдэ");
 
         Assert.Equal(PredictionEndpointKind.MatchFinished, forecast.EndpointKind);
         Assert.Equal("Победа Каэдэ по очкам здоровья", forecast.EndpointText);
@@ -281,7 +281,7 @@ public sealed class PredictionPresentationTests
         };
 
         var forecast = PredictionPresentation.Create(
-            result, baseSnapshot, "Быстрый удар", "Верхний блок", playerName: "Рэн", opponentName: "Каэдэ");
+            result, baseSnapshot, PlayerId.Player1, "Быстрый удар", "Верхний блок", playerName: "Рэн", opponentName: "Каэдэ");
 
         Assert.Equal(PredictionEndpointKind.MatchFinished, forecast.EndpointKind);
         Assert.Equal("Победа Рэн нокаутом", forecast.EndpointText);
@@ -298,7 +298,7 @@ public sealed class PredictionPresentationTests
             FinalState = finished
         };
 
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Ожидание", "Ожидание");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Ожидание", "Ожидание");
 
         Assert.Equal(PredictionEndpointKind.MatchFinished, forecast.EndpointKind);
         Assert.Equal(PredictionPresentation.MatchFinishedText, forecast.EndpointText);
@@ -318,7 +318,7 @@ public sealed class PredictionPresentationTests
             FrameAdvantageP1 = 3
         };
 
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Быстрый удар", "Верхний блок");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Быстрый удар", "Верхний блок");
 
         Assert.True(forecast.HasResourceData);
         Assert.Equal(4, forecast.PlayerChanges.Count);
@@ -352,6 +352,144 @@ public sealed class PredictionPresentationTests
     }
 
     [Fact]
+    public void Create_PlayerTwoPerspective_MapsOwnAndOpponentResourcesAdvantageAndOutcome()
+    {
+        var baseSnapshot = InitialSnapshot();
+        var finished = FinishedState(MatchOutcome.Knockout(PlayerId.Player2));
+        var result = new PredictionResult
+        {
+            FrameSnapshots = [Engine.CreateSnapshot(finished)],
+            FinalState = finished,
+            ResourceDeltas =
+            [
+                new ResourceDelta(PlayerId.Player1, HealthDelta: -24, SuperDelta: 15, BurstDelta: -100, FreeCancelChargesDelta: -1),
+                new ResourceDelta(PlayerId.Player2, HealthDelta: -7, SuperDelta: 10, BurstDelta: -100, FreeCancelChargesDelta: 2)
+            ],
+            FrameAdvantageP1 = 3
+        };
+
+        var forecast = PredictionPresentation.Create(
+            result, baseSnapshot, PlayerId.Player2, "Быстрый удар", "Верхний блок",
+            playerName: "Каэдэ", opponentName: "Рэн");
+
+        Assert.Equal(PlayerId.Player2, forecast.ActivePlayerId);
+        Assert.Equal(PlayerId.Player1, forecast.OpponentPlayerId);
+        Assert.Equal("Каэдэ", forecast.PlayerName);
+        Assert.Equal("Рэн", forecast.OpponentName);
+
+        Assert.All(forecast.PlayerChanges, change => Assert.Equal(PlayerId.Player2, change.PlayerId));
+        Assert.Equal(new[] { "−7", "+10", "−100", "+2" }, forecast.PlayerChanges.Select(change => change.ValueText));
+        Assert.Equal(new int?[] { -7, 10, -100, 2 }, forecast.PlayerChanges.Select(change => change.Delta));
+        Assert.All(forecast.OpponentChanges, change => Assert.Equal(PlayerId.Player1, change.PlayerId));
+        Assert.Equal(new[] { "−24", "+15", "−100", "−1" }, forecast.OpponentChanges.Select(change => change.ValueText));
+        Assert.Equal(new int?[] { -24, 15, -100, -1 }, forecast.OpponentChanges.Select(change => change.Delta));
+
+        // Положительный FrameAdvantageP1 — преимущество Player1, для активного Player2 это отставание.
+        Assert.Equal(3, forecast.FrameAdvantageP1);
+        Assert.Equal(-3, forecast.FrameAdvantage);
+        Assert.Equal(3, forecast.FrameAdvantageFrames);
+        Assert.Equal(PredictionFrameAdvantageKind.OpponentEarlier, forecast.FrameAdvantageKind);
+        Assert.Equal("Рэн получает решение раньше на 3 кадра", forecast.FrameAdvantageText);
+        Assert.True(forecast.IsOpponentEarlier);
+        Assert.False(forecast.IsPlayerEarlier);
+
+        Assert.Equal(PredictionEndpointKind.MatchFinished, forecast.EndpointKind);
+        Assert.Equal("Победа Каэдэ нокаутом", forecast.EndpointText);
+    }
+
+    [Fact]
+    public void Create_PlayerTwoPerspective_RealPredictionReportsOwnAndOpponentAdvantage()
+    {
+        // Step (10 кадров) против Wait (6 кадров): Player1 медленнее, раньше готов Player2.
+        var (baseSnapshot, result) = PredictStepVsWait();
+        Assert.Equal(-4, result.FrameAdvantageP1);
+
+        var playerTwoEarlier = PredictionPresentation.Create(
+            result, baseSnapshot, PlayerId.Player2, "Ожидание", "Шаг вперёд",
+            playerName: "Каэдэ", opponentName: "Рэн");
+
+        Assert.Equal(4, playerTwoEarlier.FrameAdvantage);
+        Assert.Equal(-4, playerTwoEarlier.FrameAdvantageP1);
+        Assert.Equal(4, playerTwoEarlier.FrameAdvantageFrames);
+        Assert.Equal(PredictionFrameAdvantageKind.PlayerEarlier, playerTwoEarlier.FrameAdvantageKind);
+        Assert.Equal("Вы получаете решение раньше на 4 кадра", playerTwoEarlier.FrameAdvantageText);
+        Assert.True(playerTwoEarlier.IsPlayerEarlier);
+        Assert.False(playerTwoEarlier.IsOpponentEarlier);
+
+        // Wait (6 кадров) против Step (10 кадров): раньше готов Player1, для Player2 это отставание.
+        var (waitBaseSnapshot, waitResult) = PredictWaitVsStep();
+        Assert.Equal(4, waitResult.FrameAdvantageP1);
+
+        var playerTwoLater = PredictionPresentation.Create(
+            waitResult, waitBaseSnapshot, PlayerId.Player2, "Шаг вперёд", "Ожидание",
+            playerName: "Каэдэ", opponentName: "Рэн");
+
+        Assert.Equal(-4, playerTwoLater.FrameAdvantage);
+        Assert.Equal(4, playerTwoLater.FrameAdvantageP1);
+        Assert.Equal(4, playerTwoLater.FrameAdvantageFrames);
+        Assert.Equal(PredictionFrameAdvantageKind.OpponentEarlier, playerTwoLater.FrameAdvantageKind);
+        Assert.Equal("Рэн получает решение раньше на 4 кадра", playerTwoLater.FrameAdvantageText);
+        Assert.True(playerTwoLater.IsOpponentEarlier);
+        Assert.False(playerTwoLater.IsPlayerEarlier);
+    }
+
+    [Fact]
+    public void Create_PlayerTwoPerspective_MapsPlayerOneWinnerToOpponentName()
+    {
+        var baseSnapshot = InitialSnapshot();
+        var finished = FinishedState(MatchOutcome.TimeoutWin(PlayerId.Player1));
+        var result = new PredictionResult
+        {
+            FrameSnapshots = [Engine.CreateSnapshot(finished)],
+            FinalState = finished
+        };
+
+        var forecast = PredictionPresentation.Create(
+            result, baseSnapshot, PlayerId.Player2, "Ожидание", "Ожидание",
+            playerName: "Каэдэ", opponentName: "Рэн");
+
+        Assert.Equal(PredictionEndpointKind.MatchFinished, forecast.EndpointKind);
+        Assert.Equal("Победа Рэн по очкам здоровья", forecast.EndpointText);
+    }
+
+    [Fact]
+    public void Create_PlayerTwoPerspective_UsesSwappedDefaultNamesAndReadsPlayerTwoDeltas()
+    {
+        var forecast = PredictionPresentation.Create(
+            new PredictionResult(), InitialSnapshot(), PlayerId.Player2);
+
+        Assert.Equal(PlayerId.Player2, forecast.ActivePlayerId);
+        Assert.Equal(PlayerId.Player1, forecast.OpponentPlayerId);
+        Assert.Equal("Игрок 2", forecast.PlayerName);
+        Assert.Equal("Игрок 1", forecast.OpponentName);
+
+        var result = new PredictionResult
+        {
+            ResourceDeltas = [new ResourceDelta(PlayerId.Player2, -5, 0, 0, 0)]
+        };
+        var withDelta = PredictionPresentation.Create(result, InitialSnapshot(), PlayerId.Player2);
+
+        Assert.True(withDelta.HasResourceData);
+        Assert.Equal("−5", withDelta.PlayerChanges[0].ValueText);
+        Assert.Equal(PlayerId.Player2, withDelta.PlayerChanges[0].PlayerId);
+        Assert.Equal(0, withDelta.PlayerChanges[1].Delta);
+        Assert.All(withDelta.OpponentChanges, change =>
+        {
+            Assert.Equal(PlayerId.Player1, change.PlayerId);
+            Assert.Null(change.Delta);
+            Assert.Equal("—", change.ValueText);
+            Assert.False(change.HasData);
+        });
+    }
+
+    [Fact]
+    public void Create_UnknownActivePlayer_IsRejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            PredictionPresentation.Create(new PredictionResult(), InitialSnapshot(), (PlayerId)99));
+    }
+
+    [Fact]
     public void Create_MissingPlayerDelta_MarksUnavailableInsteadOfZero()
     {
         var baseSnapshot = InitialSnapshot();
@@ -360,7 +498,7 @@ public sealed class PredictionPresentationTests
             ResourceDeltas = [new ResourceDelta(PlayerId.Player1, -5, 0, 0, 0)]
         };
 
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Быстрый удар", "Ожидание");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Быстрый удар", "Ожидание");
 
         Assert.True(forecast.HasResourceData);
         Assert.Equal("−5", forecast.PlayerChanges[0].ValueText);
@@ -383,7 +521,7 @@ public sealed class PredictionPresentationTests
     public void Create_EmptyPredictionResult_DoesNotInventDataAndUsesDefaultLabels()
     {
         var baseSnapshot = InitialSnapshot();
-        var forecast = PredictionPresentation.Create(new PredictionResult(), baseSnapshot);
+        var forecast = PredictionPresentation.Create(new PredictionResult(), baseSnapshot, PlayerId.Player1);
 
         Assert.True(forecast.HasForecast);
         Assert.Equal(PredictionPresentation.UnspecifiedActionName, forecast.PlayerActionName);
@@ -461,7 +599,7 @@ public sealed class PredictionPresentationTests
             ]
         };
 
-        var forecast = PredictionPresentation.Create(result, baseSnapshot, "Быстрый удар", "Верхний блок");
+        var forecast = PredictionPresentation.Create(result, baseSnapshot, PlayerId.Player1, "Быстрый удар", "Верхний блок");
 
         Assert.True(forecast.HasEvents);
         Assert.Equal(4, forecast.Events.Count);
@@ -484,6 +622,7 @@ public sealed class PredictionPresentationTests
         Assert.False(viewModel.HasForecast);
         Assert.Same(PredictionPresentation.None, viewModel.Forecast);
         Assert.False(viewModel.Forecast.HasForecast);
+        Assert.Equal(PlayerId.Player1, viewModel.ActivePlayerId);
         Assert.Equal(PredictionPresentation.DefaultPlayerName, viewModel.PlayerName);
         Assert.Equal(PredictionPresentation.DefaultOpponentName, viewModel.OpponentName);
         Assert.Null(viewModel.SelectedOpponent);
@@ -670,6 +809,35 @@ public sealed class PredictionPresentationTests
         viewModel.ShowForecast(result, baseSnapshot, "  Шаг вперёд  ", "  Ожидание  ");
         Assert.Equal("Шаг вперёд", viewModel.Forecast.PlayerActionName);
         Assert.Equal("Ожидание", viewModel.Forecast.OpponentActionName);
+    }
+
+    [Fact]
+    public void ViewModel_ActivePlayerTwo_SwapsDefaultsAndRebuildsForecastForActivePlayer()
+    {
+        var viewModel = new PredictionPanelViewModel();
+        var (baseSnapshot, result) = PredictWaitVsStep(); // раньше готов Player1
+
+        viewModel.ShowForecast(result, baseSnapshot, "Шаг вперёд", "Ожидание", PlayerId.Player2);
+
+        Assert.Equal(PlayerId.Player2, viewModel.ActivePlayerId);
+        Assert.Equal("Игрок 2", viewModel.PlayerName);
+        Assert.Equal("Игрок 1", viewModel.OpponentName);
+        Assert.True(viewModel.HasForecast);
+        Assert.Equal(PlayerId.Player2, viewModel.Forecast.ActivePlayerId);
+        Assert.Equal(PlayerId.Player1, viewModel.Forecast.OpponentPlayerId);
+        Assert.All(viewModel.Forecast.PlayerChanges, change => Assert.Equal(PlayerId.Player2, change.PlayerId));
+        Assert.All(viewModel.Forecast.OpponentChanges, change => Assert.Equal(PlayerId.Player1, change.PlayerId));
+        Assert.Equal(PredictionFrameAdvantageKind.OpponentEarlier, viewModel.Forecast.FrameAdvantageKind);
+        Assert.Equal("Игрок 1 получает решение раньше на 4 кадра", viewModel.Forecast.FrameAdvantageText);
+
+        viewModel.ActivePlayerId = PlayerId.Player1;
+
+        Assert.Equal(PlayerId.Player1, viewModel.ActivePlayerId);
+        Assert.Equal("Игрок 1", viewModel.PlayerName);
+        Assert.Equal("Игрок 2", viewModel.OpponentName);
+        Assert.Equal(PlayerId.Player1, viewModel.Forecast.ActivePlayerId);
+        Assert.Equal(PredictionFrameAdvantageKind.PlayerEarlier, viewModel.Forecast.FrameAdvantageKind);
+        Assert.Equal("Вы получаете решение раньше на 4 кадра", viewModel.Forecast.FrameAdvantageText);
     }
 
     [Fact]
