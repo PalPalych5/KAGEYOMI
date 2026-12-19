@@ -26,61 +26,6 @@
         <Setter Property="TextAlignment" Value="Center" />
     </Style>
 
-    <!-- Типографическая шкала новых экранов: та же пара Caveat/Lora, что и в меню,
-         настройках и бою. Заголовок страницы — 42, раздела — 34, темы — 24;
-         кнопки — 27. Основной читаемый текст и данные — Lora. -->
-    <Style Selector="TextBlock.typo-eyebrow">
-        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="LetterSpacing" Value="2.0" />
-        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
-    </Style>
-
-    <Style Selector="TextBlock.typo-page-title">
-        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-        <Setter Property="FontSize" Value="42" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-        <Setter Property="Padding" Value="8,0,14,4" />
-    </Style>
-
-    <Style Selector="TextBlock.typo-section-title">
-        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-        <Setter Property="FontSize" Value="34" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-        <Setter Property="Padding" Value="4,0,8,3" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <Style Selector="TextBlock.typo-topic-title">
-        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-        <Setter Property="FontSize" Value="24" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-        <Setter Property="Padding" Value="2,0,6,2" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <Style Selector="TextBlock.typo-reading">
-        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="15.5" />
-        <Setter Property="FontWeight" Value="Normal" />
-        <Setter Property="LineHeight" Value="22.5" />
-        <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <Style Selector="TextBlock.typo-action">
-        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-        <Setter Property="FontSize" Value="27" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Padding" Value="8,1,11,4" />
-        <Setter Property="TextAlignment" Value="Center" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
     <Style Selector="TextBlock.typo-menu-item">
         <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
         <Setter Property="FontWeight" Value="Bold" />

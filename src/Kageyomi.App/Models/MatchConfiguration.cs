@@ -22,9 +22,6 @@ public sealed record MatchConfiguration(
     public static MatchConfiguration LocalDefault { get; } =
         new(MatchMode.Local, BattleText.PlayerOne, BattleText.PlayerTwo);
 
-    public static MatchConfiguration TrainingDefault { get; } =
-        new(MatchMode.Training, BattleText.PlayerOne, BattleText.PlayerTwo);
-
     public static MatchConfiguration Create(
         MatchMode mode,
         string? playerOneName,

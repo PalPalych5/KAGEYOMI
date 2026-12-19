@@ -50,9 +50,6 @@ public sealed class ResultsViewModel : ViewModelBase
     /// </summary>
     public string OutcomeHeadline => Summary.OutcomeHeadline;
 
-    /// <summary>Синоним <see cref="OutcomeLine"/> для биндинга под другим именем.</summary>
-    public string OutcomeSubtitle => Summary.OutcomeLine;
-
     /// <summary>Причина завершения: «Нокаут», «Время вышло» или «Ничья по времени».</summary>
     public string ReasonText => Summary.ReasonText;
 
@@ -74,14 +71,6 @@ public sealed class ResultsViewModel : ViewModelBase
 
     /// <summary>Нанесённый вторым бойцом урон для показа: например «28».</summary>
     public string PlayerTwoDamage => Summary.PlayerTwoDamageText;
-
-    public string PlayerOneHealthText => Summary.PlayerOneHealthText;
-
-    public string PlayerTwoHealthText => Summary.PlayerTwoHealthText;
-
-    public string PlayerOneDamageText => Summary.PlayerOneDamageText;
-
-    public string PlayerTwoDamageText => Summary.PlayerTwoDamageText;
 
     /// <summary>Финальное здоровье первого бойца числом (как в снимке).</summary>
     public int PlayerOneHealthValue => Summary.PlayerOneHealth;

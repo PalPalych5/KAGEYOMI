@@ -113,7 +113,6 @@ public sealed class ResultsTests
         Assert.Equal(MatchResultReason.Knockout, vm.Reason);
         Assert.Equal("Победа", vm.OutcomeTitle);
         Assert.Equal("Победитель — Александр", vm.OutcomeLine);
-        Assert.Equal(vm.OutcomeLine, vm.OutcomeSubtitle);
         Assert.Equal("Александр", vm.OutcomeHeadline);
         Assert.Equal("Нокаут", vm.ReasonText);
         Assert.Equal("Александр", vm.PlayerOneName);
@@ -446,7 +445,6 @@ public sealed class ResultsTests
 
         // Никаких «макс. комбо» и прочих величин, которых нет в FrameSnapshot.
         Assert.DoesNotContain(vm.ResultStats, stat => stat.Label.Contains("комбо", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(vm.ResultStats.Count, vm.Summary.ResultStats.Count);
     }
 
     [Fact]

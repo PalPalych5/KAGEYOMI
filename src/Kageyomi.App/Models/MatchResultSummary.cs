@@ -82,9 +82,6 @@ public sealed record MatchResultSummary
         _ => string.Empty
     };
 
-    /// <summary>Синоним <see cref="OutcomeLine"/> для биндинга под другим именем.</summary>
-    public string OutcomeSubtitle => OutcomeLine;
-
     /// <summary>Причина завершения матча текстом: «Нокаут», «Время вышло» или «Ничья по времени».</summary>
     public string ReasonText { get; init; } = string.Empty;
 

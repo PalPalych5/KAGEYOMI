@@ -190,32 +190,6 @@ public static class LanSetupRules
     }
 
     /// <summary>
-    /// Нормализует строковый список для совместимости: валидные IPv4 без повторов,
-    /// без loopback из интерфейсов и с 127.0.0.1 в конце как отдельным вариантом.
-    /// </summary>
-    public static IReadOnlyList<string> NormalizeLocalAddresses(IEnumerable<string?>? addresses)
-    {
-        var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        if (addresses is not null)
-        {
-            foreach (var raw in addresses)
-            {
-                var trimmed = (raw ?? string.Empty).Trim();
-                if (!TryParseIPv4(trimmed, out var parsed) || IPAddress.IsLoopback(parsed!))
-                    continue;
-                if (seen.Add(trimmed))
-                    result.Add(trimmed);
-            }
-        }
-
-        if (seen.Add(LoopbackAddress))
-            result.Add(LoopbackAddress);
-
-        return result;
-    }
-
-    /// <summary>
     /// Нормализует адреса с классификацией: локальные интерфейсы идут первыми,
     /// виртуальные — следом, loopback всегда последний. При повторе адреса на разных
     /// адаптерах предпочтение получает физический локальный интерфейс.
@@ -321,10 +295,6 @@ public static class LanSetupRules
 
         return NormalizeLocalAddressCandidates(discovered);
     }
-
-    /// <summary>Строковый вариант Discovery для диагностики и совместимых вызовов.</summary>
-    public static IReadOnlyList<string> DiscoverLocalIPv4Addresses() =>
-        DiscoverLocalAddressCandidates().Select(candidate => candidate.Address).ToArray();
 
     /// <summary>
     /// Определяет вероятный виртуальный адаптер по типу интерфейса и его имени/описанию.

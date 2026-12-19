@@ -134,7 +134,6 @@ public partial class LanSetupView : UserControl
         Resources["LanAddressFont"] = m.AddressFont;
         Resources["LanAddressMetaFont"] = m.AddressMetaFont;
         Resources["LanAddressRowHeight"] = m.AddressRowHeight;
-        Resources["LanAddressRowGap"] = m.AddressRowGap;
         Resources["LanAddressRowMargin"] = new Thickness(0, 0, 0, m.AddressRowGap);
         Resources["LanAddressViewport"] = m.AddressViewportHeight;
         Resources["LanAddressScrollMargin"] = new Thickness(0, 0, 0, 0);

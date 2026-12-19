@@ -55,7 +55,7 @@ public sealed class TrainingModeTests
     }
 
     [Fact]
-    public async Task HotseatSessionStillRequiresHandoffBetweenPlayers()
+    public void HotseatSessionStillRequiresHandoffBetweenPlayers()
     {
         var session = new LocalMatchSession();
         var window = session.CurrentWindow!;
@@ -70,7 +70,6 @@ public sealed class TrainingModeTests
         Assert.True(session.AcceptHandoff());
         Assert.False(session.IsHandoff);
         Assert.Equal(PlayerId.Player2, session.ActivePlayer);
-        await Task.CompletedTask;
     }
 
     [Fact]
