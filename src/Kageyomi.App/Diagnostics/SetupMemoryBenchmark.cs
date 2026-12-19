@@ -104,7 +104,7 @@ internal static class SetupMemoryBenchmark
         report.AppendLine("Interpretation:");
         report.AppendLine("- 02_setup_open minus 01_menu: decoded background + four brush textures + view tree.");
         report.AppendLine("- 04_setup_reopened vs 02_setup_open: should stay flat when images are decoded once.");
-        report.AppendLine("- decode_count: number of MatchSetupAssets bitmap decodes (null for the old screen).");
+        report.AppendLine("- decode_count: number of MatchSetupAssets bitmap decodes for the current setup screen.");
         report.AppendLine($"- cache_dispose_supported={disposed}; 05 vs 03 shows memory held by the intentional setup cache.");
         report.AppendLine("Status=OK");
         File.WriteAllText(Path.Combine(dir, "setup_memory_report.txt"), report.ToString(), Encoding.UTF8);
