@@ -43,7 +43,8 @@ public static class RenderFrameAdapter
         var render = FighterAnimationResolver.Resolve(fighter, previous, snapshot.FrameIndex);
         return render with
         {
-            Headband = HeadbandAnimation.Advance(fighter, in render, previous, snapshot.FrameIndex)
+            Headband = HeadbandAnimation.Advance(fighter, in render, previous, snapshot.FrameIndex),
+            AttackTrail = AttackTrailAnimation.Advance(fighter, in render, previous)
         };
     }
 

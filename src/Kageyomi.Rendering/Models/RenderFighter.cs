@@ -28,6 +28,9 @@ public readonly record struct RenderFighter(
     /// <summary>Инерция ткани, вычисленная для данного визуального кадра.</summary>
     internal HeadbandMotion Headband { get; init; }
 
+    /// <summary>Короткий след ударной конечности в мировых координатах.</summary>
+    internal AttackTrailState AttackTrail { get; init; }
+
     // Core сбрасывает CurrentActionId в момент успешного блока.
     internal bool LowGuard { get; init; }
 }

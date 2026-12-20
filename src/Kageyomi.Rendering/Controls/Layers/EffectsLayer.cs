@@ -32,7 +32,9 @@ internal sealed class EffectsLayer : Control
     {
         bool changed = _frame.Impact != frame.Impact ||
             !Equals(_frame.CombatEffects, frame.CombatEffects) ||
-            !Equals(_frame.Projectiles, frame.Projectiles);
+            !Equals(_frame.Projectiles, frame.Projectiles) ||
+            _frame.Player1.AttackTrail != frame.Player1.AttackTrail ||
+            _frame.Player2.AttackTrail != frame.Player2.AttackTrail;
         _frame = frame;
 
         if (changed)
@@ -43,7 +45,8 @@ internal sealed class EffectsLayer : Control
     {
         _camera = camera;
         if (!SkipEmptyInvalidation || _frame.Impact is { IsVisible: true } ||
-            _frame.CombatEffects is { Count: > 0 } || _frame.Projectiles is { Count: > 0 })
+            _frame.CombatEffects is { Count: > 0 } || _frame.Projectiles is { Count: > 0 } ||
+            _frame.Player1.AttackTrail.HasStroke || _frame.Player2.AttackTrail.HasStroke)
             InvalidateVisual();
     }
 
@@ -54,6 +57,11 @@ internal sealed class EffectsLayer : Control
 
         if (!_camera.IsValid)
             return;
+
+        // Ударный мазок рисуем поверх силуэтов, перед более яркими
+        // эффектами контакта. Иначе вытянутая ударная рука скрывает его.
+        AttackTrailRenderer.Draw(context, in _camera, _frame.Player1.AttackTrail, true);
+        AttackTrailRenderer.Draw(context, in _camera, _frame.Player2.AttackTrail, false);
 
         // Снаряды рисуются до вспышек столкновений. Исчезают вместе с записью в снимке.
         if (_frame.Projectiles is { } projectiles)
