@@ -810,9 +810,10 @@ public sealed class BattleViewModel : ViewModelBase
         RefreshDecisionPreview();
     }
 
-    private void RefreshDecisionPreview()
+    private void RefreshDecisionPreview(bool clearSubmissionError = true)
     {
-        _submissionError = null;
+        if (clearSubmissionError)
+            _submissionError = null;
         this.RaisePropertyChanged(nameof(CanLockIn));
         this.RaisePropertyChanged(nameof(ConfirmationHelp));
         this.RaisePropertyChanged(nameof(DecisionSummary));
@@ -840,6 +841,7 @@ public sealed class BattleViewModel : ViewModelBase
         }
 
         _isSubmitting = true;
+        bool submittedSuccessfully = false;
         var session = _session;
         try
         {
@@ -855,17 +857,24 @@ public sealed class BattleViewModel : ViewModelBase
 
             if (!result.IsValid)
             {
-                _submissionError = result.ErrorMessage;
-                this.RaisePropertyChanged(nameof(ConfirmationHelp));
+                _submissionError = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Команда отклонена."
+                    : result.ErrorMessage;
                 return;
             }
 
             _submissionError = null;
+            submittedSuccessfully = true;
             SelectAction(null);
         }
         finally
         {
             _isSubmitting = false;
+            if (!_stopped && ReferenceEquals(_session, session) && !submittedSuccessfully)
+            {
+                LoadPlayerOptions();
+                RefreshWindow();
+            }
         }
 
         if (_stopped || !ReferenceEquals(_session, session))
@@ -895,6 +904,7 @@ public sealed class BattleViewModel : ViewModelBase
         Task<ResolvedMatchTurn>? resolution = null;
         try
         {
+            _submissionError = null;
             RefreshWindow();
             resolution = session.ResolveAsync(token);
             // Core пока не принимает CancellationToken. При завершении
@@ -995,6 +1005,7 @@ public sealed class BattleViewModel : ViewModelBase
     {
         if (CanAcceptHandoff && _session.AcceptHandoff())
         {
+            _submissionError = null;
             LoadPlayerOptions();
             RefreshWindow();
         }
@@ -1078,6 +1089,7 @@ public sealed class BattleViewModel : ViewModelBase
 
         try
         {
+            _submissionError = null;
             RefreshWindow();
             while (!_stopped &&
                    ReferenceEquals(_session, session) &&
@@ -1331,7 +1343,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
         this.RaisePropertyChanged(nameof(HasDecisionCardCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
-        RefreshDecisionPreview();
+        RefreshDecisionPreview(clearSubmissionError: false);
     }
 }
 

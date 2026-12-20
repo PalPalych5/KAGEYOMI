@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -545,6 +546,87 @@ public sealed class LanIntegrationTests
             results.UpdateNetworkRematchState(vm.LocalRematchRequested, vm.OpponentRematchRequested, vm.IsDisconnected, vm.NetworkDisconnectReason);
             Assert.False(results.CanRequestRematch);
             Assert.True(results.HasRematchStatus);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_SyncChoiceRejection_RestoresControlsAndPreservesErrorUntilNextEdit()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new FakeBattleSession(initialSnapshot)
+        {
+            SubmitHandler = (_, _, _, _) => Task.FromResult(
+                ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, "Недопустимый ход."))
+        };
+        var vm = new BattleViewModel(session, () => new FramePlaybackController(), "Хост", "Гость");
+        try
+        {
+            var waitOption = vm.ActionGroups
+                .SelectMany(g => g.Options)
+                .First(o => o.Key == "wait");
+            vm.SelectAction(waitOption);
+            Assert.True(vm.CanLockIn);
+
+            var changed = new System.Collections.Generic.List<string?>();
+            vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+            await vm.LockInAsync();
+
+            Assert.True(vm.CanEdit);
+            Assert.True(vm.CanLockIn);
+            Assert.Contains(nameof(BattleViewModel.CanEdit), changed);
+            Assert.Contains(nameof(BattleViewModel.CanLockIn), changed);
+            Assert.Equal("Недопустимый ход.", vm.ConfirmationHelp);
+
+            // Следующее действие пользователя очищает сообщение об ошибке.
+            vm.SelectAction(null);
+            Assert.NotEqual("Недопустимый ход.", vm.ConfirmationHelp);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_AsyncChoiceRejected_RestoresControlsAndPreservesErrorUntilNextEdit()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new FakeBattleSession(initialSnapshot);
+        session.SubmitHandler = (_, _, _, _) =>
+        {
+            session.CanSubmit = false;
+            session.IsWaitingForOpponent = true;
+            return Task.FromResult(ValidationResult.Ok());
+        };
+        var vm = new BattleViewModel(session, () => new FramePlaybackController(), "Хост", "Гость");
+        try
+        {
+            var waitOption = vm.ActionGroups
+                .SelectMany(g => g.Options)
+                .First(o => o.Key == "wait");
+            vm.SelectAction(waitOption);
+            await vm.LockInAsync();
+            Assert.False(vm.CanEdit);
+
+            // Хост асинхронно отклоняет команду и возвращает окно решений.
+            session.CanSubmit = true;
+            session.IsWaitingForOpponent = false;
+            session.RaiseChoiceRejected("Команда устарела.");
+
+            Assert.True(vm.CanEdit);
+            Assert.Equal("Команда устарела.", vm.ConfirmationHelp);
+
+            // Выбор нового действия очищает ошибку.
+            var newWaitOption = vm.ActionGroups
+                .SelectMany(g => g.Options)
+                .First(o => o.Key == "wait");
+            vm.SelectAction(newWaitOption);
+            Assert.NotEqual("Команда устарела.", vm.ConfirmationHelp);
         }
         finally
         {
