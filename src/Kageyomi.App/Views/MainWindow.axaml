@@ -4,6 +4,7 @@
         xmlns:views="using:Kageyomi.App.Views"
         xmlns:screens="using:Kageyomi.App.Views.Screens"
         xmlns:mm="using:Kageyomi.App.Views.MainMenu"
+        xmlns:ui="using:Kageyomi.App.Views.Ui"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1120" d:DesignHeight="760"
@@ -47,9 +48,29 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch" />
 
+        <!-- Контекстный оверлей художественных переходов между экранами. Всегда пропускает ввод. -->
+        <ui:ScreenTransitionOverlay x:Name="ScreenTransition" ZIndex="2" IsHitTestVisible="False" />
+
+        <!-- Экран настроек: тёмная текстура суми-э из главного меню либо затемнение боя из паузы -->
+        <Grid x:Name="SettingsOverlay" ZIndex="3" IsVisible="False">
+            <Grid x:Name="SettingsBackdropLayer" IsHitTestVisible="False">
+                <Image Source="{DynamicResource OverlayBackdrop}"
+                       Stretch="UniformToFill"
+                       IsVisible="{Binding !HasBattle}"
+                       IsHitTestVisible="False"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <Border Background="{DynamicResource WashiScrim}"
+                        IsVisible="{Binding HasBattle}" />
+            </Grid>
+            <screens:SettingsView x:Name="SettingsScreen"
+                                  DataContext="{Binding Settings}"
+                                  BackRequested="OnCloseSettings"
+                                  ResetRequested="OnResetSettingsRequested" />
+        </Grid>
+
         <!-- Подготовка арены и HUD до открытия матча. Непрозрачный фон с текстурой суми-э
              исключает просвечивание предыдущего экрана и сохраняет стиль Japanese Ink & Washi. -->
-        <Grid x:Name="BattleLoadingOverlay" ZIndex="3" IsVisible="False" Focusable="True"
+        <Grid x:Name="BattleLoadingOverlay" ZIndex="4" IsVisible="False" Focusable="True"
               Background="{DynamicResource Battlefield}">
             <Image Source="{DynamicResource OverlayBackdrop}"
                    Stretch="UniformToFill"
@@ -64,24 +85,9 @@
                        VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Экран настроек: тёмная текстура суми-э из главного меню либо затемнение боя из паузы -->
-        <Grid x:Name="SettingsOverlay" ZIndex="2" IsVisible="{Binding IsSettingsOpen}">
-            <Image Source="{DynamicResource OverlayBackdrop}"
-                   Stretch="UniformToFill"
-                   IsVisible="{Binding !HasBattle}"
-                   IsHitTestVisible="False"
-                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-            <Border Background="{DynamicResource WashiScrim}"
-                    IsVisible="{Binding HasBattle}" />
-            <screens:SettingsView x:Name="SettingsScreen"
-                                  DataContext="{Binding Settings}"
-                                  BackRequested="OnCloseSettings"
-                                  ResetRequested="OnResetSettingsRequested" />
-        </Grid>
-
         <!-- Меню паузы и общий шаблон диалога подтверждения поверх затемнённого боя -->
-        <Grid x:Name="PauseOverlay" ZIndex="4" IsVisible="{Binding IsPauseOverlayVisible}">
-            <Border Background="{DynamicResource WashiScrim}" />
+        <Grid x:Name="PauseOverlay" ZIndex="5" IsVisible="False">
+            <Border x:Name="PauseScrim" Background="{DynamicResource WashiScrim}" />
 
             <!-- Вертикальный лист васи: меню паузы -->
             <Viewbox x:Name="PauseItems" Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"

@@ -68,6 +68,7 @@
                               ColumnSpacing="{DynamicResource GuideIconGap}"
                               Margin="{DynamicResource GuideActionRowMargin}">
                             <PathIcon Classes="guide-action-icon"
+                                      Tag="{Binding IconKey}"
                                       Width="{DynamicResource GuideIconSize}"
                                       Height="{DynamicResource GuideIconSize}"
                                       HorizontalAlignment="Left"
@@ -328,6 +329,11 @@
             <Setter Property="Background" Value="{DynamicResource WashiInk}" />
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.section-item:pointerover Border.section-underline">
             <Setter Property="Opacity" Value="0.28" />
@@ -349,7 +355,9 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Padding" Value="0,0,4,1" />
+            <Setter Property="Padding" Value="8,2,10,4" />
+            <Setter Property="Margin" Value="-8,-2,-6,-3" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
 
         <!-- Кнопка «Назад» точно в языке навигационных кнопок результатов. -->
@@ -389,6 +397,11 @@
         </Style>
         <Style Selector="Button.brush-button Image.brush-surface">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
@@ -426,10 +439,16 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="46" />
             <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="Padding" Value="4,0,10,2" />
+            <Setter Property="Padding" Value="8,2,12,4" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
             <Setter Property="Foreground" Value="#F3E2C2" />
@@ -455,7 +474,9 @@
             <Setter Property="FontSize" Value="{DynamicResource GuideTitleFont}" />
             <Setter Property="LineHeight" Value="{DynamicResource GuideTitleLineHeight}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Padding" Value="4,0,10,2" />
+            <Setter Property="Padding" Value="8,2,14,4" />
+            <Setter Property="Margin" Value="-4,-2,-4,-2" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
         <Style Selector="TextBlock.guide-section-title">
@@ -464,7 +485,9 @@
             <Setter Property="FontSize" Value="{DynamicResource GuideSectionTitleFont}" />
             <Setter Property="LineHeight" Value="{DynamicResource GuideSectionTitleLineHeight}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Padding" Value="4,1,10,3" />
+            <Setter Property="Padding" Value="8,2,14,4" />
+            <Setter Property="Margin" Value="-4,-1,-4,-1" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.guide-lead">
@@ -481,7 +504,9 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="{DynamicResource GuideSubheadingFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Padding" Value="3,0,8,2" />
+            <Setter Property="Padding" Value="7,2,12,4" />
+            <Setter Property="Margin" Value="-4,-2,-4,-2" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.guide-group-heading">
@@ -489,8 +514,9 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="{DynamicResource GuideGroupHeadingFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
-            <Setter Property="Padding" Value="3,0,8,2" />
-            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="Padding" Value="7,2,12,4" />
+            <Setter Property="Margin" Value="-4,-2,-4,0" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="TextBlock.guide-body">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -534,6 +560,10 @@
         <Style Selector="PathIcon.guide-action-icon">
             <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
         </Style>
+        <Style Selector="PathIcon.guide-action-icon[Tag=hold]">
+            <Setter Property="RenderTransform" Value="scale(0.66)" />
+            <Setter Property="RenderTransformOrigin" Value="50%,45%" />
+        </Style>
 
         <Style Selector="TextBlock.cycle-number">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -548,9 +578,11 @@
             <Setter Property="FontSize" Value="{DynamicResource GuideCycleTitleFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Padding" Value="6,2,10,4" />
+            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,0,-3" />
+            <Setter Property="Margin" Value="0,-2,0,-5" />
         </Style>
         <Style Selector="TextBlock.cycle-text">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -568,7 +600,9 @@
             <Setter Property="FontSize" Value="{DynamicResource GuideGroupHeadingFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="Padding" Value="3,0,8,1" />
+            <Setter Property="Padding" Value="7,2,12,4" />
+            <Setter Property="Margin" Value="-4,-2,-4,-3" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="TextBlock.guide-diagram-support">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -708,7 +742,13 @@
                                 <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
                                     <Thumb.Template>
                                         <ControlTemplate>
-                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
+                                            <Border Classes="guide-thumb" Background="#734F4237" CornerRadius="3" Margin="1,0">
+                                                <Border.Transitions>
+                                                    <Transitions>
+                                                        <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                                    </Transitions>
+                                                </Border.Transitions>
+                                            </Border>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -717,6 +757,12 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="ScrollBar.guide-thin Thumb:pointerover /template/ Border.guide-thumb">
+            <Setter Property="Background" Value="#A83A2C22" />
+        </Style>
+        <Style Selector="ScrollBar.guide-thin Thumb:pressed /template/ Border.guide-thumb">
+            <Setter Property="Background" Value="#CC18110D" />
         </Style>
 
         <!-- Тонкая нейтральная полоса прокрутки только у области чтения. -->
@@ -757,6 +803,7 @@
                               Grid.Row="1"
                               ItemsSource="{Binding Sections}"
                               Margin="{DynamicResource GuideTocMargin}"
+                              ClipToBounds="False"
                               VerticalAlignment="Top">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:HowToPlaySection">
@@ -764,7 +811,7 @@
                                     Click="OnSectionClick"
                                     AutomationProperties.Name="{Binding Title}"
                                     AutomationProperties.AutomationId="{Binding AutomationId}">
-                                <StackPanel HorizontalAlignment="Left" Spacing="0">
+                                <StackPanel HorizontalAlignment="Left" Spacing="0" ClipToBounds="False">
                                     <TextBlock Classes="section-title" Text="{Binding Title}" />
                                     <Border Classes="section-underline"
                                             Height="{DynamicResource GuideTocUnderlineHeight}"
@@ -825,7 +872,7 @@
                               VerticalScrollBarVisibility="Hidden"
                               Focusable="False"
                               Background="Transparent">
-                    <ContentControl Content="{Binding SelectedSection}">
+                    <ContentControl x:Name="SectionContentHost" Content="{Binding SelectedSection}">
                         <ContentControl.ContentTemplate>
                             <DataTemplate x:DataType="models:HowToPlaySection">
                                 <StackPanel Margin="{DynamicResource GuideContentMargin}">

@@ -53,6 +53,7 @@ public partial class BattleView : UserControl
     private bool _rebuildingHistoryEntries;
     private bool _lastInputWasPointer;
     private bool _suppressActionTooltip;
+    private readonly UiMotion.TransitionTokenSource _actionRevealTokens = new();
 
     public BattleView()
     {
@@ -91,6 +92,23 @@ public partial class BattleView : UserControl
             if (_movementPointer == e.Pointer) _movementPointer = null;
         };
         SizeChanged += (_, args) => UpdateLayoutForWidth(args.NewSize.Width);
+        ActionLayout.PropertyChanged += (_, args) =>
+        {
+            if (args.Property != IsVisibleProperty)
+                return;
+            if (ActionLayout.IsVisible && this.IsAttachedToVisualTree() && !UiMotion.InstantMode)
+                TriggerActionLayoutReveal();
+            else
+            {
+                _actionRevealTokens.Cancel();
+                UiMotion.ResetVisualState(ActionLayout, 1.0);
+            }
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _actionRevealTokens.Cancel();
+            UiMotion.ResetVisualState(ActionLayout, 1.0);
+        };
         LostFocus += (_, args) =>
         {
             if (ReferenceEquals(args.Source, this))
@@ -651,6 +669,46 @@ public partial class BattleView : UserControl
         }
 
         return closed;
+    }
+
+    private void TriggerActionLayoutReveal()
+    {
+        var (generation, token) = _actionRevealTokens.Begin();
+        var (_, translate) = UiMotion.EnsureMotionTransform(ActionLayout, RelativePoint.TopLeft);
+        ActionLayout.Opacity = 0.0;
+        translate.Y = 5.0;
+        _ = RunActionLayoutRevealAsync(generation, token, translate);
+    }
+
+    private async System.Threading.Tasks.Task RunActionLayoutRevealAsync(
+        int generation,
+        System.Threading.CancellationToken token,
+        Avalonia.Media.TranslateTransform translate)
+    {
+        try
+        {
+            await UiMotion.RunTimelineAsync(
+                ActionLayout,
+                TimeSpan.FromMilliseconds(160),
+                UiMotion.EaseOut,
+                progress =>
+                {
+                    if (!_actionRevealTokens.IsCurrent(generation))
+                        return;
+
+                    ActionLayout.Opacity = progress;
+                    translate.Y = 5.0 * (1.0 - progress);
+                },
+                token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (_actionRevealTokens.IsCurrent(generation))
+                UiMotion.ResetVisualState(ActionLayout, 1.0);
+        }
     }
 }
 

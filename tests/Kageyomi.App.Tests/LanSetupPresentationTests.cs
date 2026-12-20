@@ -156,6 +156,13 @@ public sealed class LanSetupPresentationTests
             .Select(element => element.Attribute(Xaml + "Name")?.Value ?? string.Empty)
             .ToArray();
         Assert.Equal(["JoinNameBox", "JoinAddressBox", "JoinPortBox"], boxes);
+        Assert.DoesNotContain("#5918110D", XamlText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Property=\"SelectionBrush\"", XamlText, StringComparison.Ordinal);
+
+        foreach (var boxName in new[] { "HostNameBox", "HostPortBox" })
+            Assert.Contains("player-one", Attr(Named(doc, boxName), "Classes").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        foreach (var boxName in new[] { "JoinNameBox", "JoinAddressBox", "JoinPortBox" })
+            Assert.Contains("player-two", Attr(Named(doc, boxName), "Classes").Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         Assert.DoesNotContain("JoinStepsPanel", XamlText, StringComparison.Ordinal);
         Assert.DoesNotContain("Порядок действий", XamlText, StringComparison.Ordinal);

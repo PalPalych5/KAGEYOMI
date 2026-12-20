@@ -168,6 +168,11 @@
         <!-- Покой: кистевой подложки нет, текст — чёрная тушь. -->
         <Style Selector="Button.brush-button Image.brush-surface">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
 
         <!-- Fluent подкрашивает ContentPresenter в интерактивных состояниях;
@@ -217,6 +222,11 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
             <Setter Property="Foreground" Value="#F3E2C2" />

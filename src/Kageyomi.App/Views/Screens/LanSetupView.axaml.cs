@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -15,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.ViewModels;
+using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views.Screens;
 
@@ -26,8 +28,10 @@ namespace Kageyomi.App.Views.Screens;
 public partial class LanSetupView : UserControl
 {
     private static readonly TimeSpan CopyFeedbackLifetime = TimeSpan.FromSeconds(2);
+    private readonly UiMotion.TransitionTokenSource _pulseTokens = new();
     private DispatcherTimer? _copyFeedbackTimer;
     private TextBox[]? _inputFields;
+    private LanSetupViewModel? _observedModel;
 
     public LanSetupView()
     {
@@ -39,7 +43,12 @@ public partial class LanSetupView : UserControl
         ApplyMetrics(1920, 1080);
         ApplyResponsiveMetrics();
         SizeChanged += (_, args) => ApplyMetrics(args.NewSize.Width, args.NewSize.Height);
-        AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(ApplyResponsiveMetrics, DispatcherPriority.Loaded);
+        DataContextChanged += (_, _) => AttachModel();
+        AttachedToVisualTree += (_, _) =>
+        {
+            AttachModel();
+            Dispatcher.UIThread.Post(ApplyResponsiveMetrics, DispatcherPriority.Loaded);
+        };
     }
 
     /// <summary>Запрос возврата в главное меню: кнопка «Назад» или Esc вне операции.</summary>
@@ -92,11 +101,80 @@ public partial class LanSetupView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        StopStatusPulse();
+        DetachModel();
         _copyFeedbackTimer?.Stop();
         _copyFeedbackTimer = null;
         if (DataContext is LanSetupViewModel model)
             model.CancelConnection();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void AttachModel()
+    {
+        var next = DataContext as LanSetupViewModel;
+        if (ReferenceEquals(_observedModel, next))
+        {
+            UpdateStatusPulse();
+            return;
+        }
+
+        DetachModel();
+        _observedModel = next;
+        if (_observedModel is not null)
+            _observedModel.PropertyChanged += OnModelPropertyChanged;
+        UpdateStatusPulse();
+    }
+
+    private void DetachModel()
+    {
+        if (_observedModel is not null)
+        {
+            _observedModel.PropertyChanged -= OnModelPropertyChanged;
+            _observedModel = null;
+        }
+    }
+
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LanSetupViewModel.IsBusy)
+            or nameof(LanSetupViewModel.IsWaitingForOpponent)
+            or nameof(LanSetupViewModel.IsConnecting))
+        {
+            Dispatcher.UIThread.Post(UpdateStatusPulse);
+        }
+    }
+
+    private void UpdateStatusPulse()
+    {
+        if (!this.IsAttachedToVisualTree() || _observedModel is not { IsBusy: true } model)
+        {
+            StopStatusPulse();
+            return;
+        }
+
+        Control? target = model.IsWaitingForOpponent
+            ? HostWaitingTitle
+            : model.IsConnecting
+                ? JoinConnectingTitle
+                : null;
+        if (target is null)
+        {
+            StopStatusPulse();
+            return;
+        }
+
+        var (_, token) = _pulseTokens.Begin();
+        _ = UiMotion.RunPulseAsync(target, 0.58, 1.0, UiMotion.LoadingPulsePeriod, token);
+    }
+
+    private void StopStatusPulse()
+    {
+        _pulseTokens.Cancel();
+        if (HostWaitingTitle is not null)
+            HostWaitingTitle.Opacity = 1.0;
+        if (JoinConnectingTitle is not null)
+            JoinConnectingTitle.Opacity = 1.0;
     }
 
     private void ApplyResponsiveMetrics()

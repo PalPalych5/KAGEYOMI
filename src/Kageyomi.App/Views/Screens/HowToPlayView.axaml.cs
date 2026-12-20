@@ -13,17 +13,21 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
+using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views.Screens;
 
 public partial class HowToPlayView : UserControl
 {
+    private readonly SmoothScrollController _smoothScroll;
+    private readonly UiMotion.TransitionTokenSource _sectionRevealTokens = new();
     private HowToPlayViewModel? _viewModel;
     private bool _syncingScrollBar;
 
     public HowToPlayView()
     {
         InitializeComponent();
+        _smoothScroll = new SmoothScrollController(TopicScroll, "Scroll:Guide");
 
         // До первого SizeChanged ресурсы размеров уже заданы широкой контрольной точкой,
         // чтобы шаблоны блоков и шрифты не успели отрисоваться с нулевыми значениями.
@@ -133,7 +137,7 @@ public partial class HowToPlayView : UserControl
                     _ => maximum
                 };
                 if (Math.Abs(TopicScroll.Offset.Y - target) > 0.01)
-                    TopicScroll.Offset = new Vector(TopicScroll.Offset.X, target);
+                    _smoothScroll.AnimateTo(target);
                 e.Handled = true;
                 return;
             }
@@ -276,7 +280,10 @@ public partial class HowToPlayView : UserControl
         double maximum = Math.Max(0, TopicScroll.Extent.Height - TopicScroll.Viewport.Height);
         double target = Math.Clamp(e.NewValue, 0, maximum);
         if (Math.Abs(TopicScroll.Offset.Y - target) > 0.01)
+        {
+            _smoothScroll.Cancel();
             TopicScroll.Offset = new Vector(TopicScroll.Offset.X, target);
+        }
     }
 
     private void OnSectionListLayoutUpdated(object? sender, EventArgs e)
@@ -316,6 +323,10 @@ public partial class HowToPlayView : UserControl
     /// </summary>
     private void DetachViewModel()
     {
+        _smoothScroll.Cancel();
+        _sectionRevealTokens.Cancel();
+        if (SectionContentHost is not null)
+            UiMotion.ResetVisualState(SectionContentHost, 1.0);
         if (_viewModel is not null)
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel = null;
@@ -328,6 +339,52 @@ public partial class HowToPlayView : UserControl
 
         SyncSectionState();
         ResetTopicScroll();
+        TriggerSectionReveal();
+    }
+
+    private void TriggerSectionReveal()
+    {
+        if (SectionContentHost is null || !this.IsAttachedToVisualTree() || UiMotion.InstantMode)
+            return;
+
+        var (generation, token) = _sectionRevealTokens.Begin();
+        var (_, translate) = UiMotion.EnsureMotionTransform(SectionContentHost, RelativePoint.TopLeft);
+        SectionContentHost.Opacity = 0.18;
+        translate.Y = 6.0;
+
+        _ = RunSectionRevealAsync(generation, token, translate);
+    }
+
+    private async System.Threading.Tasks.Task RunSectionRevealAsync(
+        int generation,
+        System.Threading.CancellationToken token,
+        TranslateTransform translate)
+    {
+        try
+        {
+            await UiMotion.RunTimelineAsync(
+                SectionContentHost,
+                TimeSpan.FromMilliseconds(170),
+                UiMotion.EaseOut,
+                progress =>
+                {
+                    if (!_sectionRevealTokens.IsCurrent(generation))
+                        return;
+
+                    SectionContentHost.Opacity = 0.18 + 0.82 * progress;
+                    translate.Y = 6.0 * (1.0 - progress);
+                },
+                token,
+                "Switch:GuideSection");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (_sectionRevealTokens.IsCurrent(generation))
+                UiMotion.ResetVisualState(SectionContentHost, 1.0);
+        }
     }
 
     /// <summary>
@@ -366,12 +423,14 @@ public partial class HowToPlayView : UserControl
 
     private void ResetTopicScroll()
     {
+        _smoothScroll.Cancel();
         TopicScroll.Offset = default;
         SyncGuideScrollBar();
 
         // Сброс после того, как привязка SelectedSection обновит содержимое ScrollViewer.
         Dispatcher.UIThread.Post(() =>
         {
+            _smoothScroll.Cancel();
             TopicScroll.Offset = default;
             SyncGuideScrollBar();
         }, DispatcherPriority.Loaded);

@@ -13,36 +13,53 @@
         <ImageBrush x:Key="distance-3" Source="/Assets/Deck/Controls/distance-3.png" Stretch="Uniform" />
     </ResourceDictionary>
 
+    <ImageBrush x:Key="DeckTileNormalBrush" Source="/Assets/Deck/normal.png" Stretch="Fill" />
+    <ImageBrush x:Key="DeckTileDisabledBrush" Source="/Assets/Deck/disabled.png" Stretch="Fill" />
+    <ImageBrush x:Key="DeckTileHoverBrush" Source="/Assets/Deck/hover.png" Stretch="Fill" />
+    <ImageBrush x:Key="DeckTileSelectedBrush" Source="/Assets/Deck/selected.png" Stretch="Fill" />
+
     <ControlTheme x:Key="BattleActionTile" TargetType="RadioButton">
         <Setter Property="FocusAdorner" Value="{x:Null}" />
-        <Setter Property="Background"><ImageBrush Source="/Assets/Deck/normal.png" Stretch="Fill" /></Setter>
+        <Setter Property="Background" Value="{StaticResource DeckTileNormalBrush}" />
         <Setter Property="Foreground" Value="#FFF8E9" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" CornerRadius="5"
                         BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
-                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                      Foreground="{TemplateBinding Foreground}"
-                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Stretch" />
+                    <Panel Background="Transparent">
+                        <Border Name="SelectedTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
+                                Background="{StaticResource DeckTileSelectedBrush}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Stretch" />
+                    </Panel>
                 </Border>
             </ControlTemplate>
         </Setter>
         <Style Selector="^.inspect-only, ^:disabled">
-            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/disabled.png" Stretch="Fill" /></Setter>
+            <Setter Property="Background" Value="{StaticResource DeckTileDisabledBrush}" />
             <Setter Property="Foreground" Value="#CBC8C0" />
             <Setter Property="Opacity" Value="0.76" />
         </Style>
-        <Style Selector="^:pointerover:not(:disabled)">
-            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/hover.png" Stretch="Fill" /></Setter>
+        <Style Selector="^:pointerover:not(:disabled):not(:checked)">
+            <Setter Property="Background" Value="{StaticResource DeckTileHoverBrush}" />
         </Style>
         <Style Selector="^:checked">
-            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/selected.png" Stretch="Fill" /></Setter>
             <Setter Property="Foreground" Value="#141311" />
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <Style Selector="^:checked /template/ Border#SelectedTileSurface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <Style Selector="^:pressed">
-            <Setter Property="Opacity" Value="0.63" />
+            <Setter Property="Opacity" Value="0.78" />
         </Style>
         <Style Selector="^:focus-visible">
             <Setter Property="BorderBrush" Value="#FFF6DF" />
@@ -56,6 +73,12 @@
         <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Background"><ImageBrush Source="/Assets/Deck/paper.png" Stretch="Fill" /></Setter>
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.09" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
@@ -84,6 +107,13 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Width" Value="35" />
         <Setter Property="Height" Value="32" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.085" Easing="CubicEaseOut" />
+                <BrushTransition Property="Background" Duration="0:0:0.085" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.085" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -132,6 +162,11 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="2,1,2,1" />
         <Setter Property="Height" Value="22" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.09" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <!-- Вся область «квадрат заряда + подпись» является одной кнопкой без
@@ -148,15 +183,31 @@
                                 <Image.RenderTransform>
                                     <TranslateTransform X="2" />
                                 </Image.RenderTransform>
+                                <Image.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Image.Transitions>
                             </Image>
                             <Image Name="CancelBlue" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_blue.png"
                                    Stretch="Uniform" Opacity="0" IsHitTestVisible="False">
                                 <Image.RenderTransform>
                                     <TranslateTransform X="-2" />
                                 </Image.RenderTransform>
+                                <Image.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Image.Transitions>
                             </Image>
                             <Image Name="CancelRed" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_red.png"
-                                   Stretch="Uniform" Opacity="0" IsHitTestVisible="False" />
+                                   Stretch="Uniform" Opacity="0" IsHitTestVisible="False">
+                                <Image.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Image.Transitions>
+                            </Image>
                         </Panel>
                         <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
                                           Content="{TemplateBinding Content}"
