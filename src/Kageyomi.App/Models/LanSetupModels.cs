@@ -7,6 +7,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Models;
 
@@ -81,7 +82,7 @@ public interface ILanMatchConnector
 /// </summary>
 public static class LanSetupRules
 {
-    public const int DefaultPort = 7777;
+    public const int DefaultPort = NetworkProtocolConstants.DefaultPort;
     public const int MinPort = 1;
     public const int MaxPort = 65535;
     public const string HostPlayerName = "Игрок 1";

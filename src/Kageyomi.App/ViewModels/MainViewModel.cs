@@ -1,9 +1,11 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using Avalonia.Threading;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 using ReactiveUI;
 
 namespace Kageyomi.App.ViewModels;
@@ -39,6 +41,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private AppScreen _currentScreen = AppScreen.MainMenu;
     private readonly MatchSetupViewModel _matchSetup = new();
     private readonly HowToPlayViewModel _howToPlay = new();
+    private readonly ILanMatchConnector _lanConnector;
     private LanSetupViewModel? _lanHostSetup;
     private LanSetupViewModel? _lanJoinSetup;
 
@@ -78,8 +81,12 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         return File.Exists(settingsPath) ? settingsPath : legacyPath;
     }
 
-    internal MainViewModel(string settingsPath, int settingsSaveDebounceMs = SettingsViewModel.DefaultSaveDebounceMs)
+    internal MainViewModel(
+        string settingsPath,
+        int settingsSaveDebounceMs = SettingsViewModel.DefaultSaveDebounceMs,
+        ILanMatchConnector? lanConnector = null)
     {
+        _lanConnector = lanConnector ?? new LanMatchConnector();
         _settings = new SettingsViewModel(
             settingsPath,
             onActionNamesChanged: value =>
@@ -161,6 +168,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     {
         _lanHostSetup?.CancelConnection();
         _lanJoinSetup?.CancelConnection();
+        if (_lanConnector is LanMatchConnector connector)
+            _ = connector.DiscardPendingSessionAsync();
         Battle?.Stop();
         _settings.Dispose();
     }
@@ -178,6 +187,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             value?.SetPlaybackPaused(IsBattleMenuOpen);
             this.RaiseAndSetIfChanged(ref _battle, value);
             this.RaisePropertyChanged(nameof(HasBattle));
+            this.RaisePropertyChanged(nameof(CanRestartCurrentMatch));
             this.RaisePropertyChanged(nameof(IsMainMenuVisible));
             this.RaisePropertyChanged(nameof(IsBattleVisible));
         }
@@ -187,12 +197,14 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public MatchSetupViewModel MatchSetup => _matchSetup;
     public HowToPlayViewModel HowToPlay => _howToPlay;
     public ResultsViewModel? Results => _results;
-    public LanSetupViewModel LanHostSetup => _lanHostSetup ??= new LanSetupViewModel(LanSetupMode.Host);
-    public LanSetupViewModel LanJoinSetup => _lanJoinSetup ??= new LanSetupViewModel(LanSetupMode.Join);
+    public LanSetupViewModel LanHostSetup => _lanHostSetup ??= new LanSetupViewModel(LanSetupMode.Host, _lanConnector);
+    public LanSetupViewModel LanJoinSetup => _lanJoinSetup ??= new LanSetupViewModel(LanSetupMode.Join, _lanConnector);
 
     public bool IsMainMenuVisible => CurrentScreen == AppScreen.MainMenu && !IsSettingsOpen;
 
     public bool HasBattle => Battle is not null;
+
+    public bool CanRestartCurrentMatch => Battle?.CanRestartInMatch ?? false;
 
     public bool IsBattleVisible => CurrentScreen == AppScreen.Battle && HasBattle;
 
@@ -339,11 +351,43 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         SetScreen(AppScreen.Battle);
     }
 
+    internal bool TryTakeEstablishedLanSession(out INetworkMatchSession? session)
+    {
+        if (_lanConnector is LanMatchConnector connector)
+            return connector.TryTakeEstablishedSession(out session);
+
+        session = null;
+        return false;
+    }
+
+    internal void StartPreparedLan(INetworkMatchSession session, Action<Action>? dispatch = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        var uiDispatch = dispatch ?? (action => Dispatcher.UIThread.Post(action));
+        var adapter = new NetworkBattleSessionAdapter(session, uiDispatch);
+        _results = null;
+        this.RaisePropertyChanged(nameof(Results));
+        Battle = new BattleViewModel(
+            adapter,
+            () => new FramePlaybackController(),
+            session.HostPlayerName,
+            session.ClientPlayerName)
+        {
+            ShowActionNames = ShowActionNames
+        };
+        IsBattleMenuOpen = false;
+        IsSettingsOpen = false;
+        SetScreen(AppScreen.Battle);
+    }
+
     public void ReturnToMenu()
     {
         IsConfirmVisible = false;
         _results = null;
         this.RaisePropertyChanged(nameof(Results));
+        if (_lanConnector is LanMatchConnector connector)
+            _ = connector.DiscardPendingSessionAsync();
         Battle = null;
         IsBattleMenuOpen = false;
         IsSettingsOpen = false;
