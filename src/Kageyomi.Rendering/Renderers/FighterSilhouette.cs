@@ -12,11 +12,11 @@ internal static class FighterSilhouette
 {
     private const int CircleSegments = 24;
 
-    public static StreamGeometry CreateGeometry(in SkeletonPose pose) =>
-        BuildGeometry(CreateContours(in pose));
+    public static StreamGeometry CreateGeometry(in SkeletonPose pose, HeadbandMotion motion = default) =>
+        BuildGeometry(CreateContours(in pose, motion));
 
-    internal static StreamGeometry CreateHeadbandGeometry(in SkeletonPose pose) =>
-        BuildGeometry(CreateHeadbandContours(in pose));
+    internal static StreamGeometry CreateHeadbandGeometry(in SkeletonPose pose, HeadbandMotion motion = default) =>
+        BuildGeometry(CreateHeadbandContours(in pose, motion));
 
     private static StreamGeometry BuildGeometry(Point[][] contours)
     {
@@ -38,7 +38,7 @@ internal static class FighterSilhouette
     }
 
     // Чистая геометрия, пригодная для тестирования без графического backend.
-    internal static Point[][] CreateContours(in SkeletonPose pose)
+    internal static Point[][] CreateContours(in SkeletonPose pose, HeadbandMotion motion = default)
     {
         var contours = new List<Point[]>(24);
 
@@ -70,7 +70,7 @@ internal static class FighterSilhouette
         AddSegment(contours, pose.Neck, pose.Head, 0.054, 0.050);
         // Повязка входит в общую оболочку фигуры, затем её ткань
         // выделяется отдельной сплошной заливкой в FighterRenderer.
-        contours.AddRange(CreateHeadbandContours(in pose));
+        contours.AddRange(CreateHeadbandContours(in pose, motion));
         AddHead(contours, pose.Neck, pose.Head);
         return contours.ToArray();
     }
@@ -173,31 +173,34 @@ internal static class FighterSilhouette
         ]);
     }
 
-    internal static Point[][] CreateHeadbandContours(in SkeletonPose pose)
+    internal static Point[][] CreateHeadbandContours(in SkeletonPose pose, HeadbandMotion motion = default)
     {
         var frame = GetHeadFrame(pose.Neck, pose.Head);
         var contours = new List<Point[]>(4);
+
+        Point Long(double x, double y) => BendTail(frame, x, y, motion.Bend + motion.Flutter);
+        Point Short(double x, double y) => BendTail(frame, x, y, .82 * motion.Bend - .70 * motion.Flutter);
 
         // Два неравных свободных конца с плавным изгибом и скошенными кромками.
         // Они начинаются в узле, а не в центре головы.
         Add(contours,
         [
-            frame.At(-0.146, 0.053), frame.At(-0.205, 0.038),
-            frame.At(-0.264, 0.006), frame.At(-0.310, -0.042),
-            frame.At(-0.353, -0.098), frame.At(-0.403, -0.131),
-            frame.At(-0.384, -0.139), frame.At(-0.389, -0.156),
-            frame.At(-0.342, -0.132), frame.At(-0.293, -0.079),
-            frame.At(-0.239, -0.026), frame.At(-0.190, 0.006),
-            frame.At(-0.147, 0.017)
+            Long(-0.146, 0.053), Long(-0.205, 0.038),
+            Long(-0.264, 0.006), Long(-0.310, -0.042),
+            Long(-0.353, -0.098), Long(-0.403, -0.131),
+            Long(-0.384, -0.139), Long(-0.389, -0.156),
+            Long(-0.342, -0.132), Long(-0.293, -0.079),
+            Long(-0.239, -0.026), Long(-0.190, 0.006),
+            Long(-0.147, 0.017)
         ]);
         Add(contours,
         [
-            frame.At(-0.150, 0.080), frame.At(-0.202, 0.110),
-            frame.At(-0.252, 0.110), frame.At(-0.302, 0.086),
-            frame.At(-0.348, 0.064), frame.At(-0.366, 0.068),
-            frame.At(-0.361, 0.042), frame.At(-0.332, 0.042),
-            frame.At(-0.275, 0.062), frame.At(-0.227, 0.073),
-            frame.At(-0.183, 0.059), frame.At(-0.150, 0.047)
+            Short(-0.150, 0.080), Short(-0.202, 0.110),
+            Short(-0.252, 0.110), Short(-0.302, 0.086),
+            Short(-0.348, 0.064), Short(-0.366, 0.068),
+            Short(-0.361, 0.042), Short(-0.332, 0.042),
+            Short(-0.275, 0.062), Short(-0.227, 0.073),
+            Short(-0.183, 0.059), Short(-0.150, 0.047)
         ]);
 
         // Мягкий тканевый узел на затылке.
@@ -221,6 +224,21 @@ internal static class FighterSilhouette
             frame.At(-0.130, 0.051), frame.At(-0.129, 0.076)
         ]);
         return contours.ToArray();
+    }
+
+    private static Point BendTail(HeadFrame frame, double x, double y, double bend)
+    {
+        // Участок внутри узла неподвижен. По мере удаления от затылка
+        // изгиб плавно нарастает; вращение сохраняет расстояние вершины
+        // до узла и не разрывает контур ткани.
+        double t = Math.Clamp((-x - .18) / .22, 0, 1);
+        double angle = -Math.Clamp(bend, -.58, .65) * t * t;
+        if (angle == 0) return frame.At(x, y);
+        const double anchorX = -.16, anchorY = .055;
+        double dx = x - anchorX, dy = y - anchorY;
+        var (sin, cos) = Math.SinCos(angle);
+        return frame.At(anchorX + dx * cos - dy * sin,
+            anchorY + dx * sin + dy * cos);
     }
 
     /// <summary>Сечение ткани вдоль кости; ширина изменяется по её длине.</summary>

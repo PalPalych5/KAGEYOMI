@@ -36,18 +36,21 @@ internal static class AttackAnimation
         Stance(59, 83, -124, 11, -18, 8, .63));
 
     private static JointAngles SweepKick(double spine, double head, double frontThigh,
-        double frontShin, double hip) =>
-        Stance(spine, head, -126, 14, -140, -55, hip) with
+        double frontShin, double hip, double frontArm, double frontForearm,
+        double rearArm, double rearForearm) =>
+        Stance(spine, head, frontArm, frontForearm, rearArm, rearForearm, hip) with
         {
             FrontThigh = frontThigh - spine,
             FrontShin = frontShin - frontThigh
         };
 
     // Опорная задняя нога остаётся внизу; передняя выполняет низкий мах.
+    // Передняя рука поднята в защиту, задняя отведена за корпус для баланса.
+    // Поддерживаем отдельные силуэты рук и кистей в обеих ударных позах.
     private static readonly AttackClip Sweep = new(
         Stance(117, 94, -53, 65, -126, 12, .40),
-        SweepKick(143, 98, -12, -20, .39),
-        SweepKick(132, 95, -23, -35, .43),
+        SweepKick(143, 98, -12, -20, .39, 5, 125, -155, -110),
+        SweepKick(132, 95, -23, -35, .43, 0, 118, -150, -105),
         LiftLeg: true);
 
     private static readonly AttackClip Uppercut = new(

@@ -18,9 +18,9 @@ public sealed class FighterRenderer
     internal static Color InkColor(bool isPlayerOne) =>
         Color.Parse(isPlayerOne ? "#131B1D" : "#392D2A");
 
-    // Приглушённый цвет ткани связан с цветом маркера игрока.
+    // Цветная ткань соответствует маркерам игроков и читается на силуэтах.
     internal static Color HeadbandColor(bool isPlayerOne) =>
-        Color.Parse(isPlayerOne ? "#647E83" : "#986861");
+        Color.Parse(isPlayerOne ? "#64B2E5" : "#E56A5F");
     // Один мягкий градиент на игрока: узкий горизонтальный световой след,
     // без контура, горба, кольца и многослойной геометрии.
     private static readonly IBrush PlayerOneMarker = CreateMarkerBrush(Color.Parse("#69B7FF"));
@@ -107,7 +107,7 @@ public sealed class FighterRenderer
             return;
 
         SkeletonPose pose = FighterAnimationResolver.ResolvePose(in fighter);
-        var geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose);
+        var geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose, fighter.Headband);
         Point origin = transform.ToScreen(fighter.X, fighter.Y);
         double scale = transform.Scale;
         int facing = fighter.Facing < 0 ? -1 : 1;
@@ -125,15 +125,17 @@ public sealed class FighterRenderer
     private sealed class PoseCache
     {
         private SkeletonPose _pose;
+        private HeadbandMotion _motion;
         private (StreamGeometry Body, StreamGeometry Headband)? _geometry;
 
-        public (StreamGeometry Body, StreamGeometry Headband) Get(in SkeletonPose pose)
+        public (StreamGeometry Body, StreamGeometry Headband) Get(in SkeletonPose pose, HeadbandMotion motion)
         {
-            if (_geometry is null || _pose != pose)
+            if (_geometry is null || _pose != pose || _motion != motion)
             {
-                _geometry = (FighterSilhouette.CreateGeometry(in pose),
-                    FighterSilhouette.CreateHeadbandGeometry(in pose));
+                _geometry = (FighterSilhouette.CreateGeometry(in pose, motion),
+                    FighterSilhouette.CreateHeadbandGeometry(in pose, motion));
                 _pose = pose;
+                _motion = motion;
             }
             return _geometry.Value;
         }

@@ -60,7 +60,6 @@ public class BattleSceneControl : Grid
         if (!_camera.IsValid || !double.IsFinite(wheelDelta) || wheelDelta == 0 || !double.IsFinite(viewportX))
             return;
 
-        _automatic = false;
         var minimum = Math.Min(_zoom, CoordinateTransform.OverviewZoom(
             Bounds.Width, _camera.Scale / _zoom, _camera.ArenaWidth));
         var zoom = Math.Clamp(_zoom * Math.Pow(1.15, wheelDelta),
@@ -68,6 +67,8 @@ public class BattleSceneControl : Grid
         if (zoom == _zoom)
             return;
 
+        // Прокрутка за пределами масштаба не отключает автокамеру.
+        _automatic = false;
         var cursorOffset = viewportX - Bounds.Width / 2;
         _horizontalPan += cursorOffset / _camera.Scale * (1 - _zoom / zoom);
         _zoom = zoom;

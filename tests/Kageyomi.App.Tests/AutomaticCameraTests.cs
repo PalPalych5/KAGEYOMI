@@ -20,6 +20,7 @@ public sealed class AutomaticCameraTests
     }
 
     [Theory]
+    [InlineData(1280, 620, -.5, .5, 0, 0)]
     [InlineData(1280, 620, -17.65, 17.65, 0, 0)]
     [InlineData(1280, 620, -17.65, -15, 0, 0)]
     [InlineData(1280, 620, 15, 17.65, 0, 0)]
@@ -51,6 +52,17 @@ public sealed class AutomaticCameraTests
     }
 
     [Fact]
+    public void CloseFightersUseLargerMaximumZoom()
+    {
+        var size = new Size(1280, 620);
+        var frame = Frame(-.5, .5);
+        var unit = CoordinateTransform.ForViewport(size, -18, 18, 0, 6);
+        Assert.True(AutomaticCamera.TryCalculate(size, in frame, out var target));
+        Assert.Equal(2.4, target.Zoom, 8);
+        Assert.Equal(unit.Scale * 2.4, Calculate(size, frame).Scale, 8);
+    }
+
+    [Fact]
     public void AsymmetricArenaAndElevatedFloorAreSupported()
     {
         var size = new Size(800, 500);
@@ -62,6 +74,8 @@ public sealed class AutomaticCameraTests
     }
 
     [Theory]
+    [InlineData(-.5, .5, 0)]
+    [InlineData(16.8, 17.65, 0)]
     [InlineData(-17.65, -15, 0)]
     [InlineData(15, 17.65, 12)]
     public void EnvironmentCoversViewportAndKeepsWorldFloor(double x1, double x2, double y2)
@@ -107,6 +121,31 @@ public sealed class AutomaticCameraTests
         scene.ResetCamera();
         Assert.True(scene.IsAutomaticCamera);
         Assert.Equal(size.Width / 2, scene.Camera.ToScreen(-7, 0).X, 7);
+    }
+
+    [Theory]
+    [InlineData(-.5, .5, 1, -17.65, 17.65)]
+    [InlineData(-17.65, 17.65, -1, -.5, .5)]
+    public void WheelAtZoomLimitKeepsAutomaticTracking(double x1, double x2,
+        double wheelDelta, double nextX1, double nextX2)
+    {
+        var size = new Size(900, 400);
+        var scene = new BattleSceneControl { Frame = Frame(x1, x2) };
+        scene.Measure(size);
+        scene.Arrange(new Rect(size));
+        Assert.True(scene.IsAutomaticCamera);
+        var before = scene.Camera;
+
+        scene.ZoomAt(wheelDelta, size.Width * .7);
+        Assert.True(scene.IsAutomaticCamera);
+        Assert.Equal(before.Scale, scene.Camera.Scale, 8);
+        Assert.Equal(before.Left, scene.Camera.Left, 8);
+
+        // Перемотка на новую дистанцию должна по-прежнему менять масштаб.
+        var next = Frame(nextX1, nextX2) with { FrameIndex = 10 };
+        scene.Frame = next;
+        Assert.Equal(Calculate(size, next).Scale, scene.Camera.Scale, 8);
+        Assert.True(wheelDelta > 0 ? scene.Camera.Scale < before.Scale : scene.Camera.Scale > before.Scale);
     }
 
     [Fact]

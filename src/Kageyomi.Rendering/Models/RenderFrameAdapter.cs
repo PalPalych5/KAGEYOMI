@@ -40,7 +40,11 @@ public static class RenderFrameAdapter
         if (snapshot.MatchStatus == MatchStatus.Finished && snapshot.Outcome.Winner is { } winner)
             fighter = fighter with { AnimationState = winner == fighter.Id
                 ? FighterAnimationState.Victory : FighterAnimationState.Defeat };
-        return FighterAnimationResolver.Resolve(fighter, previous, snapshot.FrameIndex);
+        var render = FighterAnimationResolver.Resolve(fighter, previous, snapshot.FrameIndex);
+        return render with
+        {
+            Headband = HeadbandAnimation.Advance(fighter, in render, previous, snapshot.FrameIndex)
+        };
     }
 
     internal static bool IsSuccessor(FrameSnapshot snapshot, RenderFrame previous) =>
