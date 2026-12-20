@@ -438,8 +438,8 @@ public sealed class MatchSetupLayoutTests
     {
         var xaml = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupView.axaml"));
 
-        Assert.Contains("Source=\"/Assets/Screens/MatchSetup/selection_player1.png\" Stretch=\"Fill\" Opacity=\"0.52\"", xaml);
-        Assert.Contains("Source=\"/Assets/Screens/MatchSetup/selection_player2.png\" Stretch=\"Fill\" Opacity=\"0.52\"", xaml);
+        Assert.Contains("Source=\"{x:Static screens:MatchSetupAssets.SelectionPlayerOne}\" Stretch=\"Fill\" Opacity=\"0.52\"", xaml);
+        Assert.Contains("Source=\"{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}\" Stretch=\"Fill\" Opacity=\"0.52\"", xaml);
         Assert.Contains("SelectionForegroundBrush\" Value=\"#FFFFFF\"", xaml);
         Assert.Contains("Foreground\" Value=\"#18110D\"", xaml);
         Assert.Contains("Foreground\" Value=\"#FFFFFF\"", xaml);

@@ -164,7 +164,7 @@
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="CaretBrush" Value="#FFFFFF" />
             <Setter Property="SelectionBrush">
-                <ImageBrush Source="/Assets/Screens/MatchSetup/selection_player1.png" Stretch="Fill" Opacity="0.52" />
+                <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
             </Setter>
             <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
             <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
@@ -182,12 +182,12 @@
         </Style>
         <Style Selector="TextBox.brush-field-input.player-one">
             <Setter Property="SelectionBrush">
-                <ImageBrush Source="/Assets/Screens/MatchSetup/selection_player1.png" Stretch="Fill" Opacity="0.52" />
+                <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
             </Setter>
         </Style>
         <Style Selector="TextBox.brush-field-input.player-two">
             <Setter Property="SelectionBrush">
-                <ImageBrush Source="/Assets/Screens/MatchSetup/selection_player2.png" Stretch="Fill" Opacity="0.52" />
+                <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}" Stretch="Fill" Opacity="0.52" />
             </Setter>
         </Style>
         <Style Selector="TextBox.brush-field-input /template/ Border#PART_BorderElement">

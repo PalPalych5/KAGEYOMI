@@ -307,9 +307,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Bold", style["FontWeight"]);
         Assert.Equal("#FFFFFF", style["Foreground"]);
         Assert.Equal("#FFFFFF", style["CaretBrush"]);
-        AssertSelectionBrush(doc, "TextBox.brush-field-input", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
-        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
-        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "/Assets/Screens/MatchSetup/selection_player2.png", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}", "0.52");
         Assert.Equal("#FFFFFF", style["SelectionForegroundBrush"]);
         Assert.Equal("#D9FFFFFF", style["PlaceholderForeground"]);
         Assert.Equal("Transparent", style["Background"]);
@@ -719,9 +719,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("#FFFFFF", fieldBase["Foreground"]);
         Assert.Equal("#FFFFFF", fieldBase["CaretBrush"]);
         Assert.Equal("#D9FFFFFF", fieldBase["PlaceholderForeground"]);
-        AssertSelectionBrush(doc, "TextBox.brush-field-input", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
-        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
-        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "/Assets/Screens/MatchSetup/selection_player2.png", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}", "0.52");
         Assert.Equal("#FFFFFF", fieldBase["SelectionForegroundBrush"]);
 
         // Фокус не меняет мазок/текст: он лишь скрывает слой отображения имени
@@ -866,14 +866,16 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("DecodeCount++;", assets);
         Assert.Contains("internal static void Dispose()", assets);
         Assert.Contains("_background?.Dispose();", assets);
+        Assert.Contains("_selectionPlayerOne?.Dispose();", assets);
+        Assert.Contains("_selectionPlayerTwo?.Dispose();", assets);
         Assert.Contains("DecodeCount = 0;", assets);
         Assert.Contains("MatchSetupAssets.Dispose();", window);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(assets, @"new Bitmap\(stream\)"));
 
-        foreach (var property in new[] { "Background", "ButtonBack", "ButtonStart", "InputPlayerOne", "InputPlayerTwo" })
+        foreach (var property in new[] { "Background", "ButtonBack", "ButtonStart", "InputPlayerOne", "InputPlayerTwo", "SelectionPlayerOne", "SelectionPlayerTwo" })
             Assert.Contains($"public static Bitmap {property} => Get(", assets);
 
-        // В приложении только пять файлов: фон и четыре независимых мазка.
+        // В приложении семь файлов: фон, четыре независимых мазка и две текстуры выделения.
         var files = Directory.GetFiles(AssetDir).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(
             new[]
@@ -882,7 +884,9 @@ public sealed class MatchSetupPresentationTests
                 "brush_button_start.png",
                 "brush_input_player1.png",
                 "brush_input_player2.png",
-                "local_setup_background.jpg"
+                "local_setup_background.jpg",
+                "selection_player1.png",
+                "selection_player2.png"
             },
             files);
     }
