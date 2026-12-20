@@ -215,8 +215,10 @@
         <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Watermark">
-            <Setter Property="Padding" Value="6,0,10,6" />
+        <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Placeholder">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="TextBlock.brush-field-display">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />

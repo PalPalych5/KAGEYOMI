@@ -325,6 +325,14 @@ public sealed class MatchSetupPresentationTests
         // TextBlock с началом строки и многоточием в конце; фокус возвращает TextBox.
         Assert.Equal("0", StyleSetters(doc, "TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter")["Opacity"]);
         Assert.Equal("1", StyleSetters(doc, "TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter")["Opacity"]);
+        // В Avalonia 12 placeholder называется PART_Placeholder (не PART_Watermark);
+        // Stretch предотвращает обрезание правых выносов Caveat Bold по границе текста.
+        Assert.DoesNotContain("PART_Watermark", File.ReadAllText(Path.Combine(
+            Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupView.axaml")));
+        var placeholder = StyleSetters(doc, "TextBox.brush-field-input /template/ TextBlock#PART_Placeholder");
+        Assert.Equal("Stretch", placeholder["HorizontalAlignment"]);
+        Assert.Equal("0,4", placeholder["Padding"]);
+        Assert.Equal("False", placeholder["ClipToBounds"]);
         var display = StyleSetters(doc, "TextBlock.brush-field-display");
         Assert.Equal("{DynamicResource DisplayFont}", display["FontFamily"]);
         Assert.Equal("42", display["FontSize"]);
