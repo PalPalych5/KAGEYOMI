@@ -28,8 +28,13 @@
                                Height="{Binding $parent[Button].(ui:WashiStroke.StrokeHeight)}"
                                Margin="{Binding $parent[Button].(ui:WashiStroke.StrokeMargin)}"
                                HorizontalAlignment="Left" VerticalAlignment="Center"
-                               Transitions="{x:Null}"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Fill" />
+                               RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Fill">
+                            <Image.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Image.Transitions>
+                        </Image>
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                           Foreground="{TemplateBinding Foreground}"
                                           VerticalAlignment="Center" HorizontalAlignment="Left" />
@@ -39,6 +44,11 @@
         </Style>
         <Style Selector="Button.ink-item TextBlock">
             <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.ink-item TextBlock.typo-menu-item">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />

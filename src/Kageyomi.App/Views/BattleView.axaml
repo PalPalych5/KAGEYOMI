@@ -147,6 +147,11 @@
         <Style Selector="Panel.active-ribbon">
             <Setter Property="Width" Value="248" />
             <Setter Property="Height" Value="42" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Panel.active-ribbon.ribbon-hidden">
             <Setter Property="Opacity" Value="0" />
@@ -317,6 +322,12 @@
             <Setter Property="Foreground" Value="#140F0B" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel Background="Transparent" RenderOptions.BitmapInterpolationMode="HighQuality">

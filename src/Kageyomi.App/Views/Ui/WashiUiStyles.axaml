@@ -48,7 +48,6 @@
         <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
         <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="RenderTransform" Value="none" />
-        <Setter Property="Transitions" Value="{x:Null}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="Template">
@@ -65,14 +64,18 @@
                            Margin="{Binding $parent[Button].(ui:WashiStroke.StrokeMargin)}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Transitions="{x:Null}"
-                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                           RenderOptions.BitmapInterpolationMode="HighQuality">
+                        <Image.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                            </Transitions>
+                        </Image.Transitions>
+                    </Image>
                     <ContentPresenter Name="PART_ContentPresenter"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
                                       Margin="{TemplateBinding Padding}"
                                       Foreground="{TemplateBinding Foreground}"
-                                      Transitions="{x:Null}"
                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                 </Panel>
@@ -84,6 +87,11 @@
     </Style>
     <Style Selector="Button.washi-btn TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
     </Style>
     <Style Selector="Button.washi-btn /template/ ContentPresenter#PART_ContentPresenter,
                      Button.washi-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter,
@@ -172,8 +180,12 @@
         <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
         <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="RenderTransform" Value="none" />
-        <Setter Property="Transitions" Value="{x:Null}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel Background="Transparent">
@@ -182,7 +194,6 @@
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
                                       Margin="{TemplateBinding Padding}"
                                       Foreground="{TemplateBinding Foreground}"
-                                      Transitions="{x:Null}"
                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     <Border Name="PART_Underline"
@@ -194,11 +205,15 @@
                             Background="{TemplateBinding Foreground}"
                             Opacity="0"
                             IsVisible="True"
-                            IsHitTestVisible="False"
-                            Transitions="{x:Null}">
+                            IsHitTestVisible="False">
                         <Border.OpacityMask>
                             <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
                         </Border.OpacityMask>
+                        <Border.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                            </Transitions>
+                        </Border.Transitions>
                     </Border>
                 </Panel>
             </ControlTemplate>
@@ -209,6 +224,11 @@
     </Style>
     <Style Selector="Button.washi-underline-btn TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
     </Style>
     <Style Selector="Button.washi-underline-btn.destructive">
         <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />

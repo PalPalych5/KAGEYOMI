@@ -134,6 +134,11 @@
         <Style Selector="Button.brush-button Image.brush-surface">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button /template/ ContentPresenter#PART_ContentPresenter,
                          Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter,
@@ -171,6 +176,11 @@
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover:not(:disabled) TextBlock.brush-button-label">
             <Setter Property="Foreground" Value="#F3E2C2" />
@@ -238,6 +248,11 @@
         <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="Margin" Value="{DynamicResource LanFieldPresenterMargin}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="1" />
@@ -338,12 +353,24 @@
                                 <Path Name="CopyGlyph"
                                       Width="24" Height="24" Stretch="Uniform"
                                       Fill="{TemplateBinding Foreground}"
-                                      Data="M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z" />
+                                      Data="M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z">
+                                    <Path.Transitions>
+                                        <Transitions>
+                                            <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                        </Transitions>
+                                    </Path.Transitions>
+                                </Path>
                                 <Path Name="CheckGlyph"
                                       Width="24" Height="24" Stretch="Uniform"
                                       Fill="{TemplateBinding Foreground}"
                                       Opacity="0"
-                                      Data="M9 16.17L4.83 12L3.41 13.41L9 19L21 7L19.59 5.59L9 16.17Z" />
+                                      Data="M9 16.17L4.83 12L3.41 13.41L9 19L21 7L19.59 5.59L9 16.17Z">
+                                    <Path.Transitions>
+                                        <Transitions>
+                                            <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                        </Transitions>
+                                    </Path.Transitions>
+                                </Path>
                             </Grid>
                         </Viewbox>
                         <Border Name="PART_Underline"
@@ -358,6 +385,11 @@
                             <Border.OpacityMask>
                                 <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
                             </Border.OpacityMask>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
                         </Border>
                     </Panel>
                 </ControlTemplate>

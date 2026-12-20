@@ -328,6 +328,11 @@
             <Setter Property="Background" Value="{DynamicResource WashiInk}" />
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.section-item:pointerover Border.section-underline">
             <Setter Property="Opacity" Value="0.28" />
@@ -389,6 +394,11 @@
         </Style>
         <Style Selector="Button.brush-button Image.brush-surface">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
@@ -430,6 +440,11 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
             <Setter Property="Foreground" Value="#F3E2C2" />
@@ -708,7 +723,13 @@
                                 <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
                                     <Thumb.Template>
                                         <ControlTemplate>
-                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
+                                            <Border Classes="guide-thumb" Background="#734F4237" CornerRadius="3" Margin="1,0">
+                                                <Border.Transitions>
+                                                    <Transitions>
+                                                        <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                                    </Transitions>
+                                                </Border.Transitions>
+                                            </Border>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -717,6 +738,12 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="ScrollBar.guide-thin Thumb:pointerover /template/ Border.guide-thumb">
+            <Setter Property="Background" Value="#A83A2C22" />
+        </Style>
+        <Style Selector="ScrollBar.guide-thin Thumb:pressed /template/ Border.guide-thumb">
+            <Setter Property="Background" Value="#CC18110D" />
         </Style>
 
         <!-- Тонкая нейтральная полоса прокрутки только у области чтения. -->
@@ -825,7 +852,7 @@
                               VerticalScrollBarVisibility="Hidden"
                               Focusable="False"
                               Background="Transparent">
-                    <ContentControl Content="{Binding SelectedSection}">
+                    <ContentControl x:Name="SectionContentHost" Content="{Binding SelectedSection}">
                         <ContentControl.ContentTemplate>
                             <DataTemplate x:DataType="models:HowToPlaySection">
                                 <StackPanel Margin="{DynamicResource GuideContentMargin}">

@@ -3,11 +3,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views;
 
 public partial class SettingSelector : UserControl
 {
+    private readonly UiMotion.TransitionTokenSource _valueFlashTokens = new();
     public static readonly StyledProperty<string> LabelProperty =
         AvaloniaProperty.Register<SettingSelector, string>(nameof(Label), "");
     public static readonly StyledProperty<string> ValueProperty =
@@ -65,6 +68,58 @@ public partial class SettingSelector : UserControl
         {
             var width = Math.Max(140.0, change.GetNewValue<double>());
             ValueGrid.ColumnDefinitions[1].Width = new GridLength(width);
+        }
+        else if (change.Property == ValueProperty &&
+                 this.IsAttachedToVisualTree() &&
+                 !UiMotion.InstantMode &&
+                 !string.Equals(change.GetOldValue<string>(), change.GetNewValue<string>(), StringComparison.Ordinal))
+        {
+            TriggerValueClarify();
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _valueFlashTokens.Cancel();
+        if (ValueText is not null)
+            ValueText.Opacity = 1.0;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void TriggerValueClarify()
+    {
+        if (ValueText is null)
+            return;
+
+        var (generation, token) = _valueFlashTokens.Begin();
+        ValueText.Opacity = 0.45;
+        _ = RunValueClarifyAsync(generation, token);
+    }
+
+    private async System.Threading.Tasks.Task RunValueClarifyAsync(
+        int generation,
+        System.Threading.CancellationToken token)
+    {
+        try
+        {
+            await UiMotion.RunTimelineAsync(
+                ValueText,
+                TimeSpan.FromMilliseconds(120),
+                UiMotion.EaseOut,
+                progress =>
+                {
+                    if (_valueFlashTokens.IsCurrent(generation))
+                        ValueText.Opacity = 0.45 + 0.55 * progress;
+                },
+                token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (_valueFlashTokens.IsCurrent(generation))
+                ValueText.Opacity = 1.0;
         }
     }
 

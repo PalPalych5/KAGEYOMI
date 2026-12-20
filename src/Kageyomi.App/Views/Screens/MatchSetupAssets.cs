@@ -30,6 +30,21 @@ public static class MatchSetupAssets
     public static Bitmap InputPlayerOne => Get(ref _inputPlayerOne, "brush_input_player1.png");
     public static Bitmap InputPlayerTwo => Get(ref _inputPlayerTwo, "brush_input_player2.png");
 
+    /// <summary>Фоновая предзагрузка 5 растров подготовки матча без дублирующего декодирования.</summary>
+    internal static void Preload(System.Threading.CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        _ = Background;
+        token.ThrowIfCancellationRequested();
+        _ = ButtonBack;
+        token.ThrowIfCancellationRequested();
+        _ = ButtonStart;
+        token.ThrowIfCancellationRequested();
+        _ = InputPlayerOne;
+        token.ThrowIfCancellationRequested();
+        _ = InputPlayerTwo;
+    }
+
     private static Bitmap Get(ref Bitmap? slot, string file)
     {
         lock (Gate)

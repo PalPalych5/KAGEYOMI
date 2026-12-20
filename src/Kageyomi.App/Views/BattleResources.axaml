@@ -18,6 +18,13 @@
         <Setter Property="Background"><ImageBrush Source="/Assets/Deck/normal.png" Stretch="Fill" /></Setter>
         <Setter Property="Foreground" Value="#FFF8E9" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.09" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" CornerRadius="5"
@@ -56,6 +63,12 @@
         <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Background"><ImageBrush Source="/Assets/Deck/paper.png" Stretch="Fill" /></Setter>
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.09" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
@@ -84,6 +97,13 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Width" Value="35" />
         <Setter Property="Height" Value="32" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.085" Easing="CubicEaseOut" />
+                <BrushTransition Property="Background" Duration="0:0:0.085" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.085" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -132,6 +152,11 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="2,1,2,1" />
         <Setter Property="Height" Value="22" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.09" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <!-- Вся область «квадрат заряда + подпись» является одной кнопкой без
@@ -148,15 +173,31 @@
                                 <Image.RenderTransform>
                                     <TranslateTransform X="2" />
                                 </Image.RenderTransform>
+                                <Image.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Image.Transitions>
                             </Image>
                             <Image Name="CancelBlue" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_blue.png"
                                    Stretch="Uniform" Opacity="0" IsHitTestVisible="False">
                                 <Image.RenderTransform>
                                     <TranslateTransform X="-2" />
                                 </Image.RenderTransform>
+                                <Image.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Image.Transitions>
                             </Image>
                             <Image Name="CancelRed" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_red.png"
-                                   Stretch="Uniform" Opacity="0" IsHitTestVisible="False" />
+                                   Stretch="Uniform" Opacity="0" IsHitTestVisible="False">
+                                <Image.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Image.Transitions>
+                            </Image>
                         </Panel>
                         <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
                                           Content="{TemplateBinding Content}"

@@ -554,7 +554,8 @@ public sealed class MatchSetupPresentationTests
 
         var xaml = File.ReadAllText(ViewPath);
         var code = File.ReadAllText(CodePath);
-        Assert.DoesNotContain("Transition", xaml, StringComparison.Ordinal);
+        // Issue #43 permits restrained Avalonia property Transitions on brush controls,
+        // while still forbidding heavy keyframe animations, shaders, parallax, or timers.
         Assert.DoesNotContain("Animation", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("KeyFrame", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Shader", xaml, StringComparison.Ordinal);

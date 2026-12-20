@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views;
 
@@ -44,6 +48,125 @@ public sealed class InkMeter : ProgressBar
     ];
 
     static InkMeter() => AffectsRender<InkMeter>(GaugeProperty, RedProperty, StyleSetProperty, ValueProperty, MaximumProperty);
+
+    private DispatcherTimer? _interpTimer;
+    private double _displayValue;
+    private double _startValue;
+    private double _targetValue;
+    private long _interpStartTimestamp;
+    private bool _hasDisplayValue;
+
+    public double DisplayValue => _hasDisplayValue ? _displayValue : Value;
+
+    /// <summary>
+    /// Определяет, нужно ли мгновенно установить отображаемое значение шкалы (первый показ,
+    /// отключение от дерева, сброс матча до максимума или дискретный индикатор).
+    /// </summary>
+    public static bool ShouldSnapImmediately(
+        InkGauge gauge,
+        bool isAttached,
+        bool hasPreviousValue,
+        double previous,
+        double target,
+        double maximum)
+    {
+        if (!isAttached || !hasPreviousValue)
+            return true;
+
+        if (gauge is InkGauge.Cancel or InkGauge.Air)
+            return true;
+
+        if (maximum > 0 && target >= maximum - 0.001 && previous < maximum - 0.001)
+            return true;
+
+        return Math.Abs(target - previous) < 0.01;
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SnapDisplayValue(Value);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        StopInterpolation();
+        _displayValue = Value;
+        _hasDisplayValue = true;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == MaximumProperty || change.Property == GaugeProperty)
+        {
+            SnapDisplayValue(Value);
+        }
+        else if (change.Property == ValueProperty)
+        {
+            var target = change.GetNewValue<double>();
+            if (ShouldSnapImmediately(Gauge, this.IsAttachedToVisualTree(), _hasDisplayValue, _displayValue, target, Maximum))
+                SnapDisplayValue(target);
+            else
+                BeginInterpolation(target);
+        }
+    }
+
+    private void SnapDisplayValue(double value)
+    {
+        StopInterpolation();
+        _displayValue = value;
+        _targetValue = value;
+        _hasDisplayValue = true;
+        InvalidateVisual();
+    }
+
+    private void BeginInterpolation(double target)
+    {
+        _startValue = _displayValue;
+        _targetValue = target;
+        _interpStartTimestamp = Stopwatch.GetTimestamp();
+
+        if (_interpTimer is null)
+        {
+            _interpTimer = new DispatcherTimer(DispatcherPriority.Render)
+            {
+                Interval = TimeSpan.FromMilliseconds(16)
+            };
+            _interpTimer.Tick += OnInterpolationTick;
+        }
+
+        if (!_interpTimer.IsEnabled)
+            _interpTimer.Start();
+    }
+
+    private void OnInterpolationTick(object? sender, EventArgs e)
+    {
+        var elapsed = Stopwatch.GetElapsedTime(_interpStartTimestamp);
+        var duration = UiMotion.MeterDuration;
+        if (elapsed >= duration)
+        {
+            SnapDisplayValue(_targetValue);
+            return;
+        }
+
+        var t = Math.Clamp(elapsed.TotalMilliseconds / duration.TotalMilliseconds, 0.0, 1.0);
+        var eased = UiMotion.EaseOut.Ease(t);
+        _displayValue = _startValue + (_targetValue - _startValue) * eased;
+        InvalidateVisual();
+    }
+
+    private void StopInterpolation()
+    {
+        if (_interpTimer is not null)
+        {
+            _interpTimer.Stop();
+            _interpTimer.Tick -= OnInterpolationTick;
+            _interpTimer = null;
+        }
+    }
 
     public InkGauge Gauge
     {
@@ -108,7 +231,7 @@ public sealed class InkMeter : ProgressBar
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
             context.DrawImage(empty, outer);
 
-            double ratio = Maximum > 0 ? Math.Clamp(Value / Maximum, 0, 1) : 0;
+            double ratio = Maximum > 0 ? Math.Clamp(DisplayValue / Maximum, 0, 1) : 0;
             if (ratio > 0)
             {
                 var startX = outer.X + outer.Width * HealthFillStart;
@@ -130,7 +253,7 @@ public sealed class InkMeter : ProgressBar
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
             context.DrawImage(empty, outer);
 
-            double ratio = Maximum > 0 ? Math.Clamp(Value / Maximum, 0, 1) : 0;
+            double ratio = Maximum > 0 ? Math.Clamp(DisplayValue / Maximum, 0, 1) : 0;
             if (ratio > 0)
             {
                 var startX = outer.X + outer.Width * 0.04;

@@ -1,9 +1,12 @@
 using System;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Kageyomi.App.Models;
 
 namespace Kageyomi.App.Views.Ui;
@@ -48,6 +51,7 @@ public sealed class BattleHistoryLine : Grid
     private readonly Image _compactSeparator;
     private string _actorName = string.Empty;
     private bool? _actorTooltipShown;
+    private readonly UiMotion.TransitionTokenSource _revealTokens = new();
 
     public BattleHistoryLine() : this(false)
     {
@@ -185,15 +189,60 @@ public sealed class BattleHistoryLine : Grid
         _group.InvalidateMeasure();
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _revealTokens.Cancel();
+        Opacity = 1.0;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == EntryProperty)
+        {
             Rebuild();
+            if (this.IsAttachedToVisualTree() && Entry is not null && !Equals(change.OldValue, change.NewValue))
+                TriggerReveal();
+        }
         else if (change.Property == ShowSeparatorProperty)
         {
             _separator.IsVisible = ShowSeparator;
             _compactSeparator.IsVisible = ShowSeparator;
+        }
+    }
+
+    private void TriggerReveal()
+    {
+        var (generation, token) = _revealTokens.Begin();
+        Opacity = 0.20;
+        _ = RunRevealAsync(generation, token);
+    }
+
+    private async System.Threading.Tasks.Task RunRevealAsync(
+        int generation,
+        System.Threading.CancellationToken token)
+    {
+        try
+        {
+            await UiMotion.RunTimelineAsync(
+                this,
+                UiMotion.InteractiveDuration,
+                UiMotion.EaseOut,
+                progress =>
+                {
+                    if (_revealTokens.IsCurrent(generation))
+                        Opacity = 0.20 + 0.80 * progress;
+                },
+                token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (_revealTokens.IsCurrent(generation))
+                Opacity = 1.0;
         }
     }
 
