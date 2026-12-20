@@ -26,7 +26,11 @@ public static class RenderFrameAdapter
             WorldFloorY: ToWorldUnits(snapshot.Arena.FloorY),
             ArenaHeight: DefaultPresentationHeight,
             Player1: ResolveFighter(snapshot, snapshot.Player1, previous?.Player1),
-            Player2: ResolveFighter(snapshot, snapshot.Player2, previous?.Player2));
+            Player2: ResolveFighter(snapshot, snapshot.Player2, previous?.Player2))
+        {
+            CombatEffects = CombatEffectProjection.Project(snapshot, previous?.CombatEffects),
+            Projectiles = RenderProjectiles.FromSnapshot(snapshot)
+        };
     }
 
     private static RenderFighter ResolveFighter(FrameSnapshot snapshot, FighterSnapshot fighter, RenderFighter? previous)
