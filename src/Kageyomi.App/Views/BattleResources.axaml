@@ -15,41 +15,85 @@
 
     <ControlTheme x:Key="BattleActionTile" TargetType="RadioButton">
         <Setter Property="FocusAdorner" Value="{x:Null}" />
-        <Setter Property="Background"><ImageBrush Source="/Assets/Deck/normal.png" Stretch="Fill" /></Setter>
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="#FFF8E9" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Transitions">
             <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.09" Easing="CubicEaseOut" />
-                <BrushTransition Property="Foreground" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
             </Transitions>
         </Setter>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="{TemplateBinding Background}" CornerRadius="5"
+                <!-- Прозрачный Background обязателен на внешнем Border, чтобы вся прямоугольная
+                     поверхность плитки (края, углы, промежутки) участвовала в hit testing,
+                     пока декоративные текстурные слои ниже остаются IsHitTestVisible="False". -->
+                <Border Background="{TemplateBinding Background}" CornerRadius="5" ClipToBounds="True"
                         BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
-                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                      Foreground="{TemplateBinding Foreground}"
-                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Stretch" />
+                    <Panel Background="Transparent">
+                        <Border Name="NormalTileSurface" IsHitTestVisible="False">
+                            <Border.Background>
+                                <ImageBrush Source="/Assets/Deck/normal.png" Stretch="Fill" />
+                            </Border.Background>
+                        </Border>
+                        <Border Name="DisabledTileSurface" Opacity="0" IsHitTestVisible="False">
+                            <Border.Background>
+                                <ImageBrush Source="/Assets/Deck/disabled.png" Stretch="Fill" />
+                            </Border.Background>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Border Name="HoverTileSurface" Opacity="0" IsHitTestVisible="False">
+                            <Border.Background>
+                                <ImageBrush Source="/Assets/Deck/hover.png" Stretch="Fill" />
+                            </Border.Background>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Border Name="SelectedTileSurface" Opacity="0" IsHitTestVisible="False">
+                            <Border.Background>
+                                <ImageBrush Source="/Assets/Deck/selected.png" Stretch="Fill" />
+                            </Border.Background>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Stretch" />
+                    </Panel>
                 </Border>
             </ControlTemplate>
         </Setter>
         <Style Selector="^.inspect-only, ^:disabled">
-            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/disabled.png" Stretch="Fill" /></Setter>
             <Setter Property="Foreground" Value="#CBC8C0" />
             <Setter Property="Opacity" Value="0.76" />
         </Style>
-        <Style Selector="^:pointerover:not(:disabled)">
-            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/hover.png" Stretch="Fill" /></Setter>
+        <Style Selector="^.inspect-only /template/ Border#DisabledTileSurface, ^:disabled /template/ Border#DisabledTileSurface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:pointerover:not(:disabled):not(:checked) /template/ Border#HoverTileSurface">
+            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="^:checked">
-            <Setter Property="Background"><ImageBrush Source="/Assets/Deck/selected.png" Stretch="Fill" /></Setter>
             <Setter Property="Foreground" Value="#141311" />
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <Style Selector="^:checked /template/ Border#SelectedTileSurface">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <Style Selector="^:pressed">
-            <Setter Property="Opacity" Value="0.63" />
+            <Setter Property="Opacity" Value="0.78" />
         </Style>
         <Style Selector="^:focus-visible">
             <Setter Property="BorderBrush" Value="#FFF6DF" />

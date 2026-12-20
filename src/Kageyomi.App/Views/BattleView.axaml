@@ -508,7 +508,7 @@
                                              IsEnabled="{Binding Burst.IsAvailable}"
                                              GroupName="BattleAction"
                                              IsChecked="{Binding Burst.IsSelected, Mode=OneWay}"
-                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding Burst}"
+                                             Command="{Binding SelectActionTileCommand}" CommandParameter="{Binding Burst}"
                                              AutomationProperties.Name="{Binding Burst.Name}"
                                              AutomationProperties.HelpText="{Binding Burst.Tooltip}"
                                              ToolTip.VerticalOffset="-6"
@@ -528,7 +528,7 @@
                                              Classes.inspect-only="{Binding !Hold.IsAvailable}"
                                              IsEnabled="{Binding Hold.IsAvailable}"
                                              IsChecked="{Binding Hold.IsSelected, Mode=OneWay}"
-                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding Hold}"
+                                             Command="{Binding SelectActionTileCommand}" CommandParameter="{Binding Hold}"
                                              AutomationProperties.Name="{Binding Hold.Name}"
                                              AutomationProperties.HelpText="{Binding Hold.Tooltip}"
                                              ToolTip.VerticalOffset="-6"
@@ -537,12 +537,8 @@
                                         <ContentControl Content="{Binding Hold}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
                                     </ToolTip.Tip>
                                     <Grid RowDefinitions="24,Auto">
-                                        <Border Width="16" Height="16" Margin="3,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                Background="{Binding $parent[RadioButton].Foreground}" RenderOptions.BitmapInterpolationMode="HighQuality">
-                                            <Border.OpacityMask>
-                                                <ImageBrush Source="/Assets/Deck/Ink/continue.png" Stretch="Uniform" />
-                                            </Border.OpacityMask>
-                                        </Border>
+                                        <PathIcon Classes="context-glyph" Width="18" Height="18" Margin="2,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Data="{Binding Hold.IconKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource BattleActionIcons}}" />
                                         <TextBlock Grid.Row="1" Text="{Binding Hold.Name}" Classes="action-name" TextAlignment="Center"
                                                    HorizontalAlignment="Center" IsVisible="{Binding ShowActionNames}" />
                                     </Grid>
@@ -562,7 +558,7 @@
                                              Classes.inspect-only="{Binding !Getup.IsAvailable}"
                                              IsEnabled="{Binding Getup.IsAvailable}"
                                              IsChecked="{Binding Getup.IsSelected, Mode=OneWay}"
-                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding Getup}"
+                                             Command="{Binding SelectActionTileCommand}" CommandParameter="{Binding Getup}"
                                              AutomationProperties.Name="{Binding Getup.Name}"
                                              AutomationProperties.HelpText="{Binding Getup.Tooltip}"
                                              ToolTip.VerticalOffset="-6"
@@ -582,7 +578,7 @@
                                              Classes.inspect-only="{Binding !TechRoll.IsAvailable}"
                                              IsEnabled="{Binding TechRoll.IsAvailable}"
                                              IsChecked="{Binding TechRoll.IsSelected, Mode=OneWay}"
-                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding TechRoll}"
+                                             Command="{Binding SelectActionTileCommand}" CommandParameter="{Binding TechRoll}"
                                              AutomationProperties.Name="{Binding TechRoll.Name}"
                                              AutomationProperties.HelpText="{Binding TechRoll.Tooltip}"
                                              ToolTip.VerticalOffset="-6"
@@ -811,7 +807,7 @@
                                                                      GotFocus="OnActionFocus" LostFocus="OnActionBlur"
                                                                      ToolTip.VerticalOffset="-6"
                                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                                     Command="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).SelectActionCommand}"
+                                                                     Command="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).SelectActionTileCommand}"
                                                                      CommandParameter="{Binding}">
                                                             <ToolTip.Tip>
                                                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reactive;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using ReactiveUI;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
@@ -113,6 +114,7 @@ public sealed class BattleViewModel : ViewModelBase
             LockInAsync,
             this.WhenAnyValue(vm => vm.CanLockIn));
         SelectActionCommand = ReactiveCommand.Create<ActionOption>(SelectAction);
+        SelectActionTileCommand = new ActionTileSelectionCommand(SelectAction);
         AcceptHandoffCommand = ReactiveCommand.Create(
             AcceptHandoff,
             this.WhenAnyValue(vm => vm.CanAcceptHandoff));
@@ -421,6 +423,12 @@ public sealed class BattleViewModel : ViewModelBase
     public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;
 
     public ReactiveCommand<ActionOption, Unit> SelectActionCommand { get; }
+    /// <summary>
+    /// Команда выбора для плиток действий: не сбрасывает CanExecute во время синхронного выполнения,
+    /// чтобы ReactiveCommand.IsExecuting не вызывал коллективное мигание :disabled на всех доступных плитках.
+    /// Доступность плиток контролируется исключительно через IsEnabled (IsAvailable / CanEdit).
+    /// </summary>
+    public ICommand SelectActionTileCommand { get; }
     public ReactiveCommand<Unit, Unit> LockInCommand { get; }
     public ReactiveCommand<Unit, Unit> AcceptHandoffCommand { get; }
     public ReactiveCommand<Unit, Unit> RestartMatchCommand { get; }
@@ -1482,6 +1490,18 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasDecisionCardCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
         RefreshDecisionPreview(clearSubmissionError: false);
+    }
+    private sealed class ActionTileSelectionCommand(Action<ActionOption?> execute) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter)
+        {
+            if (parameter is ActionOption option)
+                execute(option);
+            else if (parameter is null)
+                execute(null);
+        }
     }
 }
 
