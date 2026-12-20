@@ -18,16 +18,73 @@ namespace Kageyomi.App.Multiplayer;
 internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 {
     private readonly object _sync = new();
+    private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;
-    private Task _pendingCleanup = Task.CompletedTask;
+
+    public LanMatchConnector() : this(EstablishDefaultAsync)
+    {
+    }
+
+    internal LanMatchConnector(Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> establishSession)
+    {
+        ArgumentNullException.ThrowIfNull(establishSession);
+        _establishSession = establishSession;
+    }
 
     public async Task ConnectAsync(LanEndpointSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        await WaitForPendingCleanupAsync().ConfigureAwait(false);
-        await DiscardPendingSessionAsync().ConfigureAwait(false);
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await DiscardEstablishedSessionLockedAsync().ConfigureAwait(false);
 
+            INetworkMatchSession? created = null;
+            try
+            {
+                created = await _establishSession(settings, cancellationToken).ConfigureAwait(false);
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    await DisposeSafelyAsync(created).ConfigureAwait(false);
+                    created = null;
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                lock (_sync)
+                {
+                    _establishedSession = created;
+                    created = null;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                await DisposeSafelyAsync(created).ConfigureAwait(false);
+                throw;
+            }
+            catch (LanConnectionException)
+            {
+                await DisposeSafelyAsync(created).ConfigureAwait(false);
+                throw;
+            }
+            catch (Exception error)
+            {
+                await DisposeSafelyAsync(created).ConfigureAwait(false);
+                throw new LanConnectionException(MapConnectionError(settings.Mode, settings.Port, error), error);
+            }
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
+    private static async Task<INetworkMatchSession> EstablishDefaultAsync(
+        LanEndpointSettings settings,
+        CancellationToken cancellationToken)
+    {
         INetworkMatchSession? created = null;
         try
         {
@@ -37,48 +94,23 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                 created = host;
                 host.StartListening(IPAddress.Any, settings.Port);
                 await host.AcceptClientAsync(cancellationToken).ConfigureAwait(false);
+                return host;
             }
-            else if (settings.Mode == LanSetupMode.Join)
+
+            if (settings.Mode == LanSetupMode.Join)
             {
                 var client = new LanMatchClient(settings.PlayerName);
                 created = client;
                 await client.ConnectAsync(settings.Address, settings.Port, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                throw new ArgumentOutOfRangeException(nameof(settings), settings.Mode, "Неизвестный режим LAN-подключения.");
+                return client;
             }
 
-            if (cancellationToken.IsCancellationRequested)
-            {
-                await DisposeSafelyAsync(created).ConfigureAwait(false);
-                created = null;
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            lock (_sync)
-            {
-                _establishedSession = created;
-                created = null;
-            }
+            throw new ArgumentOutOfRangeException(nameof(settings), settings.Mode, "Неизвестный режим LAN-подключения.");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch
         {
-            TrackCleanup(created);
-            await WaitForPendingCleanupAsync().ConfigureAwait(false);
+            await DisposeSafelyAsync(created).ConfigureAwait(false);
             throw;
-        }
-        catch (LanConnectionException)
-        {
-            TrackCleanup(created);
-            await WaitForPendingCleanupAsync().ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception error)
-        {
-            TrackCleanup(created);
-            await WaitForPendingCleanupAsync().ConfigureAwait(false);
-            throw new LanConnectionException(MapConnectionError(settings.Mode, settings.Port, error), error);
         }
     }
 
@@ -100,6 +132,19 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
     /// </summary>
     public async Task DiscardPendingSessionAsync()
     {
+        await _operationGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await DiscardEstablishedSessionLockedAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
+    private async Task DiscardEstablishedSessionLockedAsync()
+    {
         INetworkMatchSession? pending;
         lock (_sync)
         {
@@ -107,35 +152,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
             _establishedSession = null;
         }
 
-        TrackCleanup(pending);
-        await WaitForPendingCleanupAsync().ConfigureAwait(false);
-    }
-
-    private void TrackCleanup(INetworkMatchSession? session)
-    {
-        if (session is null)
-            return;
-
-        lock (_sync)
-        {
-            var previous = _pendingCleanup;
-            _pendingCleanup = DisposeAfterAsync(previous, session);
-        }
-    }
-
-    private async Task WaitForPendingCleanupAsync()
-    {
-        Task cleanup;
-        lock (_sync)
-            cleanup = _pendingCleanup;
-
-        await cleanup.ConfigureAwait(false);
-    }
-
-    private static async Task DisposeAfterAsync(Task previous, INetworkMatchSession session)
-    {
-        try { await previous.ConfigureAwait(false); } catch { }
-        await DisposeSafelyAsync(session).ConfigureAwait(false);
+        await DisposeSafelyAsync(pending).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()

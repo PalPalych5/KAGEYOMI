@@ -416,4 +416,108 @@ public sealed class LanIntegrationTests
             await clientAdapter.DisposeAsync();
         }
     }
+
+    [Fact]
+    public async Task LanMatchConnector_SecondConnectBeforeFirstCleanupFinishes_WaitsForFirstAndSucceeds()
+    {
+        var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFirstExit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondSession = new StubNetworkMatchSession();
+        var attempt = 0;
+
+        await using var connector = new LanMatchConnector(async (_, ct) =>
+        {
+            var current = Interlocked.Increment(ref attempt);
+            if (current == 1)
+            {
+                firstEntered.SetResult();
+                await allowFirstExit.Task.ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                throw new InvalidOperationException("Первая попытка должна быть отменена.");
+            }
+
+            secondEntered.SetResult();
+            return secondSession;
+        });
+
+        using var cts1 = new CancellationTokenSource();
+        using var cts2 = new CancellationTokenSource();
+        var settings = new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 7777);
+
+        var first = connector.ConnectAsync(settings, cts1.Token);
+        await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        cts1.Cancel();
+        // Запускаем вторую операцию немедленно, НЕ дожидаясь завершения первой.
+        var second = connector.ConnectAsync(settings, cts2.Token);
+
+        // Пока первая операция ещё не завершила очистку/выход, вторая не должна стартовать.
+        Assert.False(secondEntered.Task.IsCompleted);
+
+        allowFirstExit.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        await second.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(secondEntered.Task.IsCompletedSuccessfully);
+        Assert.True(connector.TryTakeEstablishedSession(out var taken));
+        Assert.Same(secondSession, taken);
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_CancelThenImmediateRehostWithoutAwaitingFirst_Succeeds()
+    {
+        var port = GetFreeTcpPort();
+        await using var hostConnector = new LanMatchConnector();
+        using var cts1 = new CancellationTokenSource();
+        using var cts2 = new CancellationTokenSource();
+        var settings = new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port);
+
+        var first = hostConnector.ConnectAsync(settings, cts1.Token);
+        await Task.Delay(50);
+        cts1.Cancel();
+        // Повторное создание на том же порту запускается сразу, до завершения first.
+        var second = hostConnector.ConnectAsync(settings, cts2.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        cts2.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+
+        using var probe = new TcpListener(IPAddress.Loopback, port);
+        probe.Start();
+        probe.Stop();
+    }
+
+    private sealed class StubNetworkMatchSession : INetworkMatchSession
+    {
+        public NetworkSessionRole Role => NetworkSessionRole.Host;
+        public PlayerId LocalPlayerId => PlayerId.Player1;
+        public string HostPlayerName => "Хост";
+        public string ClientPlayerName => "Гость";
+        public NetworkSessionStatus Status => NetworkSessionStatus.InMatch;
+        public FrameSnapshot? CurrentSnapshot => null;
+        public DecisionWindow? CurrentWindow => null;
+        public bool IsFinished => false;
+        public bool IsAwaitingLocalChoice => false;
+        public bool HasSubmittedLocalChoice => false;
+        public bool IsOpponentReady => false;
+        public bool LocalRematchRequested => false;
+        public bool OpponentRematchRequested => false;
+        public string? LastError => null;
+
+        public event Action? StateChanged { add { } remove { } }
+        public event Action<NetworkResolvedTurn>? TurnResolved { add { } remove { } }
+        public event Action<string>? ChoiceRejected { add { } remove { } }
+        public event Action? MatchReset { add { } remove { } }
+        public event Action<string>? Disconnected { add { } remove { } }
+
+        public GameState? GetPublicStateCopy() => null;
+        public MatchRecord? GetMatchRecordCopy() => null;
+        public Task<ValidationResult> SubmitLocalChoiceAsync(int turnIndex, int frameIndex, DecisionChoice choice, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ValidationResult.Ok());
+        public Task RequestRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeclineRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(string? reason = null) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }
