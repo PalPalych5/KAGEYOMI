@@ -307,7 +307,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Bold", style["FontWeight"]);
         Assert.Equal("#FFFFFF", style["Foreground"]);
         Assert.Equal("#FFFFFF", style["CaretBrush"]);
-        Assert.Equal("#5918110D", style["SelectionBrush"]);
+        AssertSelectionBrush(doc, "TextBox.brush-field-input", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "/Assets/Screens/MatchSetup/selection_player2.png", "0.52");
         Assert.Equal("#FFFFFF", style["SelectionForegroundBrush"]);
         Assert.Equal("#D9FFFFFF", style["PlaceholderForeground"]);
         Assert.Equal("Transparent", style["Background"]);
@@ -709,7 +711,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("#FFFFFF", fieldBase["Foreground"]);
         Assert.Equal("#FFFFFF", fieldBase["CaretBrush"]);
         Assert.Equal("#D9FFFFFF", fieldBase["PlaceholderForeground"]);
-        Assert.Equal("#5918110D", fieldBase["SelectionBrush"]);
+        AssertSelectionBrush(doc, "TextBox.brush-field-input", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "/Assets/Screens/MatchSetup/selection_player1.png", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "/Assets/Screens/MatchSetup/selection_player2.png", "0.52");
         Assert.Equal("#FFFFFF", fieldBase["SelectionForegroundBrush"]);
 
         // Фокус не меняет мазок/текст: он лишь скрывает слой отображения имени
@@ -894,6 +898,18 @@ public sealed class MatchSetupPresentationTests
 
     private static XElement Named(XDocument doc, string name) =>
         doc.Descendants().Single(e => Attribute(e, Xaml + "Name") == name);
+
+    private static void AssertSelectionBrush(XDocument doc, string selector, string expectedSource, string expectedOpacity)
+    {
+        var style = doc.Descendants().Single(e =>
+            e.Name.LocalName == "Style" && Attribute(e, "Selector") == selector);
+        var setter = style.Elements().Single(e =>
+            e.Name.LocalName == "Setter" && Attribute(e, "Property") == "SelectionBrush");
+        var brush = setter.Elements().Single(e => e.Name.LocalName == "ImageBrush");
+        Assert.Equal(expectedSource, Attribute(brush, "Source"));
+        Assert.Equal("Fill", Attribute(brush, "Stretch"));
+        Assert.Equal(expectedOpacity, Attribute(brush, "Opacity"));
+    }
 
     private static Dictionary<string, string> StyleSetters(XDocument doc, string selector)
     {
