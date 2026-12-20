@@ -22,6 +22,7 @@ namespace Kageyomi.Core.Multiplayer
       private readonly List<FrameSnapshot> _recordedSnapshots = new();
       private readonly List<CombatEvent> _recordedEvents = new();
 
+      private readonly AsyncLocal<bool> _inReceiveLoop = new();
       private TcpClient? _client;
       private NetworkStream? _stream;
       private CancellationTokenSource? _sessionCts;
@@ -102,20 +103,38 @@ namespace Kageyomi.Core.Multiplayer
          if (!TryParseAddress(ipAddress, out var address))
             throw new ArgumentException($"Некорректный IP-адрес: '{ipAddress}'.", nameof(ipAddress));
 
+         var client = new TcpClient { NoDelay = true };
+         var sessionCts = new CancellationTokenSource();
+         bool receiveLoopStarted = false;
+
          lock (_sync)
          {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_client is not null)
-               throw new InvalidOperationException("Клиент уже подключён.");
+            if (_disposed)
+            {
+               client.Dispose();
+               sessionCts.Dispose();
+               throw new ObjectDisposedException(nameof(LanMatchClient));
+            }
+
+            if (_status != NetworkSessionStatus.Idle)
+            {
+               client.Dispose();
+               sessionCts.Dispose();
+               throw new InvalidOperationException("Подключение уже выполняется или сессия уже использована.");
+            }
+
             _status = NetworkSessionStatus.Connecting;
             _lastError = null;
+            _client = client;
+            _sessionCts = sessionCts;
          }
          StateChanged?.Invoke();
 
-         var client = new TcpClient { NoDelay = true };
          try
          {
-            using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                sessionCts.Token);
             connectCts.CancelAfter(connectTimeout ?? NetworkProtocolConstants.DefaultConnectTimeout);
 
             await client.ConnectAsync(address, port, connectCts.Token).ConfigureAwait(false);
@@ -123,13 +142,17 @@ namespace Kageyomi.Core.Multiplayer
 
             lock (_sync)
             {
-               _client = client;
+               if (_disposed || _status != NetworkSessionStatus.Connecting || !ReferenceEquals(_sessionCts, sessionCts))
+                  throw new OperationCanceledException("Подключение было отменено.");
+
                _stream = stream;
                _status = NetworkSessionStatus.Handshaking;
             }
             StateChanged?.Invoke();
 
-            using var hsCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var hsCts = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                sessionCts.Token);
             hsCts.CancelAfter(handshakeTimeout ?? NetworkProtocolConstants.DefaultHandshakeTimeout);
 
             var hello = new NetworkEnvelope
@@ -165,6 +188,9 @@ namespace Kageyomi.Core.Multiplayer
 
             lock (_sync)
             {
+               if (_disposed || _status != NetworkSessionStatus.Handshaking || !ReferenceEquals(_sessionCts, sessionCts))
+                  throw new OperationCanceledException("Подключение было отменено во время рукопожатия.");
+
                _hostPlayerName = accepted.HostPlayerName;
                _initialState = initialState.Clone();
                _state = initialState;
@@ -177,23 +203,29 @@ namespace Kageyomi.Core.Multiplayer
                _localRematchRequested = false;
                _opponentRematchRequested = false;
                _status = NetworkSessionStatus.InMatch;
-               _sessionCts = new CancellationTokenSource();
-               _receiveLoop = Task.Run(() => ReceiveLoopAsync(stream, _sessionCts.Token));
+               _receiveLoop = Task.Run(() => ReceiveLoopAsync(stream, sessionCts));
+               receiveLoopStarted = true;
             }
 
             StateChanged?.Invoke();
          }
          catch (OperationCanceledException)
          {
-            client.Dispose();
             await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
             throw;
          }
          catch (Exception ex)
          {
-            client.Dispose();
             await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
             throw;
+         }
+         finally
+         {
+            if (!receiveLoopStarted)
+            {
+               try { client.Dispose(); } catch { }
+               sessionCts.Dispose();
+            }
          }
       }
 
@@ -365,11 +397,24 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          await DisconnectAsync("Сессия закрыта.").ConfigureAwait(false);
+
+         Task? receiveLoop;
+         lock (_sync)
+            receiveLoop = _receiveLoop;
+
+         if (receiveLoop is not null)
+         {
+            try { await receiveLoop.ConfigureAwait(false); } catch { }
+         }
+
          _sendLock.Dispose();
       }
 
-      private async Task ReceiveLoopAsync(NetworkStream stream, CancellationToken token)
+      private async Task ReceiveLoopAsync(NetworkStream stream, CancellationTokenSource sessionCts)
       {
+         _inReceiveLoop.Value = true;
+         var token = sessionCts.Token;
+
          try
          {
             while (!token.IsCancellationRequested)
@@ -432,6 +477,10 @@ namespace Kageyomi.Core.Multiplayer
          catch (Exception ex)
          {
             await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}").ConfigureAwait(false);
+         }
+         finally
+         {
+            sessionCts.Dispose();
          }
       }
 
@@ -531,13 +580,18 @@ namespace Kageyomi.Core.Multiplayer
       {
          TcpClient? client;
          CancellationTokenSource? cts;
+         Task? receiveLoop;
          bool notify;
 
          lock (_sync)
          {
-            notify = _status is not (NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted);
-            _status = status;
-            _lastError = status == NetworkSessionStatus.Faulted ? reason : null;
+            bool alreadyTerminated = _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted;
+            notify = !alreadyTerminated;
+            if (!alreadyTerminated)
+            {
+               _status = status;
+               _lastError = status == NetworkSessionStatus.Faulted ? reason : null;
+            }
             _hasSubmittedLocalChoice = false;
             _isOpponentReady = false;
 
@@ -546,19 +600,22 @@ namespace Kageyomi.Core.Multiplayer
             _stream = null;
             cts = _sessionCts;
             _sessionCts = null;
+            receiveLoop = _receiveLoop;
          }
 
-         try { cts?.Cancel(); } catch { }
+         try { cts?.Cancel(); } catch (ObjectDisposedException) { }
          try { client?.Dispose(); } catch { }
-         cts?.Dispose();
+
+         if (!_inReceiveLoop.Value && receiveLoop is not null)
+         {
+            try { await receiveLoop.ConfigureAwait(false); } catch { }
+         }
 
          if (notify)
          {
             Disconnected?.Invoke(reason);
             StateChanged?.Invoke();
          }
-
-         await Task.CompletedTask;
       }
 
       private static bool TryParseAddress(string input, out IPAddress address)

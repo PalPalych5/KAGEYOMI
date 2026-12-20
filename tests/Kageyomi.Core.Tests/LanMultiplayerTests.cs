@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Xunit;
 using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
+using System.Net.Sockets;
 
 namespace Kageyomi.Core.Tests
 {
@@ -53,10 +54,73 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
       }
 
+      private sealed class FaultingSimulator : IGameSimulator
+      {
+         private readonly SimulationEngine _inner = new();
+
+         public GameState CreateInitialState(int timeLimitFrames = SimulationConstants.DefaultMatchTimeLimitFrames) =>
+             _inner.CreateInitialState(timeLimitFrames);
+
+         public FrameSnapshot CreateSnapshot(GameState state, System.Collections.Generic.IReadOnlyList<CombatEvent>? events = null) =>
+             _inner.CreateSnapshot(state, events);
+
+         public System.Collections.Generic.IReadOnlyList<AvailableChoice> GetAvailableChoices(GameState state, PlayerId playerId) =>
+             _inner.GetAvailableChoices(state, playerId);
+
+         public ValidationResult ValidateChoice(GameState state, PlayerId playerId, DecisionChoice choice) =>
+             _inner.ValidateChoice(state, playerId, choice);
+
+         public SimulationResult ApplyChoicesAndSimulate(GameState state, System.Collections.Generic.IReadOnlyList<PlayerChoice> choices) =>
+             throw new InvalidOperationException("Simulated engine failure.");
+
+         public PredictionResult Predict(PredictionRequest request) =>
+             _inner.Predict(request);
+      }
+
+      private static void AssertMatchRecordsEqual(MatchRecord expected, MatchRecord actual)
+      {
+         Assert.Equal(expected.RulesetVersion, actual.RulesetVersion);
+         Assert.Equal(expected.Outcome, actual.Outcome);
+         Assert.Equal(expected.InitialState.FrameIndex, actual.InitialState.FrameIndex);
+         Assert.Equal(expected.InitialState.TurnIndex, actual.InitialState.TurnIndex);
+         Assert.Equal(expected.InitialState.RemainingMatchFrames, actual.InitialState.RemainingMatchFrames);
+         Assert.Equal(expected.InitialState.Arena, actual.InitialState.Arena);
+         Assert.Equal(expected.InitialState.Player1.Position, actual.InitialState.Player1.Position);
+         Assert.Equal(expected.InitialState.Player2.Position, actual.InitialState.Player2.Position);
+
+         Assert.Equal(expected.DecisionLog, actual.DecisionLog);
+         Assert.Equal(expected.CombatEvents, actual.CombatEvents);
+         Assert.Equal(expected.FrameSnapshots.Count, actual.FrameSnapshots.Count);
+
+         for (int i = 0; i < expected.FrameSnapshots.Count; i++)
+         {
+            var e = expected.FrameSnapshots[i];
+            var a = actual.FrameSnapshots[i];
+            Assert.Equal(e.FrameIndex, a.FrameIndex);
+            Assert.Equal(e.TurnIndex, a.TurnIndex);
+            Assert.Equal(e.RemainingMatchFrames, a.RemainingMatchFrames);
+            Assert.Equal(e.MatchStatus, a.MatchStatus);
+            Assert.Equal(e.Outcome, a.Outcome);
+            AssertFighterSnapshotsEqual(e.Player1, a.Player1);
+            AssertFighterSnapshotsEqual(e.Player2, a.Player2);
+            Assert.Equal<ProjectileSnapshot>(e.Projectiles, a.Projectiles);
+            Assert.Equal<CombatEvent>(e.Events, a.Events);
+         }
+      }
+
+      private static void AssertFighterSnapshotsEqual(FighterSnapshot expected, FighterSnapshot actual)
+      {
+         Assert.Equal(
+             expected with { WorldHurtboxes = actual.WorldHurtboxes, WorldHitboxes = actual.WorldHitboxes },
+             actual);
+         Assert.Equal<IntRect>(expected.WorldHurtboxes, actual.WorldHurtboxes);
+         Assert.Equal<IntRect>(expected.WorldHitboxes, actual.WorldHitboxes);
+      }
+
       [Fact]
       public async Task LoopbackMatch_HidesChoiceBeforeResolution_SupportsAsymmetricTurns_AndKeepsIdenticalMatchRecord()
       {
-         var (host, client) = await ConnectLoopbackAsync();
+         var (host, client) = await ConnectLoopbackAsync(timeLimitFrames: 10);
          await using var _h = host;
          await using var _c = client;
 
@@ -65,14 +129,12 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(PlayerId.Player1, host.LocalPlayerId);
          Assert.Equal(PlayerId.Player2, client.LocalPlayerId);
 
-         // Ход 1: хост подтверждает Wait раньше клиента — клиент видит только IsOpponentReady (без команды хоста)
          var hostSubmit = await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
          Assert.True(hostSubmit.IsValid);
          await WaitUntilAsync(() => client.IsOpponentReady);
          Assert.Equal(0, client.CurrentSnapshot!.FrameIndex);
          Assert.True(client.IsAwaitingLocalChoice);
 
-         // Клиент проверяет локальный прогноз через публичную копию состояния
          var simulator = new SimulationEngine();
          var clientPred = simulator.Predict(new PredictionRequest
          {
@@ -93,11 +155,9 @@ namespace Kageyomi.Core.Tests
          var turn1 = await clientResolved.Task.WaitAsync(TimeSpan.FromSeconds(5));
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 6);
 
-         // Прогноз клиента совпадает с авторитетным расчётом хоста
          Assert.Equal(clientPred.FrameSnapshots.Count, turn1.FrameSnapshots.Count);
          Assert.Equal(clientPred.FinalState!.Player2.Position, turn1.FinalSnapshot.Player2.Position);
 
-         // Асимметричное окно на кадре 6: действует только хост (Player1)
          Assert.True(host.IsAwaitingLocalChoice);
          Assert.False(client.IsAwaitingLocalChoice);
 
@@ -107,13 +167,88 @@ namespace Kageyomi.Core.Tests
 
          var turn2 = await turn2Tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
          Assert.Equal(10, turn2.FinalSnapshot.FrameIndex);
+         await WaitUntilAsync(() => host.IsFinished && client.IsFinished);
 
-         var hostRecord = host.GetMatchRecordCopy()!;
-         var clientRecord = client.GetMatchRecordCopy()!;
-         Assert.Equal(hostRecord.DecisionLog.Count, clientRecord.DecisionLog.Count);
-         Assert.Equal(hostRecord.FrameSnapshots.Count, clientRecord.FrameSnapshots.Count);
-         Assert.Equal(hostRecord.FrameSnapshots[^1].Player1.Position, clientRecord.FrameSnapshots[^1].Player1.Position);
-         Assert.Equal(hostRecord.FrameSnapshots[^1].Player2.Position, clientRecord.FrameSnapshots[^1].Player2.Position);
+         AssertMatchRecordsEqual(host.GetMatchRecordCopy()!, client.GetMatchRecordCopy()!);
+      }
+
+      [Fact]
+      public async Task Host_SubmitLocalChoiceAsync_ReturnsFailure_WhenSimulationThrows()
+      {
+         await using var host = new LanMatchHost("Host", simulator: new FaultingSimulator());
+         await using var client = new LanMatchClient("Client");
+         host.StartListening(IPAddress.Loopback, port: 0);
+
+         var acceptTask = host.AcceptClientAsync();
+         await client.ConnectAsync("127.0.0.1", host.BoundPort);
+         await acceptTask;
+
+         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"))).IsValid);
+         await WaitUntilAsync(() => host.IsOpponentReady);
+
+         var hostResult = await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
+
+         Assert.False(hostResult.IsValid);
+         Assert.Contains("Simulated engine failure", hostResult.ErrorMessage);
+         Assert.Equal(NetworkSessionStatus.Faulted, host.Status);
+         Assert.False(string.IsNullOrWhiteSpace(host.LastError));
+      }
+
+      [Fact]
+      public async Task Client_DisconnectDuringHandshake_CancelsConnect_AndPreventsParallelOrRepeatConnect()
+      {
+         var listener = new TcpListener(IPAddress.Loopback, 0);
+         listener.Start(backlog: 1);
+         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+         using var serverAcceptCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+         var acceptedTask = listener.AcceptTcpClientAsync(serverAcceptCts.Token);
+
+         await using var client = new LanMatchClient("Client");
+         var connectTask = client.ConnectAsync("127.0.0.1", port);
+
+         await WaitUntilAsync(() => client.Status == NetworkSessionStatus.Handshaking);
+
+         // Параллельное повторное подключение должно отклоняться
+         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+             client.ConnectAsync("127.0.0.1", port));
+
+         // Отключение во время рукопожатия должно отменить ConnectAsync и оставить статус Disconnected
+         await client.DisconnectAsync("Отмена пользователем.");
+         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask.WaitAsync(TimeSpan.FromSeconds(5)));
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+
+         // Повторное подключение после отключения также запрещено
+         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+             client.ConnectAsync("127.0.0.1", port));
+
+         try
+         {
+            using var peer = await acceptedTask;
+         }
+         catch
+         {
+         }
+         listener.Stop();
+      }
+
+      [Fact]
+      public async Task ConcurrentDisconnectAndDispose_FinishCleanlyWithoutDeadlockOrObjectDisposed()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+
+         Assert.True((await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"))).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"))).IsValid);
+         await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 6 && client.CurrentSnapshot!.FrameIndex == 6);
+
+         await Task.WhenAll(
+             host.DisconnectAsync("Закрытие."),
+             host.DisposeAsync().AsTask(),
+             client.DisconnectAsync("Закрытие."),
+             client.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(5));
+
+         Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
       }
 
       [Fact]

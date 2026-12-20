@@ -24,6 +24,7 @@ namespace Kageyomi.Core.Multiplayer
       private readonly List<FrameSnapshot> _recordedSnapshots = new();
       private readonly List<CombatEvent> _recordedEvents = new();
 
+      private readonly AsyncLocal<bool> _inReceiveLoop = new();
       private TcpListener? _listener;
       private TcpClient? _client;
       private NetworkStream? _stream;
@@ -129,21 +130,31 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          TcpClient? accepted = null;
+         CancellationTokenSource? handshakeSessionCts = null;
+         bool receiveLoopStarted = false;
+
          try
          {
             accepted = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
             accepted.NoDelay = true;
             var stream = accepted.GetStream();
+            handshakeSessionCts = new CancellationTokenSource();
 
             lock (_sync)
             {
+               if (_disposed || _status != NetworkSessionStatus.Listening)
+                  throw new OperationCanceledException("Сессия была закрыта до начала рукопожатия.");
+
                _client = accepted;
                _stream = stream;
+               _sessionCts = handshakeSessionCts;
                _status = NetworkSessionStatus.Handshaking;
             }
             StateChanged?.Invoke();
 
-            using var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                handshakeSessionCts.Token);
             handshakeCts.CancelAfter(handshakeTimeout ?? NetworkProtocolConstants.DefaultHandshakeTimeout);
 
             var hello = await TcpMessageFramer.ReadMessageAsync(stream, handshakeCts.Token).ConfigureAwait(false);
@@ -190,6 +201,9 @@ namespace Kageyomi.Core.Multiplayer
 
             lock (_sync)
             {
+               if (_disposed || _status != NetworkSessionStatus.Handshaking || !ReferenceEquals(_sessionCts, handshakeSessionCts))
+                  throw new OperationCanceledException("Сессия была закрыта во время рукопожатия.");
+
                _clientPlayerName = clientName;
                _initialState = initialState.Clone();
                _state = initialState;
@@ -201,11 +215,11 @@ namespace Kageyomi.Core.Multiplayer
                _localRematchRequested = false;
                _opponentRematchRequested = false;
                _status = NetworkSessionStatus.InMatch;
-               _sessionCts = new CancellationTokenSource();
-               _receiveLoop = Task.Run(() => ReceiveLoopAsync(stream, _sessionCts.Token));
+               var loopCts = handshakeSessionCts;
+               _receiveLoop = Task.Run(() => ReceiveLoopAsync(stream, loopCts));
+               receiveLoopStarted = true;
             }
 
-            // Закрываем слушатель, чтобы второй клиент не подключился посреди матча
             try { listener.Stop(); } catch { }
 
             StateChanged?.Invoke();
@@ -219,6 +233,17 @@ namespace Kageyomi.Core.Multiplayer
          {
             await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
             throw;
+         }
+         finally
+         {
+            if (!receiveLoopStarted)
+            {
+               handshakeSessionCts?.Dispose();
+               if (accepted is not null && Status != NetworkSessionStatus.InMatch)
+               {
+                  try { accepted.Dispose(); } catch { }
+               }
+            }
          }
       }
 
@@ -293,7 +318,6 @@ namespace Kageyomi.Core.Multiplayer
 
          if (sendOpponentReady && stream is not null)
          {
-            // Передаётся только факт готовности, без самого решения хоста
             var readyMsg = new NetworkEnvelope
             {
                Type = NetworkMessageType.OpponentReady,
@@ -307,9 +331,9 @@ namespace Kageyomi.Core.Multiplayer
             }
             catch (Exception ex)
             {
-               await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка отправки готовности: {ex.Message}")
-                   .ConfigureAwait(false);
-               return ValidationResult.Fail(UnavailableReason.InvalidParameters, ex.Message);
+               string error = $"Ошибка отправки готовности: {ex.Message}";
+               await TerminateSessionAsync(NetworkSessionStatus.Faulted, error).ConfigureAwait(false);
+               return ValidationResult.Fail(UnavailableReason.InvalidParameters, error);
             }
 
             StateChanged?.Invoke();
@@ -317,7 +341,7 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          if (shouldResolve)
-            await ResolveCurrentWindowAsync(cancellationToken).ConfigureAwait(false);
+            return await ResolveCurrentWindowAsync(cancellationToken).ConfigureAwait(false);
 
          return ValidationResult.Ok();
       }
@@ -428,8 +452,11 @@ namespace Kageyomi.Core.Multiplayer
          _sendLock.Dispose();
       }
 
-      private async Task ReceiveLoopAsync(NetworkStream stream, CancellationToken token)
+      private async Task ReceiveLoopAsync(NetworkStream stream, CancellationTokenSource sessionCts)
       {
+         _inReceiveLoop.Value = true;
+         var token = sessionCts.Token;
+
          try
          {
             while (!token.IsCancellationRequested)
@@ -475,7 +502,12 @@ namespace Kageyomi.Core.Multiplayer
          {
             await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}").ConfigureAwait(false);
          }
+         finally
+         {
+            sessionCts.Dispose();
+         }
       }
+
 
       private async Task HandleClientChoiceAsync(
           NetworkStream stream,
@@ -556,7 +588,7 @@ namespace Kageyomi.Core.Multiplayer
             StateChanged?.Invoke();
       }
 
-      private async Task ResolveCurrentWindowAsync(CancellationToken token)
+      private async Task<ValidationResult> ResolveCurrentWindowAsync(CancellationToken token)
       {
          GameState stateCopy;
          DecisionWindow window;
@@ -568,7 +600,7 @@ namespace Kageyomi.Core.Multiplayer
             if (_state is null || _currentSnapshot?.ActiveDecisionWindow is not { } activeWindow)
             {
                _isResolving = false;
-               return;
+               return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, "Окно решений больше не активно.");
             }
 
             window = activeWindow;
@@ -585,10 +617,17 @@ namespace Kageyomi.Core.Multiplayer
             simResult = await Task.Run(() => _simulator.ApplyChoicesAndSimulate(stateCopy, choices), token)
                 .ConfigureAwait(false);
          }
+         catch (OperationCanceledException)
+         {
+            const string error = "Расчёт хода отменён.";
+            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, error).ConfigureAwait(false);
+            return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, error);
+         }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка симуляции на хосте: {ex.Message}").ConfigureAwait(false);
-            return;
+            string error = $"Ошибка симуляции на хосте: {ex.Message}";
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, error).ConfigureAwait(false);
+            return ValidationResult.Fail(UnavailableReason.InvalidParameters, error);
          }
 
          var resolved = new NetworkResolvedTurn(
@@ -601,6 +640,12 @@ namespace Kageyomi.Core.Multiplayer
 
          lock (_sync)
          {
+            if (_status != NetworkSessionStatus.InMatch)
+            {
+               _isResolving = false;
+               return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, _lastError ?? "Сессия завершена.");
+            }
+
             _state = simResult.State;
             _currentSnapshot = resolved.FinalSnapshot;
             _submittedChoices.Clear();
@@ -638,13 +683,15 @@ namespace Kageyomi.Core.Multiplayer
             }
             catch (Exception ex)
             {
-               await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка отправки хода: {ex.Message}").ConfigureAwait(false);
-               return;
+               string error = $"Ошибка отправки хода: {ex.Message}";
+               await TerminateSessionAsync(NetworkSessionStatus.Faulted, error).ConfigureAwait(false);
+               return ValidationResult.Fail(UnavailableReason.InvalidParameters, error);
             }
          }
 
          TurnResolved?.Invoke(resolved);
          StateChanged?.Invoke();
+         return ValidationResult.Ok();
       }
 
       private async Task HandleClientRematchRequestAsync(NetworkStream stream, CancellationToken token)
