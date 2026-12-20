@@ -1,0 +1,419 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using Kageyomi.App.Models;
+using Kageyomi.App.Multiplayer;
+using Kageyomi.App.ViewModels;
+using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
+using Xunit;
+
+namespace Kageyomi.App.Tests;
+
+public sealed class LanIntegrationTests
+{
+    private static int GetFreeTcpPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 4000, string? message = null)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+                return;
+            await Task.Delay(15);
+        }
+
+        Assert.True(condition(), message ?? "Условие не выполнено до истечения таймаута.");
+    }
+
+    private static async Task<(LanMatchHost host, LanMatchClient client)> ConnectLoopbackPairAsync(
+        string hostName = "Хост",
+        string clientName = "Гость",
+        int timeLimitFrames = SimulationConstants.DefaultMatchTimeLimitFrames)
+    {
+        var host = new LanMatchHost(hostName, timeLimitFrames: timeLimitFrames);
+        host.StartListening(IPAddress.Loopback, 0);
+        var port = host.BoundPort;
+
+        var client = new LanMatchClient(clientName);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(host.AcceptClientAsync(cts.Token), client.ConnectAsync("127.0.0.1", port, cts.Token));
+        return (host, client);
+    }
+
+    private static DecisionChoice WaitChoice() => DecisionChoice.StartMove("wait");
+
+    private static DecisionChoice StepForwardChoice() =>
+        DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium);
+
+    [Fact]
+    public void DefaultPort_IsAlignedBetweenCoreAndUi()
+    {
+        Assert.Equal(NetworkProtocolConstants.DefaultPort, LanSetupRules.DefaultPort);
+        Assert.Equal(7777, NetworkProtocolConstants.DefaultPort);
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_ConnectsLoopbackAndTransfersOwnership()
+    {
+        var port = GetFreeTcpPort();
+        await using var hostConnector = new LanMatchConnector();
+        await using var clientConnector = new LanMatchConnector();
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var hostSettings = new LanEndpointSettings(LanSetupMode.Host, "Алиса", string.Empty, port);
+        var joinSettings = new LanEndpointSettings(LanSetupMode.Join, "Боб", "127.0.0.1", port);
+
+        await Task.WhenAll(
+            hostConnector.ConnectAsync(hostSettings, cts.Token),
+            Task.Run(async () =>
+            {
+                await Task.Delay(50, cts.Token);
+                await clientConnector.ConnectAsync(joinSettings, cts.Token);
+            }, cts.Token));
+
+        Assert.True(hostConnector.TryTakeEstablishedSession(out var hostSession));
+        Assert.True(clientConnector.TryTakeEstablishedSession(out var clientSession));
+        Assert.NotNull(hostSession);
+        Assert.NotNull(clientSession);
+        Assert.False(hostConnector.TryTakeEstablishedSession(out _));
+
+        try
+        {
+            Assert.Equal(NetworkSessionStatus.InMatch, hostSession!.Status);
+            Assert.Equal(NetworkSessionStatus.InMatch, clientSession!.Status);
+            Assert.Equal("Алиса", hostSession.HostPlayerName);
+            Assert.Equal("Боб", hostSession.ClientPlayerName);
+            Assert.Equal("Алиса", clientSession.HostPlayerName);
+            Assert.Equal("Боб", clientSession.ClientPlayerName);
+        }
+        finally
+        {
+            await hostSession!.DisposeAsync();
+            await clientSession!.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_CancellationReleasesPort()
+    {
+        var port = GetFreeTcpPort();
+        await using var hostConnector = new LanMatchConnector();
+        using var cts = new CancellationTokenSource();
+
+        var connectTask = hostConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+            cts.Token);
+
+        await Task.Delay(80);
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask);
+        Assert.False(hostConnector.TryTakeEstablishedSession(out _));
+
+        // Порт должен быть освобождён сразу после отмены.
+        using var probe = new TcpListener(IPAddress.Loopback, port);
+        probe.Start();
+        probe.Stop();
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_MapsErrorsToLanConnectionException()
+    {
+        var closedPort = GetFreeTcpPort();
+        await using var joinConnector = new LanMatchConnector();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var ex = await Assert.ThrowsAsync<LanConnectionException>(() =>
+            joinConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Join, "Гость", "127.0.0.1", closedPort),
+                cts.Token));
+
+        Assert.False(string.IsNullOrWhiteSpace(ex.Message));
+
+        var mappedMismatch = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new InvalidOperationException("Несовместимая версия протокола."));
+        Assert.Contains("протокола", mappedMismatch);
+
+        var mappedBusy = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Host,
+            7777,
+            new SocketException((int)SocketError.AddressAlreadyInUse));
+        Assert.Contains("7777", mappedBusy);
+    }
+
+    [Fact]
+    public async Task BattleViewModel_LanSession_PreservesSecrecySupportsAsymmetricWindowAndMatchesRecord()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync();
+        var hostAdapter = new NetworkBattleSessionAdapter(host, a => a());
+        var clientAdapter = new NetworkBattleSessionAdapter(client, a => a());
+        var hostVm = new BattleViewModel(hostAdapter, () => new FramePlaybackController(), host.HostPlayerName, host.ClientPlayerName);
+        var clientVm = new BattleViewModel(clientAdapter, () => new FramePlaybackController(), client.HostPlayerName, client.ClientPlayerName);
+
+        try
+        {
+            Assert.True(hostVm.IsNetworked);
+            Assert.True(clientVm.IsNetworked);
+            Assert.False(hostVm.CanRestartInMatch);
+            Assert.False(clientVm.CanRestartInMatch);
+            Assert.Equal(PlayerId.Player1, hostVm.LocalPlayerId);
+            Assert.Equal(PlayerId.Player2, clientVm.LocalPlayerId);
+
+            // Точка расширения для прогнозирования (Issue #40): копия публичного состояния изолирована.
+            var publicCopy = clientVm.GetPublicStateCopy();
+            Assert.NotNull(publicCopy);
+            Assert.NotSame(clientVm.GetPublicStateCopy(), publicCopy);
+
+            // Хост отправляет Wait; клиент ещё не готов.
+            var window = hostVm.Snapshot.ActiveDecisionWindow!;
+            var hostSubmit = await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice());
+            Assert.True(hostSubmit.IsValid);
+
+            await WaitUntilAsync(() => clientVm.IsOpponentReady, message: "Клиент должен увидеть готовность соперника.");
+            Assert.True(hostVm.IsWaitingForOpponent);
+            Assert.False(hostVm.CanEdit);
+            Assert.Contains("Ожидание соперника", hostVm.ResolutionStatusText);
+            Assert.True(clientVm.CanEdit);
+
+            // Клиент отправляет Step -> возникает асимметричное окно (только у одного бойца).
+            var clientSubmit = await clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice());
+            Assert.True(clientSubmit.IsValid);
+
+            await WaitUntilAsync(
+                () => hostVm.Snapshot.TurnIndex > window.TurnIndex && clientVm.Snapshot.TurnIndex > window.TurnIndex,
+                message: "Оба участника должны получить разрешённый ход.");
+            await WaitUntilAsync(() => !hostVm.IsTurnRunning && !clientVm.IsTurnRunning);
+
+            Assert.Equal(hostVm.Snapshot.FrameIndex, clientVm.Snapshot.FrameIndex);
+            Assert.Equal(hostVm.Snapshot.Player1.Health, clientVm.Snapshot.Player1.Health);
+            Assert.Equal(hostVm.Snapshot.Player2.Health, clientVm.Snapshot.Player2.Health);
+
+            // Точка расширения для повторов (Issue #41): MatchRecord идентичен на обеих сторонах.
+            var hostRecord = hostVm.GetMatchRecordCopy();
+            var clientRecord = clientVm.GetMatchRecordCopy();
+            Assert.NotNull(hostRecord);
+            Assert.NotNull(clientRecord);
+            Assert.Equal(hostRecord!.DecisionLog.Count, clientRecord!.DecisionLog.Count);
+            Assert.Equal(hostRecord.FrameSnapshots.Count, clientRecord.FrameSnapshots.Count);
+
+            // Если окно асимметричное, ровно один игрок может редактировать, другой ждёт.
+            if (hostVm.Snapshot.ActiveDecisionWindow is { Prompts.Count: 1 } nextWindow)
+            {
+                var activeIsHost = nextWindow.Prompts[0].PlayerId == PlayerId.Player1;
+                Assert.Equal(activeIsHost, hostVm.CanEdit);
+                Assert.Equal(!activeIsHost, hostVm.IsWaitingForOpponent);
+                Assert.Equal(!activeIsHost, clientVm.CanEdit);
+                Assert.Equal(activeIsHost, clientVm.IsWaitingForOpponent);
+            }
+        }
+        finally
+        {
+            await hostVm.DisposeSessionAsync();
+            await clientVm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_LanSession_FinishRematchAndDisconnectFlow()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync(timeLimitFrames: 1);
+        var hostAdapter = new NetworkBattleSessionAdapter(host, a => a());
+        var clientAdapter = new NetworkBattleSessionAdapter(client, a => a());
+        var hostVm = new BattleViewModel(hostAdapter, () => new FramePlaybackController(), host.HostPlayerName, host.ClientPlayerName);
+        var clientVm = new BattleViewModel(clientAdapter, () => new FramePlaybackController(), client.HostPlayerName, client.ClientPlayerName);
+
+        var hostResetCount = 0;
+        var clientResetCount = 0;
+        hostVm.MatchReset += () => hostResetCount++;
+        clientVm.MatchReset += () => clientResetCount++;
+
+        try
+        {
+            var window = hostVm.Snapshot.ActiveDecisionWindow!;
+            await Task.WhenAll(
+                hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
+                clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()));
+
+            await WaitUntilAsync(
+                () => hostVm.IsMatchFinished && clientVm.IsMatchFinished,
+                message: "Оба участника должны завершить матч.");
+
+            var hostResults = new ResultsViewModel(hostVm.Snapshot, hostVm.PlayerOneName, hostVm.PlayerTwoName, isNetworked: true);
+            var clientResults = new ResultsViewModel(clientVm.Snapshot, clientVm.PlayerOneName, clientVm.PlayerTwoName, isNetworked: true);
+            Assert.Equal("Сетевой матч", hostResults.Eyebrow);
+            Assert.True(hostResults.CanRequestRematch);
+
+            // Хост запрашивает реванш -> ждёт клиента.
+            await hostVm.RequestRematchAsync();
+            hostResults.UpdateNetworkRematchState(hostVm.LocalRematchRequested, hostVm.OpponentRematchRequested, hostVm.IsDisconnected, hostVm.TurnError);
+            await WaitUntilAsync(() => clientVm.OpponentRematchRequested);
+            clientResults.UpdateNetworkRematchState(clientVm.LocalRematchRequested, clientVm.OpponentRematchRequested, clientVm.IsDisconnected, clientVm.TurnError);
+
+            Assert.False(hostResults.CanRequestRematch);
+            Assert.Equal("Ожидание…", hostResults.RematchButtonLabel);
+            Assert.Equal("Принять реванш", clientResults.RematchButtonLabel);
+
+            // Клиент принимает реванш -> MatchReset у обоих.
+            await clientVm.RequestRematchAsync();
+            await WaitUntilAsync(() => hostResetCount == 1 && clientResetCount == 1);
+            Assert.False(hostVm.IsMatchFinished);
+            Assert.False(clientVm.IsMatchFinished);
+            Assert.Equal(0, hostVm.Snapshot.FrameIndex);
+            Assert.Equal(0, clientVm.Snapshot.FrameIndex);
+
+            // Отключение клиента во время матча -> терминальный статус у хоста без зависания.
+            await clientAdapter.DisconnectAsync("Выход клиента.");
+            await WaitUntilAsync(() => hostVm.IsDisconnected && hostVm.ShowTerminalStatus);
+            Assert.False(hostVm.CanEdit);
+            Assert.NotNull(hostVm.TurnError);
+
+            // Если экран результатов открыт при отключении, кнопка реванша блокируется.
+            clientResults.UpdateNetworkRematchState(false, false, isDisconnected: true, "Соперник отключился.");
+            Assert.False(clientResults.CanRequestRematch);
+            Assert.True(clientResults.HasRematchStatus);
+        }
+        finally
+        {
+            await hostVm.DisposeSessionAsync();
+            await clientVm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task MainViewModel_ProvidesConnectorToLanSetupScreensAndDisposesCleanly()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"kageyomi-lan-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var settingsPath = Path.Combine(tempDir, "settings.json");
+            using var model = new MainViewModel(settingsPath);
+            Assert.True(model.OpenLanHost());
+            Assert.True(model.LanHostSetup.CanStart);
+            Assert.True(model.CurrentScreen == AppScreen.LanHost);
+            Assert.False(model.CanRestartCurrentMatch);
+
+            var localBattle = new BattleViewModel();
+            Assert.False(localBattle.IsNetworked);
+            Assert.True(localBattle.CanRestartInMatch);
+            Assert.Equal("Выборы собраны.", localBattle.ResolutionStatusText);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DisconnectStatusFormatter_ReplacesTechnicalMessagesWithFriendlyCopy()
+    {
+        var (closedTitle, closedDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Сессия закрыта.");
+        Assert.Equal("Соперник покинул матч", closedTitle);
+        Assert.DoesNotContain("Сессия закрыта", closedTitle);
+        Assert.DoesNotContain("Сессия закрыта", closedDetail);
+
+        var (clientLeftTitle, _) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Клиент отключился.");
+        Assert.Equal("Соперник покинул матч", clientLeftTitle);
+
+        var (cancelTitle, cancelDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Отменено до начала боя.");
+        Assert.Equal("Матч отменён", cancelTitle);
+        Assert.False(string.IsNullOrWhiteSpace(cancelDetail));
+
+        var (netTitle, netDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Сетевая ошибка: connection reset");
+        Assert.Equal("Соединение потеряно", netTitle);
+        Assert.False(string.IsNullOrWhiteSpace(netDetail));
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_RapidCancelThenRehostOnSamePort_Succeeds()
+    {
+        var port = GetFreeTcpPort();
+        await using var hostConnector = new LanMatchConnector();
+
+        using var cts1 = new CancellationTokenSource();
+        var first = hostConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+            cts1.Token);
+        await Task.Delay(50);
+        cts1.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+
+        // Повторное создание матча на том же порту сразу после отмены не должно падать с AddressAlreadyInUse.
+        using var cts2 = new CancellationTokenSource();
+        var second = hostConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+            cts2.Token);
+        await Task.Delay(50);
+        cts2.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+    }
+
+    [Fact]
+    public async Task BattleViewModel_DisconnectAfterFinished_KeepsTurnErrorNullAndExposesDisconnectReason()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync(timeLimitFrames: 1);
+        var hostAdapter = new NetworkBattleSessionAdapter(host, a => a());
+        var clientAdapter = new NetworkBattleSessionAdapter(client, a => a());
+        var hostVm = new BattleViewModel(hostAdapter, () => new FramePlaybackController(), host.HostPlayerName, host.ClientPlayerName);
+        var clientVm = new BattleViewModel(clientAdapter, () => new FramePlaybackController(), client.HostPlayerName, client.ClientPlayerName);
+
+        try
+        {
+            var window = hostVm.Snapshot.ActiveDecisionWindow!;
+            await Task.WhenAll(
+                hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
+                clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()));
+
+            await WaitUntilAsync(() => hostVm.IsMatchFinished && clientVm.IsMatchFinished);
+
+            await clientAdapter.DisconnectAsync("Сессия закрыта.");
+            await WaitUntilAsync(() => hostVm.IsDisconnected);
+
+            Assert.Null(hostVm.TurnError);
+            Assert.NotNull(hostVm.NetworkDisconnectReason);
+            Assert.DoesNotContain("Сессия закрыта", hostVm.NetworkDisconnectReason);
+        }
+        finally
+        {
+            await hostVm.DisposeSessionAsync();
+            await clientVm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_DisconnectDuringBattle_EnablesTerminalReturnToMenu()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync();
+        var hostAdapter = new NetworkBattleSessionAdapter(host, a => a());
+        var clientAdapter = new NetworkBattleSessionAdapter(client, a => a());
+        var hostVm = new BattleViewModel(hostAdapter, () => new FramePlaybackController(), host.HostPlayerName, host.ClientPlayerName);
+
+        try
+        {
+            Assert.False(hostVm.CanReturnToMenuFromTerminal);
+            await clientAdapter.DisconnectAsync("Сессия закрыта.");
+            await WaitUntilAsync(() => hostVm.IsDisconnected && hostVm.ShowTerminalStatus);
+
+            Assert.True(hostVm.CanReturnToMenuFromTerminal);
+            Assert.Equal("Соперник покинул матч", hostVm.TerminalStatusTitle);
+            Assert.Equal("Сетевое соединение завершено.", hostVm.TerminalStatusDetail);
+        }
+        finally
+        {
+            await hostVm.DisposeSessionAsync();
+            await clientAdapter.DisposeAsync();
+        }
+    }
+}
