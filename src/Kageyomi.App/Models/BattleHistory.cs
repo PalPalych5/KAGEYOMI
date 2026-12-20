@@ -65,6 +65,7 @@ internal static class BattleHistoryFormatter
         };
 
         var entries = new List<HistoryCandidate>();
+        var lastBurstFrameByActor = new Dictionary<PlayerId, int>();
         int index = 0;
         while (index < events.Count)
         {
@@ -76,7 +77,7 @@ internal static class BattleHistoryFormatter
                 index++;
             }
 
-            AppendFrameEntries(entries, frame, frameIndex, names);
+            AppendFrameEntries(entries, frame, frameIndex, names, lastBurstFrameByActor);
         }
 
         if (entries.Count > limit)
@@ -120,10 +121,29 @@ internal static class BattleHistoryFormatter
         List<HistoryCandidate> entries,
         IReadOnlyList<CombatEvent> frame,
         int frameIndex,
-        IReadOnlyDictionary<PlayerId, string> names)
+        IReadOnlyDictionary<PlayerId, string> names,
+        Dictionary<PlayerId, int> lastBurstFrameByActor)
     {
+        const int burstHitWindowFrames = SimulationConstants.BurstStartupFrames + SimulationConstants.BurstActiveFrames;
+
         foreach (var combatEvent in frame)
         {
+            if (combatEvent.Type == CombatEventType.Burst)
+            {
+                lastBurstFrameByActor[combatEvent.ActorId] = frameIndex;
+            }
+            else if (combatEvent.Type == CombatEventType.Hit &&
+                     string.Equals(combatEvent.ActionId, "burst", StringComparison.Ordinal) &&
+                     combatEvent.DamageDealt == 0 &&
+                     lastBurstFrameByActor.TryGetValue(combatEvent.ActorId, out int burstFrame) &&
+                     frameIndex >= burstFrame &&
+                     frameIndex - burstFrame <= burstHitWindowFrames)
+            {
+                // Активация Burst и его контактный удар без урона в том же окне
+                // формируются ядром как два разных события, но для игрока это одно действие.
+                continue;
+            }
+
             if (combatEvent.Type == CombatEventType.Knockdown &&
                 combatEvent.TargetId is not null &&
                 frame.Any(e =>

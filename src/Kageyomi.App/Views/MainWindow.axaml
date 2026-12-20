@@ -68,9 +68,14 @@
                                   ResetRequested="OnResetSettingsRequested" />
         </Grid>
 
-        <!-- Подготовка арены и HUD до открытия матча. -->
+        <!-- Подготовка арены и HUD до открытия матча. Непрозрачный фон с текстурой суми-э
+             исключает просвечивание предыдущего экрана и сохраняет стиль Japanese Ink & Washi. -->
         <Grid x:Name="BattleLoadingOverlay" ZIndex="4" IsVisible="False" Focusable="True"
-              Background="{DynamicResource WashiScrim}">
+              Background="{DynamicResource Battlefield}">
+            <Image Source="{DynamicResource OverlayBackdrop}"
+                   Stretch="UniformToFill"
+                   IsHitTestVisible="False"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" />
             <TextBlock x:Name="BattleLoadingText" Text="Подготовка боя…"
                        Classes="typo-display-title"
                        FontSize="42"
@@ -109,6 +114,7 @@
                                 <TextBlock Classes="typo-button" Text="Настройки" />
                             </Button>
                             <Button x:Name="PauseRestartButton" Classes="washi-btn" Click="OnRestart"
+                                    IsVisible="{Binding CanRestartCurrentMatch}"
                                     AutomationProperties.Name="Начать заново">
                                 <TextBlock Classes="typo-button" Text="Начать заново" />
                             </Button>

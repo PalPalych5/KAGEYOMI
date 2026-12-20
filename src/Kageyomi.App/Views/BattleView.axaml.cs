@@ -117,6 +117,10 @@ public partial class BattleView : UserControl
     }
 
     public event EventHandler<RoutedEventArgs>? MenuRequested;
+    public event EventHandler<RoutedEventArgs>? ReturnToMenuRequested;
+
+    private void OnReturnToMenuFromTerminal(object? sender, RoutedEventArgs e) =>
+        ReturnToMenuRequested?.Invoke(this, e);
 
     internal void ReleaseArenaLayers() => BattleScene.EnvironmentLayers = [];
 

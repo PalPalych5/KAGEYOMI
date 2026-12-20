@@ -18,6 +18,7 @@ sealed class Program
         Diagnostics.MainMenuCapture.ParseArgs(args);
         Diagnostics.GameScreensCapture.ParseArgs(args);
         Diagnostics.UiAnimationsCapture.ParseArgs(args);
+        Diagnostics.LanScreensCapture.ParseArgs(args);
         Diagnostics.SettingsCapture.ParseArgs(args);
         Diagnostics.SetupMemoryBenchmark.ParseArgs(args);
         Diagnostics.SetupLiveDiagnostics.ParseArgs(args);

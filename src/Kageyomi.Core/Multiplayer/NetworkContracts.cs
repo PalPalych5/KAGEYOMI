@@ -9,7 +9,7 @@ namespace Kageyomi.Core.Multiplayer
    {
       public const int ProtocolVersion = 1;
       public const string RulesetVersion = "0.1.0";
-      public const int DefaultPort = 45123;
+      public const int DefaultPort = 7777;
       public const int MaxFrameSizeBytes = 8 * 1024 * 1024;
       public static readonly TimeSpan DefaultHandshakeTimeout = TimeSpan.FromSeconds(10);
       public static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(10);

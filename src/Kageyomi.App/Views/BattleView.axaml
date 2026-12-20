@@ -837,33 +837,64 @@
                 <StackPanel IsVisible="{Binding ShowResolutionStatus}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Spacing="10">
+                            Spacing="4"
+                            MaxWidth="620">
                     <TextBlock Classes="typo-display"
-                               FontSize="36"
-                               Text="Выборы собраны."
+                               FontFamily="{DynamicResource DisplayFont}"
+                               FontWeight="Bold"
+                               FontSize="42"
+                               Padding="8,2,12,4"
+                               Text="{Binding ResolutionStatusTitle}"
                                Foreground="#F3E2C2"
+                               TextAlignment="Center"
                                HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
                                AutomationProperties.Name="{Binding DecisionSummary}" />
+                    <TextBlock Classes="typo-body"
+                               FontSize="15"
+                               Text="{Binding ResolutionStatusDetail}"
+                               IsVisible="{Binding HasResolutionStatusDetail}"
+                               Foreground="#DCC39A"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               HorizontalAlignment="Center" />
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding ShowTerminalStatus}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Spacing="8"
-                            MaxWidth="560">
+                            Spacing="6"
+                            MaxWidth="620">
                     <TextBlock Classes="typo-display"
-                               Text="{Binding TerminalStatus}"
-                               FontSize="36"
+                               FontFamily="{DynamicResource DisplayFont}"
+                               FontWeight="Bold"
+                               FontSize="42"
+                               Padding="8,2,12,4"
+                               Text="{Binding TerminalStatusTitle}"
                                Foreground="#F3E2C2"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />
                     <TextBlock Classes="typo-body"
-                               Text="Через меню можно начать новый матч или выйти."
+                               Text="{Binding TerminalStatusDetail}"
                                FontSize="15"
-                               Foreground="#F3E2C2"
+                               Foreground="#DCC39A"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />
+                    <Button x:Name="TerminalMenuButton"
+                            IsVisible="{Binding CanReturnToMenuFromTerminal}"
+                            BorderBrush="Transparent"
+                            FocusAdorner="{x:Null}"
+                            Theme="{StaticResource DeckConfirm}"
+                            MinWidth="220" Height="50"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Center"
+                            AutomationProperties.Name="В главное меню"
+                            Click="OnReturnToMenuFromTerminal">
+                        <TextBlock Classes="deck-confirm-text"
+                                   FontSize="26"
+                                   Margin="12,0,18,2"
+                                   Text="В главное меню"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
                 </StackPanel>
                 <StackPanel IsVisible="{Binding IsHandoff}" Spacing="8"
                             HorizontalAlignment="Center" VerticalAlignment="Center">

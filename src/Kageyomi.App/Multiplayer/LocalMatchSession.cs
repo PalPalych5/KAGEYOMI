@@ -190,6 +190,11 @@ internal sealed class LocalMatchSession
     }
 
     /// <summary>
+    /// Возвращает изолированную копию публичного состояния матча без скрытых решений.
+    /// </summary>
+    internal GameState GetPublicStateCopy() => _state.Clone();
+
+    /// <summary>
     /// Завершает передачу управления следующему игроку.
     /// </summary>
     public bool AcceptHandoff()
