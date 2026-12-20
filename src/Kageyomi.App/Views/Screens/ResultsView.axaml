@@ -426,6 +426,16 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <!-- Статус согласования реванша / отключения для сетевого матча. -->
+                    <TextBlock x:Name="RematchStatusLabel"
+                               Classes="result-reason"
+                               Canvas.Left="360" Canvas.Top="884"
+                               Width="1200"
+                               Text="{Binding RematchStatusText}"
+                               IsVisible="{Binding HasRematchStatus}"
+                               TextWrapping="Wrap"
+                               AutomationProperties.Name="{Binding RematchStatusText}" />
+
                     <!-- Действия в нижних углах: «В главное меню» слева, «Реванш» справа. -->
                     <Button x:Name="MainMenuButton"
                             Classes="brush-button"
@@ -458,8 +468,9 @@
                             Classes="brush-button"
                             Canvas.Left="1520" Canvas.Top="942"
                             Width="360" Height="88"
+                            IsEnabled="{Binding CanRequestRematch}"
                             Click="OnRematch"
-                            AutomationProperties.Name="Реванш">
+                            AutomationProperties.Name="{Binding RematchButtonLabel}">
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
@@ -477,7 +488,7 @@
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
                             <TextBlock Classes="typo-display brush-button-label"
-                                       Text="Реванш" />
+                                       Text="{Binding RematchButtonLabel}" />
                         </Grid>
                     </Button>
 

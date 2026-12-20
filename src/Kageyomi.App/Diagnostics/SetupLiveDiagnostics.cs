@@ -517,11 +517,11 @@ internal static class SetupLiveDiagnostics
                 $"Backspace не отменил ввод: '{two.Text}' / '{model.MatchSetup.PlayerTwoName}'.");
             Log("08_Backspace=OK: text='Игрок 2'");
 
-            // Ctrl+A с клавиатуры: нейтральная тушь 35% + белый текст, без подчёркиваний.
+            // Ctrl+A с клавиатуры: утверждённый мазок сухой кисти (Вариант B, ImageBrush Opacity=0.52) + белый текст.
             await Tap(VkA, VkControl);
             Assert(two.SelectedText == "Игрок 2", $"Ctrl+A не выделил имя: '{two.SelectedText}'.");
-            Assert(two.SelectionBrush is ISolidColorBrush sb && sb.Color.A == 0x59 && sb.Color.R == 0x18 && sb.Color.G == 0x11 && sb.Color.B == 0x0D,
-                $"SelectionBrush не равен 35% туши: {ColorOf(two.SelectionBrush)}.");
+            Assert(two.SelectionBrush is IImageBrush imageBrush && Math.Abs(imageBrush.Opacity - 0.52) < 0.01,
+                $"SelectionBrush не равен утверждённому ImageBrush (Opacity=0.52): {two.SelectionBrush?.GetType().Name} (Opacity={(two.SelectionBrush as IImageBrush)?.Opacity}).");
             Assert(ColorOf(two.SelectionForegroundBrush) == "#ffffffff",
                 $"Текст выделения не белый: {ColorOf(two.SelectionForegroundBrush)}.");
             Assert(ColorOf(two.Foreground) == "#ffffffff" && twoImage.Opacity == 1,

@@ -964,8 +964,15 @@ public sealed class ResultsTests
         Assert.Contains("Canvas.Left=\"1520\" Canvas.Top=\"942\"", rematch);
         Assert.Contains("Width=\"360\" Height=\"88\"", rematch);
         Assert.Contains("Click=\"OnRematch\"", rematch);
-        Assert.Contains("AutomationProperties.Name=\"Реванш\"", rematch);
-        Assert.Contains("Text=\"Реванш\"", rematch);
+        Assert.Contains("IsEnabled=\"{Binding CanRequestRematch}\"", rematch);
+        Assert.Contains("AutomationProperties.Name=\"{Binding RematchButtonLabel}\"", rematch);
+        Assert.Contains("Text=\"{Binding RematchButtonLabel}\"", rematch);
+        var localResults = new ResultsViewModel(
+            CreateFinalSnapshot(MatchOutcome.Knockout(PlayerId.Player1)),
+            "Ая",
+            "Рэн");
+        Assert.True(localResults.CanRequestRematch);
+        Assert.Equal("Реванш", localResults.RematchButtonLabel);
         Assert.Contains("Classes=\"typo-display brush-button-label\"", rematch);
         Assert.Contains("MatchSetupAssets.ButtonStart", rematch);
         Assert.Contains("Classes=\"button-paper-wash\"", rematch);
