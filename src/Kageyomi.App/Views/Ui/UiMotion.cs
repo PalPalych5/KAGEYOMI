@@ -168,6 +168,23 @@ public static class UiMotion
             return Task.CompletedTask;
         }
 
+        return RunTimelineCoreAsync(
+            duration,
+            easing,
+            onProgress,
+            cancellationToken,
+            perfLabel,
+            callback => topLevel.RequestAnimationFrame(callback));
+    }
+
+    internal static Task RunTimelineCoreAsync(
+        TimeSpan duration,
+        Easing easing,
+        Action<double> onProgress,
+        CancellationToken cancellationToken,
+        string? perfLabel,
+        Action<Action<TimeSpan>> requestFrame)
+    {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var durationMs = duration.TotalMilliseconds;
         var startRequestTimestamp = Stopwatch.GetTimestamp();
@@ -178,64 +195,128 @@ public static class UiMotion
         double elapsedMs = 0.0;
         int frameCount = 0;
 
+        var gate = new object();
+        var completed = false;
+        CancellationTokenRegistration registration = default;
+
         void Complete(bool canceled)
         {
-            if (recordPerf && frameCount > 0 && perfLabel is not null)
+            CancellationTokenRegistration toDispose;
+            AnimationPerfSample? sample = null;
+            lock (gate)
             {
-                var sample = BuildPerfSample(
-                    perfLabel,
-                    frameCount,
-                    firstFrameTimestamp,
-                    lastFrameTimestamp,
-                    startRequestTimestamp,
-                    deltas!);
-                PerfSampleRecorded?.Invoke(sample);
+                if (completed)
+                    return;
+
+                completed = true;
+                toDispose = registration;
+                registration = default;
+                if (recordPerf && frameCount > 0 && perfLabel is not null)
+                {
+                    sample = BuildPerfSample(
+                        perfLabel,
+                        frameCount,
+                        firstFrameTimestamp,
+                        lastFrameTimestamp,
+                        startRequestTimestamp,
+                        deltas!);
+                }
             }
 
-            if (canceled)
-                tcs.TrySetCanceled(cancellationToken);
-            else
-                tcs.TrySetResult();
+            toDispose.Dispose();
+            try
+            {
+                if (sample is not null)
+                    PerfSampleRecorded?.Invoke(sample);
+            }
+            finally
+            {
+                if (canceled)
+                    tcs.TrySetCanceled(cancellationToken);
+                else
+                    tcs.TrySetResult();
+            }
+        }
+
+        bool IsCompleted()
+        {
+            lock (gate)
+                return completed;
         }
 
         void OnFrame(TimeSpan _)
         {
-            if (cancellationToken.IsCancellationRequested)
+            var canceled = false;
+            var finished = false;
+            lock (gate)
+            {
+                if (completed)
+                    return;
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    canceled = true;
+                }
+                else
+                {
+                    var now = Stopwatch.GetTimestamp();
+                    if (frameCount == 0)
+                    {
+                        firstFrameTimestamp = now;
+                        lastFrameTimestamp = now;
+                        elapsedMs = 0.0;
+                    }
+                    else
+                    {
+                        var rawDtMs = (now - lastFrameTimestamp) * 1000.0 / Stopwatch.Frequency;
+                        lastFrameTimestamp = now;
+                        deltas?.Add(rawDtMs);
+                        // Защита от «поедания» кадров первым всплеском layout/upload.
+                        elapsedMs += Math.Clamp(rawDtMs, 0.0, 33.3);
+                    }
+
+                    frameCount++;
+                    var t = Math.Clamp(elapsedMs / durationMs, 0.0, 1.0);
+                    onProgress(easing.Ease(t));
+
+                    if (t >= 1.0)
+                        finished = true;
+                }
+            }
+
+            if (canceled)
             {
                 Complete(canceled: true);
                 return;
             }
 
-            var now = Stopwatch.GetTimestamp();
-            if (frameCount == 0)
-            {
-                firstFrameTimestamp = now;
-                lastFrameTimestamp = now;
-                elapsedMs = 0.0;
-            }
-            else
-            {
-                var rawDtMs = (now - lastFrameTimestamp) * 1000.0 / Stopwatch.Frequency;
-                lastFrameTimestamp = now;
-                deltas?.Add(rawDtMs);
-                // Защита от «поедания» кадров первым всплеском layout/upload.
-                elapsedMs += Math.Clamp(rawDtMs, 0.0, 33.3);
-            }
-
-            frameCount++;
-            var t = Math.Clamp(elapsedMs / durationMs, 0.0, 1.0);
-            onProgress(easing.Ease(t));
-
-            if (t >= 1.0)
+            if (finished)
             {
                 Complete(canceled: false);
                 return;
             }
 
-            topLevel.RequestAnimationFrame(OnFrame);
+            if (IsCompleted())
+                return;
+
+            requestFrame(OnFrame);
         }
 
-        topLevel.RequestAnimationFrame(OnFrame);
+        var currentRegistration = cancellationToken.Register(() => Complete(canceled: true));
+        var alreadyCompleted = false;
+        lock (gate)
+        {
+            if (completed)
+                alreadyCompleted = true;
+            else
+                registration = currentRegistration;
+        }
+
+        if (alreadyCompleted)
+            currentRegistration.Dispose();
+        else if (!IsCompleted())
+            requestFrame(OnFrame);
+
         return tcs.Task;
     }
 
@@ -257,38 +338,120 @@ public static class UiMotion
             return Task.CompletedTask;
         }
 
+        return RunPulseCoreAsync(
+            target,
+            minOpacity,
+            maxOpacity,
+            period,
+            cancellationToken,
+            callback => topLevel.RequestAnimationFrame(callback));
+    }
+
+    internal static Task RunPulseCoreAsync(
+        Control target,
+        double minOpacity,
+        double maxOpacity,
+        TimeSpan period,
+        CancellationToken cancellationToken,
+        Action<Action<TimeSpan>> requestFrame)
+    {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var periodMs = period.TotalMilliseconds;
         long lastTimestamp = 0;
         double phaseMs = 0.0;
 
-        void OnFrame(TimeSpan _)
+        var gate = new object();
+        var completed = false;
+        CancellationTokenRegistration registration = default;
+
+        void Complete()
         {
-            if (cancellationToken.IsCancellationRequested)
+            CancellationTokenRegistration toDispose;
+            lock (gate)
+            {
+                if (completed)
+                    return;
+
+                completed = true;
+                toDispose = registration;
+                registration = default;
+            }
+
+            toDispose.Dispose();
+            try
             {
                 target.Opacity = maxOpacity;
+            }
+            finally
+            {
                 tcs.TrySetResult();
+            }
+        }
+
+        bool IsCompleted()
+        {
+            lock (gate)
+                return completed;
+        }
+
+        void OnFrame(TimeSpan _)
+        {
+            var canceled = false;
+            lock (gate)
+            {
+                if (completed)
+                    return;
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    canceled = true;
+                }
+                else
+                {
+                    var now = Stopwatch.GetTimestamp();
+                    if (lastTimestamp == 0)
+                    {
+                        lastTimestamp = now;
+                    }
+                    else
+                    {
+                        var dtMs = (now - lastTimestamp) * 1000.0 / Stopwatch.Frequency;
+                        lastTimestamp = now;
+                        phaseMs = (phaseMs + Math.Clamp(dtMs, 0.0, 50.0)) % periodMs;
+                    }
+
+                    var wave = 0.5 + 0.5 * Math.Cos(2.0 * Math.PI * phaseMs / periodMs);
+                    target.Opacity = minOpacity + (maxOpacity - minOpacity) * wave;
+                }
+            }
+
+            if (canceled)
+            {
+                Complete();
                 return;
             }
 
-            var now = Stopwatch.GetTimestamp();
-            if (lastTimestamp == 0)
-            {
-                lastTimestamp = now;
-            }
-            else
-            {
-                var dtMs = (now - lastTimestamp) * 1000.0 / Stopwatch.Frequency;
-                lastTimestamp = now;
-                phaseMs = (phaseMs + Math.Clamp(dtMs, 0.0, 50.0)) % periodMs;
-            }
+            if (IsCompleted())
+                return;
 
-            var wave = 0.5 + 0.5 * Math.Cos(2.0 * Math.PI * phaseMs / periodMs);
-            target.Opacity = minOpacity + (maxOpacity - minOpacity) * wave;
-            topLevel.RequestAnimationFrame(OnFrame);
+            requestFrame(OnFrame);
         }
 
-        topLevel.RequestAnimationFrame(OnFrame);
+        var currentRegistration = cancellationToken.Register(Complete);
+        var alreadyCompleted = false;
+        lock (gate)
+        {
+            if (completed)
+                alreadyCompleted = true;
+            else
+                registration = currentRegistration;
+        }
+
+        if (alreadyCompleted)
+            currentRegistration.Dispose();
+        else if (!IsCompleted())
+            requestFrame(OnFrame);
+
         return tcs.Task;
     }
 

@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml.Linq;
+using Avalonia.Controls;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 using Kageyomi.App.Views.Ui;
@@ -162,6 +166,127 @@ public sealed class UiMotionAndTransitionsTests
     }
 
     [Fact]
+    public void ManualThumbMoveDuringSmoothScrollCancelsAnimationAndSyncsState()
+    {
+        var viewport = new TestScrollViewport { ExtentHeight = 1000.0, ViewportHeight = 200.0 };
+        var scheduler = new TestFrameScheduler();
+        using var controller = new SmoothScrollController(viewport, "Test:Scroll", scheduler.RequestForController);
+
+        controller.AnimateTo(500.0);
+        Assert.True(controller.IsAnimating);
+        Assert.Equal(500.0, controller.TargetY);
+
+        scheduler.RunNext();
+        Assert.True(controller.IsAnimating);
+        Assert.True(viewport.OffsetY > 0.0);
+
+        // Имитируем ручное перетаскивание ползунка во время активной анимации.
+        viewport.DragThumbTo(240.0);
+
+        Assert.False(controller.IsAnimating);
+        Assert.Equal(240.0, controller.TargetY);
+        Assert.Equal(240.0, viewport.OffsetY);
+
+        // Уже запланированный кадр старой анимации не должен перезаписать позицию ползунка.
+        scheduler.RunNext();
+        Assert.Equal(240.0, viewport.OffsetY);
+    }
+
+    [Fact]
+    public void CancelCompletesPerfSampleBeforeResettingLastFrameTimestamp()
+    {
+        var previousHook = UiMotion.PerfSampleRecorded;
+        AnimationPerfSample? sample = null;
+        UiMotion.PerfSampleRecorded = value => sample = value;
+        try
+        {
+            var viewport = new TestScrollViewport { ExtentHeight = 1000.0, ViewportHeight = 200.0 };
+            var scheduler = new TestFrameScheduler();
+            using var controller = new SmoothScrollController(viewport, "Test:Scroll", scheduler.RequestForController);
+
+            controller.AnimateTo(500.0);
+            scheduler.RunNext();
+            Thread.Sleep(30);
+            scheduler.RunNext();
+            Assert.True(controller.IsAnimating);
+
+            controller.Cancel();
+
+            Assert.NotNull(sample);
+            Assert.Equal(2, sample!.FrameCount);
+            Assert.True(sample.DurationMs > 5.0, $"DurationMs={sample.DurationMs}");
+            Assert.True(sample.Fps > 0.0, $"Fps={sample.Fps}");
+        }
+        finally
+        {
+            UiMotion.PerfSampleRecorded = previousHook;
+        }
+    }
+
+    [Fact]
+    public async Task RunTimelineCancelsWithoutNextFrameAndIgnoresStaleFrame()
+    {
+        using var cts = new CancellationTokenSource();
+        var scheduler = new TestFrameScheduler();
+        var progressUpdates = new List<double>();
+
+        var task = UiMotion.RunTimelineCoreAsync(
+            TimeSpan.FromMilliseconds(200),
+            UiMotion.EaseOut,
+            progressUpdates.Add,
+            cts.Token,
+            perfLabel: null,
+            scheduler.Request);
+
+        Assert.False(task.IsCompleted);
+        scheduler.RunNext();
+        Assert.Single(progressUpdates);
+        Assert.Equal(1, scheduler.PendingCount);
+        var appliedBeforeCancel = progressUpdates.Count;
+
+        cts.Cancel();
+
+        Assert.True(task.IsCanceled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+
+        // Запланированный до отмены кадр не должен применяться после завершения задачи.
+        scheduler.RunNext();
+        Assert.Equal(appliedBeforeCancel, progressUpdates.Count);
+    }
+
+    [Fact]
+    public async Task RunPulseCancelsWithoutNextFrameAndIgnoresStaleFrame()
+    {
+        using var cts = new CancellationTokenSource();
+        var scheduler = new TestFrameScheduler();
+        var target = new Border();
+
+        var task = UiMotion.RunPulseCoreAsync(
+            target,
+            0.4,
+            1.0,
+            TimeSpan.FromSeconds(1),
+            cts.Token,
+            scheduler.Request);
+
+        Assert.False(task.IsCompleted);
+        scheduler.RunNext();
+        Assert.Equal(1, scheduler.PendingCount);
+        target.Opacity = 0.42;
+
+        cts.Cancel();
+
+        Assert.True(task.IsCompletedSuccessfully);
+        await task;
+        Assert.Equal(1.0, target.Opacity);
+
+        // Запланированный до отмены кадр не должен менять прозрачность после завершения задачи.
+        target.Opacity = 0.25;
+        scheduler.RunNext();
+        Assert.Equal(0.25, target.Opacity);
+    }
+
+    [Fact]
     public void BattleActionTileTemplateHasHitTestableRootAndNonInterceptingLayers()
     {
         var repoRoot = FindRepoRoot();
@@ -225,6 +350,53 @@ public sealed class UiMotionAndTransitionsTests
                 .FirstOrDefault(s => (string?)s.Attribute("Property") == "ClipToBounds")
                 ?.Attribute("Value")?.Value;
             Assert.Equal("False", clip);
+        }
+    }
+
+    private sealed class TestFrameScheduler
+    {
+        private readonly Queue<Action<TimeSpan>> _frames = new();
+
+        public int PendingCount => _frames.Count;
+
+        public void Request(Action<TimeSpan> callback) => _frames.Enqueue(callback);
+
+        public bool RequestForController(Action<TimeSpan> callback)
+        {
+            _frames.Enqueue(callback);
+            return true;
+        }
+
+        public void RunNext()
+        {
+            if (_frames.Count == 0)
+                throw new InvalidOperationException("No animation frame scheduled.");
+            _frames.Dequeue()(TimeSpan.Zero);
+        }
+    }
+
+    private sealed class TestScrollViewport : ISmoothScrollViewport
+    {
+        public double OffsetY { get; private set; }
+        public double ExtentHeight { get; set; }
+        public double ViewportHeight { get; set; }
+
+        public event EventHandler? OffsetChanged;
+
+        public void SetOffsetY(double value)
+        {
+            OffsetY = value;
+            OffsetChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void DragThumbTo(double value)
+        {
+            OffsetY = value;
+            OffsetChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void Dispose()
+        {
         }
     }
 

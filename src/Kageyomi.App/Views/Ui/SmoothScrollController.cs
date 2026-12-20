@@ -125,6 +125,42 @@ public sealed class SmoothScrollState
     }
 }
 
+internal interface ISmoothScrollViewport : IDisposable
+{
+    double OffsetY { get; }
+    double ExtentHeight { get; }
+    double ViewportHeight { get; }
+    void SetOffsetY(double value);
+    event EventHandler? OffsetChanged;
+}
+
+internal sealed class ScrollViewerViewport : ISmoothScrollViewport
+{
+    private readonly ScrollViewer _viewer;
+
+    public ScrollViewerViewport(ScrollViewer viewer)
+    {
+        _viewer = viewer;
+        _viewer.PropertyChanged += OnViewerPropertyChanged;
+    }
+
+    public double OffsetY => _viewer.Offset.Y;
+    public double ExtentHeight => _viewer.Extent.Height;
+    public double ViewportHeight => _viewer.Viewport.Height;
+
+    public event EventHandler? OffsetChanged;
+
+    public void SetOffsetY(double value) => _viewer.Offset = new Vector(_viewer.Offset.X, value);
+
+    private void OnViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == ScrollViewer.OffsetProperty)
+            OffsetChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose() => _viewer.PropertyChanged -= OnViewerPropertyChanged;
+}
+
 /// <summary>
 /// Compositor-синхронизированный контроллер плавной вертикальной прокрутки для <see cref="ScrollViewer"/>.
 /// Оставляет нативной прокрутку с тачпада и прямое перетаскивание ползунка,
@@ -132,10 +168,11 @@ public sealed class SmoothScrollState
 /// </summary>
 public sealed class SmoothScrollController : IDisposable
 {
-    private readonly ScrollViewer _viewer;
+    private readonly ScrollViewer? _viewer;
+    private readonly ISmoothScrollViewport _viewport;
+    private readonly Func<Action<TimeSpan>, bool> _tryRequestFrame;
     private readonly SmoothScrollState _state = new();
     private readonly string _perfLabel;
-    private TopLevel? _topLevel;
     private long _lastWheelTimestamp;
     private long _lastFrameTimestamp;
     private long _animStartTimestamp;
@@ -143,15 +180,30 @@ public sealed class SmoothScrollController : IDisposable
     private int _animFrameCount;
     private List<double>? _animDeltas;
     private bool _frameScheduled;
+    private bool _isApplyingOwnOffset;
     private long _generation;
     private bool _disposed;
 
     public SmoothScrollController(ScrollViewer viewer, string perfLabel = "Scroll:Guide")
     {
         _viewer = viewer;
+        _viewport = new ScrollViewerViewport(viewer);
         _perfLabel = perfLabel;
+        _tryRequestFrame = RequestViewerFrame;
+        _viewport.OffsetChanged += OnViewportOffsetChanged;
         _viewer.AddHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Tunnel);
         _viewer.DetachedFromVisualTree += OnDetachedFromVisualTree;
+    }
+
+    internal SmoothScrollController(
+        ISmoothScrollViewport viewport,
+        string perfLabel,
+        Func<Action<TimeSpan>, bool> tryRequestFrame)
+    {
+        _viewport = viewport;
+        _perfLabel = perfLabel;
+        _tryRequestFrame = tryRequestFrame;
+        _viewport.OffsetChanged += OnViewportOffsetChanged;
     }
 
     public bool IsAnimating => _state.IsAnimating;
@@ -162,29 +214,31 @@ public sealed class SmoothScrollController : IDisposable
         if (_disposed)
             return;
 
-        var maximum = Math.Max(0.0, _viewer.Extent.Height - _viewer.Viewport.Height);
+        var maximum = Math.Max(0.0, _viewport.ExtentHeight - _viewport.ViewportHeight);
         var clampedTarget = Math.Clamp(targetY, 0.0, maximum);
         if (UiMotion.InstantMode)
         {
             Cancel();
-            _viewer.Offset = new Vector(_viewer.Offset.X, clampedTarget);
+            ApplyOffsetY(clampedTarget);
             return;
         }
 
-        _state.SetTarget(_viewer.Offset.Y, clampedTarget, maximum);
+        _state.SetTarget(_viewport.OffsetY, clampedTarget, maximum);
         if (_state.IsAnimating)
             EnsureLoopRunning();
         else
-            _viewer.Offset = new Vector(_viewer.Offset.X, clampedTarget);
+            ApplyOffsetY(clampedTarget);
     }
 
     public void Cancel()
     {
         _generation++;
         _frameScheduled = false;
-        _lastFrameTimestamp = 0;
         CompletePerfSample();
-        _state.Cancel(_viewer.Offset.Y);
+        _lastFrameTimestamp = 0;
+        var currentY = _viewport.OffsetY;
+        var maximum = Math.Max(0.0, _viewport.ExtentHeight - _viewport.ViewportHeight);
+        _state.SetTarget(currentY, currentY, maximum);
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -206,12 +260,12 @@ public sealed class SmoothScrollController : IDisposable
             return;
         }
 
-        var maximum = Math.Max(0.0, _viewer.Extent.Height - _viewer.Viewport.Height);
+        var maximum = Math.Max(0.0, _viewport.ExtentHeight - _viewport.ViewportHeight);
         if (maximum <= 0.5)
             return;
 
         e.Handled = true;
-        _state.AddWheelImpulse(e.Delta.Y, _viewer.Viewport.Height, _viewer.Offset.Y, maximum);
+        _state.AddWheelImpulse(e.Delta.Y, _viewport.ViewportHeight, _viewport.OffsetY, maximum);
         if (_state.IsAnimating)
             EnsureLoopRunning();
     }
@@ -220,14 +274,6 @@ public sealed class SmoothScrollController : IDisposable
     {
         if (_frameScheduled || _disposed)
             return;
-
-        _topLevel = TopLevel.GetTopLevel(_viewer);
-        if (_topLevel is null)
-        {
-            _viewer.Offset = new Vector(_viewer.Offset.X, _state.TargetY);
-            _state.Cancel(_state.TargetY);
-            return;
-        }
 
         var gen = ++_generation;
         _frameScheduled = true;
@@ -244,7 +290,14 @@ public sealed class SmoothScrollController : IDisposable
             _animDeltas = null;
         }
 
-        _topLevel.RequestAnimationFrame(_ => OnFrame(gen));
+        if (!_tryRequestFrame(_ => OnFrame(gen)))
+        {
+            _frameScheduled = false;
+            _animDeltas = null;
+            _animFrameCount = 0;
+            ApplyOffsetY(_state.TargetY);
+            _state.Cancel(_state.TargetY);
+        }
     }
 
     private void OnFrame(long generation)
@@ -271,16 +324,43 @@ public sealed class SmoothScrollController : IDisposable
 
         _animFrameCount++;
         var keepGoing = _state.Step(dtSeconds);
-        _viewer.Offset = new Vector(_viewer.Offset.X, _state.CurrentY);
+        ApplyOffsetY(_state.CurrentY);
 
-        if (!keepGoing || _topLevel is null)
+        if (!keepGoing)
         {
             CompletePerfSample();
             return;
         }
 
         _frameScheduled = true;
-        _topLevel.RequestAnimationFrame(_ => OnFrame(generation));
+        if (!_tryRequestFrame(_ => OnFrame(generation)))
+        {
+            _frameScheduled = false;
+            CompletePerfSample();
+        }
+    }
+
+    private bool RequestViewerFrame(Action<TimeSpan> callback)
+    {
+        var topLevel = _viewer is null ? null : TopLevel.GetTopLevel(_viewer);
+        if (topLevel is null)
+            return false;
+
+        topLevel.RequestAnimationFrame(callback);
+        return true;
+    }
+
+    private void ApplyOffsetY(double value)
+    {
+        _isApplyingOwnOffset = true;
+        try
+        {
+            _viewport.SetOffsetY(value);
+        }
+        finally
+        {
+            _isApplyingOwnOffset = false;
+        }
     }
 
     private void CompletePerfSample()
@@ -300,6 +380,14 @@ public sealed class SmoothScrollController : IDisposable
         UiMotion.PerfSampleRecorded?.Invoke(sample);
     }
 
+    private void OnViewportOffsetChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || _isApplyingOwnOffset)
+            return;
+
+        Cancel();
+    }
+
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e) => Cancel();
 
     public void Dispose()
@@ -308,7 +396,12 @@ public sealed class SmoothScrollController : IDisposable
             return;
         _disposed = true;
         Cancel();
-        _viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged);
-        _viewer.DetachedFromVisualTree -= OnDetachedFromVisualTree;
+        _viewport.OffsetChanged -= OnViewportOffsetChanged;
+        _viewport.Dispose();
+        if (_viewer is not null)
+        {
+            _viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged);
+            _viewer.DetachedFromVisualTree -= OnDetachedFromVisualTree;
+        }
     }
 }
