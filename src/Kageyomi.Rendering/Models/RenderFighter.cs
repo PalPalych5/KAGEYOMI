@@ -1,3 +1,5 @@
+using Kageyomi.Rendering.Animation;
+
 namespace Kageyomi.Rendering.Models;
 
 /// <summary>
@@ -16,4 +18,13 @@ public readonly record struct RenderFighter(
 {
     /// <summary>Поза реального Step; null сохраняет прежний механизм анимации.</summary>
     public StepPose? StepPose { get; init; }
+
+    /// <summary>Готовая поза нового клипа, в локальных координатах скелета.</summary>
+    internal SkeletonPose? ResolvedPose { get; init; }
+
+    /// <summary>Последнее известное направление текущего клипа перемещения.</summary>
+    internal MovementVisualContext? MovementContext { get; init; }
+
+    // Core сбрасывает CurrentActionId в момент успешного блока.
+    internal bool LowGuard { get; init; }
 }
