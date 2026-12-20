@@ -11,7 +11,7 @@
 - **Боевой интерфейс и передача хода (`Kageyomi.App`, `Kageyomi.Rendering`)**: выбор действий по доступным окнам решений, боевой HUD, передача управления между игроками за одним ПК, пауза.
 - **Экраны приложения**: главное меню, подготовка локального матча, настройки, справочник «Как играть», экран результатов.
 - **Оформление и брендинг**: визуальная тема Washi / Sumi-e, встроенные шрифты (Lora, Caveat), графические ресурсы и иконка приложения `KAGEYOMI.exe`.
-- **Портативная сборка для Windows x64**: запуск без установленного .NET SDK или Runtime.
+- **Автономный исполняемый файл для Windows x64**: один файл `KAGEYOMI.exe` (single-file, self-contained), запуск без установленного .NET SDK или Runtime.
 
 ## В разработке
 
@@ -26,9 +26,10 @@
 
 ## Запуск готовой сборки (Windows x64)
 
-1. Скачайте архив `KAGEYOMI-v0.1.0-win-x64.zip` со страницы Releases.
-2. Распакуйте архив в любую папку.
-3. Запустите `KAGEYOMI.exe`. Установка .NET не требуется.
+1. Скачайте автономный файл `KAGEYOMI-v0.1.0-win-x64.exe` со страницы Releases (при необходимости сверьте контрольную сумму с файлом `KAGEYOMI-v0.1.0-win-x64.exe.sha256`).
+2. Запустите скачанный файл — распаковка архива и установка .NET не требуются.
+
+При первом запуске 3 нативные графические библиотеки (~18 МБ) автоматически извлекаются в `%TEMP%\.net\KAGEYOMI`.
 
 Настройки сохраняются в `%LOCALAPPDATA%\Kageyomi\settings.json` (режим экрана, разметка арены, подписи действий и пять каналов громкости). При первом запуске старый файл `%LOCALAPPDATA%\YomiLite\settings.json`, если он существует, копируется без удаления исходного.
 
@@ -42,10 +43,10 @@ dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj --configuration Releas
 dotnet test KAGEYOMI.slnx --configuration Release
 ```
 
-Формирование автономной портативной сборки для Windows x64:
+Формирование автономного single-file `KAGEYOMI.exe` для Windows x64:
 
 ```powershell
-dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/KAGEYOMI-v0.1.0-win-x64
+dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
 ```
 
 Диагностические режимы запускаются через аргументы приложения (результаты пишутся в указанный каталог): `--capture-menu`, `--capture-game-screens`, `--capture-settings`, `--verify-overlays`, `--verify-setup-live`. Диагностика использует отдельный временный файл настроек и возвращает код `1` при ошибке проверки.
@@ -53,6 +54,7 @@ dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o
 ## Документация
 
 - [CHANGELOG.md](CHANGELOG.md) — история изменений.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — лицензии и уведомления о сторонних компонентах и ресурсах.
 - [docs/RELEASING.md](docs/RELEASING.md) — схема версионирования и порядок выпуска релизов.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — архитектура решения.
 - [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — дизайн-документ игры.

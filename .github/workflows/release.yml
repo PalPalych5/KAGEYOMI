@@ -50,13 +50,17 @@ jobs:
           }
 
           $isPrerelease = ($prefix -match '^0\.') -or ($version -like '*-*')
-          $packageName = "KAGEYOMI-$tag-win-x64"
+          $artifactBase = "KAGEYOMI-$tag-win-x64"
+          $exeName = "$artifactBase.exe"
+          $shaName = "$exeName.sha256"
 
           "version_prefix=$prefix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "is_prerelease=$($isPrerelease.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "package_name=$packageName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "artifact_base=$artifactBase" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "exe_name=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha_name=$shaName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Restore
         run: dotnet restore KAGEYOMI.slnx
@@ -67,32 +71,35 @@ jobs:
       - name: Test
         run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
 
-      - name: Publish Windows x64 package
+      - name: Publish Windows x64 single-file executable
         shell: pwsh
         run: |
-          $stageDir = Join-Path "publish" "${{ steps.version.outputs.package_name }}"
-          if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+          $stageDir = Join-Path "publish" "stage"
+          if (Test-Path "publish") { Remove-Item "publish" -Recurse -Force }
           dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o $stageDir
-          Copy-Item "README.md" -Destination $stageDir -Force
-          Copy-Item "CHANGELOG.md" -Destination $stageDir -Force
 
-      - name: Verify published package
+      - name: Verify published single-file executable
         shell: pwsh
         run: |
-          $stageDir = Join-Path "publish" "${{ steps.version.outputs.package_name }}"
+          $stageDir = Join-Path "publish" "stage"
           $exePath = Join-Path $stageDir "KAGEYOMI.exe"
           if (-not (Test-Path $exePath)) {
             throw "KAGEYOMI.exe not found in '$stageDir'."
           }
 
-          $pdbFiles = Get-ChildItem -Path $stageDir -Recurse -Filter "*.pdb"
+          $pdbFiles = @(Get-ChildItem -Path $stageDir -Recurse -Filter "*.pdb")
           if ($pdbFiles.Count -gt 0) {
-            throw "Found unexpected PDB files in package: $($pdbFiles.Name -join ', ')"
+            throw "Found unexpected PDB files in publish output: $($pdbFiles.Name -join ', ')"
           }
 
-          $testFiles = Get-ChildItem -Path $stageDir -Recurse | Where-Object { $_.Name -like "*Tests*" }
+          $testFiles = @(Get-ChildItem -Path $stageDir -Recurse | Where-Object { $_.Name -like "*Tests*" })
           if ($testFiles.Count -gt 0) {
-            throw "Found unexpected test files in package: $($testFiles.Name -join ', ')"
+            throw "Found unexpected test files in publish output: $($testFiles.Name -join ', ')"
+          }
+
+          $allFiles = @(Get-ChildItem -Path $stageDir -Recurse -File)
+          if ($allFiles.Count -ne 1 -or $allFiles[0].Name -ne "KAGEYOMI.exe") {
+            throw "Expected exactly one file (KAGEYOMI.exe) in '$stageDir', found $($allFiles.Count): $($allFiles.Name -join ', ')"
           }
 
           $info = (Get-Item $exePath).VersionInfo
@@ -105,28 +112,31 @@ jobs:
             throw "FileVersion mismatch: expected '$expectedFile', got '$($info.FileVersion)'."
           }
 
-          Write-Host "Verified KAGEYOMI.exe ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
+          Write-Host "Verified single-file KAGEYOMI.exe ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
 
-      - name: Archive and compute SHA-256
+      - name: Prepare release assets and SHA-256
         shell: pwsh
         run: |
-          $packageName = "${{ steps.version.outputs.package_name }}"
-          $stageDir = Join-Path "publish" $packageName
-          $zipPath = Join-Path "publish" "$packageName.zip"
-          $shaPath = "$zipPath.sha256"
+          $exeName = "${{ steps.version.outputs.exe_name }}"
+          $shaName = "${{ steps.version.outputs.sha_name }}"
+          $exeDest = Join-Path "publish" $exeName
+          $shaPath = Join-Path "publish" $shaName
 
-          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
-          Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
-          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $packageName.zip" | Out-File -FilePath $shaPath -Encoding ascii -NoNewline
+          Copy-Item -Path (Join-Path "publish" "stage\KAGEYOMI.exe") -Destination $exeDest -Force
+          Copy-Item -Path "THIRD_PARTY_NOTICES.md" -Destination (Join-Path "publish" "THIRD_PARTY_NOTICES.md") -Force
+
+          $hash = (Get-FileHash -Path $exeDest -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $exeName" | Out-File -FilePath $shaPath -Encoding ascii -NoNewline
+          Write-Host "Prepared $exeName (SHA-256: $hash)"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.version.outputs.package_name }}
+          name: ${{ steps.version.outputs.artifact_base }}
           path: |
-            publish/${{ steps.version.outputs.package_name }}.zip
-            publish/${{ steps.version.outputs.package_name }}.zip.sha256
+            publish/${{ steps.version.outputs.exe_name }}
+            publish/${{ steps.version.outputs.sha_name }}
+            publish/THIRD_PARTY_NOTICES.md
           if-no-files-found: error
 
       - name: Extract release notes from CHANGELOG.md
@@ -170,13 +180,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ steps.version.outputs.tag }}"
-          $packageName = "${{ steps.version.outputs.package_name }}"
-          $zipPath = Join-Path "publish" "$packageName.zip"
-          $shaPath = "$zipPath.sha256"
+          $exePath = Join-Path "publish" "${{ steps.version.outputs.exe_name }}"
+          $shaPath = Join-Path "publish" "${{ steps.version.outputs.sha_name }}"
+          $noticesPath = Join-Path "publish" "THIRD_PARTY_NOTICES.md"
 
           $args = @(
             "release", "create", $tag,
-            $zipPath, $shaPath,
+            $exePath, $shaPath, $noticesPath,
             "--title", "KAGEYOMI $tag",
             "--verify-tag"
           )

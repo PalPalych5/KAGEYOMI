@@ -17,7 +17,7 @@
 - **Интерфейс приложения и экраны (`Kageyomi.App`)**: главное меню, подготовка локального матча, боевой экран с HUD и выбором действий, настройки, справочник «Как играть», экран результатов.
 - **Визуальное оформление и брендинг**: тема Washi / Sumi-e, встроенные шрифты Lora и Caveat, ассеты арены и меню, иконка `KAGEYOMI.exe`.
 - **Централизованное версионирование**: единый источник версии приложения в `Directory.Build.props` (независимо от `ProtocolVersion` и `RulesetVersion`).
-- **Релизная сборка для Windows x64**: профиль публикации `win-x64.pubxml` (self-contained, без .NET Runtime, без отладочных символов `.pdb` и тестовых файлов) и workflow GitHub Actions `.github/workflows/release.yml` для автоматической публикации по тегам `v*`.
+- **Релизная сборка для Windows x64**: профиль публикации `win-x64.pubxml` (single-file, self-contained, с самораспаковкой нативных библиотек, без .NET Runtime, без отладочных символов `.pdb` и тестовых файлов) и workflow GitHub Actions `.github/workflows/release.yml` для автоматической публикации автономного `KAGEYOMI-vX.Y.Z-win-x64.exe`, файла контрольной суммы `.sha256` и `THIRD_PARTY_NOTICES.md` по тегам `v*`.
 
 ### Известные ограничения
 

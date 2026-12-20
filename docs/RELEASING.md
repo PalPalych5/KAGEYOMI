@@ -41,9 +41,9 @@
    dotnet restore KAGEYOMI.slnx
    dotnet build KAGEYOMI.slnx --configuration Release --no-restore
    dotnet test KAGEYOMI.slnx --configuration Release --no-build
-   dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/KAGEYOMI-vX.Y.Z-win-x64
+   dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
    ```
-   Убедитесь, что в выходном каталоге нет `.pdb` и `*Tests*`, а `KAGEYOMI.exe` запускается вне репозитория и имеет корректную версию в `VersionInfo`.
+   Убедитесь, что в выходном каталоге находится ровно один файл `KAGEYOMI.exe` (без `.pdb` и `*Tests*`), а при запуске вне репозитория он имеет корректную версию в `VersionInfo`.
 6. Объедините `release/vX.Y.Z` в `develop`.
 7. Откройте Release PR из `develop` в `main` и объедините его через **Merge Commit**.
 8. На итоговом коммите `main` создайте аннотированный тег и отправьте его:
@@ -56,8 +56,8 @@
 9. GitHub Actions workflow `.github/workflows/release.yml` автоматически:
    - сверит тег с версией в `Directory.Build.props`;
    - соберёт решение и запустит все тесты в `Release`;
-   - опубликует self-contained сборку `win-x64`, проверит отсутствие `.pdb`/тестов и совпадение версии `KAGEYOMI.exe`;
-   - упакует архив `KAGEYOMI-vX.Y.Z-win-x64.zip` и файл контрольной суммы `.sha256`;
+   - опубликует автономный single-file `win-x64` (`KAGEYOMI.exe`), проверит, что он единственный файл в каталоге публикации (без `.pdb` и тестов), и сверит версию в `VersionInfo`;
+   - подготовит артефакты `KAGEYOMI-vX.Y.Z-win-x64.exe`, `KAGEYOMI-vX.Y.Z-win-x64.exe.sha256` и `THIRD_PARTY_NOTICES.md` (имя формируется динамически из версии приложения);
    - создаст GitHub Release (или Pre-release для `0.x.y` / версий с суффиксом) с заметками из `CHANGELOG.md`.
 10. Синхронизируйте `develop` с `main`:
     ```powershell
