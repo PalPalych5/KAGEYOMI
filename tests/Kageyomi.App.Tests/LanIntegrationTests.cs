@@ -488,6 +488,133 @@ public sealed class LanIntegrationTests
         probe.Stop();
     }
 
+    [Fact]
+    public async Task BattleViewModel_DisconnectDuringFinalTurnPlayback_PreservesFinishedResultAndDisablesRematch()
+    {
+        var initialLocal = new LocalMatchSession(timeLimitFrames: 1);
+        var initialSnapshot = initialLocal.Snapshot;
+        var window = initialSnapshot.ActiveDecisionWindow!;
+        Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()).IsValid);
+        Assert.True(initialLocal.AcceptHandoff());
+        Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()).IsValid);
+        var resolved = await initialLocal.ResolveAsync();
+        Assert.Equal(MatchStatus.Finished, resolved.FinalSnapshot.MatchStatus);
+        Assert.NotEqual(MatchOutcomeType.None, resolved.FinalSnapshot.Outcome.Type);
+
+        // Многокадровый финальный ход: промежуточный кадр ещё не завершён, финальный — Finished.
+        var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
+        var frames = new[] { midFrame, resolved.FinalSnapshot };
+        var fakeTurn = new ResolvedMatchTurn(
+            resolved.ResolvedWindow,
+            resolved.AppliedChoices,
+            frames,
+            resolved.CombatEvents,
+            resolved.StopReason,
+            resolved.Outcome);
+
+        var session = new FakeBattleSession(initialSnapshot);
+        var playback = new FramePlaybackController();
+        // Ставим воспроизведение на паузу, чтобы анимация гарантированно остановилась на промежуточном кадре.
+        playback.SetPaused(true);
+        var vm = new BattleViewModel(session, () => playback, "Хост", "Гость");
+
+        try
+        {
+            // Сессия авторитетно перешла к финальному снимку, но UI ещё не доиграл кадры.
+            session.Snapshot = resolved.FinalSnapshot;
+            session.IsFinished = true;
+            session.CanSubmit = false;
+            session.RaiseTurnResolved(fakeTurn);
+
+            Assert.True(vm.IsTurnRunning);
+            Assert.NotEqual(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+
+            // Соперник отключается прямо во время анимации последнего хода.
+            session.IsDisconnected = true;
+            session.DisconnectReason = "Сессия закрыта.";
+            session.RaiseDisconnected("Сессия закрыта.");
+
+            Assert.True(vm.IsMatchFinished);
+            Assert.Null(vm.TurnError);
+            Assert.Equal(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+            Assert.Equal(resolved.FinalSnapshot.Outcome, vm.Snapshot.Outcome);
+            Assert.True(vm.IsDisconnected);
+            Assert.NotNull(vm.NetworkDisconnectReason);
+
+            var results = new ResultsViewModel(vm.Snapshot, vm.PlayerOneName, vm.PlayerTwoName, isNetworked: true);
+            results.UpdateNetworkRematchState(vm.LocalRematchRequested, vm.OpponentRematchRequested, vm.IsDisconnected, vm.NetworkDisconnectReason);
+            Assert.False(results.CanRequestRematch);
+            Assert.True(results.HasRematchStatus);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    private sealed class FakeBattleSession : IBattleSession
+    {
+        public FakeBattleSession(FrameSnapshot snapshot)
+        {
+            Snapshot = snapshot;
+        }
+
+        public FrameSnapshot Snapshot { get; set; }
+        public DecisionWindow? CurrentWindow => Snapshot.ActiveDecisionWindow;
+        public bool IsFinished { get; set; }
+        public bool IsNetworked { get; set; } = true;
+        public bool IsTraining => false;
+        public bool IsResolving => false;
+        public bool IsHandoff => false;
+        public bool CanRestartInMatch => false;
+        public PlayerId? LocalPlayerId { get; set; } = PlayerId.Player1;
+        public PlayerId? NextPlayer => null;
+        public bool CanSubmit { get; set; } = true;
+        public bool CanResolve => false;
+        public PlayerId? ActivePlayer => CanSubmit ? LocalPlayerId : null;
+        public bool IsWaitingForOpponent { get; set; }
+        public bool HasSubmittedLocalChoice { get; set; }
+        public bool IsOpponentReady { get; set; }
+        public bool LocalRematchRequested { get; set; }
+        public bool OpponentRematchRequested { get; set; }
+        public bool IsDisconnected { get; set; }
+        public string? DisconnectReason { get; set; }
+
+        public Func<int, int, PlayerId, DecisionChoice, Task<ValidationResult>>? SubmitHandler { get; set; }
+
+        public event Action? StateChanged;
+        public event Action<ResolvedMatchTurn>? TurnResolved;
+        public event Action<string>? ChoiceRejected;
+        public event Action? MatchReset;
+        public event Action<string>? Disconnected;
+
+        public void RaiseStateChanged() => StateChanged?.Invoke();
+        public void RaiseTurnResolved(ResolvedMatchTurn turn) => TurnResolved?.Invoke(turn);
+        public void RaiseChoiceRejected(string reason) => ChoiceRejected?.Invoke(reason);
+        public void RaiseMatchReset() => MatchReset?.Invoke();
+        public void RaiseDisconnected(string reason) => Disconnected?.Invoke(reason);
+
+        public Task<ValidationResult> SubmitChoiceAsync(
+            int turnIndex,
+            int frameIndex,
+            PlayerId player,
+            DecisionChoice choice,
+            CancellationToken cancellationToken = default) =>
+            SubmitHandler is not null
+                ? SubmitHandler(turnIndex, frameIndex, player, choice)
+                : Task.FromResult(ValidationResult.Ok());
+
+        public bool AcceptHandoff() => false;
+        public Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task RequestRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeclineRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(string? reason = null) => Task.CompletedTask;
+        public GameState? GetPublicStateCopy() => null;
+        public MatchRecord? GetMatchRecordCopy() => null;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     private sealed class StubNetworkMatchSession : INetworkMatchSession
     {
         public NetworkSessionRole Role => NetworkSessionRole.Host;

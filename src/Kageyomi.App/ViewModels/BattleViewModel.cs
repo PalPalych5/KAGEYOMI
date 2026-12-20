@@ -21,6 +21,7 @@ public sealed class BattleViewModel : ViewModelBase
     private FramePlaybackController _playback;
     private CancellationTokenSource? _turnCancellation;
     private readonly Queue<ResolvedMatchTurn> _pendingNetworkTurns = new();
+    private ResolvedMatchTurn? _activeNetworkTurn;
     private bool _isPlayingNetworkTurns;
     private bool _isSubmitting;
     private bool _isPaused;
@@ -1046,7 +1047,7 @@ public sealed class BattleViewModel : ViewModelBase
             return;
 
         if (_session.IsDisconnected && _networkDisconnectReason is null)
-            ApplyDisconnectStatus(_session.DisconnectReason, setTurnError: _snapshot.MatchStatus != MatchStatus.Finished);
+            ApplyDisconnectStatus(_session.DisconnectReason, setTurnError: !IsSessionAuthoritativelyFinished());
 
         LoadPlayerOptions();
         RefreshWindow();
@@ -1083,6 +1084,7 @@ public sealed class BattleViewModel : ViewModelBase
                    ReferenceEquals(_turnCancellation, cancellation) &&
                    _pendingNetworkTurns.TryDequeue(out var turn))
             {
+                _activeNetworkTurn = turn;
                 await playback.PlayAsync(
                     turn.FrameSnapshots,
                     frame =>
@@ -1103,6 +1105,7 @@ public sealed class BattleViewModel : ViewModelBase
                 }
 
                 RecordCombatEvents(turn.CombatEvents);
+                _activeNetworkTurn = null;
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -1116,6 +1119,7 @@ public sealed class BattleViewModel : ViewModelBase
         }
         finally
         {
+            _activeNetworkTurn = null;
             _isPlayingNetworkTurns = false;
             if (ReferenceEquals(_turnCancellation, cancellation))
             {
@@ -1144,6 +1148,7 @@ public sealed class BattleViewModel : ViewModelBase
             return;
 
         _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         CancelTurn();
         SelectAction(null);
@@ -1167,17 +1172,57 @@ public sealed class BattleViewModel : ViewModelBase
         if (_stopped)
             return;
 
+        bool isFinished = IsSessionAuthoritativelyFinished();
+        if (isFinished && _snapshot.MatchStatus != MatchStatus.Finished)
+        {
+            if (_activeNetworkTurn is { } activeTurn)
+                RecordCombatEvents(activeTurn.CombatEvents);
+            foreach (var pendingTurn in _pendingNetworkTurns)
+                RecordCombatEvents(pendingTurn.CombatEvents);
+
+            var finishedSnapshot = GetAuthoritativeFinishedSnapshot();
+            if (finishedSnapshot is not null)
+                PublishSnapshot(finishedSnapshot);
+        }
+
         _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         CancelTurn();
         SelectAction(null);
-        // Если матч уже завершён, не выставляем TurnError, чтобы экран результатов
-        // всё равно открылся и корректно показал статус отключения и заблокированный реванш.
-        ApplyDisconnectStatus(reason, setTurnError: _snapshot.MatchStatus != MatchStatus.Finished);
+        // Если матч уже завершён (в том числе по авторитетному состоянию сессии
+        // во время анимации последнего хода), не выставляем TurnError, чтобы экран
+        // результатов всё равно открылся и корректно заблокировал сетевой реванш.
+        ApplyDisconnectStatus(reason, setTurnError: !isFinished);
         LoadPlayerOptions();
         RefreshWindow();
         Disconnected?.Invoke(_networkDisconnectReason ?? "Соединение завершено.");
         NetworkStateChanged?.Invoke();
+    }
+
+    private bool IsSessionAuthoritativelyFinished() =>
+        _snapshot.MatchStatus == MatchStatus.Finished ||
+        _session.IsFinished ||
+        _session.Snapshot.MatchStatus == MatchStatus.Finished ||
+        _activeNetworkTurn?.FinalSnapshot.MatchStatus == MatchStatus.Finished ||
+        _pendingNetworkTurns.Any(turn => turn.FinalSnapshot.MatchStatus == MatchStatus.Finished);
+
+    private FrameSnapshot? GetAuthoritativeFinishedSnapshot()
+    {
+        if (_session.Snapshot.MatchStatus == MatchStatus.Finished)
+            return _session.Snapshot;
+
+        for (var i = _pendingNetworkTurns.Count - 1; i >= 0; i--)
+        {
+            var candidate = _pendingNetworkTurns.ElementAt(i).FinalSnapshot;
+            if (candidate.MatchStatus == MatchStatus.Finished)
+                return candidate;
+        }
+
+        if (_activeNetworkTurn?.FinalSnapshot is { MatchStatus: MatchStatus.Finished } activeFinal)
+            return activeFinal;
+
+        return null;
     }
 
     private void ApplyDisconnectStatus(string? rawReason, bool setTurnError)
