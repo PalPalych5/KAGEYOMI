@@ -1,0 +1,69 @@
+using Kageyomi.App.Localization;
+using Kageyomi.App.Models;
+using ReactiveUI;
+
+namespace Kageyomi.App.ViewModels;
+
+/// <summary>
+/// Состояние экрана подготовки локального матча и свободной тренировки.
+/// Имена сохраняются между открытиями экрана и переходят в HUD и результаты.
+/// </summary>
+public sealed class MatchSetupViewModel : ViewModelBase
+{
+    private MatchMode _mode;
+    private string _playerOneName = BattleText.PlayerOne;
+    private string _playerTwoName = BattleText.PlayerTwo;
+
+    public MatchSetupViewModel() : this(MatchMode.Local) { }
+
+    public MatchSetupViewModel(MatchMode mode) => _mode = mode;
+
+    public MatchMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value) return;
+            this.RaiseAndSetIfChanged(ref _mode, value);
+            RaiseModeProperties();
+        }
+    }
+
+    public bool IsTraining => Mode == MatchMode.Training;
+    public bool IsLocal => Mode == MatchMode.Local;
+    public string Title => IsTraining ? "Тренировка" : "Подготовка к бою";
+    public string PrimaryActionLabel => IsTraining ? "Начать тренировку" : "Начать бой";
+
+    // Длина имени не ограничивается: полное значение хранится в VM/конфигурации,
+    // а поле прокручивает длинный текст.
+    public string PlayerOneName
+    {
+        get => _playerOneName;
+        set
+        {
+            if (_playerOneName == value) return;
+            this.RaiseAndSetIfChanged(ref _playerOneName, value ?? string.Empty);
+        }
+    }
+
+    public string PlayerTwoName
+    {
+        get => _playerTwoName;
+        set
+        {
+            if (_playerTwoName == value) return;
+            this.RaiseAndSetIfChanged(ref _playerTwoName, value ?? string.Empty);
+        }
+    }
+
+    public MatchConfiguration BuildConfiguration() =>
+        MatchConfiguration.Create(Mode, PlayerOneName, PlayerTwoName);
+
+    private void RaiseModeProperties()
+    {
+        this.RaisePropertyChanged(nameof(IsTraining));
+        this.RaisePropertyChanged(nameof(IsLocal));
+        this.RaisePropertyChanged(nameof(Title));
+        this.RaisePropertyChanged(nameof(PrimaryActionLabel));
+    }
+}

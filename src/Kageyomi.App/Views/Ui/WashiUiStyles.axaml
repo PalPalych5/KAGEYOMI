@@ -1,0 +1,251 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:Kageyomi.App.Views.Ui">
+    <Styles.Resources>
+        <SolidColorBrush x:Key="WashiInk">#18110D</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiInkSecondary">#3A2C22</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiInkMuted">#655A4F</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiOnStroke">#F3E2C2</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiOnStrokePressed">#DCC39A</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiVermilion">#923526</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiVermilionPressed">#6E2419</SolidColorBrush>
+        <SolidColorBrush x:Key="WashiScrim">#B8120C09</SolidColorBrush>
+    </Styles.Resources>
+
+    <!-- Тонкое кистевое подчёркивание заголовка на светлом листе васи -->
+    <Style Selector="Border.washi-underline">
+        <Setter Property="Height" Value="3" />
+        <Setter Property="Background" Value="{DynamicResource WashiInk}" />
+        <Setter Property="Opacity" Value="0.48" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="OpacityMask">
+            <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+        </Setter>
+    </Style>
+
+    <!-- Выразительный тонкий горизонтальный разделитель строк на бумаге васи -->
+    <Style Selector="Border.washi-divider">
+        <Setter Property="Height" Value="2" />
+        <Setter Property="Background" Value="{DynamicResource WashiInk}" />
+        <Setter Property="Opacity" Value="0.34" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="OpacityMask">
+            <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+        </Setter>
+    </Style>
+
+    <!-- Пункт меню паузы: кистевой мазок всегда в дереве (меняется только Opacity), геометрия и масштаб неподвижны -->
+    <Style Selector="Button.washi-btn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="24,0" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="MaxHeight" Value="48" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="RenderTransform" Value="none" />
+        <Setter Property="Transitions" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="Transparent" ClipToBounds="False">
+                    <Image Name="PART_Stroke"
+                           Source="{x:Static ui:WashiUiAssets.HoverStroke}"
+                           IsVisible="True"
+                           Opacity="0"
+                           IsHitTestVisible="False"
+                           Stretch="Fill"
+                           Width="{Binding $parent[Button].(ui:WashiStroke.StrokeWidth)}"
+                           Height="{Binding $parent[Button].(ui:WashiStroke.StrokeHeight)}"
+                           Margin="{Binding $parent[Button].(ui:WashiStroke.StrokeMargin)}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Transitions="{x:Null}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Margin="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Transitions="{x:Null}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.washi-btn:pressed">
+        <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button.washi-btn TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+    </Style>
+    <Style Selector="Button.washi-btn /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.washi-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.washi-btn:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.washi-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:pressed">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStrokePressed}" />
+        <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:pressed TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStrokePressed}" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:pressed /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="0.88" />
+    </Style>
+    <Style Selector="Button.washi-btn:pointerover:not(:disabled)">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:pointerover:not(:disabled) TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:pointerover:not(:disabled) /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.washi-btn:disabled TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn:disabled /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:disabled TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.washi-btn.highlighted:disabled /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.washi-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+    </Style>
+    <!-- Клавиатурный фокус независим от выбора и наведения: показывает тот же мазок,
+         что и активный пункт, поэтому фокус виден на бумаге без прямоугольной рамки. -->
+    <Style Selector="Button.washi-btn:focus-visible">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:focus-visible TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiOnStroke}" />
+    </Style>
+    <Style Selector="Button.washi-btn:focus-visible /template/ Image#PART_Stroke">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- Сдержанная кнопка с тонким кистевым подчёркиванием (для «Назад», «Отмена» и подтверждения) -->
+    <Style Selector="Button.washi-underline-btn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="MaxHeight" Value="48" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="RenderTransform" Value="none" />
+        <Setter Property="Transitions" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="Transparent">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Margin="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Transitions="{x:Null}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    <Border Name="PART_Underline"
+                            Height="3"
+                            Width="168"
+                            VerticalAlignment="Bottom"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,3"
+                            Background="{TemplateBinding Foreground}"
+                            Opacity="0"
+                            IsVisible="True"
+                            IsHitTestVisible="False"
+                            Transitions="{x:Null}">
+                        <Border.OpacityMask>
+                            <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                        </Border.OpacityMask>
+                    </Border>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.washi-underline-btn:pressed">
+        <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn.destructive">
+        <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn.destructive TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.washi-underline-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.washi-underline-btn:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.washi-underline-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn.highlighted /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0.78" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn:pointerover:not(:disabled) /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0.78" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn.highlighted:pressed">
+        <Setter Property="RenderTransform" Value="none" />
+        <Setter Property="Opacity" Value="0.82" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn.highlighted:pressed /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn:disabled TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WashiInkMuted}" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn:disabled /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.washi-underline-btn:focus-visible /template/ Border#PART_Underline">
+        <Setter Property="Opacity" Value="0.78" />
+    </Style>
+</Styles>

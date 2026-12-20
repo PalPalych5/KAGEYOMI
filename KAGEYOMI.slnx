@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Kageyomi.App/Kageyomi.App.csproj" />
+  <Project Path="src/Kageyomi.Core/Kageyomi.Core.csproj" Id="9e1e4e2f-5250-4e40-b079-a720e282d5dc" />
+  <Project Path="src/Kageyomi.Rendering/Kageyomi.Rendering.csproj" Id="a6ee4e9b-35f8-4940-b258-baa85e1c35d2" />
+  <Project Path="tests/Kageyomi.Core.Tests/Kageyomi.Core.Tests.csproj" Id="87a28bb9-9409-4144-bf28-9aaf14d7f6ec" />
+  <Project Path="tests/Kageyomi.App.Tests/Kageyomi.App.Tests.csproj" />
+</Solution>

@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Kageyomi.App.Views.SettingSelector"
+             x:Name="Row" Focusable="True" FocusAdorner="{x:Null}"
+             Height="48" MinHeight="48" MaxHeight="52"
+             ClipToBounds="False"
+             Transitions="{x:Null}"
+             AutomationProperties.Name="{Binding #Row.Label}"
+             AutomationProperties.ItemStatus="{Binding #Row.Value}">
+    <UserControl.Resources>
+        <ControlTheme x:Key="BrushArrowButton" TargetType="Button">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="RenderTransform" Value="none" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource WashiVermilion}" />
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Foreground" Value="{DynamicResource WashiVermilionPressed}" />
+                <Setter Property="RenderTransform" Value="none" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.setting-text">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Padding" Value="6,1,12,5" />
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="TextBlock.setting-value">
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="Padding" Value="6,1,12,5" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock.setting-text">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="4,1,10,4" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock.setting-value">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="Padding" Value="4,1,10,4" />
+        </Style>
+        <Style Selector="Border.kb-focus-mark">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Border.kb-focus-mark.kb-active">
+            <Setter Property="Opacity" Value="0.58" />
+        </Style>
+    </UserControl.Styles>
+    <Grid x:Name="RootGrid" ColumnDefinitions="*,Auto" Margin="10,0" Height="48" ClipToBounds="False">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="1" Margin="0,0,10,0" ClipToBounds="False">
+            <TextBlock x:Name="LabelText" Text="{Binding #Row.Label}" Classes="setting-text" />
+            <!-- Локальный индикатор только для клавиатурной навигации (не реагирует на мышь) -->
+            <Border x:Name="KeyboardFocusMark"
+                    Classes="kb-focus-mark"
+                    Height="2.5"
+                    Background="{DynamicResource WashiInk}"
+                    IsVisible="True"
+                    IsHitTestVisible="False">
+                <Border.OpacityMask>
+                    <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                </Border.OpacityMask>
+            </Border>
+        </StackPanel>
+        <!-- Переиспользуем одиночную кистевую стрелку из нижней боевой панели (/Assets/Deck/Controls/distance-1.png) -->
+        <Grid x:Name="ValueGrid" Grid.Column="1" ColumnDefinitions="Auto,208,Auto" VerticalAlignment="Center" ClipToBounds="False">
+            <Button x:Name="PrevArrow" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnPrevious"
+                    AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: предыдущее значение'}">
+                <Border Width="13" Height="22"
+                        Background="{Binding $parent[Button].Foreground}"
+                        IsHitTestVisible="False"
+                        RenderTransformOrigin="50%,50%"
+                        RenderTransform="scaleX(-1)"
+                        RenderOptions.BitmapInterpolationMode="HighQuality">
+                    <Border.OpacityMask>
+                        <ImageBrush Source="/Assets/Deck/Controls/distance-1.png" Stretch="Uniform" />
+                    </Border.OpacityMask>
+                </Border>
+            </Button>
+            <TextBlock x:Name="ValueText" Grid.Column="1" Text="{Binding #Row.Value}" Classes="setting-text setting-value"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Button x:Name="NextArrow" Grid.Column="2" Theme="{StaticResource BrushArrowButton}" Focusable="False" Click="OnNext"
+                    AutomationProperties.Name="{Binding #Row.Label, StringFormat='{}{0}: следующее значение'}">
+                <Border Width="13" Height="22"
+                        Background="{Binding $parent[Button].Foreground}"
+                        IsHitTestVisible="False"
+                        RenderOptions.BitmapInterpolationMode="HighQuality">
+                    <Border.OpacityMask>
+                        <ImageBrush Source="/Assets/Deck/Controls/distance-1.png" Stretch="Uniform" />
+                    </Border.OpacityMask>
+                </Border>
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>
