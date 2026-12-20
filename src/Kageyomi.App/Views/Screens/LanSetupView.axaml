@@ -218,7 +218,6 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="CaretBrush" Value="#FFFFFF" />
-            <Setter Property="SelectionBrush" Value="#5918110D" />
             <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
             <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
             <Setter Property="AcceptsReturn" Value="False" />
@@ -563,7 +562,7 @@
                                            Classes="brush-surface" Stretch="Fill"
                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                                     <TextBox x:Name="HostNameBox"
-                                             Classes="brush-field-input"
+                                             Classes="brush-field-input player-one"
                                              Text="{Binding PlayerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              PlaceholderText="{Binding DefaultPlayerName}"
                                              LostFocus="OnFieldLostFocus"
@@ -583,7 +582,7 @@
                                            Classes="brush-surface" Stretch="Fill"
                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                                     <TextBox x:Name="HostPortBox"
-                                             Classes="brush-field-input"
+                                             Classes="brush-field-input player-one"
                                              MaxLength="5"
                                              Text="{Binding PortText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              PlaceholderText="7777"
@@ -706,7 +705,7 @@
                                        Classes="brush-surface" Stretch="Fill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 <TextBox x:Name="JoinNameBox"
-                                         Classes="brush-field-input"
+                                         Classes="brush-field-input player-two"
                                          Text="{Binding PlayerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          PlaceholderText="{Binding DefaultPlayerName}"
                                          LostFocus="OnFieldLostFocus"
@@ -726,7 +725,7 @@
                                        Classes="brush-surface" Stretch="Fill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 <TextBox x:Name="JoinAddressBox"
-                                         Classes="brush-field-input"
+                                         Classes="brush-field-input player-two"
                                          Text="{Binding HostAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          PlaceholderText="192.168.1.10"
                                          LostFocus="OnFieldLostFocus"
@@ -751,7 +750,7 @@
                                        Classes="brush-surface" Stretch="Fill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 <TextBox x:Name="JoinPortBox"
-                                         Classes="brush-field-input"
+                                         Classes="brush-field-input player-two"
                                          MaxLength="5"
                                          Text="{Binding PortText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          PlaceholderText="7777"

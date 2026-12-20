@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ui="using:Kageyomi.App.Views.Ui">
+        xmlns:ui="using:Kageyomi.App.Views.Ui"
+        xmlns:screens="using:Kageyomi.App.Views.Screens">
     <Styles.Resources>
         <SolidColorBrush x:Key="WashiInk">#18110D</SolidColorBrush>
         <SolidColorBrush x:Key="WashiInkSecondary">#3A2C22</SolidColorBrush>
@@ -267,5 +268,24 @@
     </Style>
     <Style Selector="Button.washi-underline-btn:focus-visible /template/ Border#PART_Underline">
         <Setter Property="Opacity" Value="0.78" />
+    </Style>
+
+    <!-- Единое выделение текста сухой кистью для всех полей ввода игроков (локальная и LAN-подготовка).
+         Переиспользует уже кешированные растры MatchSetupAssets без повторного декодирования. -->
+    <Style Selector="TextBox.brush-field-input">
+        <Setter Property="SelectionBrush">
+            <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
+        </Setter>
+        <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="TextBox.brush-field-input.player-one">
+        <Setter Property="SelectionBrush">
+            <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
+        </Setter>
+    </Style>
+    <Style Selector="TextBox.brush-field-input.player-two">
+        <Setter Property="SelectionBrush">
+            <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}" Stretch="Fill" Opacity="0.52" />
+        </Setter>
     </Style>
 </Styles>
