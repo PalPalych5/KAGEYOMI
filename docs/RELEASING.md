@@ -32,10 +32,11 @@
 ## Порядок выпуска новой версии
 
 1. Создайте ветку `release/vX.Y.Z` от актуального `develop`.
-2. Обновите `VersionPrefix` (и при необходимости `VersionSuffix`) в `Directory.Build.props`.
-3. Перенесите изменения в `CHANGELOG.md` в секцию `## [X.Y.Z] - YYYY-MM-DD` и обновите ссылки сравнения внизу файла.
-4. При необходимости актуализируйте версию и описание состояния в `README.md`.
-5. Выполните локальную проверку:
+2. Подготовьте версию:
+   - обновите `VersionPrefix` (и при необходимости `VersionSuffix`) в `Directory.Build.props`;
+   - перенесите изменения в `CHANGELOG.md` в секцию `## [X.Y.Z] - YYYY-MM-DD` и обновите ссылки сравнения внизу файла;
+   - при необходимости актуализируйте `README.md` и `THIRD_PARTY_NOTICES.md`.
+3. Выполните локальную проверку сборки, тестов и single-file публикации:
    ```powershell
    dotnet clean KAGEYOMI.slnx --configuration Release
    dotnet restore KAGEYOMI.slnx
@@ -44,28 +45,33 @@
    dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
    ```
    Убедитесь, что в выходном каталоге находится ровно один файл `KAGEYOMI.exe` (без `.pdb` и `*Tests*`), а при запуске вне репозитория он имеет корректную версию в `VersionInfo`.
-6. Объедините `release/vX.Y.Z` в `develop`.
-7. Откройте Release PR из `develop` в `main` и объедините его через **Merge Commit**.
-8. На итоговом коммите `main` создайте аннотированный тег и отправьте его:
+4. Отправьте `release/vX.Y.Z` в `origin` и откройте Release PR из `release/vX.Y.Z` непосредственно в `main` (промежуточное объединение в `develop` не требуется).
+5. После прохождения CI и ревью объедините Release PR в `main` через **Merge Commit** (не Squash Merge).
+6. На итоговом коммите `main` создайте аннотированный тег и отправьте его:
    ```powershell
    git checkout main
    git pull --ff-only origin main
    git tag -a vX.Y.Z -m "KAGEYOMI vX.Y.Z"
    git push origin vX.Y.Z
    ```
-9. GitHub Actions workflow `.github/workflows/release.yml` автоматически:
+7. Дождитесь автоматической публикации GitHub Release workflow `.github/workflows/release.yml`:
    - сверит тег с версией в `Directory.Build.props`;
    - соберёт решение и запустит все тесты в `Release`;
    - опубликует автономный single-file `win-x64` (`KAGEYOMI.exe`), проверит, что он единственный файл в каталоге публикации (без `.pdb` и тестов), и сверит версию в `VersionInfo`;
    - подготовит артефакты `KAGEYOMI-vX.Y.Z-win-x64.exe`, `KAGEYOMI-vX.Y.Z-win-x64.exe.sha256` и `THIRD_PARTY_NOTICES.md` (имя формируется динамически из версии приложения);
    - создаст GitHub Release (или Pre-release для `0.x.y` / версий с суффиксом) с заметками из `CHANGELOG.md`.
-10. Синхронизируйте `develop` с `main`:
-    ```powershell
-    git checkout develop
-    git merge --ff-only origin/main
-    git push origin develop
-    ```
-    (Если в `develop` уже появились новые коммиты после Release PR — выполните обычный `git merge origin/main` без rebase/force-push.)
+8. Выполните обратную синхронизацию `main` в `develop`:
+   ```powershell
+   git checkout develop
+   git merge origin/main
+   git push origin develop
+   ```
+   (Если в `develop` не было новых коммитов — `git merge --ff-only origin/main`.)
+9. Удалите завершённую ветку `release/vX.Y.Z` локально и в `origin`:
+   ```powershell
+   git branch -d release/vX.Y.Z
+   git push origin --delete release/vX.Y.Z
+   ```
 
 ## Ручная проверка workflow
 
