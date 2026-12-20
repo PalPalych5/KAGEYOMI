@@ -349,10 +349,10 @@ public sealed class PredictionPresentation
 
         return
         [
-            CreateChange(playerId, PredictionResourceKind.Health, "HP", delta?.HealthDelta),
-            CreateChange(playerId, PredictionResourceKind.Super, "Super", delta?.SuperDelta),
-            CreateChange(playerId, PredictionResourceKind.Burst, "Burst", delta?.BurstDelta),
-            CreateChange(playerId, PredictionResourceKind.FreeCancel, "Free Cancel", delta?.FreeCancelChargesDelta)
+            CreateChange(playerId, PredictionResourceKind.Health, "Здоровье", delta?.HealthDelta),
+            CreateChange(playerId, PredictionResourceKind.Super, "Супер", delta?.SuperDelta),
+            CreateChange(playerId, PredictionResourceKind.Burst, "Всплеск", delta?.BurstDelta),
+            CreateChange(playerId, PredictionResourceKind.FreeCancel, "Отмена", delta?.FreeCancelChargesDelta)
         ];
     }
 
@@ -401,8 +401,8 @@ public sealed class PredictionPresentation
         CombatEventType.Clash => "Столкновение атак",
         CombatEventType.Trade => "Размен",
         CombatEventType.Burst => "Всплеск",
-        CombatEventType.FreeCancel => "Свободная отмена",
-        CombatEventType.HitCancel => "Отмена после попадания",
+        CombatEventType.FreeCancel => "Отмена приёма",
+        CombatEventType.HitCancel => "Продолжение серии",
         CombatEventType.Knockdown => "Сбивание с ног",
         CombatEventType.Knockout => "Нокаут",
         CombatEventType.Timeout => "Время матча истекло",

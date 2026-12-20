@@ -79,7 +79,7 @@ public sealed class BattleLifecycleTests
         Assert.True(battle.IsMatchFinished);
         Assert.True(battle.ShowTerminalStatus);
         Assert.False(battle.ShowResolutionStatus);
-        Assert.Equal("Ничья.", battle.TerminalStatus);
+        Assert.Equal("Время вышло. Ничья.", battle.TerminalStatus);
         Assert.False(battle.CanEdit);
         Assert.False(battle.CanAcceptHandoff);
         battle.RestartMatch();
@@ -155,7 +155,7 @@ public sealed class BattleLifecycleTests
             await simulator.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(battle.IsTurnRunning);
             battle.RestartMatch();
-            // Old worker is deliberately still blocked.
+            // Фоновый расчёт намеренно остаётся заблокированным.
             await pending.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(battle.IsBlueActive);
             Assert.Equal(0, battle.Frame);

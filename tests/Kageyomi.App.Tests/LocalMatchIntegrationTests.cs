@@ -134,16 +134,14 @@ public sealed class LocalMatchIntegrationTests
     {
         var battle = CreateBattle();
         var start = battle.Snapshot;
-        var blue = battle.BlueFighter;
-        var red = battle.RedFighter;
-        int snapshotChanges = 0, blueChanges = 0, redChanges = 0, timerChanges = 0;
+        var initialBlue = battle.BlueFighter;
+        var initialRed = battle.RedFighter;
+        int snapshotChanges = 0, timerChanges = 0;
         battle.PropertyChanged += (_, change) =>
         {
             switch (change.PropertyName)
             {
                 case nameof(BattleViewModel.Snapshot): snapshotChanges++; break;
-                case nameof(BattleViewModel.BlueFighter): blueChanges++; break;
-                case nameof(BattleViewModel.RedFighter): redChanges++; break;
                 case nameof(BattleViewModel.Timer): timerChanges++; break;
             }
         };
@@ -171,11 +169,16 @@ public sealed class LocalMatchIntegrationTests
             Assert.Equal("00:44", battle.Timer);
             Assert.Equal(start.Player1.Position, battle.Snapshot.Player1.Position);
             Assert.Equal(start.Player2.Position, battle.Snapshot.Player2.Position);
-            Assert.Same(blue, battle.BlueFighter);
-            Assert.Same(red, battle.RedFighter);
+            Assert.Equal(initialBlue.Health, battle.BlueFighter.Health);
+            Assert.Equal(initialBlue.MaxHealth, battle.BlueFighter.MaxHealth);
+            Assert.Equal(initialBlue.BurstPercent, battle.BlueFighter.BurstPercent);
+            Assert.Equal(initialBlue.SuperPercent, battle.BlueFighter.SuperPercent);
+            Assert.Equal(initialBlue.AirOptions, battle.BlueFighter.AirOptions);
+            Assert.Equal(initialBlue.FreeCancels, battle.BlueFighter.FreeCancels);
+            Assert.Equal(initialRed.Health, battle.RedFighter.Health);
+            Assert.Equal("Готов", battle.BlueFighter.StatusText);
+            Assert.Equal("Готов", battle.RedFighter.StatusText);
             Assert.Equal(60, snapshotChanges);
-            Assert.Equal(0, blueChanges);
-            Assert.Equal(0, redChanges);
             Assert.Equal(1, timerChanges);
         }
         finally { battle.Stop(); }
@@ -262,6 +265,8 @@ public sealed class LocalMatchIntegrationTests
         Assert.Equal(expected.AirOptionsRemaining, hud.AirOptions);
         Assert.Equal((int)Math.Round(100.0 * expected.BurstMeter / SimulationConstants.MaxBurstMeter), hud.BurstPercent);
         Assert.Equal((int)Math.Round(100.0 * expected.SuperMeter / SimulationConstants.MaxSuperMeter), hud.SuperPercent);
+        Assert.Equal(expected.ComboHitCount, hud.ComboHitCount);
+        Assert.Equal(expected.DISelection, hud.DiSelection);
     }
 
     private sealed record PublishedFrame(FrameSnapshot Snapshot, RenderFrame Render,

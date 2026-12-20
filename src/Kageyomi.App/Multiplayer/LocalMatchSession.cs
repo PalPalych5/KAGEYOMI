@@ -1,5 +1,5 @@
-
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,20 +35,35 @@ internal sealed class LocalMatchSession
     {
         _simulator = simulator ?? new SimulationEngine();
         _isTraining = trainingMode;
-
         _state = _simulator.CreateInitialState(timeLimitFrames);
+        Initialize();
+    }
 
+    internal LocalMatchSession(
+        IGameSimulator simulator,
+        GameState initialState,
+        bool trainingMode = false)
+    {
+        ArgumentNullException.ThrowIfNull(simulator);
+        ArgumentNullException.ThrowIfNull(initialState);
+
+        _simulator = simulator;
+        _isTraining = trainingMode;
+        _state = initialState;
+        Initialize();
+    }
+
+    private void Initialize()
+    {
         Snapshot = _simulator.CreateSnapshot(_state);
-
-        _decisions = CreateDecisionCollection(
-            Snapshot.ActiveDecisionWindow);
+        _decisions = CreateDecisionCollection(Snapshot.ActiveDecisionWindow);
     }
 
     /// <summary>
     /// Последний авторитетный снимок состояния матча.
     /// Отображаемый кадр воспроизведения хранится отдельно.
     /// </summary>
-    public FrameSnapshot Snapshot { get; private set; }
+    public FrameSnapshot Snapshot { get; private set; } = null!;
 
     public DecisionWindow? CurrentWindow =>
         Snapshot.ActiveDecisionWindow;
@@ -144,6 +159,34 @@ internal sealed class LocalMatchSession
         }
 
         return validation;
+    }
+
+    /// <summary>
+    /// Строит прогноз для текущего публичного окна без изменения авторитетного состояния.
+    /// Скрытые подтверждённые решения в расчёт не попадают.
+    /// </summary>
+    public PredictionResult Predict(
+        IReadOnlyList<PlayerChoice> hypotheticalChoices,
+        int frameLimit = SimulationConstants.DefaultPredictionFrameLimit,
+        bool stopAtNextDecision = true)
+    {
+        ArgumentNullException.ThrowIfNull(hypotheticalChoices);
+
+        if (IsFinished)
+            throw new InvalidOperationException("Нельзя построить прогноз для завершённого матча.");
+
+        if (CurrentWindow is null)
+            throw new InvalidOperationException("В текущем состоянии отсутствует активное окно принятия решений.");
+
+        var request = new PredictionRequest
+        {
+            BaseState = _state.Clone(),
+            HypotheticalChoices = hypotheticalChoices,
+            FrameLimit = frameLimit,
+            StopAtNextDecision = stopAtNextDecision
+        };
+
+        return _simulator.Predict(request);
     }
 
     /// <summary>
