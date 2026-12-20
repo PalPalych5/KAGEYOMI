@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
+using ReactiveUI;
 
 namespace Kageyomi.App.ViewModels;
 
@@ -10,20 +11,98 @@ namespace Kageyomi.App.ViewModels;
 /// </summary>
 public sealed class ResultsViewModel : ViewModelBase
 {
+    private bool _localRematchRequested;
+    private bool _opponentRematchRequested;
+    private bool _isDisconnected;
+    private string? _disconnectReason;
+
     /// <param name="finalSnapshot">Финальный снимок завершённого матча (с заполненным <see cref="FrameSnapshot.Outcome"/>).</param>
     /// <param name="playerOneName">Имя первого бойца; пустое значение заменяется на «Игрок 1».</param>
     /// <param name="playerTwoName">Имя второго бойца; пустое значение заменяется на «Игрок 2».</param>
     /// <param name="isTraining">Матч был тренировкой: меняет только надпись-контекст.</param>
     /// <param name="canReplay">Доступен ли повтор; при false кнопка повтора скрыта и событие не поднимается.</param>
+    /// <param name="isNetworked">Матч был сетевым (LAN): включает двухсторонний статус реванша.</param>
     public ResultsViewModel(
         FrameSnapshot finalSnapshot,
         string playerOneName,
         string playerTwoName,
         bool isTraining = false,
-        bool canReplay = false)
+        bool canReplay = false,
+        bool isNetworked = false)
     {
-        Summary = MatchResultSummary.FromSnapshot(finalSnapshot, playerOneName, playerTwoName, isTraining);
+        Summary = MatchResultSummary.FromSnapshot(finalSnapshot, playerOneName, playerTwoName, isTraining, isNetworked);
         CanReplay = canReplay;
+    }
+
+    public bool IsNetworked => Summary.IsNetworked;
+
+    public bool LocalRematchRequested => _localRematchRequested;
+    public bool OpponentRematchRequested => _opponentRematchRequested;
+    public bool IsDisconnected => _isDisconnected;
+
+    public bool CanRequestRematch => !IsNetworked || (!_isDisconnected && !_localRematchRequested);
+
+    public string RematchButtonLabel
+    {
+        get
+        {
+            if (!IsNetworked)
+                return "Реванш";
+            if (_localRematchRequested)
+                return "Ожидание…";
+            if (_opponentRematchRequested)
+                return "Принять реванш";
+            return "Реванш";
+        }
+    }
+
+    public string RematchStatusText
+    {
+        get
+        {
+            if (!IsNetworked)
+                return string.Empty;
+            if (_isDisconnected)
+                return string.IsNullOrWhiteSpace(_disconnectReason) ? "Соперник отключился." : _disconnectReason;
+            if (_localRematchRequested)
+                return "Ожидание согласия соперника…";
+            if (_opponentRematchRequested)
+                return "Соперник предлагает реванш.";
+            return string.Empty;
+        }
+    }
+
+    public bool HasRematchStatus => !string.IsNullOrWhiteSpace(RematchStatusText);
+
+    internal void UpdateNetworkRematchState(
+        bool localRequested,
+        bool opponentRequested,
+        bool isDisconnected,
+        string? disconnectReason)
+    {
+        if (!IsNetworked)
+            return;
+
+        if (_localRematchRequested == localRequested &&
+            _opponentRematchRequested == opponentRequested &&
+            _isDisconnected == isDisconnected &&
+            _disconnectReason == disconnectReason)
+        {
+            return;
+        }
+
+        _localRematchRequested = localRequested;
+        _opponentRematchRequested = opponentRequested;
+        _isDisconnected = isDisconnected;
+        _disconnectReason = disconnectReason;
+
+        this.RaisePropertyChanged(nameof(LocalRematchRequested));
+        this.RaisePropertyChanged(nameof(OpponentRematchRequested));
+        this.RaisePropertyChanged(nameof(IsDisconnected));
+        this.RaisePropertyChanged(nameof(CanRequestRematch));
+        this.RaisePropertyChanged(nameof(RematchButtonLabel));
+        this.RaisePropertyChanged(nameof(RematchStatusText));
+        this.RaisePropertyChanged(nameof(HasRematchStatus));
     }
 
     /// <summary>Полный итог матча; доступен, если экрану нужны дополнительные поля модели.</summary>
