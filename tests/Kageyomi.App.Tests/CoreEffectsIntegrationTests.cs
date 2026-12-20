@@ -77,6 +77,11 @@ public sealed class CoreEffectsIntegrationTests
         Assert.Equal(direction, effect.DirectionX);
         var camera = CoordinateTransform.ForViewport(new Size(1280, 620), -18, 18, 0, 6);
         var visual = ContactEffectRenderer.Sample(camera, effect)!.Value;
+        var flash = ContactEffectRenderer.CreateFlash(visual);
+        Assert.NotNull(flash);
+        Assert.NotEmpty(flash.Paper);
+        Assert.Equal(camera.ToScreen(effect.X, effect.Y), visual.Center);
+        Assert.NotNull(ContactEffectRenderer.CreateDrop(visual, 0));
         var spark = ContactEffectRenderer.SampleSpark(visual, 0)!.Value;
         int expectedSparkDirection = expected == CombatEventType.Block ? -direction :
             expected == CombatEventType.Clash ? 1 : direction;
@@ -90,7 +95,11 @@ public sealed class CoreEffectsIntegrationTests
         // Wait заканчивается за один кадр до контакта апперкота.
         match.Play(DecisionChoice.StartMove("uppercut"), Wait);
         match.Play(Hold, DecisionChoice.StartMove("high_block"));
-        AssertEffectAndLifetime(match, CombatEventType.Parry);
+        var effect = AssertEffectAndLifetime(match, CombatEventType.Parry);
+        var camera = CoordinateTransform.ForViewport(new Size(1280, 620), -18, 18, 0, 6);
+        var visual = ContactEffectRenderer.Sample(camera, effect)!.Value;
+        Assert.NotNull(ContactEffectRenderer.CreateFlash(visual));
+        Assert.True(ContactEffectRenderer.CreateDrop(visual, 0)!.Center.Y < visual.Center.Y);
     }
 
     [Fact]
@@ -100,7 +109,11 @@ public sealed class CoreEffectsIntegrationTests
         match.Play(DecisionChoice.StartMove("quick_strike"), Wait);
         Assert.True(match.Last.Player2.BurstAvailable);
         match.Play(Hold, DecisionChoice.Burst());
-        AssertEffectAndLifetime(match, CombatEventType.Burst);
+        var effect = AssertEffectAndLifetime(match, CombatEventType.Burst);
+        var camera = CoordinateTransform.ForViewport(new Size(1280, 620), -18, 18, 0, 6);
+        var visual = CombatEffectRenderer.Sample(camera, effect)!.Value;
+        var ring = CombatEffectRenderer.CreateBurst(visual, camera.Scale);
+        Assert.NotEqual(ring.Spine[0], ring.Spine[^1]);
     }
 
     private static RenderCombatEffect AssertEffectAndLifetime(Match match, CombatEventType type)
@@ -179,6 +192,9 @@ public sealed class CoreEffectsIntegrationTests
             Assert.Equal(source.Position.Y / Unit, visual.Y, 8);
             Assert.Equal(source.WorldHitbox.Width / Unit, visual.HitboxWidth, 8);
             Assert.Equal(source.WorldHitbox.Height / Unit, visual.HitboxHeight, 8);
+            var camera = CoordinateTransform.ForViewport(new Size(1280, 620), -18, 18, 0, 6);
+            var wave = ProjectileRenderer.Sample(camera, visual)!.Value;
+            Assert.NotEmpty(ProjectileRenderer.CreateBrush(wave).Body);
         }
         Assert.NotEqual(flight[0].Projectiles[0].Position, flight[^1].Projectiles[0].Position);
         Assert.Null(timeline.GetFrame(flight[0].FrameIndex - 1).Projectiles);

@@ -25,18 +25,14 @@ internal sealed class CombatEffectRenderer
     {
         if (!camera.IsValid || !effect.IsVisible) return;
 
-        if (effect.Type is CombatEventType.Hit or CombatEventType.Trade or CombatEventType.Block or CombatEventType.Clash)
+        if (ContactEffectRenderer.IsContact(effect.Type))
         {
             ContactEffectRenderer.Draw(context, in camera, in effect);
             return;
         }
 
         if (Sample(in camera, in effect) is not { } visual) return;
-        switch (visual.Type)
-        {
-            case CombatEventType.Parry: DrawParry(context, in visual, camera.Scale); break;
-            case CombatEventType.Burst: DrawBurst(context, in visual, camera.Scale); break;
-        }
+        DrawBurst(context, in visual, camera.Scale);
     }
 
     internal static CombatEffectVisual? Sample(in CoordinateTransform camera, in RenderCombatEffect effect)
@@ -45,7 +41,6 @@ internal sealed class CombatEffectRenderer
         double t = (double)effect.Age / effect.DurationFrames;
         double radius = effect.Type switch
         {
-            CombatEventType.Parry => .32 + .85 * t,
             CombatEventType.Burst => .45 + 2.45 * (1 - (1 - t) * (1 - t)),
             _ => 0
         };
@@ -56,45 +51,33 @@ internal sealed class CombatEffectRenderer
         return new(effect.Type, center, screenRadius, t, (1 - t) * (1 - t));
     }
 
-    private static void DrawParry(DrawingContext context, in CombatEffectVisual v, double scale)
+    private static readonly Color BurstInk = Color.Parse("#554368");
+    private static readonly Color BurstPigment = Color.Parse("#A99ABC");
+
+    internal static InkEffectShape CreateBurst(in CombatEffectVisual v, double scale)
     {
-        // Тонкая бирюзовая звезда с яркой вертикальной и горизонтальной осями.
-        var edge = MakePen(0x45, 0xFF, 0xCD, v.Opacity, .034 * scale);
-        var core = MakePen(0xF2, 0xFF, 0xFA, v.Opacity, .022 * scale);
-        for (int i = 0; i < 8; i++)
-        {
-            double a = i * Math.PI / 4;
-            double b = (i + 1) * Math.PI / 4;
-            var start = Polar(v.Center, v.Radius * (i % 2 == 0 ? 1 : .22), a);
-            var end = Polar(v.Center, v.Radius * (i % 2 == 0 ? .22 : 1), b);
-            context.DrawLine(edge, start, end);
-        }
-        for (int i = 0; i < 4; i++)
-            context.DrawLine(core, v.Center, Polar(v.Center, v.Radius * .72, i * Math.PI / 2));
+        // Энсо: один незамкнутый круг кисти с естественным изменением
+        // давления. Не два правильных концентрических кольца.
+        return InkEffectBrush.Arc(v.Center, v.Radius, 1,
+            Math.Min(v.Radius * .32, (.17 + .045 * v.Progress) * scale),
+            -.84, 2 * Math.PI - .44, 1, 317, roughness: .043);
     }
 
     private static void DrawBurst(DrawingContext context, in CombatEffectVisual v, double scale)
     {
-        // Большая фиолетовая ударная волна, светлое внутреннее кольцо и лучи.
-        var outer = MakePen(0xBA, 0x7B, 0xFF, v.Opacity, .09 * scale);
-        var inner = MakePen(0xF0, 0xE2, 0xFF, .85 * v.Opacity, .035 * scale);
-        context.DrawEllipse(null, outer, v.Center, v.Radius, v.Radius);
-        double innerRadius = v.Radius * .73;
-        context.DrawEllipse(null, inner, v.Center, innerRadius, innerRadius);
-        for (int i = 0; i < 12; i++)
+        InkEffectBrush.Draw(context, CreateBurst(in v, scale), BurstInk, BurstPigment, v.Opacity);
+        // Мелкие пятна туши на внешнем крае волны, не равномерные лучи.
+        for (int i = 0; i < 6; i++)
         {
-            double a = i * Math.PI / 6 + .11;
-            context.DrawLine(inner, Polar(v.Center, v.Radius * .86, a), Polar(v.Center, v.Radius * 1.12, a));
+            double a = -.70 + i * .91 + .21 * InkEffectBrush.Noise(331, i);
+            double distance = v.Radius + (.035 + .10 * v.Progress +
+                .11 * InkEffectBrush.Noise(347, i)) * scale;
+            var tip = new Point(v.Center.X + Math.Cos(a) * distance,
+                v.Center.Y + Math.Sin(a) * distance);
+            var tail = new Point(tip.X - Math.Cos(a) * .09 * scale - Math.Sin(a) * .035 * scale,
+                tip.Y - Math.Sin(a) * .09 * scale + Math.Cos(a) * .035 * scale);
+            InkEffectBrush.DrawFleck(context, tail, tip, (.013 + .019 * InkEffectBrush.Noise(349, i)) * scale,
+                i % 2 == 0 ? BurstInk : BurstPigment, .72 * v.Opacity);
         }
     }
-
-    private static Pen MakePen(byte r, byte g, byte b, double opacity, double width)
-    {
-        var alpha = (byte)Math.Round(255 * Math.Clamp(opacity, 0, 1));
-        return new Pen(new SolidColorBrush(Color.FromArgb(alpha, r, g, b)), Math.Max(.5, width));
-    }
-
-    private static Point Polar(Point center, double radius, double angle) =>
-        new(center.X + radius * Math.Cos(angle), center.Y + radius * Math.Sin(angle));
-
 }

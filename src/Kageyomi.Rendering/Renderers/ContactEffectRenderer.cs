@@ -13,83 +13,119 @@ internal readonly record struct ContactVisual(
 internal readonly record struct ContactSpark(
     Point Tail, Point Tip, double HalfWidth, double Opacity, bool Bright);
 
+internal sealed record ContactFlash(Point[] Pigment, Point[] Paper, double Opacity);
+internal sealed record ContactInkDrop(Point Center, Point[] Contour, double Opacity, bool Bright);
+
 /// <summary>
-/// Короткие вспышки контакта, направленные осколки и упругий след блока.
-/// Все параметры определяются кадром: нет генератора случайных чисел и часов рендера.
+/// Контакт — короткая светлая вспышка и компактные брызги туши.
+/// Длинный каллиграфический след принадлежит движению конечности, не попаданию.
 /// </summary>
 internal static class ContactEffectRenderer
 {
     private readonly record struct SparkSpec(double Angle, double Speed, double Length,
         double Width, double Delay, int Side, bool Bright);
 
-    // Углы, длины и толщины намеренно различаются: не равномерные лучи по кругу.
+    // Hit: большая часть капель продолжает движение атаки, несколько
+    // мелких разлетаются обратно. Ни одна частица не является длинным лучом.
     private static readonly SparkSpec[] HitSparks =
     {
-        new(-.10, .96, .40, .044, 0, 1, true),
-        new(-.36, 1.12, .32, .022, 0, 1, true),
-        new( .30, .89, .30, .039, 0, 1, false),
-        new(-.82, .77, .23, .025, 0, 1, true),
-        new( .72, .68, .25, .026, 0, 1, true),
-        new(-1.21,.86, .16, .017, .05, 1, false),
-        new( .07, 1.28, .12, .018, .11, 1, true),
-        new( .99, .53, .12, .019, .06, 1, false),
-        new(-.53, .59, .11, .018, .13, 1, false),
-        new(-2.39,.45, .16, .026, 0, 1, false),
-        new(2.72, .39, .13, .019, .04, 1, true),
-        new(-1.64,.57, .09, .016, .12, 1, true),
-        new( .47, 1.02, .10, .014, .19, 1, false)
+        new(-.12, .68, .100, .048, 0, 1, true),
+        new(-.54, .79, .085, .039, 0, 1, false),
+        new( .40, .61, .095, .044, 0, 1, false),
+        new(-1.10,.51, .060, .027, 0, 1, true),
+        new( .94, .46, .076, .034, 0, 1, false),
+        new( 2.41,.34, .050, .022, 0, 1, false),
+        new(-2.51,.36, .053, .025, .04, 1, true),
+        new( .15, .84, .047, .020, .07, 1, false)
     };
 
+    // Block: более мелкий и тесный веер в сторону отражённого удара.
     private static readonly SparkSpec[] BlockSparks =
     {
-        new(-.95, .84, .27, .034, 0, 1, true),
-        new(1.13, .78, .23, .030, 0, 1, true),
-        new(-.57, .62, .18, .017, 0, 1, false),
-        new( .66, .64, .21, .021, 0, 1, false),
-        new(-1.42,.82, .13, .014, .07, 1, true),
-        new(1.48, .68, .13, .018, .05, 1, false),
-        new(-.12, .46, .14, .020, .07, 1, true),
-        new(-.76, .95, .09, .015, .16, 1, false),
-        new( .98, .87, .09, .016, .17, 1, true)
+        new(-.96, .48, .074, .034, 0, 1, true),
+        new(1.13, .45, .064, .025, 0, 1, false),
+        new(-.57, .56, .084, .040, 0, 1, true),
+        new( .66, .39, .061, .022, 0, 1, false),
+        new(-1.42,.37, .048, .017, .06, 1, true),
+        new(1.48, .36, .052, .023, .10, 1, false)
     };
 
+    // Parry: резкий выброс вверх и в обе стороны, зелёно-золотистый пигмент.
+    private static readonly SparkSpec[] ParrySparks =
+    {
+        new(-.64, .79, .090, .042, 0, 1, true),
+        new(-.44, .75, .080, .035, 0, -1, false),
+        new(-1.18,.87, .095, .038, 0, 1, false),
+        new(-1.36,.74, .070, .029, 0, -1, true),
+        new(-.15, .51, .060, .026, 0, 1, false),
+        new( .13, .47, .070, .031, 0, -1, true),
+        new(-.95, .63, .040, .018, .06, 1, true),
+        new(-.78, .65, .047, .020, .08, -1, false)
+    };
+
+    // Clash: одна вспышка в общей точке контакта, две встречные группы капель.
     private static readonly SparkSpec[] ClashSparks =
     {
-        new(-.37, 1.05, .34, .040, 0, 1, true),
-        new( .18, .99, .30, .032, 0, -1, true),
-        new( .58, .86, .29, .029, 0, 1, false),
-        new(-.72, 1.03, .32, .026, 0, -1, false),
-        new(-1.11,.84, .26, .029, 0, 1, true),
-        new(1.26, .87, .25, .026, 0, -1, true),
-        new(-.04, 1.16, .16, .017, .03, -1, true),
-        new( .11, 1.25, .13, .019, .08, 1, true),
-        new( .92, .68, .15, .023, .06, 1, false),
-        new(-.92, .76, .12, .019, .10, -1, true),
-        new(-1.42,.73, .12, .017, .12, 1, false),
-        new(1.46, .65, .12, .018, .11, -1, false),
-        new( .38, .77, .10, .014, .17, -1, false),
-        new(-.56, .95, .09, .015, .18, 1, true)
+        new(-.37, .84, .105, .046, 0, 1, true),
+        new( .18, .83, .092, .039, 0, -1, false),
+        new( .58, .69, .076, .028, 0, 1, false),
+        new(-.72, .79, .098, .032, 0, -1, true),
+        new(-1.11,.60, .070, .033, 0, 1, false),
+        new(1.26, .65, .068, .031, 0, -1, true),
+        new(-.25, .48, .050, .018, .07, 1, true),
+        new( .52, .58, .056, .021, .10, -1, false)
     };
+
+    private readonly record struct Palette(Color Ink, Color Pigment, Color Paper);
+
+    private static readonly Palette HitColors = new(Color.Parse("#694330"),
+        Color.Parse("#B48348"), Color.Parse("#FFF3D7"));
+    private static readonly Palette BlockColors = new(Color.Parse("#344F60"),
+        Color.Parse("#739EAE"), Color.Parse("#E2F3F4"));
+    private static readonly Palette ParryColors = new(Color.Parse("#286358"),
+        Color.Parse("#89AB74"), Color.Parse("#F4F6D0"));
+    private static readonly Palette ClashColors = new(Color.Parse("#74422D"),
+        Color.Parse("#BD9358"), Color.Parse("#FFF6E5"));
+
+    private static Palette Colors(CombatEventType type) => type switch
+    {
+        CombatEventType.Block => BlockColors,
+        CombatEventType.Parry => ParryColors,
+        CombatEventType.Clash => ClashColors,
+        _ => HitColors
+    };
+
+    internal static bool IsContact(CombatEventType type) =>
+        type is CombatEventType.Hit or CombatEventType.Trade or CombatEventType.Block
+            or CombatEventType.Parry or CombatEventType.Clash;
 
     private static SparkSpec[] Specs(CombatEventType type) => type switch
     {
+        CombatEventType.Hit or CombatEventType.Trade => HitSparks,
         CombatEventType.Block => BlockSparks,
+        CombatEventType.Parry => ParrySparks,
         CombatEventType.Clash => ClashSparks,
-        _ => HitSparks
+        _ => Array.Empty<SparkSpec>()
+    };
+
+    internal static int FlashFrames(CombatEventType type) => type switch
+    {
+        CombatEventType.Block => 3,
+        CombatEventType.Parry or CombatEventType.Clash => 5,
+        _ => 4
     };
 
     internal static ContactVisual? Sample(in CoordinateTransform camera, in RenderCombatEffect effect)
     {
-        if (effect.Type is not (CombatEventType.Hit or CombatEventType.Trade or CombatEventType.Block or CombatEventType.Clash)
-            || !camera.IsValid || !effect.IsVisible) return null;
+        if (!IsContact(effect.Type) || !camera.IsValid || !effect.IsVisible) return null;
         var center = camera.ToScreen(effect.X, effect.Y);
         if (!double.IsFinite(center.X) || !double.IsFinite(center.Y)) return null;
 
         double t = (double)effect.Age / effect.DurationFrames;
         int direction = effect.DirectionX < 0 ? -1 : 1;
         if (effect.Type == CombatEventType.Block) direction = -direction;
-        if (effect.Type == CombatEventType.Clash) direction = 1;
-        double flash = Math.Pow(Math.Max(0, 1 - effect.Age / 5.0), 2);
+        if (effect.Type is CombatEventType.Clash or CombatEventType.Parry) direction = 1;
+        double flash = Math.Pow(Math.Max(0, 1 - (double)effect.Age / FlashFrames(effect.Type)), 1.35);
         return new(effect.Type, center, camera.Scale, direction, t,
             1 - (1 - t) * (1 - t), flash, Math.Pow(1 - t, 1.8));
     }
@@ -105,142 +141,114 @@ internal static class ContactEffectRenderer
         double sign = v.Direction * spec.Side;
         double dx = Math.Cos(spec.Angle) * sign;
         double dy = Math.Sin(spec.Angle);
-        double distance = (.10 + spec.Speed * (.20 + .80 * travel)) * v.Scale;
-        double gravity = .17 * t * t * v.Scale;
+        double distance = (.065 + spec.Speed * (.14 + .86 * travel)) * v.Scale;
+        double gravity = .13 * t * t * v.Scale;
         var tip = new Point(v.Center.X + dx * distance, v.Center.Y + dy * distance + gravity);
-        double length = Math.Min(distance, spec.Length * (1 - .70 * t) * v.Scale);
-        var tail = new Point(tip.X - dx * length, tip.Y - dy * length - .08 * t * t * v.Scale);
+        double length = Math.Min(distance, spec.Length * (1 - .55 * t) * v.Scale);
+        // Обе границы капли падают одинаково; за частицей не тянется луч.
+        var tail = new Point(tip.X - dx * length, tip.Y - dy * length);
         double opacity = Math.Pow(1 - t, 1.7) * v.ParticleOpacity;
-        return new(tail, tip, spec.Width * (1 - .75 * t) * v.Scale, opacity, spec.Bright);
+        return new(tail, tip, spec.Width * (1 - .62 * t) * v.Scale, opacity, spec.Bright);
+    }
+
+    internal static ContactFlash? CreateFlash(in ContactVisual v)
+    {
+        if (!IsContact(v.Type) || v.FlashOpacity <= 0) return null;
+
+        // Все параметры выражены относительно масштаба камеры.
+        // Форма компактна даже при максимальном приближении.
+        var (baseRadius, expansion, stretchX, stretchY, phase, seed) = v.Type switch
+        {
+            CombatEventType.Block => (.18, .055, .80, 1.15, .9, 73),
+            CombatEventType.Parry => (.22, .075, .94, 1.04, 1.7, 211),
+            CombatEventType.Clash => (.24, .085, 1.05, 1.02, 2.3, 109),
+            _ => (.20, .075, 1.08, .92, .3, 43)
+        };
+        double radius = (baseRadius + expansion * Math.Min(1, v.Travel * 2.8)) * v.Scale;
+        var pigment = new Point[28];
+        var paper = new Point[pigment.Length];
+        for (int i = 0; i < pigment.Length; i++)
+        {
+            double a = 2 * Math.PI * i / pigment.Length;
+            // Живая неровная кромка пятна, без регулярной звезды или лучей.
+            double r = radius * (1 + .105 * Math.Sin(3 * a + phase) +
+                .065 * Math.Sin(5 * a - phase) + .038 * Math.Sin(9 * a + .2) +
+                .045 * (InkEffectBrush.Noise(seed, i) - .5));
+            double x = v.Direction * stretchX * r * Math.Cos(a);
+            double y = stretchY * r * Math.Sin(a);
+            pigment[i] = new Point(v.Center.X + x, v.Center.Y + y);
+            // Небольшая светлая область внутри отпечатка; не вторая полоса.
+            double core = .82 + .045 * Math.Sin(4 * a + phase);
+            paper[i] = new Point(v.Center.X + core * x + .012 * v.Scale * v.Direction,
+                v.Center.Y + core * y - .010 * v.Scale);
+        }
+        return new(pigment, paper, v.FlashOpacity);
+    }
+
+    internal static ContactInkDrop? CreateDrop(in ContactVisual v, int index)
+    {
+        if (!IsContact(v.Type) || SampleSpark(v, index) is not { } spark) return null;
+        double dx = spark.Tip.X - spark.Tail.X, dy = spark.Tip.Y - spark.Tail.Y;
+        double length = Math.Sqrt(dx * dx + dy * dy);
+        if (!double.IsFinite(length) || length <= 0) return null;
+        double ux = dx / length, uy = dy / length;
+        double nx = -uy * v.Direction, ny = ux * v.Direction;
+        double aRadius = Math.Max(.82 * spark.HalfWidth, length / 2);
+        double bRadius = spark.HalfWidth;
+        var center = new Point((spark.Tail.X + spark.Tip.X) / 2,
+            (spark.Tail.Y + spark.Tip.Y) / 2);
+        // Одна цельная капля с разной плотностью по краям, а не вытянутый
+        // мазок. Фактура фиксирована для индекса частицы между кадрами.
+        var contour = new Point[12];
+        int seed = 307 + (int)v.Type * 37 + index * 19;
+        for (int i = 0; i < contour.Length; i++)
+        {
+            double a = 2 * Math.PI * i / contour.Length;
+            double r = .82 + .28 * InkEffectBrush.Noise(seed, i);
+            double along = aRadius * r * Math.Cos(a);
+            double across = bRadius * r * Math.Sin(a);
+            contour[i] = new Point(center.X + ux * along + nx * across,
+                center.Y + uy * along + ny * across);
+        }
+        return new(center, contour, spark.Opacity, spark.Bright);
     }
 
     public static void Draw(DrawingContext context, in CoordinateTransform camera, in RenderCombatEffect effect)
     {
         if (Sample(in camera, in effect) is not { } v) return;
-        bool block = v.Type == CombatEventType.Block;
-        bool clash = v.Type == CombatEventType.Clash;
-        // Тёмная охра / стальная сине-серая на светлом фоне арены,
-        // светлые грани остаются читаемыми на чёрном силуэте.
-        var shadow = Color.Parse(block ? "#405869" : "#80512A");
-        var edge = Color.Parse(block ? "#80B8D1" : "#E89C4C");
-        var light = Color.Parse(block ? "#E9F9FF" : "#FFF4D8");
-
-        if (v.FlashOpacity > 0)
-        {
-            // Мягкое свечение без контура и плоского белого диска.
-            double width = (clash ? .44 : block ? .34 : .47) * v.Scale;
-            double height = (clash ? .56 : block ? .47 : .30) * v.Scale;
-            context.DrawEllipse(Glow(edge, light, v.FlashOpacity), null, v.Center, width, height);
-        }
-
-        if (block)
-        {
-            // Одна открытая дуга показывает поглощение удара, а не магический щит.
-            double alpha = Math.Pow(1 - v.Progress, 3.2);
-            double radius = (.17 + .25 * v.Travel) * v.Scale;
-            DrawCrescent(context, in v, radius, .105 * v.Scale, shadow, .72 * alpha);
-            DrawCrescent(context, in v, radius, .058 * v.Scale, edge, alpha);
-            DrawCrescent(context, in v, radius + .014 * v.Scale, .026 * v.Scale, light, alpha);
-        }
-
+        var palette = Colors(v.Type);
         for (int i = 0; i < SparkCount(v.Type); i++)
         {
-            if (SampleSpark(in v, i) is not { } spark || spark.Opacity < .015) continue;
-
-            // Вместо отрезков с круглыми концами — сужающиеся штрихи.
-            Shard(context, spark.Tail, spark.Tip, spark.HalfWidth, shadow, .70 * spark.Opacity);
-            if (spark.Bright)
-                Shard(context, spark.Tail, spark.Tip, spark.HalfWidth * .52, light, spark.Opacity);
-            else
-                Shard(context, spark.Tail, spark.Tip, spark.HalfWidth * .58, edge, .92 * spark.Opacity);
+            if (CreateDrop(in v, i) is not { } drop || drop.Opacity < .015) continue;
+            // Встреча атак различима по двум цветам пигмента вокруг
+            // единственной общей вспышки.
+            bool cold = v.Type == CombatEventType.Clash && drop.Center.X < v.Center.X;
+            var color = cold ? BlockColors : palette;
+            DrawPatch(context, drop.Contour, drop.Bright ? color.Pigment : color.Ink,
+                .94 * drop.Opacity);
         }
 
-        if (v.FlashOpacity <= 0) return;
-        double s = v.Scale;
-        if (clash)
+        // Светлая бумага лежит поверх небольшого неровного отпечатка и
+        // быстро исчезает. Дальше остаются только разлетающиеся капли.
+        if (CreateFlash(in v) is { } flash)
         {
-            // Короткое светлое ядро встречи, без условного креста.
-            Shard(context, Offset(v.Center, -.065 * s, .32 * s),
-                Offset(v.Center, .035 * s, -.38 * s), .075 * s, edge, v.FlashOpacity);
-            Shard(context, Offset(v.Center, -.032 * s, .25 * s),
-                Offset(v.Center, .02 * s, -.31 * s), .047 * s, light, v.FlashOpacity);
-        }
-        else if (!block)
-        {
-            // Несимметричная вспышка вытянута по направлению удара.
-            double d = v.Direction * s;
-            Shard(context, Offset(v.Center, -.21 * d, .055 * s),
-                Offset(v.Center, .36 * d, -.11 * s), .104 * s, edge, v.FlashOpacity);
-            Shard(context, Offset(v.Center, -.13 * d, .035 * s),
-                Offset(v.Center, .29 * d, -.09 * s), .062 * s, light, v.FlashOpacity);
+            DrawPatch(context, flash.Pigment, palette.Ink, .72 * flash.Opacity);
+            DrawPatch(context, flash.Paper, palette.Paper, flash.Opacity);
         }
     }
 
-    private static void DrawCrescent(DrawingContext context, in ContactVisual v,
-        double radius, double thickness, Color color, double opacity)
+    private static void DrawPatch(DrawingContext context, Point[] contour, Color color, double opacity)
     {
-        const int steps = 18;
-        var points = new Point[2 * (steps + 1)];
-        for (int i = 0; i <= steps; i++)
-        {
-            double u = (double)i / steps;
-            double angle = -1.32 + 2.46 * u;
-            double taper = Math.Pow(Math.Sin(Math.PI * u), .8);
-            double half = thickness * taper / 2;
-            var dx = v.Direction * Math.Cos(angle);
-            var dy = Math.Sin(angle);
-            points[i] = Offset(v.Center, dx * (radius + half), dy * (radius + half) * 1.60);
-            points[points.Length - 1 - i] =
-                Offset(v.Center, dx * (radius - half), dy * (radius - half) * 1.60);
-        }
-        Fill(context, points, color, opacity);
-    }
-
-    private static void Shard(DrawingContext context, Point tail, Point tip,
-        double halfWidth, Color color, double opacity)
-    {
-        double dx = tip.X - tail.X, dy = tip.Y - tail.Y;
-        double length = Math.Sqrt(dx * dx + dy * dy);
-        if (length <= 0 || halfWidth <= 0 || opacity <= 0) return;
-        double nx = -dy / length * halfWidth, ny = dx / length * halfWidth;
-        var waist = Offset(tail, .64 * dx, .64 * dy);
-        Fill(context, new[]
-        {
-            tail, Offset(waist, nx, ny), tip,
-            Offset(waist, -.74 * nx, -.74 * ny)
-        }, color, opacity);
-    }
-
-    private static Point Offset(Point p, double dx, double dy) => new(p.X + dx, p.Y + dy);
-
-    private static void Fill(DrawingContext context, Point[] points, Color color, double opacity)
-    {
+        if (opacity <= 0 || contour.Length < 3) return;
         var geometry = new StreamGeometry();
         using (var path = geometry.Open())
         {
-            path.BeginFigure(points[0], true);
-            for (int i = 1; i < points.Length; i++) path.LineTo(points[i]);
+            path.BeginFigure(contour[0], true);
+            for (int i = 1; i < contour.Length; i++) path.LineTo(contour[i]);
             path.EndFigure(true);
         }
-        context.DrawGeometry(new SolidColorBrush(Alpha(color, opacity)), null, geometry);
+        byte alpha = (byte)Math.Round(255 * Math.Clamp(opacity, 0, 1));
+        context.DrawGeometry(new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B)),
+            null, geometry);
     }
-
-    private static Color Alpha(Color color, double opacity) =>
-        Color.FromArgb((byte)Math.Round(255 * Math.Clamp(opacity, 0, 1)), color.R, color.G, color.B);
-
-    private static RadialGradientBrush Glow(Color edge, Color light, double opacity) => new()
-    {
-        Center = new RelativePoint(.5, .5, RelativeUnit.Relative),
-        GradientOrigin = new RelativePoint(.5, .5, RelativeUnit.Relative),
-        RadiusX = new RelativeScalar(.5, RelativeUnit.Relative),
-        RadiusY = new RelativeScalar(.5, RelativeUnit.Relative),
-        GradientStops = new GradientStops
-        {
-            new(Alpha(light, .86 * opacity), 0),
-            new(Alpha(light, .52 * opacity), .24),
-            new(Alpha(edge, .30 * opacity), .46),
-            new(Alpha(edge, .12 * opacity), .70),
-            new(Alpha(edge, 0), 1)
-        }
-    };
 }

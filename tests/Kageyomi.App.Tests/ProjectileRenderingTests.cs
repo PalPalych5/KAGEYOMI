@@ -116,6 +116,62 @@ public sealed class ProjectileRenderingTests
         Assert.Equal(Math.Sign(vy), Math.Sign(v.Rear.Y - v.Center.Y));
     }
 
+    [Theory]
+    [InlineData(200, 0)]
+    [InlineData(-200, 0)]
+    [InlineData(0, 200)]
+    [InlineData(0, -200)]
+    [InlineData(170, 90)]
+    [InlineData(0, 0)]
+    public void InkWaveHasSingleCoreAndTapersBehindItsVelocity(int vx, int vy)
+    {
+        var p = Assert.Single(RenderFrameAdapter.FromSnapshot(Snapshot(1,
+            Wave() with { Velocity = new(vx, vy) })).Projectiles!);
+        var v = ProjectileRenderer.Sample(Camera(1.5, 3), p)!.Value;
+        var shape = ProjectileRenderer.CreateBrush(v);
+        bool moving = vx != 0 || vy != 0;
+        double norm = Math.Sqrt((double)vx * vx + (double)vy * vy);
+        double ax = moving ? vx / norm : 1;
+        double ay = moving ? -vy / norm : 0;
+        double Along(Point point) => ax * (point.X - v.Center.X) / v.RadiusX +
+            ay * (point.Y - v.Center.Y) / v.RadiusY;
+        var points = shape.Spine.Concat(shape.Body).Concat(shape.Fibers.SelectMany(c => c))
+            .Concat(shape.Gaps.SelectMany(c => c));
+        Assert.All(points, point =>
+        {
+            double x = (point.X - v.Center.X) / v.RadiusX;
+            double y = (point.Y - v.Center.Y) / v.RadiusY;
+            double along = ax * x + ay * y;
+            Assert.InRange(along, (moving ? -ProjectileRenderer.TailExtent : -.97) - 1e-8, .97000001);
+            if (along >= -.97000001)
+                Assert.InRange(x * x + y * y, 0, 1.00000001);
+            else
+                Assert.InRange(Math.Abs(-ay * x + ax * y), 0, .42000001);
+        });
+        Assert.Equal(moving ? -ProjectileRenderer.TailExtent : -.97, Along(shape.Spine[0]), 8);
+        Assert.Equal(.97, Along(shape.Spine[^1]), 8);
+        if (moving) Assert.Equal(shape.Body[0], shape.Body[^1]); // сухой хвост сходится в точку
+        Assert.Equal(6, shape.Fibers.Length);
+        Assert.Equal(shape.Body, ProjectileRenderer.CreateBrush(v).Body);
+    }
+
+    [Fact]
+    public void TailMirrorsAndScalesWithoutRequiringPreviousFrames()
+    {
+        var p = Assert.Single(RenderFrameAdapter.FromSnapshot(Snapshot(1, Wave())).Projectiles!);
+        var a = ProjectileRenderer.Sample(Camera(), p)!.Value;
+        var b = ProjectileRenderer.Sample(Camera(1.5, 3),
+            p with { OwnerId = PlayerId.Player2, VelocityX = -p.VelocityX })!.Value;
+        var first = ProjectileRenderer.CreateBrush(a);
+        var second = ProjectileRenderer.CreateBrush(b);
+        Assert.Equal(first.Body.Length, second.Body.Length);
+        for (int i = 0; i < first.Body.Length; i++)
+        {
+            Assert.Equal(-1.5 * (first.Body[i].X - a.Center.X), second.Body[i].X - b.Center.X, 8);
+            Assert.Equal(1.5 * (first.Body[i].Y - a.Center.Y), second.Body[i].Y - b.Center.Y, 8);
+        }
+    }
+
     [Fact]
     public void InvalidHitboxAndInvalidCameraDoNotProduceVisuals()
     {

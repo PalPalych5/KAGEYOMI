@@ -48,6 +48,7 @@ public sealed class CombatEffectVisualTests
     [InlineData(CombatEventType.Hit)]
     [InlineData(CombatEventType.Trade)]
     [InlineData(CombatEventType.Block)]
+    [InlineData(CombatEventType.Parry)]
     [InlineData(CombatEventType.Clash)]
     public void ContactFlashDiesBeforeTheParticlesAndEffectExpires(CombatEventType type)
     {
@@ -118,6 +119,7 @@ public sealed class CombatEffectVisualTests
     [InlineData(CombatEventType.Hit)]
     [InlineData(CombatEventType.Trade)]
     [InlineData(CombatEventType.Block)]
+    [InlineData(CombatEventType.Parry)]
     [InlineData(CombatEventType.Clash)]
     public void ContactFragmentsAreUnevenAndFollowTheirOwnPattern(CombatEventType type)
     {
@@ -129,7 +131,7 @@ public sealed class CombatEffectVisualTests
         Assert.True(sparks.Select(p => p.HalfWidth).Distinct().Count() > 3);
         Assert.Contains(sparks, p => p.Bright);
         Assert.Contains(sparks, p => !p.Bright);
-        if (type == CombatEventType.Clash)
+        if (type is CombatEventType.Clash or CombatEventType.Parry)
         {
             Assert.True(right >= 4 && left >= 4);
         }
@@ -143,11 +145,11 @@ public sealed class CombatEffectVisualTests
         }
     }
 
-    [Theory]
-    [InlineData(CombatEventType.Parry, .32)]
-    [InlineData(CombatEventType.Burst, .45)]
-    public void VisualExpandsAndFadesWithAge(CombatEventType type, double initialRadius)
+    [Fact]
+    public void BurstVisualExpandsAndFadesWithAge()
     {
+        const CombatEventType type = CombatEventType.Burst;
+        const double initialRadius = .45;
         var camera = Camera();
         var effect = Effect(type);
         var first = CombatEffectRenderer.Sample(camera, effect)!.Value;
@@ -169,12 +171,10 @@ public sealed class CombatEffectVisualTests
         Assert.Null(CombatEffectRenderer.Sample(camera, effect with { Age = effect.DurationFrames }));
     }
 
-    [Theory]
-    [InlineData(CombatEventType.Parry)]
-    [InlineData(CombatEventType.Burst)]
-    public void VisualStaysAtWorldAnchorAndScalesWithCamera(CombatEventType type)
+    [Fact]
+    public void BurstVisualStaysAtWorldAnchorAndScalesWithCamera()
     {
-        var effect = Effect(type, 6);
+        var effect = Effect(CombatEventType.Burst, 6);
         var a = Camera();
         var b = Camera(1.5, 3);
         var first = CombatEffectRenderer.Sample(a, effect)!.Value;
@@ -199,11 +199,151 @@ public sealed class CombatEffectVisualTests
         Assert.Null(CombatEffectRenderer.Sample(camera, Effect(CombatEventType.Trade)));
         Assert.Null(CombatEffectRenderer.Sample(camera, Effect(CombatEventType.Block)));
         Assert.Null(CombatEffectRenderer.Sample(camera, Effect(CombatEventType.Clash)));
-        Assert.Null(ContactEffectRenderer.Sample(camera, Effect(CombatEventType.Parry)));
+        Assert.Null(CombatEffectRenderer.Sample(camera, Effect(CombatEventType.Parry)));
+        Assert.Null(ContactEffectRenderer.Sample(camera, Effect(CombatEventType.Parry) with { X = double.NaN }));
         Assert.Null(ContactEffectRenderer.Sample(camera, Effect(CombatEventType.Burst)));
         Assert.Null(ContactEffectRenderer.Sample(camera, Effect(CombatEventType.Timeout)));
         Assert.Null(ContactEffectRenderer.Sample(camera, Effect(CombatEventType.Hit) with { Y = double.NaN }));
         Assert.Null(ContactEffectRenderer.Sample(invalid, Effect(CombatEventType.Block)));
+    }
+
+    [Theory]
+    [InlineData(CombatEventType.Hit, 4)]
+    [InlineData(CombatEventType.Trade, 4)]
+    [InlineData(CombatEventType.Block, 3)]
+    [InlineData(CombatEventType.Parry, 5)]
+    [InlineData(CombatEventType.Clash, 5)]
+    public void ContactFlashIsCompactAndVanishesBeforeItsInkDrops(CombatEventType type, int flashFrames)
+    {
+        var camera = Camera();
+        var effect = Effect(type);
+        var first = ContactEffectRenderer.Sample(camera, effect)!.Value;
+        Assert.Equal(flashFrames, ContactEffectRenderer.FlashFrames(type));
+        Assert.Equal(1d, ContactEffectRenderer.CreateFlash(first)!.Opacity);
+        for (int age = 0; age < flashFrames; age++)
+        {
+            var v = ContactEffectRenderer.Sample(camera, effect with { Age = age })!.Value;
+            var flash = ContactEffectRenderer.CreateFlash(v)!;
+            Assert.NotNull(flash);
+            Assert.All(flash.Paper.Concat(flash.Pigment), p =>
+            {
+                double dx = (p.X - v.Center.X) / v.Scale, dy = (p.Y - v.Center.Y) / v.Scale;
+                Assert.InRange(Math.Sqrt(dx * dx + dy * dy), 0, .45);
+            });
+            double width = flash.Pigment.Max(p => p.X) - flash.Pigment.Min(p => p.X);
+            double height = flash.Pigment.Max(p => p.Y) - flash.Pigment.Min(p => p.Y);
+            // Не длинный мазок, а компактный отпечаток.
+            Assert.InRange(width / height, .55, 1.65);
+            Assert.Equal(flash.Paper, ContactEffectRenderer.CreateFlash(v)!.Paper);
+        }
+        var after = ContactEffectRenderer.Sample(camera, effect with { Age = flashFrames })!.Value;
+        Assert.Null(ContactEffectRenderer.CreateFlash(after));
+        Assert.NotNull(ContactEffectRenderer.CreateDrop(after, 0));
+        Assert.True(ContactEffectRenderer.CreateDrop(after, 0)!.Opacity > .015);
+    }
+
+    [Theory]
+    [InlineData(CombatEventType.Hit)]
+    [InlineData(CombatEventType.Trade)]
+    [InlineData(CombatEventType.Block)]
+    [InlineData(CombatEventType.Parry)]
+    [InlineData(CombatEventType.Clash)]
+    public void FlashAndInkDropsMirrorAndScaleWithoutCreatingSecondaryStrokes(CombatEventType type)
+    {
+        var effect = Effect(type, 2) with { DirectionX = 1 };
+        var first = ContactEffectRenderer.Sample(Camera(), effect)!.Value;
+        var mirrored = ContactEffectRenderer.Sample(Camera(), effect with { DirectionX = -1 })!.Value;
+        var zoomed = ContactEffectRenderer.Sample(Camera(1.5, 3), effect)!.Value;
+        double sign = type is CombatEventType.Parry or CombatEventType.Clash ? 1 : -1;
+        var a = ContactEffectRenderer.CreateFlash(first)!;
+        var b = ContactEffectRenderer.CreateFlash(mirrored)!;
+        var c = ContactEffectRenderer.CreateFlash(zoomed)!;
+        CheckContours(a.Pigment, b.Pigment, c.Pigment);
+        CheckContours(a.Paper, b.Paper, c.Paper);
+
+        for (int i = 0; i < ContactEffectRenderer.SparkCount(type); i++)
+        {
+            var drop = ContactEffectRenderer.CreateDrop(first, i)!;
+            var other = ContactEffectRenderer.CreateDrop(mirrored, i)!;
+            var larger = ContactEffectRenderer.CreateDrop(zoomed, i)!;
+            Assert.NotNull(drop);
+            Assert.Equal(12, drop.Contour.Length);
+            Assert.Equal(drop.Contour, ContactEffectRenderer.CreateDrop(first, i)!.Contour);
+            Assert.Equal(drop.Opacity, other.Opacity);
+            Assert.Equal(drop.Opacity, larger.Opacity);
+            CheckContours(drop.Contour, other.Contour, larger.Contour);
+            Assert.All(drop.Contour, p =>
+            {
+                double dx = (p.X - drop.Center.X) / first.Scale, dy = (p.Y - drop.Center.Y) / first.Scale;
+                Assert.InRange(Math.Sqrt(dx * dx + dy * dy), 0, .080);
+            });
+        }
+
+        void CheckContours(Point[] p, Point[] q, Point[] r)
+        {
+            Assert.Equal(p.Length, q.Length);
+            Assert.Equal(p.Length, r.Length);
+            for (int i = 0; i < p.Length; i++)
+            {
+                Assert.Equal(sign * (p[i].X - first.Center.X), q[i].X - mirrored.Center.X, 7);
+                Assert.Equal(p[i].Y - first.Center.Y, q[i].Y - mirrored.Center.Y, 7);
+                Assert.Equal(1.5 * (p[i].X - first.Center.X), r[i].X - zoomed.Center.X, 7);
+                Assert.Equal(1.5 * (p[i].Y - first.Center.Y), r[i].Y - zoomed.Center.Y, 7);
+            }
+        }
+    }
+
+    [Fact]
+    public void BlockReflectsClashExpandsBothWaysAndParrySendsPigmentUpward()
+    {
+        var block = ContactEffectRenderer.Sample(Camera(), Effect(CombatEventType.Block, 2))!.Value;
+        var clash = ContactEffectRenderer.Sample(Camera(), Effect(CombatEventType.Clash, 2))!.Value;
+        var parry = ContactEffectRenderer.Sample(Camera(), Effect(CombatEventType.Parry, 2))!.Value;
+        var blocked = Enumerable.Range(0, ContactEffectRenderer.SparkCount(block.Type))
+            .Select(i => ContactEffectRenderer.CreateDrop(block, i)!).ToArray();
+        var clashed = Enumerable.Range(0, ContactEffectRenderer.SparkCount(clash.Type))
+            .Select(i => ContactEffectRenderer.CreateDrop(clash, i)!).ToArray();
+        var parried = Enumerable.Range(0, ContactEffectRenderer.SparkCount(parry.Type))
+            .Select(i => ContactEffectRenderer.CreateDrop(parry, i)!).ToArray();
+        Assert.All(blocked, drop => Assert.True(drop.Center.X < block.Center.X));
+        Assert.Contains(clashed, drop => drop.Center.X > clash.Center.X);
+        Assert.Contains(clashed, drop => drop.Center.X < clash.Center.X);
+        Assert.True(parried.Count(drop => drop.Center.Y < parry.Center.Y) > parried.Length / 2);
+    }
+
+    [Fact]
+    public void BurstIsAnUnevenOpenEnso()
+    {
+        var camera = Camera();
+        var burst = CombatEffectRenderer.Sample(camera, Effect(CombatEventType.Burst, 8))!.Value;
+        var ring = CombatEffectRenderer.CreateBurst(burst, camera.Scale);
+        AssertInkShape(ring);
+        double Distance(Point a, Point b)
+        {
+            double dx = a.X - b.X, dy = a.Y - b.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+        Assert.InRange(Distance(ring.Spine[0], ring.Spine[^1]), .20 * burst.Radius, .75 * burst.Radius);
+        var radii = ring.Spine.Select(p => Distance(p, burst.Center)).ToArray();
+        Assert.True(radii.Max() - radii.Min() > .025 * burst.Radius);
+        Assert.All(radii, r => Assert.InRange(r, .94 * burst.Radius, 1.06 * burst.Radius));
+        Assert.Contains(ring.Spine, p => p.X < burst.Center.X && p.Y < burst.Center.Y);
+        Assert.Contains(ring.Spine, p => p.X > burst.Center.X && p.Y < burst.Center.Y);
+        Assert.Contains(ring.Spine, p => p.X < burst.Center.X && p.Y > burst.Center.Y);
+        Assert.Contains(ring.Spine, p => p.X > burst.Center.X && p.Y > burst.Center.Y);
+        Assert.Equal(ring.Body, CombatEffectRenderer.CreateBurst(burst, camera.Scale).Body);
+    }
+
+    private static IEnumerable<Point> Points(InkEffectShape shape) =>
+        shape.Spine.Concat(shape.Body).Concat(shape.Fibers.SelectMany(c => c))
+            .Concat(shape.Gaps.SelectMany(c => c));
+
+    private static void AssertInkShape(InkEffectShape shape)
+    {
+        Assert.True(shape.Body.Length > 40);
+        Assert.Equal(6, shape.Fibers.Length);
+        Assert.Equal(3, shape.Gaps.Length);
+        Assert.All(Points(shape), p => Assert.True(double.IsFinite(p.X) && double.IsFinite(p.Y)));
     }
 
     private static FrameSnapshot Snapshot(int index, params CombatEvent[] events) => new()
