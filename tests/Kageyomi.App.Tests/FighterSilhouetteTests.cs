@@ -57,6 +57,96 @@ public sealed class FighterSilhouetteTests
     }
 
     [Fact]
+    public void IdleHeadIsCompactAndCoveredFaceHasNoNose()
+    {
+        SkeletonPose pose = FighterPoses.Get(FighterPoseKind.Idle);
+        var head = FighterSilhouette.CreateContours(in pose)[^1];
+        double height = head.Max(p => p.Y) - head.Min(p => p.Y);
+        double width = head.Max(p => p.X) - head.Min(p => p.X);
+        Assert.InRange(height, 0.27, 0.31);
+        Assert.InRange(width, 0.24, 0.28);
+        Assert.True(head.Max(p => p.X) > pose.Head.X + 0.10);
+        Assert.True(head.Min(p => p.Y) < pose.Head.Y);
+        double upperFace = head.Where(p => p.Y >= pose.Head.Y && p.Y <= pose.Head.Y + 0.08)
+            .Max(p => p.X);
+        Assert.InRange(head.Max(p => p.X) - upperFace, 0, 0.012);
+    }
+
+    [Fact]
+    public void HeadbandHasTwoUnequalTailsBehindHeadAndAConnectedKnot()
+    {
+        SkeletonPose pose = FighterPoses.Get(FighterPoseKind.Idle);
+        var contours = FighterSilhouette.CreateHeadbandContours(in pose);
+        Assert.Equal(4, contours.Length);
+        AssertValidContours(contours);
+        var longTail = contours[0];
+        var shortTail = contours[1];
+        var knot = contours[2];
+        var band = contours[3];
+        Assert.All(longTail.Concat(shortTail), p => Assert.True(p.X < pose.Head.X));
+        Assert.True(longTail.Min(p => p.X) < shortTail.Min(p => p.X));
+        Assert.True(longTail.Min(p => p.Y) < shortTail.Min(p => p.Y));
+        Assert.True(longTail.Max(p => p.X) > knot.Min(p => p.X));
+        Assert.True(shortTail.Max(p => p.X) > knot.Min(p => p.X));
+        Assert.True(knot.Max(p => p.X) > band.Min(p => p.X));
+        Assert.True(band.Min(p => p.X) < pose.Head.X);
+        Assert.True(band.Max(p => p.X) > pose.Head.X);
+    }
+
+    [Fact]
+    public void HeadbandFollowsHeadRotationWithoutChangingItsShape()
+    {
+        SkeletonPose pose = FighterPoses.Get(FighterPoseKind.Idle);
+        Point Rotate(Point p) => new(pose.Head.X - (p.Y - pose.Head.Y),
+            pose.Head.Y + (p.X - pose.Head.X));
+        var rotated = pose with { Neck = Rotate(pose.Neck) };
+        var before = FighterSilhouette.CreateHeadbandContours(in pose);
+        var after = FighterSilhouette.CreateHeadbandContours(in rotated);
+        Assert.Equal(before.Length, after.Length);
+        for (int i = 0; i < before.Length; i++)
+        {
+            Assert.Equal(before[i].Length, after[i].Length);
+            for (int j = 0; j < before[i].Length; j++)
+            {
+                var expected = Rotate(before[i][j]);
+                Assert.Equal(expected.X, after[i][j].X, 8);
+                Assert.Equal(expected.Y, after[i][j].Y, 8);
+            }
+        }
+        AssertValidContours(after);
+    }
+
+    [Fact]
+    public void HeadbandClothIsOpaqueAndDistinguishableFromBothSilhouettes()
+    {
+        var one = FighterRenderer.HeadbandColor(true);
+        var two = FighterRenderer.HeadbandColor(false);
+        Assert.NotEqual(one, two);
+        foreach (bool playerOne in new[] { true, false })
+        {
+            var ink = FighterRenderer.InkColor(playerOne);
+            var cloth = FighterRenderer.HeadbandColor(playerOne);
+            Assert.Equal((byte)255, cloth.A);
+            Assert.True(cloth.R + cloth.G + cloth.B > ink.R + ink.G + ink.B + 100);
+        }
+    }
+
+    [Fact]
+    public void BothFightersUseDistinctOpaqueDarkInk()
+    {
+        var one = FighterRenderer.InkColor(true);
+        var two = FighterRenderer.InkColor(false);
+        Assert.NotEqual(one, two);
+        Assert.All(new[] { one, two }, color =>
+        {
+            Assert.Equal((byte)255, color.A);
+            Assert.InRange((int)color.R, 0, 65);
+            Assert.InRange((int)color.G, 0, 65);
+            Assert.InRange((int)color.B, 0, 65);
+        });
+    }
+
+    [Fact]
     public void GroundMarkerFollowsHorizontalPositionButStaysBelowArenaFloor()
     {
         var camera = new CoordinateTransform(new Size(1000, 600), -18, 18, 2, 6);

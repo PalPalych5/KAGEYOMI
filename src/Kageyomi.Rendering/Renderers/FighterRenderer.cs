@@ -8,7 +8,19 @@ namespace Kageyomi.Rendering.Renderers;
 
 public sealed class FighterRenderer
 {
-    private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#171715"));
+    // Два оттенка почти чёрной туши. При перекрытии контуры не
+    // превращаются в одну заливку; дополнительных обводок нет.
+    private static readonly IBrush PlayerOneInk = new SolidColorBrush(InkColor(true));
+    private static readonly IBrush PlayerTwoInk = new SolidColorBrush(InkColor(false));
+    private static readonly IBrush PlayerOneHeadband = new SolidColorBrush(HeadbandColor(true));
+    private static readonly IBrush PlayerTwoHeadband = new SolidColorBrush(HeadbandColor(false));
+
+    internal static Color InkColor(bool isPlayerOne) =>
+        Color.Parse(isPlayerOne ? "#131B1D" : "#392D2A");
+
+    // Приглушённый цвет ткани связан с цветом маркера игрока.
+    internal static Color HeadbandColor(bool isPlayerOne) =>
+        Color.Parse(isPlayerOne ? "#647E83" : "#986861");
     // Один мягкий градиент на игрока: узкий горизонтальный световой след,
     // без контура, горба, кольца и многослойной геометрии.
     private static readonly IBrush PlayerOneMarker = CreateMarkerBrush(Color.Parse("#69B7FF"));
@@ -95,7 +107,7 @@ public sealed class FighterRenderer
             return;
 
         SkeletonPose pose = FighterAnimationResolver.ResolvePose(in fighter);
-        StreamGeometry geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose);
+        var geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose);
         Point origin = transform.ToScreen(fighter.X, fighter.Y);
         double scale = transform.Scale;
         int facing = fighter.Facing < 0 ? -1 : 1;
@@ -103,24 +115,27 @@ public sealed class FighterRenderer
         // Локальная геометрия одинакова для обеих ориентаций и масштабов.
         using (context.PushTransform(new Matrix(scale * facing, 0, 0, -scale, origin.X, origin.Y)))
         {
-            // Цельный силуэт без цветной обводки и внутренних линий.
-            context.DrawGeometry(Ink, null, geometry);
+            // Цельный силуэт без обводки; единственный локальный цвет —
+            // тканевая повязка, не контур лица или суставов.
+            context.DrawGeometry(isPlayerOne ? PlayerOneInk : PlayerTwoInk, null, geometry.Body);
+            context.DrawGeometry(isPlayerOne ? PlayerOneHeadband : PlayerTwoHeadband, null, geometry.Headband);
         }
     }
 
     private sealed class PoseCache
     {
         private SkeletonPose _pose;
-        private StreamGeometry? _geometry;
+        private (StreamGeometry Body, StreamGeometry Headband)? _geometry;
 
-        public StreamGeometry Get(in SkeletonPose pose)
+        public (StreamGeometry Body, StreamGeometry Headband) Get(in SkeletonPose pose)
         {
             if (_geometry is null || _pose != pose)
             {
-                _geometry = FighterSilhouette.CreateGeometry(in pose);
+                _geometry = (FighterSilhouette.CreateGeometry(in pose),
+                    FighterSilhouette.CreateHeadbandGeometry(in pose));
                 _pose = pose;
             }
-            return _geometry;
+            return _geometry.Value;
         }
     }
 }

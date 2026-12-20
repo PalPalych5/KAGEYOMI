@@ -3,6 +3,7 @@ using Xunit;
 using Kageyomi.Core;
 using Kageyomi.Rendering.Animation;
 using Kageyomi.Rendering.Models;
+using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.App.Tests;
 
@@ -152,6 +153,25 @@ public sealed class AttackAnimationTests
                 return Pose(playerOne ? render.Player1 : render.Player2);
             }
 
+            // Проверяем силуэт не только по суставам: в активной фазе и при
+            // опускании кулак и рукав не должны закрывать голову и повязку.
+            // Реальный матч содержит оба направления, а геометрия локальна.
+            for (int i = contact; i <= endActive + 3 * quarter; i++)
+            {
+                var pose = At(i);
+                AssertUppercutClearsHead(in pose, i, playerOne);
+                if (i <= endActive)
+                {
+                    Assert.True(pose.RearHand.Y > pose.Head.Y,
+                        $"Uppercut fist is not above head at frame {i}");
+                    // Рука поднимается вверх, а не вытягивается горизонтально.
+                    // Предплечье почти вертикально; локоть остаётся впереди.
+                    Assert.InRange(pose.RearElbow.Y - pose.Shoulder.Y, .28, .34);
+                    Assert.InRange(pose.RearElbow.X - pose.Shoulder.X, .27, .32);
+                    Assert.InRange(pose.RearHand.X - pose.RearElbow.X, -.065, .015);
+                }
+            }
+
             // От крайней позы возвращаемся к моменту контакта, затем опускаем руку впереди тела.
             Assert.True(At(endActive).RearElbow.X > At(endActive).Shoulder.X);
             Assert.True(At(endActive).RearHand.X > At(endActive).Shoulder.X);
@@ -186,6 +206,53 @@ public sealed class AttackAnimationTests
             AssertPoint(Idle.FrontFoot, At(action.TotalFrames).FrontFoot);
             AssertPoint(Idle.RearFoot, At(action.TotalFrames).RearFoot);
         }
+    }
+
+    private static void AssertUppercutClearsHead(in SkeletonPose pose, int frame, bool playerOne)
+    {
+        var head = FighterSilhouette.CreateContours(in pose)[^1];
+        var headParts = FighterSilhouette.CreateHeadbandContours(in pose).Append(head);
+        var arm = FighterSilhouette.CreateArmContours(in pose, rear: true);
+        foreach (var part in headParts)
+            foreach (var sleeve in arm)
+                Assert.False(PolygonsOverlap(part, sleeve),
+                    $"Uppercut arm overlaps head or headband at frame {frame}, playerOne={playerOne}");
+    }
+
+    private static bool PolygonsOverlap(Point[] a, Point[] b)
+    {
+        static double Cross(Point p, Point q, Point r) =>
+            (q.X - p.X) * (r.Y - p.Y) - (q.Y - p.Y) * (r.X - p.X);
+
+        static bool Contains(Point p, Point[] polygon)
+        {
+            bool inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+            {
+                var x = polygon[i];
+                var y = polygon[j];
+                if ((x.Y > p.Y) != (y.Y > p.Y) &&
+                    p.X < (y.X - x.X) * (p.Y - x.Y) / (y.Y - x.Y) + x.X)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        if (Contains(a[0], b) || Contains(b[0], a)) return true;
+        for (int i = 0; i < a.Length; i++)
+        {
+            var p = a[i];
+            var q = a[(i + 1) % a.Length];
+            for (int j = 0; j < b.Length; j++)
+            {
+                var r = b[j];
+                var s = b[(j + 1) % b.Length];
+                if (Cross(p, q, r) * Cross(p, q, s) < 0 &&
+                    Cross(r, s, p) * Cross(r, s, q) < 0)
+                    return true;
+            }
+        }
+        return false;
     }
 
     [Theory]
