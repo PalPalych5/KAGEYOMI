@@ -965,6 +965,183 @@ public sealed class LanIntegrationTests
     }
 
     [Fact]
+    public async Task NetworkBattleSessionAdapter_StateChangedBeforeFinalTurnAndDisconnect_ClearsStaleErrorAndAllowsResults()
+    {
+        var initialLocal = new LocalMatchSession(timeLimitFrames: 1);
+        var initialSnapshot = initialLocal.Snapshot;
+        var window = initialSnapshot.ActiveDecisionWindow!;
+        Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()).IsValid);
+        Assert.True(initialLocal.AcceptHandoff());
+        Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()).IsValid);
+        var resolved = await initialLocal.ResolveAsync();
+        Assert.Equal(MatchStatus.Finished, resolved.FinalSnapshot.MatchStatus);
+
+        var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
+        var frames = new[] { midFrame, resolved.FinalSnapshot };
+        var hitEvent = new CombatEvent
+        {
+            FrameIndex = midFrame.FrameIndex,
+            Type = CombatEventType.Hit,
+            ActorId = PlayerId.Player1,
+            ActionId = "quick-strike",
+            DamageDealt = 7
+        };
+        var combatEvents = resolved.CombatEvents.Concat(new[] { hitEvent }).ToArray();
+        var networkTurn = new NetworkResolvedTurn(
+            resolved.ResolvedWindow,
+            resolved.AppliedChoices,
+            frames,
+            combatEvents,
+            resolved.StopReason,
+            resolved.Outcome);
+
+        var session = new ControllableNetworkMatchSession(initialSnapshot);
+        var dispatcher = new QueuedDispatcher();
+        var adapter = new NetworkBattleSessionAdapter(session, dispatcher.Dispatch);
+        var playback = new FramePlaybackController();
+        playback.SetPaused(true);
+        var vm = new BattleViewModel(adapter, () => playback, "Хост", "Гость");
+
+        try
+        {
+            session.CurrentSnapshot = resolved.FinalSnapshot;
+            session.Status = NetworkSessionStatus.Disconnected;
+            session.LastError = null;
+            session.IsFinished = false;
+            session.IsAwaitingLocalChoice = false;
+
+            var changed = new List<string?>();
+            bool finishedNotifiedWithClearState = false;
+            vm.PropertyChanged += (_, e) =>
+            {
+                changed.Add(e.PropertyName);
+                if (e.PropertyName == nameof(BattleViewModel.IsMatchFinished) &&
+                    vm.IsMatchFinished &&
+                    vm.TurnError is null)
+                {
+                    finishedNotifiedWithClearState = true;
+                }
+            };
+
+            // Первый StateChanged обработается, когда адаптер ещё не увидел финальный ход.
+            session.RaiseStateChanged();
+            session.RaiseTurnResolved(networkTurn);
+            session.RaiseDisconnected("Сессия закрыта.");
+            Assert.Equal(3, dispatcher.PendingCount);
+
+            dispatcher.Drain();
+
+            Assert.True(vm.IsMatchFinished);
+            Assert.Equal(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+            Assert.Equal(resolved.FinalSnapshot.Outcome, vm.Snapshot.Outcome);
+            Assert.True(vm.HasBattleHistory);
+            Assert.Contains(vm.BattleHistory, entry => entry.Damage == 7);
+            Assert.Null(vm.TurnError);
+            Assert.True(vm.IsDisconnected);
+            Assert.NotNull(vm.NetworkDisconnectReason);
+            Assert.DoesNotContain("Сессия закрыта", vm.NetworkDisconnectReason);
+            Assert.True(vm.ShowTerminalStatus);
+            Assert.True(vm.CanReturnToMenuFromTerminal);
+            Assert.Contains(nameof(BattleViewModel.TurnError), changed);
+            Assert.Contains(nameof(BattleViewModel.IsMatchFinished), changed);
+            Assert.True(finishedNotifiedWithClearState);
+
+            // Условия ShowResultsForFinishedMatch() выполнены.
+            Assert.NotNull(vm.Snapshot.Outcome);
+            Assert.NotEqual(MatchOutcomeType.None, vm.Snapshot.Outcome.Type);
+            Assert.True(vm.IsMatchFinished && vm.TurnError is null &&
+                vm.Snapshot.MatchStatus == MatchStatus.Finished);
+
+            var results = new ResultsViewModel(vm.Snapshot, vm.PlayerOneName, vm.PlayerTwoName, isNetworked: true);
+            results.UpdateNetworkRematchState(vm.LocalRematchRequested, vm.OpponentRematchRequested, vm.IsDisconnected, vm.NetworkDisconnectReason);
+            Assert.False(results.CanRequestRematch);
+            Assert.True(results.HasRematchStatus);
+            Assert.True(results.IsDisconnected);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task NetworkBattleSessionAdapter_DisconnectDuringUnfinishedMatch_StillReportsConnectionError()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new ControllableNetworkMatchSession(initialSnapshot);
+        var dispatcher = new QueuedDispatcher();
+        var adapter = new NetworkBattleSessionAdapter(session, dispatcher.Dispatch);
+        var vm = new BattleViewModel(adapter, () => new FramePlaybackController(), "Хост", "Гость");
+
+        try
+        {
+            session.Status = NetworkSessionStatus.Disconnected;
+            session.LastError = null;
+            session.IsAwaitingLocalChoice = false;
+            session.RaiseStateChanged();
+            session.RaiseDisconnected("Сессия закрыта.");
+
+            dispatcher.Drain();
+
+            Assert.False(vm.IsMatchFinished);
+            Assert.True(vm.IsDisconnected);
+            Assert.NotNull(vm.TurnError);
+            Assert.Equal(vm.NetworkDisconnectReason, vm.TurnError);
+            Assert.DoesNotContain("Сессия закрыта", vm.TurnError);
+            Assert.True(vm.ShowTerminalStatus);
+            Assert.True(vm.CanReturnToMenuFromTerminal);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_DisconnectAfterFinishedMatch_DoesNotClearIndependentPlaybackError()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var finishedSnapshot = initialSnapshot with
+        {
+            FrameIndex = initialSnapshot.FrameIndex + 5,
+            MatchStatus = MatchStatus.Finished,
+            Outcome = MatchOutcome.DoubleKnockout()
+        };
+        var turn = new ResolvedMatchTurn(
+            initialSnapshot.ActiveDecisionWindow!,
+            Array.Empty<PlayerChoice>(),
+            new[] { finishedSnapshot },
+            Array.Empty<CombatEvent>(),
+            SimulationStopReason.MatchFinished,
+            finishedSnapshot.Outcome);
+        var session = new FakeBattleSession(initialSnapshot) { IsNetworked = true };
+        var playback = new FramePlaybackController((_, _) =>
+            Task.FromException(new InvalidOperationException("playback failure")));
+        var vm = new BattleViewModel(session, () => playback, "Хост", "Гость");
+
+        try
+        {
+            session.Snapshot = finishedSnapshot;
+            session.IsFinished = true;
+            session.CanSubmit = false;
+            session.RaiseTurnResolved(turn);
+            Assert.Equal("Ошибка воспроизведения хода.", vm.TurnError);
+
+            session.IsDisconnected = true;
+            session.RaiseDisconnected("Сессия закрыта.");
+
+            Assert.Equal("Ошибка воспроизведения хода.", vm.TurnError);
+            Assert.Equal(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+            Assert.True(vm.IsMatchFinished);
+            Assert.True(vm.IsDisconnected);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
     public async Task BattleViewModel_DisposeSessionAsync_AwaitsAdapterDisposalStartedByStop()
     {
         var initialSnapshot = new LocalMatchSession().Snapshot;

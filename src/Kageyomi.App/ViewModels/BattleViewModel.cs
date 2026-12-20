@@ -28,6 +28,7 @@ public sealed class BattleViewModel : ViewModelBase
     private bool _stopped;
     private int _choiceRejectionVersion;
     private string? _turnError;
+    private bool _turnErrorFromDisconnect;
     private string? _networkDisconnectReason;
     private string? _networkDisconnectTitle;
     private string? _networkDisconnectDetail;
@@ -958,6 +959,7 @@ public sealed class BattleViewModel : ViewModelBase
                 // Не позволяем играть из состояния, которое могло разойтись
                 // с последним показанным кадром. Требуется перезапуск матча.
                 _turnError = "Ошибка расчёта или воспроизведения. Перезапустите матч.";
+                _turnErrorFromDisconnect = false;
             }
         }
         finally
@@ -1046,6 +1048,7 @@ public sealed class BattleViewModel : ViewModelBase
         _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
         _turnError = null;
+        _turnErrorFromDisconnect = false;
         ClearBattleHistory();
 
         PublishSnapshot(_session.Snapshot);
@@ -1080,6 +1083,7 @@ public sealed class BattleViewModel : ViewModelBase
 
         if (_session.IsDisconnected && _networkDisconnectReason is null)
             ApplyDisconnectStatus(_session.DisconnectReason, setTurnError: !IsSessionAuthoritativelyFinished());
+        ClearStaleDisconnectTurnError();
 
         LoadPlayerOptions();
         RefreshWindow();
@@ -1092,8 +1096,11 @@ public sealed class BattleViewModel : ViewModelBase
             return;
 
         _pendingNetworkTurns.Enqueue(turn);
+        bool clearedStaleError = ClearStaleDisconnectTurnError();
         if (!_isPlayingNetworkTurns)
             _ = DrainNetworkTurnsAsync();
+        else if (clearedStaleError)
+            RefreshWindow();
     }
 
     private async Task DrainNetworkTurnsAsync()
@@ -1152,7 +1159,10 @@ public sealed class BattleViewModel : ViewModelBase
         {
             Trace.TraceError("Ошибка воспроизведения сетевого хода: {0}", error);
             if (ReferenceEquals(_turnCancellation, cancellation))
+            {
                 _turnError = "Ошибка воспроизведения хода.";
+                _turnErrorFromDisconnect = false;
+            }
         }
         finally
         {
@@ -1193,6 +1203,7 @@ public sealed class BattleViewModel : ViewModelBase
         _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
         _turnError = null;
+        _turnErrorFromDisconnect = false;
         _networkDisconnectReason = null;
         _networkDisconnectTitle = null;
         _networkDisconnectDetail = null;
@@ -1273,7 +1284,25 @@ public sealed class BattleViewModel : ViewModelBase
         _networkDisconnectDetail = detail;
         _networkDisconnectReason = string.IsNullOrWhiteSpace(detail) ? title : $"{title}. {detail}";
         if (setTurnError)
+        {
             _turnError = _networkDisconnectReason;
+            _turnErrorFromDisconnect = true;
+        }
+        else if (_turnErrorFromDisconnect)
+        {
+            _turnError = null;
+            _turnErrorFromDisconnect = false;
+        }
+    }
+
+    private bool ClearStaleDisconnectTurnError()
+    {
+        if (!_turnErrorFromDisconnect || !IsSessionAuthoritativelyFinished())
+            return false;
+
+        _turnError = null;
+        _turnErrorFromDisconnect = false;
+        return true;
     }
 
     private IReadOnlyList<MovementPosition> GetMovementPositions()
