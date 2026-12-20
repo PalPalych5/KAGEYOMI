@@ -221,7 +221,7 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.True(model.OpenLanHost());
         Assert.Equal(AppScreen.LanHost, model.CurrentScreen);
         Assert.True(model.LanHostSetup.IsHost);
-        Assert.False(model.LanHostSetup.CanStart);
+        Assert.True(model.LanHostSetup.CanStart);
         Assert.Equal(LanSetupPhase.Editing, model.LanHostSetup.Phase);
         model.NavigateToMainMenu();
 
@@ -230,7 +230,10 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.True(model.LanJoinSetup.IsJoin);
         Assert.False(model.LanJoinSetup.CanStart);
         Assert.False(model.LanJoinSetup.ShowAddressError);
+        model.LanJoinSetup.HostAddress = "127.0.0.1";
+        Assert.True(model.LanJoinSetup.CanStart);
         model.LanJoinSetup.HostAddress = "999.1.1.1";
+        Assert.False(model.LanJoinSetup.CanStart);
         Assert.True(model.LanJoinSetup.ShowAddressError);
         model.NavigateToMainMenu();
 
