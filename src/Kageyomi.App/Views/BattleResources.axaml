@@ -13,6 +13,11 @@
         <ImageBrush x:Key="distance-3" Source="/Assets/Deck/Controls/distance-3.png" Stretch="Uniform" />
     </ResourceDictionary>
 
+    <ImageBrush x:Key="DeckTileNormalBrush" Source="/Assets/Deck/normal.png" Stretch="Fill" />
+    <ImageBrush x:Key="DeckTileDisabledBrush" Source="/Assets/Deck/disabled.png" Stretch="Fill" />
+    <ImageBrush x:Key="DeckTileHoverBrush" Source="/Assets/Deck/hover.png" Stretch="Fill" />
+    <ImageBrush x:Key="DeckTileSelectedBrush" Source="/Assets/Deck/selected.png" Stretch="Fill" />
+
     <ControlTheme x:Key="BattleActionTile" TargetType="RadioButton">
         <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="Background" Value="Transparent" />
@@ -29,39 +34,32 @@
             <ControlTemplate>
                 <!-- Прозрачный Background обязателен на внешнем Border, чтобы вся прямоугольная
                      поверхность плитки (края, углы, промежутки) участвовала в hit testing,
-                     пока декоративные текстурные слои ниже остаются IsHitTestVisible="False". -->
-                <Border Background="{TemplateBinding Background}" CornerRadius="5" ClipToBounds="True"
+                     пока декоративные текстурные слои ниже остаются IsHitTestVisible="False".
+                     CornerRadius задаётся прямо на слоях без ClipToBounds на контейнере,
+                     чтобы Skia не создавал отдельный RRect clip layer на каждую плитку. -->
+                <Border Background="{TemplateBinding Background}" CornerRadius="5"
                         BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
                     <Panel Background="Transparent">
-                        <Border Name="NormalTileSurface" IsHitTestVisible="False">
-                            <Border.Background>
-                                <ImageBrush Source="/Assets/Deck/normal.png" Stretch="Fill" />
-                            </Border.Background>
-                        </Border>
-                        <Border Name="DisabledTileSurface" Opacity="0" IsHitTestVisible="False">
-                            <Border.Background>
-                                <ImageBrush Source="/Assets/Deck/disabled.png" Stretch="Fill" />
-                            </Border.Background>
+                        <Border Name="NormalTileSurface" CornerRadius="4" IsHitTestVisible="False"
+                                Background="{StaticResource DeckTileNormalBrush}" />
+                        <Border Name="DisabledTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
+                                Background="{StaticResource DeckTileDisabledBrush}">
                             <Border.Transitions>
                                 <Transitions>
                                     <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
                                 </Transitions>
                             </Border.Transitions>
                         </Border>
-                        <Border Name="HoverTileSurface" Opacity="0" IsHitTestVisible="False">
-                            <Border.Background>
-                                <ImageBrush Source="/Assets/Deck/hover.png" Stretch="Fill" />
-                            </Border.Background>
+                        <Border Name="HoverTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
+                                Background="{StaticResource DeckTileHoverBrush}">
                             <Border.Transitions>
                                 <Transitions>
                                     <DoubleTransition Property="Opacity" Duration="0:0:0.11" Easing="CubicEaseOut" />
                                 </Transitions>
                             </Border.Transitions>
                         </Border>
-                        <Border Name="SelectedTileSurface" Opacity="0" IsHitTestVisible="False">
-                            <Border.Background>
-                                <ImageBrush Source="/Assets/Deck/selected.png" Stretch="Fill" />
-                            </Border.Background>
+                        <Border Name="SelectedTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
+                                Background="{StaticResource DeckTileSelectedBrush}">
                             <Border.Transitions>
                                 <Transitions>
                                     <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
