@@ -131,7 +131,7 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
 
-         Assert.True(hitTurn.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons.Contains(DecisionReason.BurstOpportunity));
+         Assert.Contains(DecisionReason.BurstOpportunity, hitTurn.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons);
 
          var burstTurn = _simulator.ApplyChoicesAndSimulate(hitTurn.State, new[]
          {

@@ -125,12 +125,10 @@ internal static class BattleHistoryFormatter
         foreach (var combatEvent in frame)
         {
             if (combatEvent.Type == CombatEventType.Knockdown &&
-                combatEvent.ActorId is { } actorId &&
-                combatEvent.TargetId is { } targetId &&
+                combatEvent.TargetId is not null &&
                 frame.Any(e =>
                     e.Type is CombatEventType.Hit or CombatEventType.Trade &&
-                    e.ActorId == actorId &&
-                    e.TargetId == targetId))
+                    HasSameCombatContext(e, combatEvent)))
             {
                 continue;
             }
@@ -142,22 +140,12 @@ internal static class BattleHistoryFormatter
                 CombatEventType.Hit => FormatAttack(
                     frameIndex,
                     combatEvent,
-                    frame.Any(e =>
-                        e.Type == CombatEventType.Knockdown &&
-                        e.ActorId == combatEvent.ActorId &&
-                        e.TargetId == combatEvent.TargetId)
-                        ? "нокдаун"
-                        : null,
+                    HasKnockdownInFrame(frame, combatEvent) ? "нокдаун" : null,
                     names),
                 CombatEventType.Trade => FormatAttack(
                     frameIndex,
                     combatEvent,
-                    frame.Any(e =>
-                        e.Type == CombatEventType.Knockdown &&
-                        e.ActorId == combatEvent.ActorId &&
-                        e.TargetId == combatEvent.TargetId)
-                        ? "размен, нокдаун"
-                        : "размен",
+                    HasKnockdownInFrame(frame, combatEvent) ? "размен, нокдаун" : "размен",
                     names),
                 CombatEventType.Block => FormatEvent(frameIndex, combatEvent, "Блок", null, names),
                 CombatEventType.Parry => FormatEvent(frameIndex, combatEvent, "Парирование", null, names),
@@ -188,6 +176,16 @@ internal static class BattleHistoryFormatter
                 entries.Add(new HistoryCandidate(entry, isTechnical));
         }
     }
+
+    private static bool HasKnockdownInFrame(IReadOnlyList<CombatEvent> frame, CombatEvent attack) =>
+        frame.Any(e =>
+            e.Type == CombatEventType.Knockdown &&
+            HasSameCombatContext(e, attack));
+
+    private static bool HasSameCombatContext(CombatEvent first, CombatEvent second) =>
+        first.ActorId == second.ActorId &&
+        first.TargetId == second.TargetId &&
+        string.Equals(first.ActionId, second.ActionId, StringComparison.Ordinal);
 
     private static BattleHistoryEntry FormatAttack(
         int frameIndex,

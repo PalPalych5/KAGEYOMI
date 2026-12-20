@@ -165,7 +165,9 @@
             <Setter Property="FontSize" Value="19" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,Auto,Auto" AutomationProperties.HelpText="{Binding StatusTooltip}"
+    <Grid RowDefinitions="Auto,Auto,Auto"
+          ToolTip.Tip="{Binding StatusTooltip}"
+          AutomationProperties.HelpText="{Binding StatusTooltip}"
           HorizontalAlignment="Stretch" VerticalAlignment="Top">
         <Grid Classes="mirror name-row" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="6,0,6,1" VerticalAlignment="Top">
             <TextBlock Grid.Column="0" x:Name="FighterNameText"

@@ -529,6 +529,44 @@ public sealed class BattleActionIntegrationTests
     }
 
     [Fact]
+    public async Task FighterHudTooltipUpdatesWhenFighterStateChanges()
+    {
+        var engine = new SimulationEngine();
+        var state = engine.CreateInitialState();
+        state.Player1.Position = new IntVector2(-350, state.Arena.FloorY);
+        state.Player2.Position = new IntVector2(350, state.Arena.FloorY);
+        WithPrompt(engine, state, DecisionReason.Ready, PlayerId.Player1, PlayerId.Player2);
+
+        var battle = CreateBattle(engine, state, "Ая", "Рэн");
+        var redChanges = new List<string?>();
+        try
+        {
+            Assert.Equal("Готов", battle.RedFighter.StatusTooltip);
+            battle.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(BattleViewModel.RedFighter))
+                    redChanges.Add(battle.RedFighter.StatusTooltip);
+            };
+
+            battle.SelectAction(FindAction(battle, "quick-strike"));
+            await battle.LockInAsync();
+            battle.AcceptHandoff();
+            battle.SelectAction(FindAction(battle, "wait"));
+            await battle.LockInAsync();
+
+            Assert.Null(battle.TurnError);
+            Assert.NotEmpty(redChanges);
+            Assert.Contains("Оглушение, осталось кадров:", battle.RedFighter.StatusTooltip);
+            Assert.Contains("Влияние на отбрасывание:", battle.RedFighter.StatusTooltip);
+            Assert.NotEqual("Готов", battle.RedFighter.StatusTooltip);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Fact]
     public async Task CombatEventsDecisionReasonAndStatusUpdateDuringBattle()
     {
         var engine = new SimulationEngine();

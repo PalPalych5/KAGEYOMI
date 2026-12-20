@@ -679,8 +679,19 @@ public sealed class DesignSystemConsistencyTests
     {
         var hud = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "FighterHud.axaml"));
         Assert.Contains("RowDefinitions=\"Auto,Auto,Auto\"", hud);
-        Assert.Contains("AutomationProperties.HelpText=\"{Binding StatusTooltip}\"", hud);
         Assert.DoesNotContain("fighter-status", hud);
+    }
+
+    [Fact]
+    public void FighterHudRootExposesStatusTooltipToPointerAndAccessibility()
+    {
+        var hud = XDocument.Parse(File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "FighterHud.axaml")));
+        var root = hud.Root!.Elements().Single(element =>
+            element.Name.LocalName == "Grid" &&
+            element.Attribute("RowDefinitions")?.Value == "Auto,Auto,Auto");
+
+        Assert.Equal("{Binding StatusTooltip}", root.Attribute("ToolTip.Tip")?.Value);
+        Assert.Equal("{Binding StatusTooltip}", root.Attribute("AutomationProperties.HelpText")?.Value);
     }
 
     [Fact]

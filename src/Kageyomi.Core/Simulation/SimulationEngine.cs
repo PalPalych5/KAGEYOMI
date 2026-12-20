@@ -1729,9 +1729,6 @@ namespace Kageyomi.Core
 
          if (armFreeCancel)
          {
-            if (!FreeCancelEnabled)
-               return ValidationResult.Fail(UnavailableReason.NotImplemented, "Отмена Free Cancel пока не реализована.");
-
             int requiredCharges = expectedKind == ChoiceKind.FreeCancel ? 2 : 1;
             if (!entry.CanArmFreeCancel || fighter.FreeCancelCharges < requiredCharges)
                return ValidationResult.Fail(UnavailableReason.NoFreeCancelCharges, "Нельзя пометить приём для Free Cancel (нет зарядов или приём не отменяется).");

@@ -201,6 +201,26 @@ public sealed class BattleHistoryTests
     }
 
     [Fact]
+    public void SimultaneousGrabAndEnergyWaveAttributesKnockdownOnlyToGrab()
+    {
+        var events = new[]
+        {
+            Event(10, CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2,
+                "grab", 10, "Попадание: Захват (10 урона)."),
+            Event(10, CombatEventType.Knockdown, PlayerId.Player1, PlayerId.Player2,
+                "grab", 0, "Цель сбита с ног (Knockdown)."),
+            Event(10, CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2,
+                "energy_wave", 10, "Попадание: Энергетическая волна (10 урона).")
+        };
+
+        var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн", limit: 10);
+
+        Assert.Equal(2, entries.Count);
+        AssertEntry(entries[0], "Ая", BattleHistoryTone.PlayerOne, "Захват", 10, "нокдаун");
+        AssertEntry(entries[1], "Ая", BattleHistoryTone.PlayerOne, "Энергетическая волна", 10, null);
+    }
+
+    [Fact]
     public void FormatsSimpleActionsAndSingleTradeAsStructuredFields()
     {
         var events = new[]
