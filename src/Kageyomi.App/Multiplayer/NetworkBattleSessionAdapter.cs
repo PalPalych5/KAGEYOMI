@@ -15,10 +15,13 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 {
     private readonly INetworkMatchSession _session;
     private readonly Action<Action> _dispatch;
+    private readonly object _disposeGate = new();
     private FrameSnapshot _snapshot;
     private bool _isDisconnected;
+    private bool _disconnectNotified;
     private string? _disconnectReason;
-    private bool _disposed;
+    private volatile bool _disposed;
+    private Task? _disposeTask;
 
     public NetworkBattleSessionAdapter(INetworkMatchSession session, Action<Action> dispatch)
     {
@@ -125,21 +128,34 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 
     public MatchRecord? GetMatchRecordCopy() => _session.GetMatchRecordCopy();
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
-            return;
+        Task disposeTask;
+        lock (_disposeGate)
+        {
+            if (_disposeTask is null)
+            {
+                bool shouldNotifyPeer = !_isDisconnected &&
+                    _session.Status is NetworkSessionStatus.InMatch or NetworkSessionStatus.Finished or NetworkSessionStatus.Handshaking;
 
-        bool shouldNotifyPeer = !_isDisconnected &&
-            _session.Status is NetworkSessionStatus.InMatch or NetworkSessionStatus.Finished or NetworkSessionStatus.Handshaking;
+                _disposed = true;
+                _session.StateChanged -= OnSessionStateChanged;
+                _session.TurnResolved -= OnSessionTurnResolved;
+                _session.ChoiceRejected -= OnSessionChoiceRejected;
+                _session.MatchReset -= OnSessionMatchReset;
+                _session.Disconnected -= OnSessionDisconnected;
 
-        _disposed = true;
-        _session.StateChanged -= OnSessionStateChanged;
-        _session.TurnResolved -= OnSessionTurnResolved;
-        _session.ChoiceRejected -= OnSessionChoiceRejected;
-        _session.MatchReset -= OnSessionMatchReset;
-        _session.Disconnected -= OnSessionDisconnected;
+                _disposeTask = DisposeCoreAsync(shouldNotifyPeer);
+            }
 
+            disposeTask = _disposeTask;
+        }
+
+        return new ValueTask(disposeTask);
+    }
+
+    private async Task DisposeCoreAsync(bool shouldNotifyPeer)
+    {
         if (shouldNotifyPeer)
         {
             try
@@ -249,11 +265,16 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
     {
         DispatchIfActive(() =>
         {
-            if (_isDisconnected)
+            _isDisconnected = true;
+
+            // Состояние отключения и факт доставки уведомления разделены:
+            // StateChanged мог обработаться раньше и уже выставить _isDisconnected,
+            // но событие Disconnected всё равно должно быть доставлено ровно один раз.
+            if (_disconnectNotified)
                 return;
 
-            _isDisconnected = true;
             _disconnectReason = NormalizeDisconnectReason(reason);
+            _disconnectNotified = true;
             Disconnected?.Invoke(_disconnectReason);
         });
     }

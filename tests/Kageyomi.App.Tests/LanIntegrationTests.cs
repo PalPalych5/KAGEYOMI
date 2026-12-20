@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -700,6 +701,430 @@ public sealed class LanIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task BattleViewModel_ChoiceRejectedBeforeSubmitCompletes_PreservesErrorAndRestoresControls()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<ValidationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int submitCalls = 0;
+        var session = new FakeBattleSession(initialSnapshot)
+        {
+            SubmitHandler = (_, _, _, _) =>
+            {
+                Interlocked.Increment(ref submitCalls);
+                started.TrySetResult();
+                return completion.Task;
+            }
+        };
+        var vm = new BattleViewModel(session, () => new FramePlaybackController(), "Хост", "Гость");
+        try
+        {
+            var waitOption = vm.ActionGroups
+                .SelectMany(g => g.Options)
+                .First(o => o.Key == "wait");
+            vm.SelectAction(waitOption);
+            Assert.True(vm.CanLockIn);
+
+            var changed = new List<string?>();
+            vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+            var lockInTask = vm.LockInAsync();
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(lockInTask.IsCompleted);
+            Assert.False(vm.CanEdit);
+            Assert.False(vm.CanLockIn);
+
+            // Хост отклоняет команду до завершения транспортной отправки.
+            session.RaiseChoiceRejected("Команда отклонена хостом.");
+            Assert.Equal("Команда отклонена хостом.", vm.ConfirmationHelp);
+            Assert.False(vm.CanEdit);
+            Assert.False(vm.CanLockIn);
+
+            changed.Clear();
+            completion.SetResult(ValidationResult.Ok());
+            await lockInTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal("Команда отклонена хостом.", vm.ConfirmationHelp);
+            Assert.True(vm.CanEdit);
+            Assert.True(vm.CanLockIn);
+            Assert.Contains(nameof(BattleViewModel.CanEdit), changed);
+            Assert.Contains(nameof(BattleViewModel.CanLockIn), changed);
+            Assert.Equal(1, submitCalls);
+
+            // Повторная отправка — осмысленное действие, очищающее старую ошибку.
+            session.SubmitHandler = (_, _, _, _) =>
+            {
+                Interlocked.Increment(ref submitCalls);
+                return Task.FromResult(ValidationResult.Ok());
+            };
+            await vm.LockInAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(2, submitCalls);
+            Assert.NotEqual("Команда отклонена хостом.", vm.ConfirmationHelp);
+            Assert.True(vm.CanEdit);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task NetworkBattleSessionAdapter_DeliversDisconnectOnceRegardlessOfQueuedEventOrder(int order)
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new ControllableNetworkMatchSession(initialSnapshot);
+        var dispatcher = new QueuedDispatcher();
+        await using var adapter = new NetworkBattleSessionAdapter(session, dispatcher.Dispatch);
+
+        int disconnectedCount = 0;
+        string? deliveredReason = null;
+        int stateChangedCount = 0;
+        adapter.Disconnected += reason =>
+        {
+            disconnectedCount++;
+            deliveredReason = reason;
+        };
+        adapter.StateChanged += () => stateChangedCount++;
+
+        switch (order)
+        {
+            case 0:
+                // Ранее поставленный в очередь StateChanged выполнится уже после разрыва.
+                session.RaiseStateChanged();
+                session.Status = NetworkSessionStatus.Disconnected;
+                session.LastError = null;
+                session.RaiseDisconnected("Сессия закрыта.");
+                session.RaiseStateChanged();
+                break;
+            case 1:
+                // Состояние уже Disconnected, StateChanged поставлен раньше Disconnected.
+                session.Status = NetworkSessionStatus.Disconnected;
+                session.LastError = null;
+                session.RaiseStateChanged();
+                session.RaiseDisconnected("Сессия закрыта.");
+                break;
+            default:
+                // Штатный порядок: Disconnected поставлен раньше StateChanged.
+                session.Status = NetworkSessionStatus.Disconnected;
+                session.LastError = null;
+                session.RaiseDisconnected("Сессия закрыта.");
+                session.RaiseStateChanged();
+                break;
+        }
+
+        dispatcher.Drain();
+
+        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Сессия закрыта.");
+        var expectedReason = $"{title}. {detail}";
+        Assert.Equal(1, disconnectedCount);
+        Assert.True(adapter.IsDisconnected);
+        Assert.Equal(expectedReason, deliveredReason);
+        Assert.Equal(expectedReason, adapter.DisconnectReason);
+        Assert.True(stateChangedCount >= 1);
+
+        // Повторные уведомления не доставляют событие повторно и не меняют причину.
+        session.RaiseStateChanged();
+        session.RaiseDisconnected("Повторное уведомление.");
+        session.RaiseStateChanged();
+        dispatcher.Drain();
+        Assert.Equal(1, disconnectedCount);
+        Assert.Equal(expectedReason, deliveredReason);
+        Assert.Equal(expectedReason, adapter.DisconnectReason);
+    }
+
+    [Fact]
+    public async Task NetworkBattleSessionAdapter_QueuedEventsAfterDisposeAreNotDelivered()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var turn = new NetworkResolvedTurn(
+            initialSnapshot.ActiveDecisionWindow!,
+            Array.Empty<PlayerChoice>(),
+            new[] { initialSnapshot },
+            Array.Empty<CombatEvent>(),
+            SimulationStopReason.NextDecisionWindow,
+            MatchOutcome.None);
+        var session = new ControllableNetworkMatchSession(initialSnapshot);
+        var dispatcher = new QueuedDispatcher();
+        var adapter = new NetworkBattleSessionAdapter(session, dispatcher.Dispatch);
+
+        int delivered = 0;
+        adapter.StateChanged += () => delivered++;
+        adapter.TurnResolved += _ => delivered++;
+        adapter.ChoiceRejected += _ => delivered++;
+        adapter.MatchReset += () => delivered++;
+        adapter.Disconnected += _ => delivered++;
+
+        session.RaiseStateChanged();
+        session.RaiseTurnResolved(turn);
+        session.RaiseChoiceRejected("Отклонено.");
+        session.RaiseMatchReset();
+        session.RaiseDisconnected("Сессия закрыта.");
+        Assert.True(dispatcher.PendingCount >= 5);
+
+        await adapter.DisposeAsync();
+        dispatcher.Drain();
+
+        Assert.Equal(0, delivered);
+        Assert.Equal(1, session.DisposeCalls);
+
+        // После отписки новые события сессии не должны ставиться в диспетчер.
+        session.RaiseStateChanged();
+        session.RaiseDisconnected("Сессия закрыта.");
+        Assert.Equal(0, dispatcher.PendingCount);
+        Assert.Equal(0, delivered);
+
+        await adapter.DisposeAsync();
+        Assert.Equal(1, session.DisposeCalls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NetworkBattleSessionAdapter_DisconnectDuringFinalTurnPlayback_PreservesFinishedResultAndDisablesRematch(
+        bool stateChangedQueuedFirst)
+    {
+        var initialLocal = new LocalMatchSession(timeLimitFrames: 1);
+        var initialSnapshot = initialLocal.Snapshot;
+        var window = initialSnapshot.ActiveDecisionWindow!;
+        Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()).IsValid);
+        Assert.True(initialLocal.AcceptHandoff());
+        Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()).IsValid);
+        var resolved = await initialLocal.ResolveAsync();
+        Assert.Equal(MatchStatus.Finished, resolved.FinalSnapshot.MatchStatus);
+
+        var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
+        var frames = new[] { midFrame, resolved.FinalSnapshot };
+        var networkTurn = new NetworkResolvedTurn(
+            resolved.ResolvedWindow,
+            resolved.AppliedChoices,
+            frames,
+            resolved.CombatEvents,
+            resolved.StopReason,
+            resolved.Outcome);
+
+        var session = new ControllableNetworkMatchSession(initialSnapshot);
+        var dispatcher = new QueuedDispatcher();
+        var adapter = new NetworkBattleSessionAdapter(session, dispatcher.Dispatch);
+        var playback = new FramePlaybackController();
+        playback.SetPaused(true);
+        var vm = new BattleViewModel(adapter, () => playback, "Хост", "Гость");
+
+        try
+        {
+            session.CurrentSnapshot = resolved.FinalSnapshot;
+            session.IsFinished = true;
+            session.IsAwaitingLocalChoice = false;
+            session.Status = NetworkSessionStatus.Finished;
+            session.RaiseTurnResolved(networkTurn);
+            dispatcher.Drain();
+
+            Assert.True(vm.IsTurnRunning);
+            Assert.True(playback.IsPlaying);
+            Assert.NotEqual(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+
+            if (stateChangedQueuedFirst)
+            {
+                // Очередной StateChanged был поставлен ещё до разрыва и выполнится первым.
+                session.RaiseStateChanged();
+                session.Status = NetworkSessionStatus.Disconnected;
+                session.LastError = null;
+                session.RaiseDisconnected("Сессия закрыта.");
+                session.RaiseStateChanged();
+            }
+            else
+            {
+                session.Status = NetworkSessionStatus.Disconnected;
+                session.LastError = null;
+                session.RaiseDisconnected("Сессия закрыта.");
+                session.RaiseStateChanged();
+            }
+
+            dispatcher.Drain();
+
+            Assert.True(vm.IsMatchFinished);
+            Assert.Null(vm.TurnError);
+            Assert.Equal(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+            Assert.Equal(resolved.FinalSnapshot.Outcome, vm.Snapshot.Outcome);
+            Assert.True(vm.IsDisconnected);
+            Assert.NotNull(vm.NetworkDisconnectReason);
+            Assert.DoesNotContain("Сессия закрыта", vm.NetworkDisconnectReason);
+
+            var results = new ResultsViewModel(vm.Snapshot, vm.PlayerOneName, vm.PlayerTwoName, isNetworked: true);
+            results.UpdateNetworkRematchState(vm.LocalRematchRequested, vm.OpponentRematchRequested, vm.IsDisconnected, vm.NetworkDisconnectReason);
+            Assert.False(results.CanRequestRematch);
+            Assert.True(results.HasRematchStatus);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_DisposeSessionAsync_AwaitsAdapterDisposalStartedByStop()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var session = new ControllableNetworkMatchSession(initialSnapshot)
+        {
+            DisposeHandler = async () =>
+            {
+                disposeStarted.TrySetResult();
+                await allowDispose.Task.ConfigureAwait(false);
+            }
+        };
+        var dispatcher = new QueuedDispatcher();
+        var adapter = new NetworkBattleSessionAdapter(session, dispatcher.Dispatch);
+        var vm = new BattleViewModel(adapter, () => new FramePlaybackController(), "Хост", "Гость");
+
+        try
+        {
+            var disposeTask = vm.DisposeSessionAsync();
+            await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(disposeTask.IsCompleted);
+
+            allowDispose.TrySetResult();
+            await disposeTask.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, session.DisposeCalls);
+        }
+        finally
+        {
+            allowDispose.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_CanceledNetworkTurnContinuation_DoesNotRecordOldEventsOrFramesAfterReset()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new FakeBattleSession(initialSnapshot) { IsNetworked = true };
+        var delay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var playback = new FramePlaybackController((_, _) => delay.Task);
+        var vm = new BattleViewModel(session, () => playback, "Хост", "Гость");
+        var previousContext = SynchronizationContext.Current;
+        var context = new ManualSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            var oldFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
+            var oldEvent = new CombatEvent
+            {
+                FrameIndex = oldFrame.FrameIndex,
+                Type = CombatEventType.Hit,
+                ActorId = PlayerId.Player2,
+                ActionId = "quick-strike",
+                DamageDealt = 7
+            };
+            var turn = new ResolvedMatchTurn(
+                initialSnapshot.ActiveDecisionWindow!,
+                Array.Empty<PlayerChoice>(),
+                new[] { oldFrame },
+                new[] { oldEvent },
+                SimulationStopReason.NextDecisionWindow,
+                MatchOutcome.None);
+
+            session.RaiseTurnResolved(turn);
+            Assert.True(vm.IsTurnRunning);
+            delay.SetResult();
+            Assert.True(context.RunNext());
+            Assert.True(context.PendingCount > 0);
+
+            // Сброс матча происходит до продолжения старого воспроизведения.
+            session.Snapshot = initialSnapshot;
+            session.RaiseMatchReset();
+            Assert.False(vm.IsTurnRunning);
+            Assert.Empty(vm.BattleHistory);
+            var snapshotAfterReset = vm.Snapshot;
+
+            while (context.RunNext())
+            {
+            }
+
+            Assert.Equal(snapshotAfterReset.FrameIndex, vm.Snapshot.FrameIndex);
+            Assert.Empty(vm.BattleHistory);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_CanceledPlaybackFinally_DoesNotClobberNewActiveTurnOnDisconnect()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new FakeBattleSession(initialSnapshot) { IsNetworked = true };
+        var firstDelay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondDelay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int playbacks = 0;
+        FramePlaybackController CreatePlayback() =>
+            ++playbacks == 1
+                ? new FramePlaybackController((_, _) => firstDelay.Task)
+                : new FramePlaybackController((_, _) => secondDelay.Task);
+        var vm = new BattleViewModel(session, CreatePlayback, "Хост", "Гость");
+        var previousContext = SynchronizationContext.Current;
+        var context = new ManualSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            var oldFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
+            var oldTurn = new ResolvedMatchTurn(
+                initialSnapshot.ActiveDecisionWindow!,
+                Array.Empty<PlayerChoice>(),
+                new[] { oldFrame },
+                Array.Empty<CombatEvent>(),
+                SimulationStopReason.NextDecisionWindow,
+                MatchOutcome.None);
+            session.RaiseTurnResolved(oldTurn);
+            firstDelay.SetResult();
+            Assert.True(context.RunNext());
+            Assert.True(context.PendingCount > 0);
+
+            // Реванш отменяет старый ход, но продолжение его finally ещё в очереди.
+            session.Snapshot = initialSnapshot;
+            session.RaiseMatchReset();
+
+            var finishedSnapshot = initialSnapshot with
+            {
+                FrameIndex = initialSnapshot.FrameIndex + 5,
+                MatchStatus = MatchStatus.Finished,
+                Outcome = MatchOutcome.DoubleKnockout()
+            };
+            var finalTurn = new ResolvedMatchTurn(
+                initialSnapshot.ActiveDecisionWindow!,
+                Array.Empty<PlayerChoice>(),
+                new[] { finishedSnapshot },
+                Array.Empty<CombatEvent>(),
+                SimulationStopReason.MatchFinished,
+                finishedSnapshot.Outcome);
+            session.RaiseTurnResolved(finalTurn);
+            Assert.True(vm.IsTurnRunning);
+
+            // Старый finally не должен сбрасывать активный ход нового матча.
+            Assert.True(context.RunNext());
+
+            session.IsDisconnected = true;
+            session.RaiseDisconnected("Сессия закрыта.");
+
+            Assert.True(vm.IsMatchFinished);
+            Assert.Null(vm.TurnError);
+            Assert.Equal(MatchStatus.Finished, vm.Snapshot.MatchStatus);
+            Assert.Equal(finishedSnapshot.Outcome, vm.Snapshot.Outcome);
+        }
+        finally
+        {
+            secondDelay.TrySetResult();
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+            await vm.DisposeSessionAsync();
+        }
+    }
+
     private sealed class FakeBattleSession : IBattleSession
     {
         public FakeBattleSession(FrameSnapshot snapshot)
@@ -794,5 +1219,116 @@ public sealed class LanIntegrationTests
         public Task DeclineRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task DisconnectAsync(string? reason = null) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class QueuedDispatcher
+    {
+        private readonly Queue<Action> _pending = new();
+
+        public int PendingCount => _pending.Count;
+
+        public void Dispatch(Action action) => _pending.Enqueue(action);
+
+        public void Drain()
+        {
+            while (_pending.Count > 0)
+                _pending.Dequeue()();
+        }
+    }
+
+    private sealed class ManualSynchronizationContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
+
+        public int PendingCount => _pending.Count;
+
+        public override void Post(SendOrPostCallback d, object? state) =>
+            _pending.Enqueue((d, state));
+
+        public override void Send(SendOrPostCallback d, object? state) => d(state);
+
+        public bool RunNext()
+        {
+            if (_pending.Count == 0)
+                return false;
+
+            var (callback, state) = _pending.Dequeue();
+            var previous = Current;
+            SetSynchronizationContext(null);
+            try
+            {
+                callback(state);
+            }
+            finally
+            {
+                SetSynchronizationContext(previous);
+            }
+            return true;
+        }
+    }
+
+    private sealed class ControllableNetworkMatchSession : INetworkMatchSession
+    {
+        public ControllableNetworkMatchSession(FrameSnapshot initialSnapshot)
+        {
+            CurrentSnapshot = initialSnapshot;
+            IsAwaitingLocalChoice = initialSnapshot.ActiveDecisionWindow?.RequiresPlayer(LocalPlayerId) == true;
+        }
+
+        public NetworkSessionRole Role => NetworkSessionRole.Host;
+        public PlayerId LocalPlayerId => PlayerId.Player1;
+        public string HostPlayerName => "Хост";
+        public string ClientPlayerName => "Гость";
+        public NetworkSessionStatus Status { get; set; } = NetworkSessionStatus.InMatch;
+        public FrameSnapshot? CurrentSnapshot { get; set; }
+        public DecisionWindow? CurrentWindow => CurrentSnapshot?.ActiveDecisionWindow;
+        public bool IsFinished { get; set; }
+        public bool IsAwaitingLocalChoice { get; set; }
+        public bool HasSubmittedLocalChoice { get; set; }
+        public bool IsOpponentReady { get; set; }
+        public bool LocalRematchRequested { get; set; }
+        public bool OpponentRematchRequested { get; set; }
+        public string? LastError { get; set; }
+
+        public int DisconnectCalls { get; private set; }
+        public int DisposeCalls { get; private set; }
+        public Func<ValueTask>? DisposeHandler { get; set; }
+
+        public event Action? StateChanged;
+        public event Action<NetworkResolvedTurn>? TurnResolved;
+        public event Action<string>? ChoiceRejected;
+        public event Action? MatchReset;
+        public event Action<string>? Disconnected;
+
+        public void RaiseStateChanged() => StateChanged?.Invoke();
+        public void RaiseTurnResolved(NetworkResolvedTurn turn) => TurnResolved?.Invoke(turn);
+        public void RaiseChoiceRejected(string reason) => ChoiceRejected?.Invoke(reason);
+        public void RaiseMatchReset() => MatchReset?.Invoke();
+        public void RaiseDisconnected(string reason) => Disconnected?.Invoke(reason);
+
+        public GameState? GetPublicStateCopy() => null;
+        public MatchRecord? GetMatchRecordCopy() => null;
+
+        public Task<ValidationResult> SubmitLocalChoiceAsync(
+            int turnIndex,
+            int frameIndex,
+            DecisionChoice choice,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ValidationResult.Ok());
+
+        public Task RequestRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeclineRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task DisconnectAsync(string? reason = null)
+        {
+            DisconnectCalls++;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            DisposeCalls++;
+            return DisposeHandler is { } handler ? handler() : ValueTask.CompletedTask;
+        }
     }
 }

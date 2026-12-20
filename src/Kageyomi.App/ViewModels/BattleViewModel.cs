@@ -26,6 +26,7 @@ public sealed class BattleViewModel : ViewModelBase
     private bool _isSubmitting;
     private bool _isPaused;
     private bool _stopped;
+    private int _choiceRejectionVersion;
     private string? _turnError;
     private string? _networkDisconnectReason;
     private string? _networkDisconnectTitle;
@@ -840,11 +841,14 @@ public sealed class BattleViewModel : ViewModelBase
             return;
         }
 
-        _isSubmitting = true;
-        bool submittedSuccessfully = false;
         var session = _session;
+        var rejectionVersion = _choiceRejectionVersion;
+        bool submittedSuccessfully = false;
+        _isSubmitting = true;
         try
         {
+            // Новый осмысленный запуск отправки снимает прошлую ошибку.
+            _submissionError = null;
             RefreshWindow();
             var result = await session.SubmitChoiceAsync(
                 window.TurnIndex,
@@ -855,13 +859,24 @@ public sealed class BattleViewModel : ViewModelBase
             if (_stopped || !ReferenceEquals(_session, session))
                 return;
 
+            bool rejectedDuringSubmission = _choiceRejectionVersion != rejectionVersion;
+
             if (!result.IsValid)
             {
-                _submissionError = string.IsNullOrWhiteSpace(result.ErrorMessage)
-                    ? "Команда отклонена."
-                    : result.ErrorMessage;
+                if (!rejectedDuringSubmission)
+                {
+                    _submissionError = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? "Команда отклонена."
+                        : result.ErrorMessage;
+                }
                 return;
             }
+
+            // Успешная запись в сокет не означает, что хост принял команду.
+            // Если отклонение пришло во время отправки, сохраняем его сообщение
+            // и выбранное действие, чтобы игрок мог повторить попытку.
+            if (rejectedDuringSubmission)
+                return;
 
             _submissionError = null;
             submittedSuccessfully = true;
@@ -870,7 +885,7 @@ public sealed class BattleViewModel : ViewModelBase
         finally
         {
             _isSubmitting = false;
-            if (!_stopped && ReferenceEquals(_session, session) && !submittedSuccessfully)
+            if (!_stopped && (!submittedSuccessfully || !ReferenceEquals(_session, session)))
             {
                 LoadPlayerOptions();
                 RefreshWindow();
@@ -921,6 +936,10 @@ public sealed class BattleViewModel : ViewModelBase
                         PublishSnapshot(frame);
                     }
                 }, token);
+
+            if (!ReferenceEquals(_turnCancellation, cancellation) || token.IsCancellationRequested)
+                return;
+
             RecordCombatEvents(turn.CombatEvents);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -985,6 +1004,7 @@ public sealed class BattleViewModel : ViewModelBase
         if (_stopped) return;
         _stopped = true;
         _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         UnsubscribeFromSession(_session);
         CancelTurn();
@@ -1018,6 +1038,7 @@ public sealed class BattleViewModel : ViewModelBase
         CancelTurn();
         SelectAction(null);
         _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         UnsubscribeFromSession(_session);
         _session = _createSession();
@@ -1109,12 +1130,16 @@ public sealed class BattleViewModel : ViewModelBase
                     },
                     token);
 
-                if (turn.FrameSnapshots.Count > 0 &&
-                    ReferenceEquals(_turnCancellation, cancellation) &&
-                    !token.IsCancellationRequested)
+                if (_stopped ||
+                    !ReferenceEquals(_session, session) ||
+                    !ReferenceEquals(_turnCancellation, cancellation) ||
+                    token.IsCancellationRequested)
                 {
-                    PublishSnapshot(turn.FinalSnapshot);
+                    break;
                 }
+
+                if (turn.FrameSnapshots.Count > 0)
+                    PublishSnapshot(turn.FinalSnapshot);
 
                 RecordCombatEvents(turn.CombatEvents);
                 _activeNetworkTurn = null;
@@ -1131,10 +1156,10 @@ public sealed class BattleViewModel : ViewModelBase
         }
         finally
         {
-            _activeNetworkTurn = null;
-            _isPlayingNetworkTurns = false;
             if (ReferenceEquals(_turnCancellation, cancellation))
             {
+                _activeNetworkTurn = null;
+                _isPlayingNetworkTurns = false;
                 _turnCancellation = null;
                 LoadPlayerOptions();
                 RefreshWindow();
@@ -1149,6 +1174,7 @@ public sealed class BattleViewModel : ViewModelBase
         if (_stopped)
             return;
 
+        _choiceRejectionVersion++;
         _submissionError = string.IsNullOrWhiteSpace(reason) ? "Команда отклонена хостом." : reason;
         LoadPlayerOptions();
         RefreshWindow();
@@ -1185,16 +1211,19 @@ public sealed class BattleViewModel : ViewModelBase
             return;
 
         bool isFinished = IsSessionAuthoritativelyFinished();
-        if (isFinished && _snapshot.MatchStatus != MatchStatus.Finished)
+        if (isFinished)
         {
             if (_activeNetworkTurn is { } activeTurn)
                 RecordCombatEvents(activeTurn.CombatEvents);
             foreach (var pendingTurn in _pendingNetworkTurns)
                 RecordCombatEvents(pendingTurn.CombatEvents);
 
-            var finishedSnapshot = GetAuthoritativeFinishedSnapshot();
-            if (finishedSnapshot is not null)
-                PublishSnapshot(finishedSnapshot);
+            if (_snapshot.MatchStatus != MatchStatus.Finished)
+            {
+                var finishedSnapshot = GetAuthoritativeFinishedSnapshot();
+                if (finishedSnapshot is not null)
+                    PublishSnapshot(finishedSnapshot);
+            }
         }
 
         _pendingNetworkTurns.Clear();
