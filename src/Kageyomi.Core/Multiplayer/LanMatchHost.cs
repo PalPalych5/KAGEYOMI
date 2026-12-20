@@ -32,6 +32,7 @@ namespace Kageyomi.Core.Multiplayer
       private Task? _receiveLoop;
 
       private NetworkSessionStatus _status = NetworkSessionStatus.Idle;
+      private bool _isAccepting;
       private GameState? _initialState;
       private GameState? _state;
       private FrameSnapshot? _currentSnapshot;
@@ -107,6 +108,7 @@ namespace Kageyomi.Core.Multiplayer
             _listener.Start(backlog: 1);
             BoundPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _status = NetworkSessionStatus.Listening;
+            _isAccepting = false;
             _lastError = null;
          }
 
@@ -125,8 +127,10 @@ namespace Kageyomi.Core.Multiplayer
          {
             ObjectDisposedException.ThrowIf(_disposed, this);
             listener = _listener ?? throw new InvalidOperationException("Сначала вызовите StartListening.");
-            if (_status != NetworkSessionStatus.Listening)
-               throw new InvalidOperationException("Хост уже подключён или завершён.");
+            if (_status != NetworkSessionStatus.Listening || _isAccepting)
+               throw new InvalidOperationException("Хост уже ожидает подключение или сессия не в состоянии Listening.");
+
+            _isAccepting = true;
          }
 
          TcpClient? accepted = null;
@@ -227,16 +231,38 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (OperationCanceledException)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Ожидание подключения отменено.").ConfigureAwait(false);
+            bool shouldTerminate;
+            lock (_sync)
+            {
+               shouldTerminate = _status is NetworkSessionStatus.Listening or NetworkSessionStatus.Handshaking &&
+                                 (_client is null || ReferenceEquals(_client, accepted));
+            }
+
+            if (shouldTerminate)
+               await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Ожидание подключения отменено.").ConfigureAwait(false);
+
             throw;
          }
          catch (Exception ex) when (accepted is not null && Status != NetworkSessionStatus.InMatch)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+            bool shouldTerminate;
+            lock (_sync)
+            {
+               shouldTerminate = ReferenceEquals(_client, accepted);
+            }
+
+            if (shouldTerminate)
+               await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+
             throw;
          }
          finally
          {
+            lock (_sync)
+            {
+               _isAccepting = false;
+            }
+
             if (!receiveLoopStarted)
             {
                try { accepted?.Dispose(); } catch { }
@@ -809,6 +835,7 @@ namespace Kageyomi.Core.Multiplayer
                _status = status;
                _lastError = status == NetworkSessionStatus.Faulted ? reason : null;
             }
+            _isAccepting = false;
             _isResolving = false;
             _submittedChoices.Clear();
 

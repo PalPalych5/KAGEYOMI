@@ -316,5 +316,55 @@ namespace Kageyomi.Core.Tests
          var valid = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
          Assert.True(valid.IsValid);
       }
+      [Fact]
+      public async Task Host_AcceptClientAsync_RejectsConcurrentCalls()
+      {
+         await using var host = new LanMatchHost("Host");
+         host.StartListening(IPAddress.Loopback, port: 0);
+
+         using var acceptCts = new CancellationTokenSource();
+         var firstAcceptTask = host.AcceptClientAsync(acceptCts.Token);
+
+         // Параллельный вызов AcceptClientAsync должен быть отклонён немедленно
+         await Assert.ThrowsAsync<InvalidOperationException>(() => host.AcceptClientAsync(acceptCts.Token));
+
+         acceptCts.Cancel();
+         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => firstAcceptTask);
+         Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
+      }
+
+      [Fact]
+      public async Task Client_DoesNotResurrectSession_WhenMessagesArriveAfterDisconnect()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var _h = host;
+         await using var _c = client;
+
+         var simulator = new SimulationEngine();
+         var initialRecord = client.GetMatchRecordCopy()!;
+         var dummyState = NetworkMapper.ToDto(initialRecord.InitialState);
+         var dummySnapshot = NetworkMapper.ToDto(simulator.CreateSnapshot(initialRecord.InitialState));
+
+         await client.DisconnectAsync("Пользователь вышел из игры.");
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+
+         // Сообщение TurnResolved, пришедшее после отключения, не должно переводить сессию в Finished
+         var dummyTurn = new TurnResolvedPayload(
+             NetworkMapper.ToDto(initialRecord.InitialState.PendingDecisionWindow!),
+             Array.Empty<PlayerChoiceDto>(),
+             new[] { dummySnapshot },
+             Array.Empty<CombatEventDto>(),
+             dummyState,
+             SimulationStopReason.MatchFinished,
+             new MatchOutcomeDto(MatchOutcomeType.Draw, null, MatchEndReason.DoubleKnockout));
+
+         client.HandleTurnResolved(dummyTurn);
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+
+         // Сообщение RematchStarted, пришедшее после отключения, не должно переводить сессию в InMatch
+         var dummyRematch = new RematchStartedPayload(dummyState, dummySnapshot);
+         client.HandleRematchStarted(dummyRematch);
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+      }
    }
 }

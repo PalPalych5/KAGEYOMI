@@ -515,7 +515,7 @@ namespace Kageyomi.Core.Multiplayer
          StateChanged?.Invoke();
       }
 
-      private void HandleTurnResolved(TurnResolvedPayload payload)
+      internal void HandleTurnResolved(TurnResolvedPayload payload)
       {
          var resolvedWindow = NetworkMapper.ToDomain(payload.ResolvedWindow, _catalog);
          var appliedChoices = payload.AppliedChoices.Select(NetworkMapper.ToDomain).ToArray();
@@ -532,8 +532,12 @@ namespace Kageyomi.Core.Multiplayer
              payload.StopReason,
              outcome);
 
+         bool shouldNotify = false;
          lock (_sync)
          {
+            if (_disposed || _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
+               return;
+
             _state = resultState;
             _currentSnapshot = resolved.FinalSnapshot;
             _hasSubmittedLocalChoice = false;
@@ -546,19 +550,28 @@ namespace Kageyomi.Core.Multiplayer
 
             if (resultState.MatchStatus == MatchStatus.Finished)
                _status = NetworkSessionStatus.Finished;
+
+            shouldNotify = true;
          }
 
-         TurnResolved?.Invoke(resolved);
-         StateChanged?.Invoke();
+         if (shouldNotify)
+         {
+            TurnResolved?.Invoke(resolved);
+            StateChanged?.Invoke();
+         }
       }
 
-      private void HandleRematchStarted(RematchStartedPayload payload)
+      internal void HandleRematchStarted(RematchStartedPayload payload)
       {
          var initialState = NetworkMapper.ToDomain(payload.InitialState, _catalog);
          var initialSnapshot = NetworkMapper.ToDomain(payload.InitialSnapshot, _catalog);
 
+         bool shouldNotify = false;
          lock (_sync)
          {
+            if (_disposed || _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
+               return;
+
             _initialState = initialState.Clone();
             _state = initialState;
             _currentSnapshot = initialSnapshot;
@@ -570,10 +583,15 @@ namespace Kageyomi.Core.Multiplayer
             _localRematchRequested = false;
             _opponentRematchRequested = false;
             _status = NetworkSessionStatus.InMatch;
+
+            shouldNotify = true;
          }
 
-         MatchReset?.Invoke();
-         StateChanged?.Invoke();
+         if (shouldNotify)
+         {
+            MatchReset?.Invoke();
+            StateChanged?.Invoke();
+         }
       }
 
       private async Task TerminateSessionAsync(NetworkSessionStatus status, string reason)
