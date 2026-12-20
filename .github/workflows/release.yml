@@ -1,0 +1,194 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build, Test and Package Windows Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve version and validate tag
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content -Path "Directory.Build.props"
+          $prefix = ($props.Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1).Trim()
+          $suffixNode = $props.Project.PropertyGroup.VersionSuffix | Select-Object -First 1
+          $suffix = if ($null -ne $suffixNode) { $suffixNode.ToString().Trim() } else { "" }
+
+          if ([string]::IsNullOrWhiteSpace($prefix)) {
+            throw "VersionPrefix is missing or empty in Directory.Build.props."
+          }
+
+          $version = if ([string]::IsNullOrWhiteSpace($suffix)) { $prefix } else { "$prefix-$suffix" }
+          $tag = "v$version"
+
+          if ("$env:GITHUB_REF".StartsWith("refs/tags/v")) {
+            $refTag = "$env:GITHUB_REF_NAME"
+            if ($refTag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+              throw "Invalid SemVer tag format: '$refTag'."
+            }
+            if ($refTag -ne $tag) {
+              throw "Tag '$refTag' does not match version '$tag' from Directory.Build.props."
+            }
+          }
+
+          $isPrerelease = ($prefix -match '^0\.') -or ($version -like '*-*')
+          $packageName = "KAGEYOMI-$tag-win-x64"
+
+          "version_prefix=$prefix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$($isPrerelease.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "package_name=$packageName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Restore
+        run: dotnet restore KAGEYOMI.slnx
+
+      - name: Build
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
+
+      - name: Publish Windows x64 package
+        shell: pwsh
+        run: |
+          $stageDir = Join-Path "publish" "${{ steps.version.outputs.package_name }}"
+          if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+          dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o $stageDir
+          Copy-Item "README.md" -Destination $stageDir -Force
+          Copy-Item "CHANGELOG.md" -Destination $stageDir -Force
+
+      - name: Verify published package
+        shell: pwsh
+        run: |
+          $stageDir = Join-Path "publish" "${{ steps.version.outputs.package_name }}"
+          $exePath = Join-Path $stageDir "KAGEYOMI.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "KAGEYOMI.exe not found in '$stageDir'."
+          }
+
+          $pdbFiles = Get-ChildItem -Path $stageDir -Recurse -Filter "*.pdb"
+          if ($pdbFiles.Count -gt 0) {
+            throw "Found unexpected PDB files in package: $($pdbFiles.Name -join ', ')"
+          }
+
+          $testFiles = Get-ChildItem -Path $stageDir -Recurse | Where-Object { $_.Name -like "*Tests*" }
+          if ($testFiles.Count -gt 0) {
+            throw "Found unexpected test files in package: $($testFiles.Name -join ', ')"
+          }
+
+          $info = (Get-Item $exePath).VersionInfo
+          $expectedProduct = "${{ steps.version.outputs.version }}"
+          $expectedFile = "${{ steps.version.outputs.version_prefix }}.0"
+          if ($info.ProductVersion -ne $expectedProduct) {
+            throw "ProductVersion mismatch: expected '$expectedProduct', got '$($info.ProductVersion)'."
+          }
+          if ($info.FileVersion -ne $expectedFile) {
+            throw "FileVersion mismatch: expected '$expectedFile', got '$($info.FileVersion)'."
+          }
+
+          Write-Host "Verified KAGEYOMI.exe ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
+
+      - name: Archive and compute SHA-256
+        shell: pwsh
+        run: |
+          $packageName = "${{ steps.version.outputs.package_name }}"
+          $stageDir = Join-Path "publish" $packageName
+          $zipPath = Join-Path "publish" "$packageName.zip"
+          $shaPath = "$zipPath.sha256"
+
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $packageName.zip" | Out-File -FilePath $shaPath -Encoding ascii -NoNewline
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.package_name }}
+          path: |
+            publish/${{ steps.version.outputs.package_name }}.zip
+            publish/${{ steps.version.outputs.package_name }}.zip.sha256
+          if-no-files-found: error
+
+      - name: Extract release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: notes
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $escaped = [regex]::Escape($version)
+          $lines = Get-Content -Path "CHANGELOG.md" -Encoding utf8
+          $capturing = $false
+          $body = @()
+
+          foreach ($line in $lines) {
+            if ($line -match "^## \[$escaped\]") {
+              $capturing = $true
+              continue
+            }
+            if ($capturing -and $line -match "^## \[") {
+              break
+            }
+            if ($capturing) {
+              $body += $line
+            }
+          }
+
+          $notesText = ($body -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($notesText)) {
+            "has_notes=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            $notesPath = Join-Path "publish" "release-notes.md"
+            $notesText | Out-File -FilePath $notesPath -Encoding utf8
+            "has_notes=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "notes_path=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          $packageName = "${{ steps.version.outputs.package_name }}"
+          $zipPath = Join-Path "publish" "$packageName.zip"
+          $shaPath = "$zipPath.sha256"
+
+          $args = @(
+            "release", "create", $tag,
+            $zipPath, $shaPath,
+            "--title", "KAGEYOMI $tag",
+            "--verify-tag"
+          )
+
+          if ("${{ steps.version.outputs.is_prerelease }}" -eq "true") {
+            $args += "--prerelease"
+          }
+
+          if ("${{ steps.notes.outputs.has_notes }}" -eq "true") {
+            $args += @("--notes-file", "${{ steps.notes.outputs.notes_path }}")
+          } else {
+            $args += "--generate-notes"
+          }
+
+          & gh @args
