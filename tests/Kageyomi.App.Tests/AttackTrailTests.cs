@@ -160,7 +160,11 @@ public sealed class AttackTrailTests
         var visual = AttackTrailRenderer.Sample(in camera, stroke)!.Value;
         Assert.Equal(camera.ToScreen(stroke.Tip.X, stroke.Tip.Y), visual.Tip);
         Assert.True(visual.HalfWidth > 0);
-        Assert.InRange(visual.HalfWidth, 0, .225 * camera.Scale);
+        Assert.InRange(visual.HalfWidth, 0, .125 * camera.Scale);
+        Assert.InRange(visual.Reach, 0, .22 * camera.Scale);
+        Assert.InRange(visual.Opacity, 0, .68);
+        Assert.InRange(Math.Sqrt(Math.Pow(visual.Tip.X - visual.Tail.X, 2) +
+            Math.Pow(visual.Tip.Y - visual.Tail.Y, 2)), 0, .95 * camera.Scale + 1e-8);
         var zoomed = CoordinateTransform.ForViewport(new Size(900, 400), -18, 18, 0, 6,
             horizontalPan: at.X, zoom: 2.4);
         var enlarged = AttackTrailRenderer.Sample(in zoomed, stroke)!.Value;

@@ -1,5 +1,7 @@
 using Avalonia;
 using Kageyomi.Rendering.Models;
+using Kageyomi.Rendering.Animation;
+using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.Rendering.Geometry;
 
@@ -17,6 +19,25 @@ internal static class AutomaticCamera
         Math.Max(CoordinateTransform.PanLimit(arenaWidth, visibleWidth),
             Math.Max(0, (arenaWidth + 2 * SideMargin - visibleWidth) / 2));
 
+    // Фиксированный запас 2.4 нужен только кадрам без готового скелета.
+    // Реальные клипы (включая прыжок и апперкот) кадрируем по верхней
+    // точке самого силуэта, включая ткань, с небольшим запасом.
+    internal static double PoseHeight(in RenderFighter fighter)
+    {
+        if (fighter.ResolvedPose is null && fighter.StepPose is null) return FighterHeight;
+        var pose = FighterAnimationResolver.ResolvePose(in fighter);
+        var contours = FighterSilhouette.CreateContours(in pose, fighter.Headband);
+        double top = 0;
+        foreach (var contour in contours)
+            foreach (var point in contour)
+                top = Math.Max(top, point.Y);
+        return double.IsFinite(top) ? top + .12 : FighterHeight;
+    }
+
+    private static double RequiredHeight(in RenderFrame frame) =>
+        Math.Max(.1, Math.Max(frame.Player1.Y + PoseHeight(frame.Player1),
+            frame.Player2.Y + PoseHeight(frame.Player2)) - frame.WorldFloorY);
+
     public static bool TryCalculate(Size viewport, in RenderFrame frame, out CameraTarget target)
     {
         target = default;
@@ -29,7 +50,7 @@ internal static class AutomaticCamera
         double left = Math.Min(frame.Player1.X, frame.Player2.X);
         double right = Math.Max(frame.Player1.X, frame.Player2.X);
         double width = right - left + 2 * SideMargin;
-        double height = Math.Max(0, Math.Max(frame.Player1.Y, frame.Player2.Y) - frame.WorldFloorY) + FighterHeight;
+        double height = RequiredHeight(in frame);
         double horizontalFit = viewport.Width / (unit.Scale * width);
         double verticalFit = (unit.GroundY - viewport.Height * TopMarginFraction) / (unit.Scale * height);
         double zoom = Math.Min(CoordinateTransform.MaxZoom, Math.Min(horizontalFit, verticalFit));
@@ -77,8 +98,7 @@ internal static class AutomaticCamera
 
         var left = Math.Min(frame.Player1.X, frame.Player2.X) - SafetySideMargin;
         var right = Math.Max(frame.Player1.X, frame.Player2.X) + SafetySideMargin;
-        var height = Math.Max(0, Math.Max(frame.Player1.Y, frame.Player2.Y) - frame.WorldFloorY)
-            + FighterHeight;
+        var height = RequiredHeight(in frame);
         var horizontalFit = viewport.Width / (unit.Scale * (right - left));
         var verticalFit = (unit.GroundY - viewport.Height * SafetyTopFraction) / (unit.Scale * height);
         var safeZoom = Math.Min(CoordinateTransform.MaxZoom, Math.Min(horizontalFit, verticalFit));

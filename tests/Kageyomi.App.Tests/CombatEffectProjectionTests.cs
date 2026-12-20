@@ -108,6 +108,29 @@ public sealed class CombatEffectProjectionTests
     }
 
     [Fact]
+    public void ParryGuardEndsWhenInterruptedAndDoesNotRestartFromOldEffect()
+    {
+        var snapshot = Snapshot(10, Event(10, CombatEventType.Parry));
+        snapshot = snapshot with { Player1 = snapshot.Player1 with
+        { Grounded = true, AnimationState = FighterAnimationState.Idle } };
+        var first = RenderFrameAdapter.FromSnapshot(snapshot);
+        Assert.True(first.Player1.ParryGuard);
+        Assert.False(first.Player2.ParryGuard);
+        var interrupted = RenderFrameAdapter.FromSnapshot(snapshot with
+        {
+            FrameIndex = 11, Events = Array.Empty<CombatEvent>(),
+            Player1 = snapshot.Player1 with { AnimationState = FighterAnimationState.Hitstun }
+        }, first);
+        Assert.False(interrupted.Player1.ParryGuard);
+        var next = RenderFrameAdapter.FromSnapshot(snapshot with
+        { FrameIndex = 12, Events = Array.Empty<CombatEvent>() }, interrupted);
+        Assert.False(next.Player1.ParryGuard);
+        Assert.NotNull(next.CombatEffects);
+        Assert.False(RenderFrameAdapter.FromSnapshot(snapshot with
+        { FrameIndex = 20, Events = Array.Empty<CombatEvent>() }, first).Player1.ParryGuard);
+    }
+
+    [Fact]
     public void BurstAtCoreRootIsCenteredOnTorso()
     {
         var snapshot = Snapshot(1, Event(1, CombatEventType.Burst) with

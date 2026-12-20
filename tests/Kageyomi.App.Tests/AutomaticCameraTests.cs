@@ -1,4 +1,6 @@
 using Avalonia;
+using Kageyomi.Rendering.Animation;
+using Kageyomi.Rendering.Renderers;
 using Xunit;
 using Kageyomi.Rendering.Controls;
 using Kageyomi.Rendering.Geometry;
@@ -92,6 +94,24 @@ public sealed class AutomaticCameraTests
         var ground = foreground.Calculate(scene, viewport.Height, camera, target.Zoom, 3);
         Assert.Equal(camera.GroundY + 130, ground.Top + ground.Height * .7875, 7);
         Assert.Equal(camera.ToScreen(0, 0).X, ground.Center.X, 7);
+    }
+
+    [Fact]
+    public void HighJumpUsesActualSilhouetteInsteadOfFixedHeight()
+    {
+        var viewport = new Size(1280, 620);
+        var frame = Frame(-.5, .5, 0, 8);
+        var pose = FighterPoses.Get(FighterPoseKind.Jump);
+        var resolved = frame with { Player2 = frame.Player2 with { ResolvedPose = pose } };
+        var camera = Calculate(viewport, resolved);
+        Assert.True(camera.Scale > Calculate(viewport, frame).Scale);
+        var contours = FighterSilhouette.CreateContours(pose);
+        Assert.All(contours.SelectMany(c => c), p =>
+        {
+            var screen = camera.ToScreen(resolved.Player2.X + resolved.Player2.Facing * p.X,
+                resolved.Player2.Y + p.Y);
+            Assert.InRange(screen.Y, viewport.Height * .06 - 1e-7, viewport.Height);
+        });
     }
 
     [Fact]

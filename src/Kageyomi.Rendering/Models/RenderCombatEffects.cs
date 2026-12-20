@@ -12,6 +12,8 @@ public readonly record struct RenderCombatEffect(
     /// Ноль для ненаправленных эффектов и старого демонстрационного режима.</summary>
     public int DirectionX { get; init; }
 
+    internal const int ParryFlashFrames = 5;
+
     public int DurationFrames => Type switch
     {
         CombatEventType.Hit or CombatEventType.Trade => RenderImpact.DurationFrames,

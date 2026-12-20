@@ -8,7 +8,7 @@ namespace Kageyomi.Rendering.Renderers;
 
 public sealed class FighterRenderer
 {
-    // Два оттенка почти чёрной туши. При перекрытии контуры не
+    // Два близких нейтральных оттенка почти чёрной туши. При перекрытии контуры не
     // превращаются в одну заливку; дополнительных обводок нет.
     private static readonly IBrush PlayerOneInk = new SolidColorBrush(InkColor(true));
     private static readonly IBrush PlayerTwoInk = new SolidColorBrush(InkColor(false));
@@ -16,7 +16,7 @@ public sealed class FighterRenderer
     private static readonly IBrush PlayerTwoHeadband = new SolidColorBrush(HeadbandColor(false));
 
     internal static Color InkColor(bool isPlayerOne) =>
-        Color.Parse(isPlayerOne ? "#131B1D" : "#392D2A");
+        Color.Parse(isPlayerOne ? "#111111" : "#191919");
 
     // Цветная ткань соответствует маркерам игроков и читается на силуэтах.
     internal static Color HeadbandColor(bool isPlayerOne) =>

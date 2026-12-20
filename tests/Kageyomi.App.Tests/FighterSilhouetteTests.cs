@@ -132,7 +132,7 @@ public sealed class FighterSilhouetteTests
     }
 
     [Fact]
-    public void BothFightersUseDistinctOpaqueDarkInk()
+    public void BothFightersUseNeutralNearlyBlackInk()
     {
         var one = FighterRenderer.InkColor(true);
         var two = FighterRenderer.InkColor(false);
@@ -140,9 +140,9 @@ public sealed class FighterSilhouetteTests
         Assert.All(new[] { one, two }, color =>
         {
             Assert.Equal((byte)255, color.A);
-            Assert.InRange((int)color.R, 0, 65);
-            Assert.InRange((int)color.G, 0, 65);
-            Assert.InRange((int)color.B, 0, 65);
+            Assert.InRange((int)color.R, 0, 30);
+            Assert.Equal(color.R, color.G);
+            Assert.Equal(color.R, color.B);
         });
     }
 

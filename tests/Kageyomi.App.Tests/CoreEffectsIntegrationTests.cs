@@ -1,5 +1,6 @@
 using Avalonia;
 using Kageyomi.Core;
+using Kageyomi.Rendering.Animation;
 using Kageyomi.Rendering.Controls;
 using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
@@ -100,6 +101,20 @@ public sealed class CoreEffectsIntegrationTests
         var visual = ContactEffectRenderer.Sample(camera, effect)!.Value;
         Assert.NotNull(ContactEffectRenderer.CreateFlash(visual));
         Assert.True(ContactEffectRenderer.CreateDrop(visual, 0)!.Center.Y < visual.Center.Y);
+        var source = match.Frames.First(f => f.Events.Any(e => e.Type == CombatEventType.Parry));
+        Assert.Equal(PlayerId.Player2, effect.ActorId);
+        var timeline = match.Project();
+        for (int age = 0; age < RenderCombatEffect.ParryFlashFrames; age++)
+        {
+            var frame = timeline.GetFrame(source.FrameIndex + age);
+            Assert.True(frame.Player2.ParryGuard);
+            Assert.Equal(FighterPoseKind.Block, frame.Player2.Pose);
+            Assert.False(frame.Player1.ParryGuard);
+            var original = Assert.Single(match.Frames, f => f.FrameIndex == frame.FrameIndex);
+            Assert.Equal(original.Player2.Position.X / Unit, frame.Player2.X, 8);
+            Assert.Equal(original.Player2.Position.Y / Unit, frame.Player2.Y, 8);
+        }
+        Assert.False(timeline.GetFrame(source.FrameIndex + RenderCombatEffect.ParryFlashFrames).Player2.ParryGuard);
     }
 
     [Fact]
@@ -234,7 +249,7 @@ public sealed class CoreEffectsIntegrationTests
                     -1e-7, width + 1e-7);
                 Assert.InRange(scene.Camera.ToScreen(fighter.X + AutomaticCamera.SafetySideMargin, fighter.Y).X,
                     -1e-7, width + 1e-7);
-                Assert.InRange(scene.Camera.ToScreen(fighter.X, fighter.Y + AutomaticCamera.FighterHeight).Y,
+                Assert.InRange(scene.Camera.ToScreen(fighter.X, fighter.Y + AutomaticCamera.PoseHeight(fighter)).Y,
                     height * AutomaticCamera.SafetyTopFraction - 1e-7, height);
             }
         }

@@ -33,4 +33,7 @@ public readonly record struct RenderFighter(
 
     // Core сбрасывает CurrentActionId в момент успешного блока.
     internal bool LowGuard { get; init; }
+
+    // Визуальное удержание стойки на ключевых кадрах Parry.
+    internal bool ParryGuard { get; init; }
 }

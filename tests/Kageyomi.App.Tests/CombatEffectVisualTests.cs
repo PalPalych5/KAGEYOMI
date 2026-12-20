@@ -228,18 +228,35 @@ public sealed class CombatEffectVisualTests
             Assert.All(flash.Paper.Concat(flash.Pigment), p =>
             {
                 double dx = (p.X - v.Center.X) / v.Scale, dy = (p.Y - v.Center.Y) / v.Scale;
-                Assert.InRange(Math.Sqrt(dx * dx + dy * dy), 0, .45);
+                Assert.InRange(Math.Sqrt(dx * dx + dy * dy), 0, .56);
             });
             double width = flash.Pigment.Max(p => p.X) - flash.Pigment.Min(p => p.X);
             double height = flash.Pigment.Max(p => p.Y) - flash.Pigment.Min(p => p.Y);
-            // Не длинный мазок, а компактный отпечаток.
-            Assert.InRange(width / height, .55, 1.65);
+            // Блок — узкая дуга, остальные эффекты — компактные выплески.
+            if (type == CombatEventType.Block)
+                Assert.InRange(width / height, .1, .6);
+            else
+                Assert.InRange(width / height, .5, 2.4);
             Assert.Equal(flash.Paper, ContactEffectRenderer.CreateFlash(v)!.Paper);
         }
         var after = ContactEffectRenderer.Sample(camera, effect with { Age = flashFrames })!.Value;
         Assert.Null(ContactEffectRenderer.CreateFlash(after));
         Assert.NotNull(ContactEffectRenderer.CreateDrop(after, 0));
         Assert.True(ContactEffectRenderer.CreateDrop(after, 0)!.Opacity > .015);
+    }
+
+    [Fact]
+    public void ContactSilhouettesDistinguishHitBlockAndParry()
+    {
+        var hit = ContactEffectRenderer.Sample(Camera(), Effect(CombatEventType.Hit) with { DirectionX = 1 })!.Value;
+        var block = ContactEffectRenderer.Sample(Camera(), Effect(CombatEventType.Block) with { DirectionX = 1 })!.Value;
+        var parry = ContactEffectRenderer.Sample(Camera(), Effect(CombatEventType.Parry))!.Value;
+        var h = ContactEffectRenderer.CreateFlash(hit)!.Pigment;
+        var b = ContactEffectRenderer.CreateFlash(block)!.Pigment;
+        var p = ContactEffectRenderer.CreateFlash(parry)!.Pigment;
+        Assert.True(h.Max(q => q.X) - hit.Center.X > hit.Center.X - h.Min(q => q.X));
+        Assert.True(b.Max(q => q.Y) - b.Min(q => q.Y) > 2 * (b.Max(q => q.X) - b.Min(q => q.X)));
+        Assert.True(parry.Center.Y - p.Min(q => q.Y) > p.Max(q => q.Y) - parry.Center.Y);
     }
 
     [Theory]
@@ -275,7 +292,7 @@ public sealed class CombatEffectVisualTests
             Assert.All(drop.Contour, p =>
             {
                 double dx = (p.X - drop.Center.X) / first.Scale, dy = (p.Y - drop.Center.Y) / first.Scale;
-                Assert.InRange(Math.Sqrt(dx * dx + dy * dy), 0, .080);
+                Assert.InRange(Math.Sqrt(dx * dx + dy * dy), 0, .095);
             });
         }
 

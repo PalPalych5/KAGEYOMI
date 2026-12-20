@@ -31,13 +31,13 @@ internal static class AttackTrailRenderer
 
         // Кисть художественно продолжает траекторию за концом конечности,
         // но не меняет мировую позу и не обозначает область хитбокса.
-        double visible = Math.Min(length, 1.45 * camera.Scale);
+        double visible = Math.Min(length, .95 * camera.Scale);
         tail = new Point(tip.X - dx * (visible / length), tip.Y - dy * (visible / length));
         double remaining = 1 - (double)stroke.Age / AttackTrailAnimation.LifetimeFrames;
-        double width = Math.Min(visible * .24, .225 * camera.Scale);
-        double reach = Math.Min(visible * .40, .46 * camera.Scale);
+        double width = Math.Min(visible * .16, .125 * camera.Scale);
+        double reach = Math.Min(visible * .24, .22 * camera.Scale);
         Point? contact = stroke.Contact is { } p ? camera.ToScreen(p.X, p.Y) : null;
-        return new(tail, tip, width, .92 * Math.Pow(remaining, .95), reach, stroke.Facing, contact);
+        return new(tail, tip, width, .68 * Math.Pow(remaining, .95), reach, stroke.Facing, contact);
     }
 
     public static void Draw(DrawingContext context, in CoordinateTransform camera,
@@ -59,10 +59,10 @@ internal static class AttackTrailRenderer
 
         // Просвечивающая растушёвка, плотный пигмент и отдельные сухие
         // волокна. Ни белой обводки, ни свечения, ни правильной окружности.
-        Fill(context, wash, v.Opacity * .23, [shape.Wash]);
-        Fill(context, ink, v.Opacity * .92, [shape.Body], shape.DryGaps);
-        Fill(context, ink, v.Opacity * .69, shape.Fibers);
-        Fill(context, wash, v.Opacity * .60, shape.Flecks);
+        Fill(context, wash, v.Opacity * .16, [shape.Wash]);
+        Fill(context, ink, v.Opacity * .72, [shape.Body], shape.DryGaps);
+        Fill(context, ink, v.Opacity * .58, shape.Fibers);
+        Fill(context, wash, v.Opacity * .48, shape.Flecks);
     }
 
     internal static AttackBrushShape CreateBrush(AttackTrailVisual v)

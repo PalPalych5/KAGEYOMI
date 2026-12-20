@@ -79,11 +79,11 @@ internal static class ContactEffectRenderer
     private readonly record struct Palette(Color Ink, Color Pigment, Color Paper);
 
     private static readonly Palette HitColors = new(Color.Parse("#694330"),
-        Color.Parse("#B48348"), Color.Parse("#FFF3D7"));
+        Color.Parse("#D7A55D"), Color.Parse("#FFF3D7"));
     private static readonly Palette BlockColors = new(Color.Parse("#344F60"),
-        Color.Parse("#739EAE"), Color.Parse("#E2F3F4"));
+        Color.Parse("#9FC9D6"), Color.Parse("#E2F3F4"));
     private static readonly Palette ParryColors = new(Color.Parse("#286358"),
-        Color.Parse("#89AB74"), Color.Parse("#F4F6D0"));
+        Color.Parse("#A4D9A0"), Color.Parse("#F4F6D0"));
     private static readonly Palette ClashColors = new(Color.Parse("#74422D"),
         Color.Parse("#BD9358"), Color.Parse("#FFF6E5"));
 
@@ -111,7 +111,8 @@ internal static class ContactEffectRenderer
     internal static int FlashFrames(CombatEventType type) => type switch
     {
         CombatEventType.Block => 3,
-        CombatEventType.Parry or CombatEventType.Clash => 5,
+        CombatEventType.Parry => RenderCombatEffect.ParryFlashFrames,
+        CombatEventType.Clash => 5,
         _ => 4
     };
 
@@ -155,32 +156,72 @@ internal static class ContactEffectRenderer
     {
         if (!IsContact(v.Type) || v.FlashOpacity <= 0) return null;
 
-        // Все параметры выражены относительно масштаба камеры.
-        // Форма компактна даже при максимальном приближении.
-        var (baseRadius, expansion, stretchX, stretchY, phase, seed) = v.Type switch
-        {
-            CombatEventType.Block => (.18, .055, .80, 1.15, .9, 73),
-            CombatEventType.Parry => (.22, .075, .94, 1.04, 1.7, 211),
-            CombatEventType.Clash => (.24, .085, 1.05, 1.02, 2.3, 109),
-            _ => (.20, .075, 1.08, .92, .3, 43)
-        };
-        double radius = (baseRadius + expansion * Math.Min(1, v.Travel * 2.8)) * v.Scale;
+        double grow = Math.Min(1, v.Travel * 2.8);
         var pigment = new Point[28];
         var paper = new Point[pigment.Length];
         for (int i = 0; i < pigment.Length; i++)
         {
             double a = 2 * Math.PI * i / pigment.Length;
-            // Живая неровная кромка пятна, без регулярной звезды или лучей.
-            double r = radius * (1 + .105 * Math.Sin(3 * a + phase) +
-                .065 * Math.Sin(5 * a - phase) + .038 * Math.Sin(9 * a + .2) +
-                .045 * (InkEffectBrush.Noise(seed, i) - .5));
-            double x = v.Direction * stretchX * r * Math.Cos(a);
-            double y = stretchY * r * Math.Sin(a);
-            pigment[i] = new Point(v.Center.X + x, v.Center.Y + y);
-            // Небольшая светлая область внутри отпечатка; не вторая полоса.
-            double core = .82 + .045 * Math.Sin(4 * a + phase);
-            paper[i] = new Point(v.Center.X + core * x + .012 * v.Scale * v.Direction,
-                v.Center.Y + core * y - .010 * v.Scale);
+            double x, y, innerX, innerY;
+            if (v.Type == CombatEventType.Block)
+            {
+                // Короткий дуговой отпечаток, открытый в сторону
+                // отражённых капель. Не сплошной диск.
+                bool outer = i < 14;
+                double t = (outer ? i : 27 - i) / 13d;
+                double angle = -1.12 + 2.24 * t;
+                double taper = Math.Sin(Math.PI * t);
+                double radius = (.28 + .04 * grow) * (1 + .035 * Math.Sin(13 * t));
+                double thickness = .105 * taper;
+                double r = radius - (outer ? 0 : thickness);
+                x = .22 - r * Math.Cos(angle);
+                y = r * Math.Sin(angle);
+                double lightR = radius - (outer ? .025 : .075) * taper;
+                innerX = .22 - lightR * Math.Cos(angle);
+                innerY = lightR * Math.Sin(angle);
+            }
+            else
+            {
+                double rough = 1 + .07 * Math.Sin(5 * a + .7) +
+                    .045 * (InkEffectBrush.Noise(43 + (int)v.Type * 37, i) - .5);
+                double radius = (.21 + .055 * grow) * rough;
+                if (v.Type is CombatEventType.Hit or CombatEventType.Trade)
+                {
+                    // Направленный короткий выплеск: плотный корень
+                    // у контакта и несколько заострённых кромок вперёд.
+                    double forward = Math.Max(0, Math.Cos(a));
+                    double spikes = .68 + .32 * Math.Pow(Math.Abs(Math.Cos(3 * a)), 2);
+                    x = radius * Math.Cos(a) * (.79 + .76 * forward) * spikes + .065;
+                    y = radius * Math.Sin(a) * (.78 + .23 * forward) * spikes;
+                    innerX = x * .73;
+                    innerY = y * .64;
+                }
+                else if (v.Type == CombatEventType.Parry)
+                {
+                    // Яркая резкая вспышка с длинными верхними
+                    // кончиками, между которыми виден фон.
+                    double spike = .30 + 1.03 * Math.Pow(Math.Abs(Math.Cos(3 * a + .20)), 5);
+                    x = radius * Math.Cos(a) * spike;
+                    y = radius * Math.Sin(a) * spike * (Math.Sin(a) < 0 ? 1.38 : .89);
+                    innerX = .72 * x;
+                    innerY = .72 * y;
+                }
+                else
+                {
+                    // Clash остаётся двусторонним.
+                    const double phase = 2.3;
+                    double r = (.24 + .085 * grow) * (1 + .105 * Math.Sin(3 * a + phase) +
+                        .065 * Math.Sin(5 * a - phase) + .038 * Math.Sin(9 * a + .2) +
+                        .045 * (InkEffectBrush.Noise(109, i) - .5));
+                    x = 1.05 * r * Math.Cos(a);
+                    y = 1.02 * r * Math.Sin(a);
+                    double core = .82 + .045 * Math.Sin(4 * a + phase);
+                    innerX = core * x + .012;
+                    innerY = core * y - .010;
+                }
+            }
+            pigment[i] = new Point(v.Center.X + v.Direction * x * v.Scale, v.Center.Y + y * v.Scale);
+            paper[i] = new Point(v.Center.X + v.Direction * innerX * v.Scale, v.Center.Y + innerY * v.Scale);
         }
         return new(pigment, paper, v.FlashOpacity);
     }
@@ -193,8 +234,9 @@ internal static class ContactEffectRenderer
         if (!double.IsFinite(length) || length <= 0) return null;
         double ux = dx / length, uy = dy / length;
         double nx = -uy * v.Direction, ny = ux * v.Direction;
-        double aRadius = Math.Max(.82 * spark.HalfWidth, length / 2);
-        double bRadius = spark.HalfWidth;
+        double aRadius = (v.Type == CombatEventType.Clash ? 1 : 1.18) *
+            Math.Max(.82 * spark.HalfWidth, length / 2);
+        double bRadius = (v.Type == CombatEventType.Clash ? 1 : 1.12) * spark.HalfWidth;
         var center = new Point((spark.Tail.X + spark.Tip.X) / 2,
             (spark.Tail.Y + spark.Tip.Y) / 2);
         // Одна цельная капля с разной плотностью по краям, а не вытянутый
@@ -225,14 +267,14 @@ internal static class ContactEffectRenderer
             bool cold = v.Type == CombatEventType.Clash && drop.Center.X < v.Center.X;
             var color = cold ? BlockColors : palette;
             DrawPatch(context, drop.Contour, drop.Bright ? color.Pigment : color.Ink,
-                .94 * drop.Opacity);
+                (v.Type == CombatEventType.Clash ? .94 : 1) * drop.Opacity);
         }
 
         // Светлая бумага лежит поверх небольшого неровного отпечатка и
         // быстро исчезает. Дальше остаются только разлетающиеся капли.
         if (CreateFlash(in v) is { } flash)
         {
-            DrawPatch(context, flash.Pigment, palette.Ink, .72 * flash.Opacity);
+            DrawPatch(context, flash.Pigment, palette.Ink, (v.Type == CombatEventType.Clash ? .72 : .95) * flash.Opacity);
             DrawPatch(context, flash.Paper, palette.Paper, flash.Opacity);
         }
     }
