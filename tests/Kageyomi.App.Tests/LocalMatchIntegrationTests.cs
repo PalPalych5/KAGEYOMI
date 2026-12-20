@@ -265,6 +265,8 @@ public sealed class LocalMatchIntegrationTests
         Assert.Equal(expected.AirOptionsRemaining, hud.AirOptions);
         Assert.Equal((int)Math.Round(100.0 * expected.BurstMeter / SimulationConstants.MaxBurstMeter), hud.BurstPercent);
         Assert.Equal((int)Math.Round(100.0 * expected.SuperMeter / SimulationConstants.MaxSuperMeter), hud.SuperPercent);
+        Assert.Equal(expected.ComboHitCount, hud.ComboHitCount);
+        Assert.Equal(expected.DISelection, hud.DiSelection);
     }
 
     private sealed record PublishedFrame(FrameSnapshot Snapshot, RenderFrame Render,

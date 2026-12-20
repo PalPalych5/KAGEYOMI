@@ -36,7 +36,9 @@ internal sealed record BattleHudState(
             fighter.AirOptionsRemaining,
             fighter.FreeCancelCharges,
             status.Text,
-            status.Tooltip);
+            status.Tooltip,
+            fighter.ComboHitCount,
+            fighter.DISelection);
     }
 
     private static (string Text, string Tooltip) BuildStatus(FighterSnapshot f)
@@ -81,6 +83,13 @@ internal sealed record BattleHudState(
                 : "Можно подняться");
         if (f.InvulnerabilityFrames > 0)
             details.Add($"Неуязвимость, осталось кадров: {f.InvulnerabilityFrames}");
+        if (f.ComboHitCount > 1)
+            details.Add($"Комбо: {f.ComboHitCount}");
+        if (f.HitstunFrames > 0 || f.IsKnockedDown ||
+            f.AnimationState is FighterAnimationState.Hitstun or FighterAnimationState.Knockdown)
+        {
+            details.Add($"Влияние на отбрасывание: {BattleParameters.GetDiDirectionName(f.DISelection)}");
+        }
         if (f.CurrentActionId is { } actionId)
         {
             details.Add($"Действие: {BattleActionCatalog.GetActionDisplayName(actionId)}");

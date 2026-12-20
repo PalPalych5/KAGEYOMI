@@ -103,10 +103,10 @@ public sealed class TypographyTests
 
         var battleXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "BattleView.axaml"));
         Assert.Contains("Value=\"5,1,8,3\"", battleXaml);
-        Assert.Contains("RowDefinitions=\"Auto,*\"", battleXaml);
+        Assert.Contains("RowDefinitions=\"Auto,*,Auto\"", battleXaml);
 
         var shadowXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "ShadowInk.axaml"));
-        Assert.Contains("Value=\"4,1,8,4\"", shadowXaml);
+        Assert.Contains("Value=\"6,1,6,4\"", shadowXaml);
         Assert.Contains("Value=\"6,1,10,4\"", shadowXaml);
     }
 
@@ -139,7 +139,7 @@ public sealed class TypographyTests
         Assert.DoesNotContain("LeftDirection", battleXaml);
         Assert.DoesNotContain("RightDirection", battleXaml);
         Assert.Contains("x:Name=\"MovementAxis\"", battleXaml);
-        Assert.Contains("AutomationProperties.Name=\"DI · направление отбрасывания\"", battleXaml);
+        Assert.Contains("AutomationProperties.Name=\"Влияние на отбрасывание\"", battleXaml);
     }
 
     [Fact]

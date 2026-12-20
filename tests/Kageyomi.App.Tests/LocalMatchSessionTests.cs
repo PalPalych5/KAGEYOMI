@@ -331,6 +331,56 @@ public sealed class LocalMatchSessionTests
     }
 
     [Fact]
+    public async Task NewHitReactionWindowTransfersControlBetweenPlayersAndKeepsDi()
+    {
+        var engine = new SimulationEngine();
+        var state = engine.CreateInitialState();
+        foreach (var fighter in new[] { state.Player1, state.Player2 })
+        {
+            fighter.HitstunFrames = 20;
+            fighter.HasPendingHitReaction = true;
+        }
+
+        var reasons = new[] { DecisionReason.HitReaction, DecisionReason.BurstOpportunity };
+        state.PendingDecisionWindow = new DecisionWindow(
+            state.TurnIndex,
+            state.FrameIndex,
+            [
+                new PlayerDecisionPrompt(
+                    PlayerId.Player1,
+                    reasons,
+                    engine.GetAvailableChoices(state, PlayerId.Player1)),
+                new PlayerDecisionPrompt(
+                    PlayerId.Player2,
+                    reasons,
+                    engine.GetAvailableChoices(state, PlayerId.Player2))
+            ]);
+        var session = new LocalMatchSession(engine, state);
+
+        Assert.Equal(PlayerId.Player1, session.ActivePlayer);
+        Assert.True(Submit(
+            session,
+            PlayerId.Player1,
+            DecisionChoice.ReactWithDI(DIDirection.UpLeft)).IsValid);
+        Assert.True(session.IsHandoff);
+        Assert.Equal(PlayerId.Player2, session.NextPlayer);
+        Assert.False(session.CanSubmit);
+
+        Assert.True(session.AcceptHandoff());
+        Assert.Equal(PlayerId.Player2, session.ActivePlayer);
+        Assert.True(Submit(
+            session,
+            PlayerId.Player2,
+            DecisionChoice.ReactWithDI(DIDirection.DownRight)).IsValid);
+        Assert.True(session.CanResolve);
+
+        var result = await session.ResolveAsync();
+
+        Assert.Equal(DIDirection.UpLeft, result.FinalSnapshot.Player1.DISelection);
+        Assert.Equal(DIDirection.DownRight, result.FinalSnapshot.Player2.DISelection);
+    }
+
+    [Fact]
     public async Task PredictRejectsMissingChoicesAndFinishedMatchWithoutMutation()
     {
         var session = new LocalMatchSession();

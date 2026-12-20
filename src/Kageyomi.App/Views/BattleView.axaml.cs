@@ -46,7 +46,10 @@ public partial class BattleView : UserControl
     private double _lastTopRowWidth = -1;
     private double _lastHistoryWidth = -1;
     private double _lastHistoryGap = -1;
-    private bool? _lastHistorySpaceAvailable;
+    private double _lastHistoryColumnWidth = -1;
+    private double _lastTopRowHeight = -1;
+    private bool? _lastStackContexts;
+    private bool? _lastHistoryCompact;
     private bool _rebuildingHistoryEntries;
     private bool _lastInputWasPointer;
     private bool _suppressActionTooltip;
@@ -133,6 +136,25 @@ public partial class BattleView : UserControl
         }
 
         var deckLayout = BattleDeckLayout.Compute(width, _observedBattle?.HasBattleHistory == true);
+        bool historyLayoutChanged = false;
+        if (!EnableResizeGuard || _lastTopRowHeight != deckLayout.TopRowHeight)
+        {
+            _lastTopRowHeight = deckLayout.TopRowHeight;
+            DecisionTopRow.Height = deckLayout.TopRowHeight;
+        }
+        if (!EnableResizeGuard || _lastStackContexts != deckLayout.StackContexts)
+        {
+            _lastStackContexts = deckLayout.StackContexts;
+            ContextGroups.Classes.Set("stacked", deckLayout.StackContexts);
+            BattleHistoryPanel.Classes.Set("stacked", deckLayout.StackContexts);
+            historyLayoutChanged = true;
+        }
+        if (!EnableResizeGuard || _lastHistoryCompact != deckLayout.HistoryCompact)
+        {
+            _lastHistoryCompact = deckLayout.HistoryCompact;
+            BattleHistoryPanel.Classes.Set("compact-history", deckLayout.HistoryCompact);
+            historyLayoutChanged = true;
+        }
         var actionWidth = deckLayout.ActionWidth;
         if (!EnableResizeGuard || _lastActionWidth != actionWidth)
         {
@@ -155,18 +177,20 @@ public partial class BattleView : UserControl
             _lastHistoryWidth = historyWidth;
             BattleHistoryPanel.Width = historyWidth;
         }
-        var historyGap = deckLayout.ShowHistory ? deckLayout.HistoryGap : 0;
+        var historyGap = historyWidth > 0 ? deckLayout.HistoryGap : 0;
         if (!EnableResizeGuard || _lastHistoryGap != historyGap)
         {
             _lastHistoryGap = historyGap;
             BattleHistoryPanel.Margin = new Thickness(0, 0, historyGap, 0);
         }
-        bool historySpaceAvailable = deckLayout.ShowHistory;
-        if (!EnableResizeGuard || _lastHistorySpaceAvailable != historySpaceAvailable)
+        var historyColumnWidth = historyWidth > 0 ? historyWidth + historyGap : 0;
+        if (!EnableResizeGuard || _lastHistoryColumnWidth != historyColumnWidth)
         {
-            _lastHistorySpaceAvailable = historySpaceAvailable;
-            UpdateHistoryVisibility();
+            _lastHistoryColumnWidth = historyColumnWidth;
+            DecisionTopRow.ColumnDefinitions[0].Width = new GridLength(historyColumnWidth);
         }
+        if (historyLayoutChanged && historyWidth > 0)
+            Dispatcher.UIThread.Post(RebuildHistoryEntries, DispatcherPriority.Loaded);
         // Резервируем промежутки между группами, отступы карточек и дополнительное место для подписи супер-атаки.
         var extra = width < 1080 ? 11 : 0;
         var gutters = width < 1080 ? 32 : 64;
@@ -232,17 +256,14 @@ public partial class BattleView : UserControl
         if (BattleHistoryPanel is null)
             return;
 
-        bool visible = _lastHistorySpaceAvailable == true && _observedBattle?.HasBattleHistory == true;
-        if (BattleHistoryPanel.IsVisible != visible)
-        {
-            BattleHistoryPanel.IsVisible = visible;
-            if (visible)
-                Dispatcher.UIThread.Post(RebuildHistoryEntries, DispatcherPriority.Loaded);
-        }
+        // Карточка хроники присутствует постоянно, включая пустой матч:
+        // её заголовок, фон и размеры фиксированы, меняется только содержимое.
+        if (!BattleHistoryPanel.IsVisible)
+            BattleHistoryPanel.IsVisible = true;
 
-        if (visible)
-            RebuildHistoryEntries();
-        else if (BattleHistoryEntries is not null)
+        if (_observedBattle?.HasBattleHistory == true)
+            Dispatcher.UIThread.Post(RebuildHistoryEntries, DispatcherPriority.Loaded);
+        else
             ClearHistoryEntries();
     }
 
@@ -256,6 +277,7 @@ public partial class BattleView : UserControl
 
         CloseTooltips();
         BattleHistoryEntries.Children.Clear();
+        BattleHistoryEntries.Spacing = 0;
     }
 
     private void RebuildHistoryEntries()
@@ -277,9 +299,10 @@ public partial class BattleView : UserControl
 
             var lines = new List<BattleHistoryLine>();
             var heights = new List<double>();
+            bool compactHistory = _lastHistoryCompact == true;
             foreach (var entry in battle.BattleHistoryRecent)
             {
-                var line = new BattleHistoryLine
+                var line = new BattleHistoryLine(compactHistory)
                 {
                     Entry = entry
                 };
@@ -290,6 +313,8 @@ public partial class BattleView : UserControl
             }
 
             int visibleCount = BattleHistoryFitting.CountFitting(heights, availableHeight);
+            BattleHistoryEntries.Spacing =
+                BattleHistoryFitting.ComputeEvenSpacing(heights, visibleCount, availableHeight);
             for (int i = 0; i < visibleCount; i++)
             {
                 lines[i].ShowSeparator = i < visibleCount - 1;
@@ -312,7 +337,8 @@ public partial class BattleView : UserControl
 
     private void OnDiChoice(object? sender, Kageyomi.App.Models.SpatialOption option)
     {
-        if (DataContext is BattleViewModel battle) battle.DiSelection = option;
+        if (DataContext is BattleViewModel battle && battle.IsDiAvailable)
+            battle.DiSelection = option;
     }
 
     private void BeginMovementDrag(object? sender, PointerPressedEventArgs e)

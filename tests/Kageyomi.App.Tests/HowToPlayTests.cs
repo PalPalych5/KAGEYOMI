@@ -222,7 +222,7 @@ public sealed class HowToPlayTests
     [InlineData("Parry")]
     [InlineData("Clash")]
     [InlineData("Trade")]
-    [InlineData("DI")]
+    [InlineData("Влияние на отбрасывание")]
     [InlineData("Burst")]
     [InlineData("Всплеск")]
     [InlineData("Free Cancel")]
@@ -445,8 +445,8 @@ public sealed class HowToPlayTests
         foreach (var fragment in new[]
                  {
                      "двойного прыжка нет", "столкновение тел", "Blockstun", "Hitstun",
-                     "DI", "восьми направлений", "Burst", "Всплеск", "Free Cancel",
-                     "Отменить приём", "Продолжить", "Getup", "Tech Roll", "Super",
+                     "Влияние на отбрасывание", "восьми направлений", "Burst", "Всплеск", "Free Cancel",
+                     "Отмена приёма", "Оставить приём", "Продолжить", "Getup", "Tech Roll", "Super",
                      "заряда", "60 кадров", "пауза",
                  })
         {
@@ -486,11 +486,20 @@ public sealed class HowToPlayTests
                      "Парирование (Parry)", "Столкновение атак (Clash)", "Обмен ударами (Trade)",
                      "Кадровое преимущество (Frame Advantage)", "Снижение урона в комбо (Proration)",
                      "Всплеск (Burst)", "Супер (Super)", "Отмена приёма (Free Cancel)",
-                     "Коррекция отбрасывания (DI)", "Воздух (Air Options)",
+                     "Влияние на отбрасывание", "Воздух (Air Options)",
                  })
         {
             Assert.Contains(term, text, StringComparison.OrdinalIgnoreCase);
         }
+
+        // Названия механик и боевого интерфейса согласованы; устаревшие DI/«коррекция» не используются.
+        Assert.DoesNotContain("DI", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("коррекц", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Отменить приём", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Продолжить (Hold)", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Оставить приём (Hold)", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Отмена приёма (Free Cancel)", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Отметка «Отмена приёма» и выбор «Оставить приём» заряд не тратят", text);
 
         var phases = BlockOf<GuidePhaseDiagram>("Атака и защита").Phases;
         Assert.Equal(new[] { "Подготовка", "Активная фаза", "Восстановление" },
@@ -547,8 +556,10 @@ public sealed class HowToPlayTests
         Assert.Contains("Соперник может предугадать направление переката, но оно не является заведомо известным", resources);
         Assert.DoesNotContain("Направление переката предсказуемо", resources, StringComparison.OrdinalIgnoreCase);
 
-        // DI меняет дистанцию и скорость сближения с полом; воздушная возможность едина в терминах.
+        // Влияние на отбрасывание меняет дистанцию и скорость сближения с полом, не отменяя само отбрасывание;
+        // воздушная возможность едина в терминах.
         Assert.Contains("позволяет изменить дистанцию, ускорить или замедлить приземление", resources);
+        Assert.Contains("не отменяет само отбрасывание, урон или оглушение от удара", resources);
         Assert.DoesNotContain("раньше и позже достичь земли", resources, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("этот запас не тратят", resources, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Воздушные атаки эту возможность не расходуют", resources);
@@ -601,8 +612,8 @@ public sealed class HowToPlayTests
                  {
                      "Супер", "Всплеск (Burst)", "Отмена приёма (Free Cancel)", "Воздух (Air Options)",
                      "0–100%", "0–2 заряда", "0–1", "старт: 100%", "старт: 0%",
-                     "Отменить приём (Free Cancel)", "Продолжить (Hold)", "Подъём (Getup)",
-                     "Перекат (Tech Roll)", "Коррекция отбрасывания (DI)", "из восьми направлений",
+                     "Отмена приёма (Free Cancel)", "Оставить приём (Hold)", "Подъём (Getup)",
+                     "Перекат (Tech Roll)", "Влияние на отбрасывание", "из восьми направлений",
                      "Hitstun", "после падения", "Снижение урона в комбо (Proration)", "Кадровое преимущество (Frame Advantage)",
                      "Ресурсы независимы", "Восстанавливается со временем",
                  })
@@ -683,7 +694,7 @@ public sealed class HowToPlayTests
         foreach (var fragment in new[]
                  {
                      "фокус находится на игровом поле", "срабатывает при отпускании", "открыть паузу",
-                     "«Всплеск»", "коррекции отбрасывания (DI)", "Перемещать камеру",
+                     "«Всплеск»", "направление влияния на отбрасывание", "Перемещать камеру",
                      "Приближать и отдалять", "правом верхнем углу", "На экране передачи управления",
                      "Открыть повтор завершённого матча", "Пауза, перемотка, перезапуск и выбор скорости",
                  })

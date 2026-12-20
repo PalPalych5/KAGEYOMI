@@ -46,6 +46,7 @@ public sealed class BattleHistoryTests
         Assert.Null(entry.Consequence);
         Assert.Equal(string.Empty, entry.ConsequenceLabel);
         Assert.Equal("Ая: Быстрый удар −6", entry.PlainText);
+        Assert.Equal("Быстрый удар", entry.CompactDetailText);
         Assert.DoesNotContain("Рэн", entry.PlainText);
         Assert.DoesNotContain("HP", entry.PlainText);
         Assert.DoesNotContain("«", entry.PlainText);
@@ -174,6 +175,7 @@ public sealed class BattleHistoryTests
         AssertEntry(entries[1], "Рэн", BattleHistoryTone.PlayerTwo, "Парирование", null, null);
         AssertEntry(entries[2], "Ая", BattleHistoryTone.PlayerOne, "Столкновение", null, null);
         AssertEntry(entries[3], "Ая", BattleHistoryTone.PlayerOne, "Подсечка", 8, "нокдаун");
+        Assert.Equal("Подсечка · нокдаун", entries[3].CompactDetailText);
         AssertEntry(entries[4], "Ая", BattleHistoryTone.PlayerOne, "Быстрый удар", 6, "размен");
         AssertEntry(entries[5], "Рэн", BattleHistoryTone.PlayerTwo, "Быстрый удар", 6, "размен");
         AssertEntry(entries[6], "Ая", BattleHistoryTone.PlayerOne, "Нокаут", null, "победа");
@@ -214,7 +216,7 @@ public sealed class BattleHistoryTests
 
         Assert.Equal(4, entries.Count);
         AssertEntry(entries[0], "Ая", BattleHistoryTone.PlayerOne, "Всплеск", null, null);
-        AssertEntry(entries[1], "Ая", BattleHistoryTone.PlayerOne, "Свободная отмена", null, null);
+        AssertEntry(entries[1], "Ая", BattleHistoryTone.PlayerOne, "Отмена приёма", null, null);
         AssertEntry(entries[2], "Рэн", BattleHistoryTone.PlayerTwo, "Продолжение серии", null, null);
         AssertEntry(entries[3], "Ая", BattleHistoryTone.PlayerOne, "Быстрый удар", 6, "размен");
     }
@@ -239,6 +241,56 @@ public sealed class BattleHistoryTests
         Assert.Equal(3, entries.Count);
         Assert.Equal(new[] { 4, 5, 6 }, entries.Select(e => e.FrameIndex).ToArray());
         Assert.Equal(new[] { false, false, true }, entries.Select(e => e.IsLatest).ToArray());
+    }
+
+    [Fact]
+    public void FormatsProjectileSpawnAndExpirationAsCompactEntries()
+    {
+        var events = new[]
+        {
+            Event(10, CombatEventType.ProjectileSpawned, PlayerId.Player1, null,
+                "energy_wave", 0, "Выпущен снаряд Energy Wave."),
+            Event(25, CombatEventType.ProjectileExpired, PlayerId.Player1, null,
+                "energy_wave", 0, "Снаряд Energy Wave исчез.")
+        };
+
+        var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн", limit: 10);
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal("Энергетическая волна", entries[0].EventText);
+        Assert.Equal("запуск", entries[0].Consequence);
+        Assert.Equal("Ая: Энергетическая волна · запуск", entries[0].PlainText);
+        Assert.Equal("Снаряд исчез", entries[1].EventText);
+        Assert.Null(entries[1].Consequence);
+        Assert.Equal("Ая: Снаряд исчез", entries[1].PlainText);
+    }
+
+    [Fact]
+    public void TechnicalProjectileEventsDoNotDisplaceCombatEvents()
+    {
+        var events = new[]
+        {
+            Event(1, CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2,
+                "quick_strike", 6, "Попадание: Быстрый удар (6 урона)."),
+            Event(2, CombatEventType.ProjectileSpawned, PlayerId.Player1, null,
+                "energy_wave"),
+            Event(3, CombatEventType.Block, PlayerId.Player2, PlayerId.Player1,
+                "quick_strike"),
+            Event(4, CombatEventType.ProjectileExpired, PlayerId.Player1, null,
+                "energy_wave")
+        };
+
+        var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн");
+
+        // Важные события важнее технических, даже если техническая запись новее.
+        Assert.Equal(3, entries.Count);
+        Assert.Contains(entries, entry => entry.FrameIndex == 1 && entry.EventText == "Быстрый удар");
+        Assert.Contains(entries, entry => entry.FrameIndex == 3 && entry.EventText == "Блок");
+        // Свободный слот добирается самой свежей технической записью.
+        Assert.Contains(entries, entry => entry.FrameIndex == 4 && entry.EventText == "Снаряд исчез");
+        Assert.DoesNotContain(entries, entry => entry.FrameIndex == 2);
+        Assert.Equal(new[] { 1, 3, 4 }, entries.Select(entry => entry.FrameIndex).ToArray());
+        Assert.True(entries[^1].IsLatest);
     }
 
     private static void AssertEntry(

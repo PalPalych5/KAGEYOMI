@@ -11,6 +11,8 @@ namespace Kageyomi.App.Views.Ui;
 /// <summary>
 /// Компактная игровая строка хроники боя: имя, двоеточие, приём и последствие собраны
 /// в один блок, урон выровнен по правому краю. Длинное имя сокращается многоточием.
+/// В компактном варианте для узких окон имя и урон вынесены в верхнюю строку,
+/// а приём и последствие могут переноситься, чтобы текст оставался читаемым.
 /// </summary>
 public sealed class BattleHistoryLine : Grid
 {
@@ -32,6 +34,7 @@ public sealed class BattleHistoryLine : Grid
     public static readonly StyledProperty<bool> ShowSeparatorProperty =
         AvaloniaProperty.Register<BattleHistoryLine, bool>(nameof(ShowSeparator), defaultValue: true);
 
+    private readonly bool _compact;
     private readonly TextBlock _actor;
     private readonly TextBlock _actorColon;
     private readonly TextBlock _event;
@@ -39,15 +42,21 @@ public sealed class BattleHistoryLine : Grid
     private readonly TextBlock _damage;
     private readonly InlineGroup _group;
     private readonly Image _separator;
+    private readonly TextBlock _compactActor;
+    private readonly TextBlock _compactDetail;
+    private readonly TextBlock _compactDamage;
+    private readonly Image _compactSeparator;
     private string _actorName = string.Empty;
     private bool? _actorTooltipShown;
 
-    public BattleHistoryLine()
+    public BattleHistoryLine() : this(false)
     {
-        Height = 20;
+    }
+
+    public BattleHistoryLine(bool compact)
+    {
+        _compact = compact;
         Focusable = false;
-        ColumnDefinitions = new ColumnDefinitions("*,34");
-        RowDefinitions = new RowDefinitions("18,2");
 
         _actor = CreateCell();
         _actor.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -71,13 +80,6 @@ public sealed class BattleHistoryLine : Grid
         _damage.FontWeight = FontWeight.SemiBold;
 
         _group = new InlineGroup(_actor, _actorColon, _event, _consequence, SetActorTruncated);
-        Children.Add(_group);
-        SetRow(_group, 0);
-        SetColumn(_group, 0);
-
-        Children.Add(_damage);
-        SetRow(_damage, 0);
-        SetColumn(_damage, 1);
 
         _separator = new Image
         {
@@ -90,6 +92,69 @@ public sealed class BattleHistoryLine : Grid
             IsHitTestVisible = false
         };
         RenderOptions.SetBitmapInterpolationMode(_separator, BitmapInterpolationMode.HighQuality);
+
+        _compactActor = CreateCompactCell();
+        _compactActor.TextTrimming = TextTrimming.CharacterEllipsis;
+        _compactActor.IsVisible = false;
+
+        _compactDamage = CreateCompactCell();
+        _compactDamage.TextAlignment = TextAlignment.Right;
+        _compactDamage.FontWeight = FontWeight.SemiBold;
+        _compactDamage.Foreground = DamageBrush;
+
+        _compactDetail = CreateCompactCell();
+        _compactDetail.TextWrapping = TextWrapping.Wrap;
+        _compactDetail.Foreground = NeutralBrush;
+
+        _compactSeparator = new Image
+        {
+            Height = 1.5,
+            Source = SeparatorSourceValue.Value,
+            Stretch = Stretch.Fill,
+            Opacity = 0.30,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            UseLayoutRounding = false,
+            IsHitTestVisible = false
+        };
+        RenderOptions.SetBitmapInterpolationMode(_compactSeparator, BitmapInterpolationMode.HighQuality);
+
+        if (compact)
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            RowDefinitions = new RowDefinitions("14,Auto,1.5");
+
+            Children.Add(_compactActor);
+            SetRow(_compactActor, 0);
+            SetColumn(_compactActor, 0);
+
+            Children.Add(_compactDamage);
+            SetRow(_compactDamage, 0);
+            SetColumn(_compactDamage, 1);
+
+            Children.Add(_compactDetail);
+            SetRow(_compactDetail, 1);
+            SetColumn(_compactDetail, 0);
+            SetColumnSpan(_compactDetail, 2);
+
+            Children.Add(_compactSeparator);
+            SetRow(_compactSeparator, 2);
+            SetColumn(_compactSeparator, 0);
+            SetColumnSpan(_compactSeparator, 2);
+            return;
+        }
+
+        Height = 20;
+        ColumnDefinitions = new ColumnDefinitions("*,34");
+        RowDefinitions = new RowDefinitions("18,2");
+
+        Children.Add(_group);
+        SetRow(_group, 0);
+        SetColumn(_group, 0);
+
+        Children.Add(_damage);
+        SetRow(_damage, 0);
+        SetColumn(_damage, 1);
+
         Children.Add(_separator);
         SetRow(_separator, 1);
         SetColumnSpan(_separator, 2);
@@ -114,6 +179,9 @@ public sealed class BattleHistoryLine : Grid
         _event.FontFamily = family;
         _consequence.FontFamily = family;
         _damage.FontFamily = family;
+        _compactActor.FontFamily = family;
+        _compactDetail.FontFamily = family;
+        _compactDamage.FontFamily = family;
         _group.InvalidateMeasure();
     }
 
@@ -123,7 +191,10 @@ public sealed class BattleHistoryLine : Grid
         if (change.Property == EntryProperty)
             Rebuild();
         else if (change.Property == ShowSeparatorProperty)
+        {
             _separator.IsVisible = ShowSeparator;
+            _compactSeparator.IsVisible = ShowSeparator;
+        }
     }
 
     private static TextBlock CreateCell() => new()
@@ -137,8 +208,24 @@ public sealed class BattleHistoryLine : Grid
         Focusable = false
     };
 
+    private static TextBlock CreateCompactCell() => new()
+    {
+        LineHeight = 14,
+        FontSize = 11.5,
+        TextWrapping = TextWrapping.NoWrap,
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        MinWidth = 0,
+        Focusable = false
+    };
+
     private void Rebuild()
     {
+        if (_compact)
+        {
+            RebuildCompact();
+            return;
+        }
+
         if (Entry is not { } entry)
         {
             _actorName = string.Empty;
@@ -185,6 +272,38 @@ public sealed class BattleHistoryLine : Grid
         _group.InvalidateMeasure();
     }
 
+    private void RebuildCompact()
+    {
+        if (Entry is not { } entry)
+        {
+            _actorName = string.Empty;
+            UpdateCompactActorTooltip(false);
+            _compactActor.Text = string.Empty;
+            _compactActor.IsVisible = false;
+            _compactDetail.Text = string.Empty;
+            _compactDamage.Text = string.Empty;
+            Opacity = 1;
+            return;
+        }
+
+        _actorName = entry.ActorName;
+        UpdateCompactActorTooltip(!string.IsNullOrWhiteSpace(entry.ActorName));
+
+        bool hasActor = !string.IsNullOrWhiteSpace(entry.ActorName);
+        IBrush actorBrush = BrushFor(entry.ActorTone);
+        FontWeight actorWeight = entry.ActorTone is BattleHistoryTone.PlayerOne or BattleHistoryTone.PlayerTwo
+            ? FontWeight.SemiBold
+            : FontWeight.Normal;
+
+        _compactActor.Text = hasActor ? entry.ActorLabel : string.Empty;
+        _compactActor.IsVisible = hasActor;
+        _compactActor.Foreground = actorBrush;
+        _compactActor.FontWeight = actorWeight;
+        _compactDetail.Text = entry.CompactDetailText;
+        _compactDamage.Text = entry.DamageText;
+        Opacity = entry.IsLatest ? 1.0 : 0.86;
+    }
+
     private void SetActorTruncated(bool truncated)
     {
         UpdateActorTooltip(truncated && !string.IsNullOrWhiteSpace(_actorName));
@@ -197,6 +316,11 @@ public sealed class BattleHistoryLine : Grid
 
         _actorTooltipShown = showFullName;
         ToolTip.SetTip(_actor, showFullName ? _actorName : null);
+    }
+
+    private void UpdateCompactActorTooltip(bool hasActor)
+    {
+        ToolTip.SetTip(_compactActor, hasActor ? _actorName : null);
     }
 
     private static IBrush BrushFor(BattleHistoryTone tone) => tone switch
@@ -321,69 +445,40 @@ public sealed class BattleHistoryLine : Grid
             bool hasEvent = _event.IsVisible && _eventNaturalWidth > 0;
             bool hasConsequence = _consequence.IsVisible && _consequenceNaturalWidth > 0;
             double colonWidth = hasActor ? _colonNaturalWidth : 0;
-            double eventAndConsequenceNatural = _eventNaturalWidth + (hasConsequence ? _consequenceNaturalWidth : 0);
 
             if (double.IsInfinity(availableWidth))
                 return (_actorNaturalWidth, _eventNaturalWidth, _consequenceNaturalWidth);
 
             if (!hasActor)
             {
-                double available = Math.Max(0, availableWidth - (hasConsequence && hasEvent ? EventGap : 0));
-                double eventAllowed = hasEvent
-                    ? Math.Min(_eventNaturalWidth, Math.Max(0, available - (hasConsequence ? _consequenceNaturalWidth : 0)))
+                double eventWidth = hasEvent
+                    ? Math.Min(_eventNaturalWidth, Math.Max(0, availableWidth))
                     : 0;
-                if (hasEvent && hasConsequence && eventAllowed + _consequenceNaturalWidth > available)
-                {
-                    double eventMinimum = Math.Min(_eventNaturalWidth, MinEventWidth);
-                    eventAllowed = Math.Min(_eventNaturalWidth, Math.Max(eventMinimum, available - _consequenceNaturalWidth));
-                    eventAllowed = Math.Min(eventAllowed, available);
-                }
-                double consequenceAllowed = hasConsequence
-                    ? Math.Min(_consequenceNaturalWidth, Math.Max(0, available - eventAllowed))
+                double consequenceWidth = hasConsequence
+                    ? Math.Min(_consequenceNaturalWidth, Math.Max(0, availableWidth - eventWidth - (eventWidth > 0 ? EventGap : 0)))
                     : 0;
-                return (0, eventAllowed, consequenceAllowed);
+                return (0, eventWidth, consequenceWidth);
             }
 
             double gaps = (hasEvent ? ActorGap : 0) + (hasConsequence ? EventGap : 0);
             double actorReserve = Math.Min(_actorNaturalWidth, MinActorWidth);
-            double naturalRemainder = availableWidth - colonWidth - gaps - eventAndConsequenceNatural;
+            double naturalRemainder = availableWidth - colonWidth - gaps - _eventNaturalWidth - _consequenceNaturalWidth;
             if (naturalRemainder >= actorReserve)
                 return (naturalRemainder, _eventNaturalWidth, hasConsequence ? _consequenceNaturalWidth : 0);
 
             double remaining = Math.Max(0, availableWidth - colonWidth - gaps - actorReserve);
-            double eventAllowedNatural;
-            double consequenceAllowedNatural;
-            if (!hasEvent)
-            {
-                eventAllowedNatural = 0;
-                consequenceAllowedNatural = hasConsequence
-                    ? Math.Min(_consequenceNaturalWidth, remaining)
-                    : 0;
-            }
-            else if (eventAndConsequenceNatural <= remaining)
-            {
-                eventAllowedNatural = _eventNaturalWidth;
-                consequenceAllowedNatural = hasConsequence ? _consequenceNaturalWidth : 0;
-            }
-            else
-            {
-                double consequenceReserve = hasConsequence
-                    ? Math.Min(_consequenceNaturalWidth, remaining)
-                    : 0;
-                double eventMinimum = Math.Min(_eventNaturalWidth, MinEventWidth);
-                eventAllowedNatural = Math.Min(
-                    _eventNaturalWidth,
-                    Math.Max(eventMinimum, remaining - consequenceReserve));
-                eventAllowedNatural = Math.Min(eventAllowedNatural, remaining);
-                consequenceAllowedNatural = hasConsequence
-                    ? Math.Min(_consequenceNaturalWidth, Math.Max(0, remaining - eventAllowedNatural))
-                    : 0;
-            }
+            double eventAllowed = hasEvent
+                ? Math.Min(_eventNaturalWidth, Math.Max(hasEvent ? Math.Min(_eventNaturalWidth, MinEventWidth) : 0, remaining))
+                : 0;
+            eventAllowed = Math.Min(eventAllowed, remaining);
+            double consequenceAllowed = hasConsequence
+                ? Math.Min(_consequenceNaturalWidth, Math.Max(0, remaining - eventAllowed))
+                : 0;
 
             double actorAllowed = Math.Max(
                 actorReserve,
-                availableWidth - colonWidth - gaps - eventAllowedNatural - consequenceAllowedNatural);
-            return (actorAllowed, eventAllowedNatural, consequenceAllowedNatural);
+                availableWidth - colonWidth - gaps - eventAllowed - consequenceAllowed);
+            return (actorAllowed, eventAllowed, consequenceAllowed);
         }
 
         private static double MeasureNatural(TextBlock cell)

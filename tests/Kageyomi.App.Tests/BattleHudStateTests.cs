@@ -119,6 +119,52 @@ public sealed class BattleHudStateTests
             Player1 = initial.Player1 with { AnimationState = FighterAnimationState.Victory }
         });
         Assert.Equal("Победа", victory.BlueFighter.StatusText);
+
+        var burst = BattleHudState.FromSnapshot(initial with
+        {
+            Player1 = initial.Player1 with
+            {
+                AnimationState = FighterAnimationState.Burst,
+                CurrentActionId = "burst"
+            }
+        });
+        Assert.Equal("Всплеск", burst.BlueFighter.StatusText);
+        Assert.Contains("Действие: Всплеск", burst.BlueFighter.StatusTooltip);
+    }
+
+    [Fact]
+    public void MapsComboAndDiStateToHudModelWithoutNewVisibleElements()
+    {
+        var engine = new SimulationEngine();
+        var initial = engine.CreateSnapshot(engine.CreateInitialState());
+        var snapshot = initial with
+        {
+            Player1 = initial.Player1 with
+            {
+                ComboHitCount = 3,
+                DISelection = DIDirection.UpLeft,
+                AnimationState = FighterAnimationState.Hitstun,
+                HitstunFrames = 7
+            },
+            Player2 = initial.Player2 with
+            {
+                DISelection = DIDirection.DownRight,
+                IsKnockedDown = true,
+                KnockdownFrames = 4,
+                AnimationState = FighterAnimationState.Knockdown
+            }
+        };
+
+        var hud = BattleHudState.FromSnapshot(snapshot);
+
+        Assert.Equal(3, hud.BlueFighter.ComboHitCount);
+        Assert.Equal(DIDirection.UpLeft, hud.BlueFighter.DiSelection);
+        Assert.Equal("Вверх-влево", hud.BlueFighter.DiDirectionName);
+        Assert.Contains("Комбо: 3", hud.BlueFighter.StatusTooltip);
+        Assert.Contains("Влияние на отбрасывание: Вверх-влево", hud.BlueFighter.StatusTooltip);
+        Assert.Equal(DIDirection.DownRight, hud.RedFighter.DiSelection);
+        Assert.Equal("Вниз-вправо", hud.RedFighter.DiDirectionName);
+        Assert.Contains("Влияние на отбрасывание: Вниз-вправо", hud.RedFighter.StatusTooltip);
     }
 
     [Theory]

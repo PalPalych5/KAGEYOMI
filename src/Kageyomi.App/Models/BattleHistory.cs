@@ -25,6 +25,13 @@ public sealed record BattleHistoryEntry(
 
     public string ConsequenceLabel => string.IsNullOrWhiteSpace(Consequence) ? string.Empty : $"\u00b7 {Consequence}";
 
+    /// <summary>Приём и последствие для компактной строки хроники через пробел.</summary>
+    public string CompactDetailText => string.Join(" ", new[]
+    {
+        EventText,
+        ConsequenceLabel
+    }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
     public string DamageText => Damage is { } damage ? $"\u2212{damage}" : string.Empty;
 
     public string PlainText => string.Join(" ", new[]
@@ -39,6 +46,8 @@ public sealed record BattleHistoryEntry(
 internal static class BattleHistoryFormatter
 {
     public const int DefaultEntryLimit = 3;
+
+    private readonly record struct HistoryCandidate(BattleHistoryEntry Entry, bool IsTechnical);
 
     public static IReadOnlyList<BattleHistoryEntry> Format(
         IReadOnlyList<CombatEvent> events,
@@ -55,7 +64,7 @@ internal static class BattleHistoryFormatter
             [PlayerId.Player2] = playerTwoName
         };
 
-        var entries = new List<BattleHistoryEntry>();
+        var entries = new List<HistoryCandidate>();
         int index = 0;
         while (index < events.Count)
         {
@@ -71,19 +80,44 @@ internal static class BattleHistoryFormatter
         }
 
         if (entries.Count > limit)
-            entries = entries.Skip(entries.Count - limit).ToList();
+            entries = SelectRecent(entries, limit);
 
         if (entries.Count == 0)
             return Array.Empty<BattleHistoryEntry>();
 
-        for (int i = 0; i < entries.Count; i++)
-            entries[i] = entries[i] with { IsLatest = i == entries.Count - 1 };
+        var result = entries.Select(candidate => candidate.Entry).ToList();
+        for (int i = 0; i < result.Count; i++)
+            result[i] = result[i] with { IsLatest = i == result.Count - 1 };
 
-        return entries.AsReadOnly();
+        return result.AsReadOnly();
+    }
+
+    private static List<HistoryCandidate> SelectRecent(List<HistoryCandidate> candidates, int limit)
+    {
+        // Технические записи не должны вытеснять важные боевые события:
+        // сначала оставляем последние значимые записи, затем добираем технические.
+        var selectedIndices = new List<int>(limit);
+        for (int i = candidates.Count - 1; i >= 0 && selectedIndices.Count < limit; i--)
+        {
+            if (!candidates[i].IsTechnical)
+                selectedIndices.Add(i);
+        }
+
+        if (selectedIndices.Count < limit)
+        {
+            for (int i = candidates.Count - 1; i >= 0 && selectedIndices.Count < limit; i--)
+            {
+                if (candidates[i].IsTechnical)
+                    selectedIndices.Add(i);
+            }
+        }
+
+        selectedIndices.Sort();
+        return selectedIndices.Select(index => candidates[index]).ToList();
     }
 
     private static void AppendFrameEntries(
-        List<BattleHistoryEntry> entries,
+        List<HistoryCandidate> entries,
         IReadOnlyList<CombatEvent> frame,
         int frameIndex,
         IReadOnlyDictionary<PlayerId, string> names)
@@ -101,6 +135,8 @@ internal static class BattleHistoryFormatter
                 continue;
             }
 
+            bool isTechnical = combatEvent.Type is
+                CombatEventType.ProjectileSpawned or CombatEventType.ProjectileExpired;
             BattleHistoryEntry? entry = combatEvent.Type switch
             {
                 CombatEventType.Hit => FormatAttack(
@@ -131,13 +167,25 @@ internal static class BattleHistoryFormatter
                 CombatEventType.Timeout => FormatEvent(frameIndex, combatEvent, "Тайм-аут", "победа", names),
                 CombatEventType.Draw => FormatDraw(frameIndex, combatEvent),
                 CombatEventType.Burst => FormatEvent(frameIndex, combatEvent, "Всплеск", null, names),
-                CombatEventType.FreeCancel => FormatEvent(frameIndex, combatEvent, "Свободная отмена", null, names),
+                CombatEventType.FreeCancel => FormatEvent(frameIndex, combatEvent, "Отмена приёма", null, names),
                 CombatEventType.HitCancel => FormatEvent(frameIndex, combatEvent, "Продолжение серии", null, names),
+                CombatEventType.ProjectileSpawned => FormatEvent(
+                    frameIndex,
+                    combatEvent,
+                    string.IsNullOrWhiteSpace(combatEvent.ActionId) ? "Снаряд" : ActionName(combatEvent),
+                    "запуск",
+                    names),
+                CombatEventType.ProjectileExpired => FormatEvent(
+                    frameIndex,
+                    combatEvent,
+                    "Снаряд исчез",
+                    null,
+                    names),
                 _ => null
             };
 
             if (entry is not null)
-                entries.Add(entry);
+                entries.Add(new HistoryCandidate(entry, isTechnical));
         }
     }
 

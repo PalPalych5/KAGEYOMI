@@ -130,7 +130,7 @@ public sealed class EffectsAndArenaLayerTests
         Assert.Contains("<TextBlock Text=\"{Binding Description}\" FontWeight=\"Normal\" TextWrapping=\"Wrap\" />", xaml);
         Assert.Contains("Foreground=\"#5C5347\"", xaml);
 
-        foreach (var action in new[] { "Burst", "Getup", "TechRoll", "Hold", "FreeCancel" })
+        foreach (var action in new[] { "Burst", "Getup", "TechRoll", "Hold" })
         {
             Assert.DoesNotContain($"ToolTip.Tip=\"{{Binding {action}.Tooltip}}\"", xaml);
             Assert.Contains($"<ContentControl Content=\"{{Binding {action}}}\" ContentTemplate=\"{{StaticResource ActionTooltipTemplate}}\" />", xaml);
@@ -138,17 +138,12 @@ public sealed class EffectsAndArenaLayerTests
 
         Assert.Contains("<ContentControl Content=\"{Binding}\" ContentTemplate=\"{StaticResource ActionTooltipTemplate}\" />", xaml);
 
-        var contextActions = BattleActionCatalog.CreateContextActions(null);
-        var byKey = contextActions.ToDictionary(a => a.Key);
-        Assert.Equal("Сохранить выполнение текущего приёма.", byKey[BattleActionCatalog.Hold].Description);
-        Assert.DoesNotContain("Продолжить", byKey[BattleActionCatalog.Hold].Description);
-        Assert.True(byKey[BattleActionCatalog.Burst].HasResourceCost);
-        Assert.True(byKey[BattleActionCatalog.FreeCancel].HasResourceCost);
-        foreach (var key in new[] { BattleActionCatalog.Burst, BattleActionCatalog.Getup, BattleActionCatalog.TechRoll, BattleActionCatalog.Hold, BattleActionCatalog.FreeCancel })
+        foreach (var key in new[] { BattleActionCatalog.Burst, BattleActionCatalog.Getup, BattleActionCatalog.TechRoll, BattleActionCatalog.Hold, BattleActionCatalog.Di })
         {
-            Assert.False(string.IsNullOrWhiteSpace(byKey[key].Name));
-            Assert.False(string.IsNullOrWhiteSpace(byKey[key].Description));
-            Assert.False(string.IsNullOrWhiteSpace(byKey[key].AvailabilityText));
+            var choice = BattleActionCatalog.CreateContextActions(null).Single(action => action.Key == key);
+            Assert.False(string.IsNullOrWhiteSpace(choice.Name));
+            Assert.False(string.IsNullOrWhiteSpace(choice.Description));
+            Assert.False(string.IsNullOrWhiteSpace(choice.AvailabilityText));
         }
 
         var jump = BattleActionCatalog.CreateLocalGroups(null).SelectMany(g => g.Options).Single(o => o.Key == "jump");

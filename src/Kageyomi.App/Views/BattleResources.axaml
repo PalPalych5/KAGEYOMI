@@ -123,50 +123,65 @@
         </Setter>
     </ControlTheme>
 
-    <ControlTheme x:Key="BattleSwitch" TargetType="ToggleButton">
+    <ControlTheme x:Key="BattleCancelCheck" TargetType="ToggleButton">
         <Setter Property="FocusAdorner" Value="{x:Null}" />
-        <Setter Property="Foreground" Value="#DDDAD1" />
-        <Setter Property="Padding" Value="3" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="#DCC39A" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="2,1,2,1" />
+        <Setter Property="Height" Value="22" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                        Padding="{TemplateBinding Padding}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Panel Width="42" Height="19" VerticalAlignment="Center">
-                            <Image Name="Track" Source="/Assets/Deck/Controls/switch.png" Stretch="Fill" />
-                            <Image Name="Thumb" Source="/Assets/Deck/Controls/dot.png" Margin="5,0"
-                                   VerticalAlignment="Center" />
+                <!-- Вся область «квадрат заряда + подпись» является одной кнопкой без
+                     дополнительной рамки или подложки; квадрат — существующий ассет HUD. -->
+                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="16,Auto" ColumnSpacing="5" VerticalAlignment="Center">
+                        <Panel Grid.Column="0" Width="16" Height="13" VerticalAlignment="Center">
+                            <!-- Прозрачные поля ассетов 64×49 различаются: контент пустого квадрата
+                                 занимает x=0..47, красного — x=8..55, синего — x=16..63.
+                                 При масштабе 16 px это сдвиги +2 / 0 / −2 px: все видимые
+                                 квадраты 12×12 остаются в одной области x=2..14. -->
+                            <Image Name="CancelEmpty" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_empty.png"
+                                   Stretch="Uniform" IsHitTestVisible="False">
+                                <Image.RenderTransform>
+                                    <TranslateTransform X="2" />
+                                </Image.RenderTransform>
+                            </Image>
+                            <Image Name="CancelBlue" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_blue.png"
+                                   Stretch="Uniform" Opacity="0" IsHitTestVisible="False">
+                                <Image.RenderTransform>
+                                    <TranslateTransform X="-2" />
+                                </Image.RenderTransform>
+                            </Image>
+                            <Image Name="CancelRed" Source="/Assets/ShadowInk/Hud/Washi/cancel_ink_red.png"
+                                   Stretch="Uniform" Opacity="0" IsHitTestVisible="False" />
                         </Panel>
-                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                        <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
+                                          Content="{TemplateBinding Content}"
                                           Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^ /template/ Image#Track">
-            <Setter Property="Opacity" Value="0.62" />
+        <Style Selector="^:checked /template/ Image#CancelEmpty">
+            <Setter Property="Opacity" Value="0" />
         </Style>
-        <Style Selector="^:checked /template/ Image#Track, ^:pointerover /template/ Image#Track">
+        <Style Selector="^:checked:not(.player-two) /template/ Image#CancelBlue">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector="^ /template/ Image#Thumb">
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Width" Value="10" />
-            <Setter Property="Height" Value="10" />
-            <Setter Property="Opacity" Value="0.63" />
-        </Style>
-        <Style Selector="^:checked /template/ Image#Thumb">
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="Width" Value="13" />
-            <Setter Property="Height" Value="13" />
+        <Style Selector="^:checked.player-two /template/ Image#CancelRed">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector="^:focus-visible">
-            <Setter Property="BorderBrush" Value="#FFF6DF" />
+        <Style Selector="^:checked">
+            <Setter Property="Foreground" Value="#F3E2C2" />
         </Style>
         <Style Selector="^:pointerover">
-            <Setter Property="Foreground" Value="#FFF6DF" />
+            <Setter Property="Foreground" Value="#F3E2C2" />
+        </Style>
+        <Style Selector="^:focus-visible">
+            <Setter Property="Foreground" Value="#FFF6E2" />
         </Style>
     </ControlTheme>
     <StreamGeometry x:Key="BattleBurstMark">F1 M 170.204,164.35 C 158.398,174.09 148.804,186.416 142.281,200.445 L 63.119,162.93 L 20.493,174.226 L 60.387,212.433 L 134.476,224.895 C 133.356,230.951 132.769,237.19 132.769,243.565 C 132.769,247.067 132.946,250.53 133.289,253.943 L 60.913,281.643 L 140.38,282.33 C 144.545,292.503 150.297,301.864 157.328,310.105 L 68.385,395.642 L 20.492,494.184 L 104.882,435.156 L 173.698,325.534 C 185.342,334.329 198.91,340.699 213.643,343.9 L 198.238,441.585 L 242.082,494.184 L 279.881,441.861 L 253.25,344.69 C 261.918,343.166 270.214,340.55 277.994,336.99 L 315.256,379.258 L 293.93,327.893 C 300.815,323.101 307.09,317.491 312.61,311.201 L 431.256,406.498 L 495.143,403.183 L 437.143,326.264 L 329.43,284.865 C 333.72,275.143 336.548,264.638 337.625,253.627 L 422.325,227.697 L 335.545,220.689 C 333.285,210.799 329.59,201.447 324.693,192.864 L 435.487,136.055 L 495.145,64.695 L 431.016,76.853 L 311.918,175.15 C 306.588,169.2 300.576,163.87 294.006,159.29 L 309.539,120.908 L 279.571,150.875 C 269.963,146.28 259.537,143.135 248.575,141.727 L 262.43,62.287 L 249.83,19.512 L 230.214,62.029 L 231.04,140.99 C 212.023,141.798 194.324,147.806 179.334,157.63 L 123.933,67.852 L 74.143,19.51 L 94.791,70.205 L 170.204,164.35</StreamGeometry>

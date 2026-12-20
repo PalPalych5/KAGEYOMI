@@ -123,8 +123,8 @@ public sealed class PredictionPresentationTests
 
         // Настоящий ноль из ResourceDeltas — это данные, а не отсутствие данных.
         Assert.True(forecast.HasResourceData);
-        Assert.Equal(new[] { "HP", "Super", "Burst", "Free Cancel" }, forecast.PlayerChanges.Select(change => change.Label));
-        Assert.Equal(new[] { "HP", "Super", "Burst", "Free Cancel" }, forecast.OpponentChanges.Select(change => change.Label));
+        Assert.Equal(new[] { "Здоровье", "Супер", "Всплеск", "Отмена" }, forecast.PlayerChanges.Select(change => change.Label));
+        Assert.Equal(new[] { "Здоровье", "Супер", "Всплеск", "Отмена" }, forecast.OpponentChanges.Select(change => change.Label));
         Assert.All(forecast.PlayerChanges, change =>
         {
             Assert.Equal(PlayerId.Player1, change.PlayerId);
@@ -323,7 +323,7 @@ public sealed class PredictionPresentationTests
         Assert.True(forecast.HasResourceData);
         Assert.Equal(4, forecast.PlayerChanges.Count);
         Assert.Equal(4, forecast.OpponentChanges.Count);
-        Assert.Equal(new[] { "HP", "Super", "Burst", "Free Cancel" }, forecast.PlayerChanges.Select(change => change.Label));
+        Assert.Equal(new[] { "Здоровье", "Супер", "Всплеск", "Отмена" }, forecast.PlayerChanges.Select(change => change.Label));
         Assert.Equal(new[] { "−24", "+15", "−100", "−1" }, forecast.PlayerChanges.Select(change => change.ValueText));
         Assert.Equal(new[] { "−7", "+10", "−100", "+2" }, forecast.OpponentChanges.Select(change => change.ValueText));
         Assert.Equal(new int?[] { -24, 15, -100, -1 }, forecast.PlayerChanges.Select(change => change.Delta));
@@ -610,8 +610,31 @@ public sealed class PredictionPresentationTests
         Assert.Equal(CombatEventType.Hit, forecast.Events[0].Type);
         Assert.Equal("Блок", forecast.Events[1].Text);
         Assert.Equal("Блок", forecast.Events[1].TypeLabel);
-        Assert.Equal("Свободная отмена", forecast.Events[2].Text);
+        Assert.Equal("Отмена приёма", forecast.Events[2].Text);
         Assert.Equal("Появление снаряда", forecast.Events[3].Text);
+    }
+
+    [Fact]
+    public void Create_NewCombatEventsWithoutMessagesUseRussianTypeLabels()
+    {
+        var result = new PredictionResult
+        {
+            CombatEvents =
+            [
+                new CombatEvent { FrameIndex = 1, Type = CombatEventType.Burst, ActorId = PlayerId.Player1 },
+                new CombatEvent { FrameIndex = 2, Type = CombatEventType.HitCancel, ActorId = PlayerId.Player2 },
+                new CombatEvent { FrameIndex = 3, Type = CombatEventType.ProjectileExpired, ActorId = PlayerId.Player1 }
+            ]
+        };
+
+        var forecast = PredictionPresentation.Create(result, InitialSnapshot(), PlayerId.Player1);
+
+        Assert.Equal(
+            new[] { "Всплеск", "Продолжение серии", "Исчезновение снаряда" },
+            forecast.Events.Select(item => item.Text).ToArray());
+        Assert.Equal(
+            new[] { "Всплеск", "Продолжение серии", "Исчезновение снаряда" },
+            forecast.Events.Select(item => item.TypeLabel).ToArray());
     }
 
     [Fact]

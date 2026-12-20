@@ -120,6 +120,52 @@ public static class BattleParameters
         _ => throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимая высота прыжка.")
     };
 
+    /// <summary>
+    /// Переводит выбранную в радиальной схеме точку DI в направление Core.
+    /// Направления DI задаются в мировых координатах и не зависят от разворота бойца.
+    /// </summary>
+    public static DIDirection GetDiDirection(SpatialOption option)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+
+        return (option.X, option.Y) switch
+        {
+            (0, 0) => DIDirection.UpLeft,
+            (1, 0) => DIDirection.Up,
+            (2, 0) => DIDirection.UpRight,
+            (0, 1) => DIDirection.Left,
+            (1, 1) => DIDirection.Neutral,
+            (2, 1) => DIDirection.Right,
+            (0, 2) => DIDirection.DownLeft,
+            (1, 2) => DIDirection.Down,
+            (2, 2) => DIDirection.DownRight,
+            _ => throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимое направление DI.")
+        };
+    }
+
+    /// <summary>Возвращает точку радиальной схемы для направления DI из Core.</summary>
+    public static SpatialOption GetDiOption(DIDirection direction)
+    {
+        (int X, int Y) point = direction switch
+        {
+            DIDirection.UpLeft => (0, 0),
+            DIDirection.Up => (1, 0),
+            DIDirection.UpRight => (2, 0),
+            DIDirection.Left => (0, 1),
+            DIDirection.Neutral => (1, 1),
+            DIDirection.Right => (2, 1),
+            DIDirection.DownLeft => (0, 2),
+            DIDirection.Down => (1, 2),
+            DIDirection.DownRight => (2, 2),
+            _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Неизвестное направление DI.")
+        };
+
+        return Di.First(option => option.X == point.X && option.Y == point.Y);
+    }
+
+    /// <summary>Текстовая подпись направления DI для HUD и подсказок.</summary>
+    public static string GetDiDirectionName(DIDirection direction) => GetDiOption(direction).Name;
+
     public static MoveIntensity FromIntensityLevel(int level) => level switch
     {
         1 => MoveIntensity.Low,

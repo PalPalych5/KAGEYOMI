@@ -9,15 +9,7 @@
         <Setter Property="FontSize" Value="26" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="#FFF6E2" />
-        <Setter Property="Padding" Value="4,1,8,4" />
-    </Style>
-    <Style Selector="TextBlock.deck-choose">
-        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-        <Setter Property="FontSize" Value="29" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="#F3E2C2" />
-        <Setter Property="Padding" Value="6,1,10,4" />
-        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="Padding" Value="6,1,6,4" />
     </Style>
     <Style Selector="TextBlock.deck-confirm-text">
         <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
@@ -29,11 +21,24 @@
         <Setter Property="Margin" Value="4,0,14,2" />
     </Style>
     <Style Selector="TextBlock.di-title">
-        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#E7DEC9" />
-        <Setter Property="LetterSpacing" Value="0.8" />
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#A69E90" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <!-- Заголовок растягивается на всю ширину колонки и центрируется в ней:
+             кистевой вынос последней буквы не обрезается границей текстового блока. -->
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Grid.di-section">
+        <Setter Property="MinWidth" Value="132" />
+    </Style>
+    <Style Selector="Grid.di-section.available TextBlock.di-title">
+        <Setter Property="Foreground" Value="#FFF6E2" />
+    </Style>
+    <Style Selector="views|BattleSpatialPicker:disabled">
+        <Setter Property="Opacity" Value="0.3" />
     </Style>
     <Style Selector="TextBlock.decision-description">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -155,7 +160,36 @@
     </Style>
     <Style Selector="views|BattleView.compact-catalog Grid.choices">
         <Setter Property="MaxWidth" Value="820" />
-        <Setter Property="ColumnSpacing" Value="5" />
+        <Setter Property="ColumnSpacing" Value="4" />
+    </Style>
+    <Style Selector="Grid.jump-row">
+        <Setter Property="ColumnSpacing" Value="8" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Grid.jump-row">
+        <Setter Property="ColumnSpacing" Value="6" />
+    </Style>
+    <Style Selector="Grid.decision-card-area">
+        <Setter Property="Margin" Value="6,2,6,0" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Grid.decision-card-area">
+        <Setter Property="Margin" Value="4,2,4,0" />
+    </Style>
+    <Style Selector="StackPanel.context-groups">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="9" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog StackPanel.context-groups">
+        <Setter Property="Spacing" Value="5" />
+    </Style>
+    <Style Selector="StackPanel.context-groups.stacked">
+        <Setter Property="Orientation" Value="Vertical" />
+        <Setter Property="Spacing" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="views|BattleView.compact-catalog Grid.di-section">
+        <Setter Property="MinWidth" Value="120" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog Button.player-confirm">
         <Setter Property="Width" Value="142" />
@@ -199,9 +233,6 @@
     <Style Selector="RadioButton.context-action /template/ ContentPresenter">
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name">
-        <Setter Property="FontSize" Value="9.5" />
-    </Style>
     <Style Selector="views|BattleView.compact-catalog RadioButton.context-action TextBlock.action-name">
         <Setter Property="FontSize" Value="10" />
         <Setter Property="Margin" Value="0,1,0,2" />
@@ -209,11 +240,8 @@
     <Style Selector="views|BattleView.compact-catalog TextBlock.decision-title">
         <Setter Property="FontSize" Value="22" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog TextBlock.deck-choose">
-        <Setter Property="FontSize" Value="25" />
-    </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.di-title">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="20" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog TextBlock.decision-description">
         <Setter Property="FontSize" Value="11.5" />
@@ -221,9 +249,6 @@
     </Style>
     <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name">
         <Setter Property="FontSize" Value="11" />
-    </Style>
-    <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action.icons-only">
-        <Setter Property="Height" Value="48" />
     </Style>
     <Style Selector="RadioButton.battle-action:pointerover:not(:checked):not(.inspect-only)">
         <Setter Property="BorderBrush" Value="#88847B" />
@@ -244,27 +269,23 @@
         <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
     <Style Selector="Panel.caption-slot.caption-reaction">
-        <Setter Property="Width" Value="72" />
+        <Setter Property="Width" Value="169" />
     </Style>
     <Style Selector="Panel.caption-slot.caption-recovery">
         <Setter Property="Width" Value="147" />
-    </Style>
-    <Style Selector="Panel.caption-slot.caption-action">
-        <Setter Property="Width" Value="169" />
     </Style>
     <Style Selector="Panel.caption-brush">
         <Setter Property="Height" Value="28" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Bottom" />
     </Style>
+    <!-- Мазок «Реакция» на 22% уже прежнего; слот сохраняет ширину группы кнопок,
+         поэтому мазок и подпись остаются отцентрованы относительно кнопок. -->
     <Style Selector="Panel.caption-brush.caption-reaction">
-        <Setter Property="Width" Value="80" />
+        <Setter Property="Width" Value="114" />
     </Style>
     <Style Selector="Panel.caption-brush.caption-recovery">
         <Setter Property="Width" Value="146" />
-    </Style>
-    <Style Selector="Panel.caption-brush.caption-action">
-        <Setter Property="Width" Value="144" />
     </Style>
     <Style Selector="Panel.caption-brush.caption-reaction Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/super-paper.png" />
@@ -272,49 +293,40 @@
     <Style Selector="Panel.caption-brush.caption-recovery Image.category-paper">
         <Setter Property="Source" Value="/Assets/Deck/move-paper.png" />
     </Style>
-    <Style Selector="Panel.caption-brush.caption-action Image.category-paper">
-        <Setter Property="Source" Value="/Assets/Deck/defense-paper.png" />
-    </Style>
     <Style Selector="Panel.caption-brush TextBlock.caption-lettering">
         <Setter Property="FontSize" Value="17" />
     </Style>
     <Style Selector="Panel.caption-brush.caption-reaction TextBlock.caption-lettering">
-        <Setter Property="Margin" Value="0,0,10,2" />
+        <Setter Property="Margin" Value="0,0,16,2" />
     </Style>
     <Style Selector="Panel.caption-brush.caption-recovery TextBlock.caption-lettering">
         <Setter Property="Margin" Value="0,0,16,2" />
     </Style>
-    <Style Selector="Panel.caption-brush.caption-action TextBlock.caption-lettering">
-        <Setter Property="Margin" Value="0,0,23,2" />
-    </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-slot.caption-reaction">
-        <Setter Property="Width" Value="57" />
+        <Setter Property="Width" Value="136" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-slot.caption-recovery">
         <Setter Property="Width" Value="117" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog Panel.caption-slot.caption-action">
-        <Setter Property="Width" Value="136" />
-    </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-reaction">
-        <Setter Property="Width" Value="60" />
+        <Setter Property="Width" Value="92" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-recovery">
         <Setter Property="Width" Value="118" />
-    </Style>
-    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-action">
-        <Setter Property="Width" Value="124" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-brush TextBlock.caption-lettering">
         <Setter Property="FontSize" Value="15" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-reaction TextBlock.caption-lettering">
-        <Setter Property="Margin" Value="0,0,8,2" />
+        <Setter Property="Margin" Value="0,0,14,2" />
     </Style>
     <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-recovery TextBlock.caption-lettering">
         <Setter Property="Margin" Value="0,0,14,2" />
     </Style>
-    <Style Selector="views|BattleView.compact-catalog Panel.caption-brush.caption-action TextBlock.caption-lettering">
-        <Setter Property="Margin" Value="0,0,20,2" />
+    <!-- В вертикальной колонке слот заголовка получает полную высоту мазка 28 px:
+         заголовки «Реакция»/«Восстановление» и фон хроники выстраиваются по общим
+         строкам 28 + 2 + 48 без корректирующих отступов. -->
+    <Style Selector="StackPanel.context-groups.stacked Panel.caption-slot">
+        <Setter Property="Height" Value="28" />
     </Style>
 </Styles>

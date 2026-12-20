@@ -95,8 +95,6 @@ public sealed class BattleViewModel : ViewModelBase
     public string Timer => _hud.Timer;
     public int Turn => _hud.Turn;
     public int Frame => _hud.Frame;
-    public string DecisionReasonText => FormatDecisionReason();
-    public bool HasDecisionReason => !string.IsNullOrWhiteSpace(DecisionReasonText);
     public IReadOnlyList<BattleHistoryEntry> BattleHistory => _battleHistory;
     public IReadOnlyList<BattleHistoryEntry> BattleHistoryRecent => _battleHistoryRecent;
     public bool HasBattleHistory => _battleHistory.Count > 0;
@@ -220,31 +218,6 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasBattleHistory));
     }
 
-    private string FormatDecisionReason()
-    {
-        if (!CanEdit || ActivePrompt is not { } prompt)
-            return string.Empty;
-
-        var reasons = prompt.Reasons
-            .Where(reason => reason != DecisionReason.Ready)
-            .Select(DescribeDecisionReason)
-            .Where(text => !string.IsNullOrWhiteSpace(text))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-        return reasons.Length == 0 ? string.Empty : string.Join(" · ", reasons);
-    }
-
-    private static string DescribeDecisionReason(DecisionReason reason) => reason switch
-    {
-        DecisionReason.Continuation => "Продолжение выполнения",
-        DecisionReason.FreeCancelOpportunity => "Возможность свободной отмены",
-        DecisionReason.HitReaction => "Реакция на попадание",
-        DecisionReason.HitCancelOpportunity => "Отмена после попадания",
-        DecisionReason.BurstOpportunity => "Возможность всплеска",
-        DecisionReason.Wakeup => "Подъём после падения",
-        _ => string.Empty
-    };
-
     private PlayerDecisionPrompt? ActivePrompt =>
         HasDecisionInput && _session.ActivePlayer is { } player
             ? _session.CurrentWindow?.GetPrompt(player)
@@ -316,12 +289,12 @@ public sealed class BattleViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RestartMatchCommand { get; }
 
     public ActionOption? InspectedAction => _inspectedAction;
-    public ActionOption? SelectedAction => InspectedAction is { IsAvailable: true } action ? action : null;
+    public ActionOption? SelectedAction => InspectedAction is
+        { IsAvailable: true, CoreChoice: not null } action ? action : null;
     public IReadOnlyList<ActionOption> ContextActions => _contextActions;
     public ActionOption Di => FindContextAction(BattleActionCatalog.Di);
     public ActionOption Burst => FindContextAction(BattleActionCatalog.Burst);
     public ActionOption Hold => FindContextAction(BattleActionCatalog.Hold);
-    public ActionOption FreeCancel => FindContextAction(BattleActionCatalog.FreeCancel);
     public ActionOption Getup => FindContextAction(BattleActionCatalog.Getup);
     public ActionOption TechRoll => FindContextAction(BattleActionCatalog.TechRoll);
 
@@ -346,9 +319,6 @@ public sealed class BattleViewModel : ViewModelBase
             RefreshDecisionPreview();
         }
     }
-    public string LeftDirection => _movementPositions[0].Direction!.Name;
-    public string RightDirection => _movementPositions[^1].Direction!.Name;
-
     public MovementPosition? SelectedPosition
     {
         get => _selectedPosition;
@@ -377,6 +347,12 @@ public sealed class BattleViewModel : ViewModelBase
     public bool ShowDi => InspectedAction?.Picker == PickerKind.Di;
     public bool CanArmCancel => InspectedAction?.CanArmCancel == true;
     public bool HasParameters => ShowParameters || ShowJump || ShowDirection || CanArmCancel;
+    public bool IsDiAvailable => CanEdit && Di.IsAvailable;
+    /// <summary>
+    /// Для карточки с параметрами описание выводится один раз над элементами управления.
+    /// У прыжка описание остаётся частью горизонтальной строки с пространственной схемой.
+    /// </summary>
+    public bool ShowParameterDescription => HasParameters && !ShowJump;
     public IReadOnlyList<SpatialOption> JumpOptions => _jumpOptions;
     public IReadOnlyList<SpatialOption> DiOptions => BattleParameters.Di;
     public SpatialOption DiSelection
@@ -384,15 +360,15 @@ public sealed class BattleViewModel : ViewModelBase
         get => ShowDi && SpatialSelection is { } option ? option : BattleParameters.Di[4];
         set
         {
-            if (!CanEdit || !BattleParameters.Di.Contains(value)) return;
+            if (!CanEdit || !BattleParameters.Di.Contains(value) || !Di.IsAvailable) return;
             SelectAction(Di);
             SpatialSelection = value;
         }
     }
 
     public string CancelMarkHelp =>
-        $"Отметка приёма позволяет отменить его позже в разрешённом окне. Заряд тратится при выборе отмены. " +
-        $"При продолжении приёма или отсутствии окна заряд сохраняется. Зарядов: {(IsSecondPlayer ? RedFighter : BlueFighter).FreeCancels}.";
+        $"Приём можно будет прервать в окне отмены. Заряд отмены тратится только при самой отмене; " +
+        $"отметка «Отмена приёма» и «Оставить приём» заряд не тратят. Заряды: {(IsSecondPlayer ? RedFighter : BlueFighter).FreeCancels}.";
 
     public SpatialOption? SpatialSelection
     {
@@ -465,35 +441,191 @@ public sealed class BattleViewModel : ViewModelBase
             SelectedPosition,
             ActiveFighter.Facing,
             ArmCancel,
-            SpatialSelection,
-            SelectedDirectionPosition);
+            jump: SpatialSelection,
+            directionPosition: SelectedDirectionPosition,
+            diOption: DiSelection);
 
     public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
 
-    public string ConfirmationHelp =>
-        _submissionError ??
-        InspectedAction?.AvailabilityText ??
-        (CanLockIn
-            ? "Подтвердить выбор."
-            : InspectedAction is null
-                ? "Выберите действие."
-                : "Выберите допустимые параметры.");
+    public string ConfirmationHelp
+    {
+        get
+        {
+            if (_submissionError is not null) return _submissionError;
+            if (InspectedAction?.AvailabilityText is { } unavailable) return unavailable;
+            if (InspectedAction is null)
+                return DecisionCardExplanation ?? DecisionCardTitle;
+            if (!CanLockIn) return "Выберите допустимые параметры.";
+            return DescribeConfirmation(InspectedAction);
+        }
+    }
+
+    private string DescribeConfirmation(ActionOption action)
+    {
+        if (action.CoreChoice?.Kind == ChoiceKind.FreeCancel)
+            return "Подтвердить отмену приёма: стоимость 1 заряд.";
+
+        if (action.Key == BattleActionCatalog.Hold)
+        {
+            if (IsFreeCancelPrompt || IsHitCancelPrompt)
+                return "Подтвердить: оставить приём, без расхода зарядов.";
+            if (IsHitReactionPrompt)
+                return "Подтвердить: продолжить восстановление.";
+            return "Подтвердить выбор.";
+        }
+
+        if (action.CoreChoice?.Kind == ChoiceKind.StartMove && IsHitCancelPrompt)
+            return "Подтвердить: новый приём после попадания, без расхода зарядов.";
+
+        if (action.Key == BattleActionCatalog.Burst)
+            return "Подтвердить «Всплеск»: вся шкала «Всплеск».";
+
+        if (action.Key == BattleActionCatalog.Di)
+            return "Подтвердить влияние на отбрасывание.";
+
+        if (action.Key == BattleActionCatalog.Getup)
+            return "Подтвердить подъём.";
+
+        if (action.Key == BattleActionCatalog.TechRoll)
+            return "Подтвердить перекат.";
+
+        return "Подтвердить выбор.";
+    }
 
     public bool HasSelectedAction => InspectedAction is not null;
     public string CurrentActionLabel => InspectedAction?.Name ?? "Выберите действие";
     public string? DecisionDescription => InspectedAction?.Description;
-    public string DecisionSummary => ShowTerminalStatus
-        ? TerminalStatus
-        : IsTurnRunning
-            ? "Расчёт и воспроизведение хода."
-            : IsConfirmed
-                ? "Выборы собраны."
-                : string.Join(" · ", new[] { InspectedAction?.Name, SelectedDirection?.Name, SelectedIntensity?.Name,
-            SpatialSelection?.Name, SelectedDirectionPosition?.Name, ArmCancel ? "Отмена отмечена" : null }.OfType<string>());
-    public string? ParameterSummary => ShowParameters && SelectedDirection is not null
-        ? $"{SelectedDirection.Name} · {SelectedIntensity!.Name}"
-        : SpatialSelection?.Name ?? SelectedDirectionPosition?.Name;
+
+    private bool HasPromptReason(DecisionReason reason) =>
+        ActivePrompt?.Reasons.Contains(reason) == true;
+
+    private bool IsFreeCancelPrompt => HasPromptReason(DecisionReason.FreeCancelOpportunity);
+    private bool IsHitCancelPrompt => HasPromptReason(DecisionReason.HitCancelOpportunity);
+    private bool IsHitReactionPrompt =>
+        HasPromptReason(DecisionReason.HitReaction) || HasPromptReason(DecisionReason.BurstOpportunity);
+    private bool IsWakeupPrompt => HasPromptReason(DecisionReason.Wakeup);
+    private bool IsContinuationPrompt => HasPromptReason(DecisionReason.Continuation);
+
+    public string DecisionCardTitle
+    {
+        get
+        {
+            if (InspectedAction is { } action)
+                return action.Name;
+            if (IsFreeCancelPrompt)
+                return "Отмена приёма";
+            if (IsHitCancelPrompt)
+                return "Продолжение серии";
+            if (IsHitReactionPrompt)
+                return "Получен удар";
+            if (IsWakeupPrompt)
+                return "Восстановление";
+            if (IsContinuationPrompt)
+                return "Продолжение хода";
+            return "Выберите действие";
+        }
+    }
+
+    public string? DecisionCardExplanation
+    {
+        get
+        {
+            if (InspectedAction is { } action)
+                return action.Description;
+            if (IsFreeCancelPrompt || IsHitCancelPrompt)
+                return "Выберите новый приём";
+            if (IsHitReactionPrompt)
+                return "Выберите реакцию";
+            if (IsWakeupPrompt)
+                return "Выберите способ подъёма";
+            if (IsContinuationPrompt)
+                return "Продолжите расчёт хода";
+            return null;
+        }
+    }
+
+    public string? DecisionCardCost
+    {
+        get
+        {
+            if (InspectedAction is { } action)
+            {
+                if (IsFreeCancelPrompt)
+                {
+                    if (action.CoreChoice?.Kind == ChoiceKind.FreeCancel)
+                        return action.ResourceCost;
+                    if (action.Key == BattleActionCatalog.Hold)
+                        return "Без расхода зарядов";
+                    return action.ResourceCost;
+                }
+                if (IsHitCancelPrompt)
+                {
+                    if (action.CoreChoice?.Kind == ChoiceKind.StartMove)
+                    {
+                        return string.IsNullOrWhiteSpace(action.ResourceCost)
+                            ? "Без расхода зарядов"
+                            : $"Без расхода зарядов · {action.ResourceCost}";
+                    }
+                    if (action.Key == BattleActionCatalog.Hold)
+                        return "Без расхода зарядов";
+                    return action.ResourceCost;
+                }
+                return action.ResourceCost;
+            }
+            if (IsFreeCancelPrompt)
+                return "Стоимость: 1 заряд";
+            if (IsHitCancelPrompt)
+                return "Без расхода зарядов";
+            return null;
+        }
+    }
+
+    public bool HasDecisionCardExplanation => !string.IsNullOrWhiteSpace(DecisionCardExplanation);
+    public bool HasDecisionCardCost => !string.IsNullOrWhiteSpace(DecisionCardCost);
+
+    private string DescribeTargetSelection() =>
+        string.Join(" · ", new[]
+        {
+            InspectedAction?.Name,
+            SelectedDirection?.Name,
+            SelectedIntensity?.Name,
+            SpatialSelection?.Name,
+            SelectedDirectionPosition?.Name
+        }.OfType<string>());
+
+    public string DecisionSummary
+    {
+        get
+        {
+            if (ShowTerminalStatus)
+                return TerminalStatus;
+            if (IsTurnRunning)
+                return "Расчёт и воспроизведение хода.";
+            if (IsConfirmed)
+                return "Выборы собраны.";
+
+            if (InspectedAction is { } action)
+            {
+                if (action.CoreChoice?.Kind == ChoiceKind.FreeCancel)
+                {
+                    string source = BattleActionCatalog.GetActionDisplayName(ActiveFighter.CurrentActionId);
+                    if (string.IsNullOrWhiteSpace(source)) source = "приём";
+                    return $"Отмена приёма: {source} → {DescribeTargetSelection()} · стоимость 1 заряд";
+                }
+                if (action.CoreChoice?.Kind == ChoiceKind.StartMove && IsHitCancelPrompt)
+                    return $"Продолжение серии: {DescribeTargetSelection()} · без расхода зарядов";
+            }
+
+            var parts = new List<string> { DescribeTargetSelection() };
+            if (ArmCancel && InspectedAction?.CanArmCancel == true)
+                parts.Add("С отменой");
+            return string.Join(" · ", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
+        }
+    }
+
     public bool ShowParameters => InspectedAction?.UsesMovementParameters == true;
+    public bool ShowParameterResourceCost =>
+        HasSelectedAction && HasParameters && HasDecisionCardCost && !ShowJump;
 
     public bool CancelCurrentSelection()
     {
@@ -507,7 +639,8 @@ public sealed class BattleViewModel : ViewModelBase
     internal void SelectAction(ActionOption? action)
     {
         if (InspectedAction == action || (action is not null &&
-            (!CanEdit || (!ActionGroups.Any(group => group.Options.Contains(action)) && !ContextActions.Contains(action)))))
+            (action.IsAvailable == false || !CanEdit ||
+             (!ActionGroups.Any(group => group.Options.Contains(action)) && !ContextActions.Contains(action)))))
             return;
 
         if (InspectedAction is not null)
@@ -524,8 +657,6 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaiseAndSetIfChanged(ref _movementPositions, GetMovementPositions(), nameof(MovementPositions));
         this.RaiseAndSetIfChanged(ref _jumpOptions, GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions, GetDirectionPositions(), nameof(DirectionPositions));
-        this.RaisePropertyChanged(nameof(LeftDirection));
-        this.RaisePropertyChanged(nameof(RightDirection));
 
         if (action is not null)
         {
@@ -538,6 +669,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ShowDi));
         this.RaisePropertyChanged(nameof(CanArmCancel));
         this.RaisePropertyChanged(nameof(HasParameters));
+        this.RaisePropertyChanged(nameof(ShowParameterDescription));
         RefreshDecisionPreview();
     }
 
@@ -547,11 +679,17 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CanLockIn));
         this.RaisePropertyChanged(nameof(ConfirmationHelp));
         this.RaisePropertyChanged(nameof(DecisionSummary));
-        this.RaisePropertyChanged(nameof(ParameterSummary));
         this.RaisePropertyChanged(nameof(DiSelection));
         this.RaisePropertyChanged(nameof(DecisionDescription));
+        this.RaisePropertyChanged(nameof(DecisionCardTitle));
+        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(DecisionCardCost));
+        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
+        this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
         this.RaisePropertyChanged(nameof(HasSelectedAction));
         this.RaisePropertyChanged(nameof(CurrentActionLabel));
+        this.RaisePropertyChanged(nameof(IsDiAvailable));
     }
 
     internal async Task LockInAsync()
@@ -751,7 +889,6 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(Di));
         this.RaisePropertyChanged(nameof(Burst));
         this.RaisePropertyChanged(nameof(Hold));
-        this.RaisePropertyChanged(nameof(FreeCancel));
         this.RaisePropertyChanged(nameof(Getup));
         this.RaisePropertyChanged(nameof(TechRoll));
 
@@ -761,10 +898,13 @@ public sealed class BattleViewModel : ViewModelBase
             GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions,
             GetDirectionPositions(), nameof(DirectionPositions));
-        this.RaisePropertyChanged(nameof(LeftDirection));
-        this.RaisePropertyChanged(nameof(RightDirection));
-        this.RaisePropertyChanged(nameof(DecisionReasonText));
-        this.RaisePropertyChanged(nameof(HasDecisionReason));
+        this.RaisePropertyChanged(nameof(DecisionCardTitle));
+        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(DecisionCardCost));
+        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
+        this.RaisePropertyChanged(nameof(IsDiAvailable));
+        this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
     }
 
     private void RefreshWindow()
@@ -790,8 +930,12 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CanEdit));
         this.RaisePropertyChanged(nameof(IsBlueActive));
         this.RaisePropertyChanged(nameof(IsRedActive));
-        this.RaisePropertyChanged(nameof(DecisionReasonText));
-        this.RaisePropertyChanged(nameof(HasDecisionReason));
+        this.RaisePropertyChanged(nameof(DecisionCardTitle));
+        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(DecisionCardCost));
+        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
+        this.RaisePropertyChanged(nameof(IsDiAvailable));
         RefreshDecisionPreview();
     }
 }

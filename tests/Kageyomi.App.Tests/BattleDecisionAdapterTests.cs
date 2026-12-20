@@ -63,7 +63,6 @@ public sealed class BattleDecisionAdapterTests
 
         var quickStrike = actions.Single(a => a.Key == "quick-strike");
         Assert.Equal("quick_strike", quickStrike.CoreChoice!.Action!.Id);
-        Assert.Equal(quickStrike.CoreChoice.IsAvailable, quickStrike.IsAvailable);
     }
 
     [Theory]
@@ -323,5 +322,260 @@ public sealed class BattleDecisionAdapterTests
         var choice = Assert.IsType<DecisionChoice.ContinueChoice>(
             BattleDecisionAdapter.CreateDecision(hold, null, FacingDirection.Right, false));
         Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid);
+    }
+
+    [Fact]
+    public void FreeCancelContextIndicatesAvailabilityAndActionTileMapsToFreeCancelChoice()
+    {
+        var (engine, state, prompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.CurrentMoveId = "quick_strike";
+                gameState.Player1.MoveFrame = 6;
+                gameState.Player1.IsFreeCancelArmed = true;
+            },
+            DecisionReason.FreeCancelOpportunity);
+
+        var context = BattleActionCatalog.CreateContextActions(prompt).ToDictionary(action => action.Key);
+        Assert.DoesNotContain("free-cancel", context.Keys);
+        Assert.Equal(new[] { BattleActionCatalog.Di, BattleActionCatalog.Burst, BattleActionCatalog.Hold, BattleActionCatalog.Getup, BattleActionCatalog.TechRoll }, context.Keys.ToArray());
+        Assert.Equal("Оставить приём", context[BattleActionCatalog.Hold].Name);
+        Assert.Contains("заряд отмены сохранится", context[BattleActionCatalog.Hold].Description);
+
+        var actions = BattleActionCatalog.CreateLocalGroups(prompt)
+            .SelectMany(group => group.Options)
+            .ToDictionary(action => action.Key);
+
+        var wait = actions["wait"];
+        Assert.True(wait.IsAvailable);
+        Assert.Equal(ChoiceKind.FreeCancel, wait.CoreChoice!.Kind);
+        Assert.Equal("Стоимость: 1 заряд", wait.ResourceCost);
+
+        var waitChoice = Assert.IsType<DecisionChoice.FreeCancelChoice>(
+            BattleDecisionAdapter.CreateDecision(wait, null, FacingDirection.Right, false));
+        Assert.Equal("wait", waitChoice.NextActionId);
+        Assert.True(engine.ValidateChoice(state, PlayerId.Player1, waitChoice).IsValid);
+
+        var dash = actions["dash"];
+        Assert.True(dash.IsAvailable);
+        Assert.Equal(PickerKind.Distance, dash.Picker);
+        Assert.Equal(ChoiceKind.FreeCancel, dash.CoreChoice!.Kind);
+        var position = BattleParameters.MovementPositions(
+                facesRight: true,
+                dash.AllowedDirections,
+                dash.AllowedIntensities)
+            .Single(item => !item.IsNeutral && !item.PointsLeft && item.Intensity?.Level == 3);
+        var dashChoice = Assert.IsType<DecisionChoice.FreeCancelChoice>(
+            BattleDecisionAdapter.CreateDecision(dash, position, FacingDirection.Right, false));
+        Assert.Equal("dash", dashChoice.NextActionId);
+        Assert.Equal(MoveDirection.Forward, dashChoice.Direction);
+        Assert.Equal(MoveIntensity.High, dashChoice.Intensity);
+        Assert.True(engine.ValidateChoice(state, PlayerId.Player1, dashChoice).IsValid);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public void FreeCancelArmingFollowsCoreRemainingChargeAvailability(int charges, bool canArm)
+    {
+        var (engine, state, prompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.CurrentMoveId = "quick_strike";
+                gameState.Player1.MoveFrame = 6;
+                gameState.Player1.IsFreeCancelArmed = true;
+                gameState.Player1.FreeCancelCharges = charges;
+            },
+            DecisionReason.FreeCancelOpportunity);
+        var action = BattleActionCatalog.CreateLocalGroups(prompt)
+            .SelectMany(group => group.Options)
+            .Single(option => option.Key == "quick-strike");
+
+        Assert.Equal(canArm, action.CanArmCancel);
+        var armed = BattleDecisionAdapter.CreateDecision(action, null, FacingDirection.Right, true);
+        if (!canArm)
+        {
+            Assert.Null(armed);
+            return;
+        }
+
+        var choice = Assert.IsType<DecisionChoice.FreeCancelChoice>(armed);
+        Assert.True(choice.ArmFreeCancel);
+        Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid);
+    }
+
+    [Theory]
+    [InlineData(true, false, MoveDirection.Forward)]
+    [InlineData(true, true, MoveDirection.Backward)]
+    [InlineData(false, true, MoveDirection.Forward)]
+    [InlineData(false, false, MoveDirection.Backward)]
+    public void FreeCancelMovementUsesActualFacing(
+        bool facesRight,
+        bool pointsLeft,
+        MoveDirection expectedDirection)
+    {
+        var (engine, state, prompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.CurrentMoveId = "quick_strike";
+                gameState.Player1.MoveFrame = 6;
+                gameState.Player1.IsFreeCancelArmed = true;
+            },
+            DecisionReason.FreeCancelOpportunity);
+        var step = BattleActionCatalog.CreateLocalGroups(prompt)
+            .SelectMany(group => group.Options)
+            .Single(action => action.Key == "step");
+        var position = BattleParameters.MovementPositions(facesRight)
+            .Single(item => !item.IsNeutral && item.PointsLeft == pointsLeft && item.Intensity?.Level == 3);
+        var facing = facesRight ? FacingDirection.Right : FacingDirection.Left;
+
+        Assert.True(step.IsAvailable);
+        Assert.Equal(PickerKind.Distance, step.Picker);
+        var choice = Assert.IsType<DecisionChoice.FreeCancelChoice>(
+            BattleDecisionAdapter.CreateDecision(step, position, facing, false));
+        Assert.Equal("step", choice.NextActionId);
+        Assert.Equal(expectedDirection, choice.Direction);
+        Assert.Equal(MoveIntensity.High, choice.Intensity);
+        Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid);
+    }
+
+    [Fact]
+    public void HitCancelUsesExistingStartMoveActionTile()
+    {
+        var (engine, state, prompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.CurrentMoveId = "quick_strike";
+                gameState.Player1.MoveFrame = 5;
+                gameState.Player1.HasPendingHitCancel = true;
+                gameState.Player2.HitstunFrames = 10;
+            },
+            DecisionReason.HitCancelOpportunity);
+        var sweep = BattleActionCatalog.CreateLocalGroups(prompt)
+            .SelectMany(group => group.Options)
+            .Single(action => action.Key == "sweep");
+
+        Assert.True(sweep.IsAvailable);
+        Assert.Equal(ChoiceKind.StartMove, sweep.CoreChoice!.Kind);
+        var choice = Assert.IsType<DecisionChoice.StartMoveChoice>(
+            BattleDecisionAdapter.CreateDecision(sweep, null, FacingDirection.Right, false));
+        Assert.Equal("sweep", choice.ActionId);
+        Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid);
+    }
+
+    [Fact]
+    public void DiMapsAllNineDirectionsAndNeutralByDefaultForBothFacings()
+    {
+        var (engine, state, prompt) = CreatePrompt(
+            gameState => gameState.Player1.HitstunFrames = 10,
+            DecisionReason.HitReaction);
+        var di = BattleActionCatalog.CreateContextActions(prompt)
+            .Single(action => action.Key == BattleActionCatalog.Di);
+        Assert.True(di.IsAvailable);
+        Assert.Equal(PickerKind.Di, di.Picker);
+
+        foreach (var option in BattleParameters.Di)
+        {
+            foreach (var facing in new[] { FacingDirection.Right, FacingDirection.Left })
+            {
+                var choice = Assert.IsType<DecisionChoice.ReactWithDIChoice>(
+                    BattleDecisionAdapter.CreateDecision(di, null, facing, false, diOption: option));
+                Assert.Equal(BattleParameters.GetDiDirection(option), choice.Direction);
+                Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid,
+                    $"{option.Name}, {facing}");
+            }
+        }
+
+        var neutral = Assert.IsType<DecisionChoice.ReactWithDIChoice>(
+            BattleDecisionAdapter.CreateDecision(di, null, FacingDirection.Right, false));
+        Assert.Equal(DIDirection.Neutral, neutral.Direction);
+
+        var invalidOption = new SpatialOption("Недопустимо", 9, 9);
+        Assert.Null(BattleDecisionAdapter.CreateDecision(
+            di, null, FacingDirection.Right, false, diOption: invalidOption));
+    }
+
+    [Fact]
+    public void ContextLabelsDescribeWindowPurposeAndUnavailableContinueInRussian()
+    {
+        var (_, _, freeCancelPrompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.CurrentMoveId = "quick_strike";
+                gameState.Player1.MoveFrame = 6;
+                gameState.Player1.IsFreeCancelArmed = true;
+            },
+            DecisionReason.FreeCancelOpportunity);
+        var freeCancel = BattleActionCatalog.CreateContextActions(freeCancelPrompt).ToDictionary(a => a.Key);
+        Assert.Equal("Оставить приём", freeCancel[BattleActionCatalog.Hold].Name);
+        Assert.Contains("заряд отмены сохранится", freeCancel[BattleActionCatalog.Hold].Description);
+        Assert.Equal("Отбрасывание", freeCancel[BattleActionCatalog.Di].Name);
+
+        var (_, _, hitCancelPrompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.CurrentMoveId = "quick_strike";
+                gameState.Player1.MoveFrame = 5;
+                gameState.Player1.HasPendingHitCancel = true;
+                gameState.Player2.HitstunFrames = 10;
+            },
+            DecisionReason.HitCancelOpportunity);
+        var hitCancel = BattleActionCatalog.CreateContextActions(hitCancelPrompt).ToDictionary(a => a.Key);
+        Assert.Equal("Оставить приём", hitCancel[BattleActionCatalog.Hold].Name);
+        Assert.Contains("Не прерывать приём", hitCancel[BattleActionCatalog.Hold].Description);
+        Assert.False(hitCancel[BattleActionCatalog.Di].IsAvailable);
+
+        var (_, _, reactionPrompt) = CreatePrompt(
+            gameState => gameState.Player1.HitstunFrames = 10,
+            DecisionReason.HitReaction);
+        var reaction = BattleActionCatalog.CreateContextActions(reactionPrompt).ToDictionary(a => a.Key);
+        Assert.Equal("Продолжить", reaction[BattleActionCatalog.Hold].Name);
+        Assert.Contains("без изменения отбрасывания и без Всплеска", reaction[BattleActionCatalog.Hold].Description);
+        Assert.True(reaction[BattleActionCatalog.Di].IsAvailable);
+        Assert.True(reaction[BattleActionCatalog.Burst].IsAvailable);
+        Assert.Contains("Всплеск", reaction[BattleActionCatalog.Burst].ResourceCost);
+
+        var (_, _, wakeupPrompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.IsKnockedDown = true;
+                gameState.Player1.KnockdownFrames = 0;
+            },
+            DecisionReason.Wakeup);
+        var wakeup = BattleActionCatalog.CreateContextActions(wakeupPrompt).ToDictionary(a => a.Key);
+        Assert.False(wakeup[BattleActionCatalog.Hold].IsAvailable);
+        Assert.Equal("Во время подъёма выберите «Подъём» или «Перекат».", wakeup[BattleActionCatalog.Hold].AvailabilityText);
+        Assert.True(wakeup[BattleActionCatalog.Getup].IsAvailable);
+        Assert.True(wakeup[BattleActionCatalog.TechRoll].IsAvailable);
+        Assert.Equal("Подъём", wakeup[BattleActionCatalog.Getup].Name);
+        Assert.Equal("Перекат", wakeup[BattleActionCatalog.TechRoll].Name);
+        Assert.False(wakeup[BattleActionCatalog.Di].IsAvailable);
+    }
+
+    [Fact]
+    public void BurstMapsToCoreBurstChoiceOnlyWhenAvailable()
+    {
+        var (engine, state, prompt) = CreatePrompt(
+            gameState => gameState.Player1.HitstunFrames = 10,
+            DecisionReason.HitReaction);
+        var burst = BattleActionCatalog.CreateContextActions(prompt)
+            .Single(action => action.Key == BattleActionCatalog.Burst);
+        Assert.True(burst.IsAvailable);
+        var choice = Assert.IsType<DecisionChoice.BurstChoice>(
+            BattleDecisionAdapter.CreateDecision(burst, null, FacingDirection.Right, false));
+        Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid);
+
+        var (_, _, unavailablePrompt) = CreatePrompt(
+            gameState =>
+            {
+                gameState.Player1.HitstunFrames = 10;
+                gameState.Player1.BurstMeter = 50;
+            },
+            DecisionReason.HitReaction);
+        var unavailable = BattleActionCatalog.CreateContextActions(unavailablePrompt)
+            .Single(action => action.Key == BattleActionCatalog.Burst);
+        Assert.False(unavailable.IsAvailable);
+        Assert.Null(BattleDecisionAdapter.CreateDecision(
+            unavailable, null, FacingDirection.Right, false));
     }
 }

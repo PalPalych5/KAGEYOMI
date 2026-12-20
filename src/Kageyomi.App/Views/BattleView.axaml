@@ -159,28 +159,47 @@
             <Setter Property="Foreground" Value="#18110D" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
-        <Style Selector="TextBlock.decision-reason-text">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="Foreground" Value="#2A1F18" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="MaxWidth" Value="240" />
-        </Style>
         <Style Selector="Border.battle-history">
             <Setter Property="Height" Value="96" />
-            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
         <Style Selector="Border.battle-history-surface">
-            <Setter Property="Margin" Value="0,30,0,12" />
+            <Setter Property="Margin" Value="0,0,0,12" />
             <Setter Property="Padding" Value="10,6,10,6" />
             <Setter Property="CornerRadius" Value="5" />
             <Setter Property="Background">
                 <ImageBrush Source="/Assets/Deck/normal.png" Stretch="UniformToFill" />
             </Setter>
+        </Style>
+        <Style Selector="Border.battle-history.compact-history">
+            <Setter Property="Height" Value="124" />
+        </Style>
+        <!-- В узком режиме хроника занимает всю высоту объединённого блока
+             «Реакция» + «Восстановление» (28 + 2 + 48 + 28 + 2 + 48 = 156). -->
+        <Style Selector="Border.battle-history.compact-history.stacked">
+            <Setter Property="Height" Value="156" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.battle-history.compact-history Border.battle-history-surface">
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="Padding" Value="4,2,4,2" />
+        </Style>
+        <Style Selector="Border.battle-history.compact-history.stacked Border.battle-history-surface">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.battle-history-empty">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="#A69E90" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="views|BattleView.compact-catalog TextBlock.battle-history-empty">
+            <Setter Property="FontSize" Value="11.5" />
         </Style>
         <Style Selector="TextBlock.turn-meta-text">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -386,12 +405,6 @@
                                            AutomationProperties.Name="{Binding ActivePlayerLabel}" />
                             </Border>
                         </Panel>
-                        <TextBlock x:Name="DecisionReasonText" Classes="decision-reason-text"
-                                   Text="{Binding DecisionReasonText}"
-                                   IsVisible="{Binding HasDecisionReason}"
-                                   ToolTip.Tip="{Binding DecisionReasonText}"
-                                   AutomationProperties.Name="{Binding DecisionReasonText}"
-                                   HorizontalAlignment="Center" />
                     </StackPanel>
                     <views:FighterHud Grid.Column="2" x:Name="RedHud" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top"
                                       Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
@@ -434,61 +447,98 @@
                 </Border>
                 <Grid x:Name="ActionLayout" Margin="0,2,0,8" RowDefinitions="Auto,Auto" RowSpacing="7"
                       HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding CanEdit}" SizeChanged="OnCatalogSizeChanged">
-                    <Grid x:Name="DecisionTopRow" Grid.Row="0" HorizontalAlignment="Center" ColumnDefinitions="Auto,*">
-                        <Border x:Name="BattleHistoryPanel" Grid.Column="0" Classes="battle-history" IsVisible="False"
+                    <Grid x:Name="DecisionTopRow" Grid.Row="0" Height="128" HorizontalAlignment="Center" ColumnDefinitions="Auto,*">
+                        <Border x:Name="BattleHistoryPanel" Grid.Column="0" Classes="battle-history"
                                 Focusable="False"
                                 RenderOptions.BitmapInterpolationMode="HighQuality"
                                 AutomationProperties.Name="Хроника боя">
-                            <Panel>
-                                <Border Classes="battle-history-surface"
+                            <Grid x:Name="BattleHistoryContent">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="2" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Panel x:Name="BattleHistoryHeading" Grid.Row="0"
+                                       Classes="category-title caption-brush battle-history-heading"
+                                       AutomationProperties.Name="Хроника боя">
+                                    <Image Classes="category-paper" Stretch="Fill" />
+                                    <TextBlock Classes="category-lettering caption-lettering"
+                                               Text="Хроника боя" />
+                                </Panel>
+                                <Border x:Name="BattleHistorySurface" Grid.Row="2" Classes="battle-history-surface"
                                         RenderOptions.BitmapInterpolationMode="HighQuality">
                                     <Grid x:Name="BattleHistoryViewport"
                                           SizeChanged="OnHistoryViewportSizeChanged">
+                                        <TextBlock x:Name="BattleHistoryEmptyText"
+                                                   Classes="battle-history-empty"
+                                                   Text="Пока нет событий"
+                                                   IsVisible="{Binding !HasBattleHistory}" />
                                         <StackPanel x:Name="BattleHistoryEntries"
                                                     VerticalAlignment="Center" />
                                     </Grid>
                                 </Border>
-                                <Panel Classes="category-title caption-brush battle-history-heading"
-                                       AutomationProperties.Name="Хроника боя">
-                                    <Image Classes="category-paper" Stretch="Fill" />
-                                    <TextBlock x:Name="BattleHistoryTitle"
-                                               Classes="category-lettering caption-lettering"
-                                               Text="Хроника боя" />
-                                </Panel>
-                            </Panel>
+                            </Grid>
                         </Border>
-                        <Grid Grid.Column="1" Classes="choices" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" MinHeight="96">
-                        <Image Grid.Column="3" Classes="divider" HorizontalAlignment="Left" />
-                        <Image Grid.Column="3" Classes="divider" HorizontalAlignment="Right" />
-                        <StackPanel Grid.Column="0" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid x:Name="DecisionChoices" Grid.Column="1" Classes="choices" ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="96">
+                        <Image Grid.Column="1" Classes="divider" HorizontalAlignment="Left" />
+                        <Image Grid.Column="1" Classes="divider" HorizontalAlignment="Right" />
+                        <StackPanel x:Name="ContextGroups" Grid.Column="0" Classes="context-groups">
+                        <StackPanel x:Name="ReactionGroup" Spacing="2" HorizontalAlignment="Center">
                             <Panel Classes="caption-slot caption-reaction" HorizontalAlignment="Center" AutomationProperties.Name="Реакция">
                                 <Panel Classes="category-title caption-brush caption-reaction">
                                     <Image Classes="category-paper" Stretch="Fill" />
                                     <TextBlock Classes="category-lettering caption-lettering" Text="Реакция" />
                                 </Panel>
                             </Panel>
-                            <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
-                                         Classes.icons-only="{Binding !ShowActionNames}"
-                                         Classes.inspect-only="{Binding !Burst.IsAvailable}"
-                                         GroupName="BattleAction"
-                                         IsChecked="{Binding Burst.IsSelected, Mode=OneWay}"
-                                         Command="{Binding SelectActionCommand}" CommandParameter="{Binding Burst}"
-                                         AutomationProperties.Name="{Binding Burst.Name}"
-                                         AutomationProperties.HelpText="{Binding Burst.Tooltip}"
-                                         ToolTip.VerticalOffset="-6"
-                                         GotFocus="OnActionFocus" LostFocus="OnActionBlur">
-                                <ToolTip.Tip>
-                                    <ContentControl Content="{Binding Burst}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
-                                </ToolTip.Tip>
-                                <Grid RowDefinitions="24,Auto">
-                                    <PathIcon Classes="context-glyph" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Data="{StaticResource BattleBurstMark}" />
-                                    <TextBlock Grid.Row="1" Text="Всплеск" Classes="action-name" TextAlignment="Center"
-                                               HorizontalAlignment="Center" IsVisible="{Binding ShowActionNames}" />
-                                </Grid>
-                            </RadioButton>
+                            <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center">
+                                <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
+                                             Classes.icons-only="{Binding !ShowActionNames}"
+                                             Classes.inspect-only="{Binding !Burst.IsAvailable}"
+                                             IsEnabled="{Binding Burst.IsAvailable}"
+                                             GroupName="BattleAction"
+                                             IsChecked="{Binding Burst.IsSelected, Mode=OneWay}"
+                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding Burst}"
+                                             AutomationProperties.Name="{Binding Burst.Name}"
+                                             AutomationProperties.HelpText="{Binding Burst.Tooltip}"
+                                             ToolTip.VerticalOffset="-6"
+                                             GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                    <ToolTip.Tip>
+                                        <ContentControl Content="{Binding Burst}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                    </ToolTip.Tip>
+                                    <Grid RowDefinitions="24,Auto">
+                                        <PathIcon Classes="context-glyph" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Data="{StaticResource BattleBurstMark}" />
+                                        <TextBlock Grid.Row="1" Text="Всплеск" Classes="action-name" TextAlignment="Center"
+                                                   HorizontalAlignment="Center" IsVisible="{Binding ShowActionNames}" />
+                                    </Grid>
+                                </RadioButton>
+                                <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action hold"
+                                             Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"
+                                             Classes.inspect-only="{Binding !Hold.IsAvailable}"
+                                             IsEnabled="{Binding Hold.IsAvailable}"
+                                             IsChecked="{Binding Hold.IsSelected, Mode=OneWay}"
+                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding Hold}"
+                                             AutomationProperties.Name="{Binding Hold.Name}"
+                                             AutomationProperties.HelpText="{Binding Hold.Tooltip}"
+                                             ToolTip.VerticalOffset="-6"
+                                             GotFocus="OnActionFocus" LostFocus="OnActionBlur">
+                                    <ToolTip.Tip>
+                                        <ContentControl Content="{Binding Hold}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
+                                    </ToolTip.Tip>
+                                    <Grid RowDefinitions="24,Auto">
+                                        <Border Width="16" Height="16" Margin="3,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Background="{Binding $parent[RadioButton].Foreground}" RenderOptions.BitmapInterpolationMode="HighQuality">
+                                            <Border.OpacityMask>
+                                                <ImageBrush Source="/Assets/Deck/Ink/continue.png" Stretch="Uniform" />
+                                            </Border.OpacityMask>
+                                        </Border>
+                                        <TextBlock Grid.Row="1" Text="{Binding Hold.Name}" Classes="action-name" TextAlignment="Center"
+                                                   HorizontalAlignment="Center" IsVisible="{Binding ShowActionNames}" />
+                                    </Grid>
+                                </RadioButton>
+                            </StackPanel>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel x:Name="RecoveryGroup" Spacing="2" HorizontalAlignment="Center">
                             <Panel Classes="caption-slot caption-recovery" HorizontalAlignment="Center" AutomationProperties.Name="Восстановление">
                                 <Panel Classes="category-title caption-brush caption-recovery">
                                     <Image Classes="category-paper" Stretch="Fill" />
@@ -499,6 +549,7 @@
                                 <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
                                              Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"
                                              Classes.inspect-only="{Binding !Getup.IsAvailable}"
+                                             IsEnabled="{Binding Getup.IsAvailable}"
                                              IsChecked="{Binding Getup.IsSelected, Mode=OneWay}"
                                              Command="{Binding SelectActionCommand}" CommandParameter="{Binding Getup}"
                                              AutomationProperties.Name="{Binding Getup.Name}"
@@ -518,6 +569,7 @@
                                 <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
                                              Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"
                                              Classes.inspect-only="{Binding !TechRoll.IsAvailable}"
+                                             IsEnabled="{Binding TechRoll.IsAvailable}"
                                              IsChecked="{Binding TechRoll.IsSelected, Mode=OneWay}"
                                              Command="{Binding SelectActionCommand}" CommandParameter="{Binding TechRoll}"
                                              AutomationProperties.Name="{Binding TechRoll.Name}"
@@ -536,178 +588,166 @@
                                 </RadioButton>
                             </StackPanel>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Panel Classes="caption-slot caption-action" HorizontalAlignment="Center" AutomationProperties.Name="Текущий приём">
-                                <Panel Classes="category-title caption-brush caption-action">
-                                    <Image Classes="category-paper" Stretch="Fill" />
-                                    <TextBlock Classes="category-lettering caption-lettering" Text="Текущий приём" />
-                                </Panel>
-                            </Panel>
-                            <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center">
-                                <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action hold"
-                                             Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"
-                                             Classes.inspect-only="{Binding !Hold.IsAvailable}"
-                                             IsChecked="{Binding Hold.IsSelected, Mode=OneWay}"
-                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding Hold}"
-                                             AutomationProperties.Name="{Binding Hold.Name}"
-                                             AutomationProperties.HelpText="{Binding Hold.Tooltip}"
-                                             ToolTip.VerticalOffset="-6"
-                                             GotFocus="OnActionFocus" LostFocus="OnActionBlur">
-                                    <ToolTip.Tip>
-                                        <ContentControl Content="{Binding Hold}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
-                                    </ToolTip.Tip>
-                                    <Grid RowDefinitions="24,Auto">
-                                        <Border Width="16" Height="16" Margin="3,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                Background="{Binding $parent[RadioButton].Foreground}" RenderOptions.BitmapInterpolationMode="HighQuality">
-                                            <Border.OpacityMask>
-                                                <ImageBrush Source="/Assets/Deck/Ink/continue.png" Stretch="Uniform" />
-                                            </Border.OpacityMask>
-                                        </Border>
-                                        <TextBlock Grid.Row="1" Text="Продолжить" Classes="action-name" TextAlignment="Center"
-                                                   HorizontalAlignment="Center" IsVisible="{Binding ShowActionNames}" />
-                                    </Grid>
-                                </RadioButton>
-                                <RadioButton Theme="{StaticResource BattleActionTile}" Classes="context-action"
-                                             Classes.icons-only="{Binding !ShowActionNames}" GroupName="BattleAction"
-                                             Classes.inspect-only="{Binding !FreeCancel.IsAvailable}"
-                                             IsChecked="{Binding FreeCancel.IsSelected, Mode=OneWay}"
-                                             Command="{Binding SelectActionCommand}" CommandParameter="{Binding FreeCancel}"
-                                             AutomationProperties.Name="{Binding FreeCancel.Name}"
-                                             AutomationProperties.HelpText="{Binding FreeCancel.Tooltip}"
-                                             ToolTip.VerticalOffset="-6"
-                                             GotFocus="OnActionFocus" LostFocus="OnActionBlur">
-                                    <ToolTip.Tip>
-                                        <ContentControl Content="{Binding FreeCancel}" ContentTemplate="{StaticResource ActionTooltipTemplate}" />
-                                    </ToolTip.Tip>
-                                    <Grid RowDefinitions="24,Auto">
-                                        <Panel Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               RenderOptions.BitmapInterpolationMode="HighQuality">
-                                            <Image Source="/Assets/Deck/Ink/cancel.png" IsVisible="{Binding !FreeCancel.IsSelected}" />
-                                            <Border Background="{Binding $parent[RadioButton].Foreground}" IsVisible="{Binding FreeCancel.IsSelected}">
-                                                <Border.OpacityMask>
-                                                    <ImageBrush Source="/Assets/Deck/Ink/cancel.png" Stretch="Uniform" />
-                                                </Border.OpacityMask>
-                                            </Border>
-                                        </Panel>
-                                        <TextBlock Grid.Row="1" Text="Отменить" Classes="action-name" TextAlignment="Center"
-                                                   HorizontalAlignment="Center" IsVisible="{Binding ShowActionNames}" />
-                                    </Grid>
-                                </RadioButton>
-                            </StackPanel>
                         </StackPanel>
-                        <TextBlock Grid.Column="3" Classes="deck-choose"
-                                   Text="Выберите действие" Margin="8,0"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   IsVisible="{Binding !HasSelectedAction}"
-                                   AutomationProperties.Name="{Binding CurrentActionLabel}" />
-                        <Grid Grid.Column="3" RowDefinitions="Auto,*" VerticalAlignment="Stretch" Margin="5,2,5,0"
-                              IsVisible="{Binding HasSelectedAction}">
-                            <TextBlock Classes="decision-title"
-                                       Text="{Binding CurrentActionLabel}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       TextAlignment="Center"
-                                       ToolTip.Tip="{Binding DecisionDescription}" />
-                            <Panel Grid.Row="1" MaxWidth="340" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <StackPanel IsVisible="{Binding !HasParameters}" Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding DecisionDescription}" Classes="decision-description" TextWrapping="Wrap"
-                                               TextAlignment="Center" />
-                                    <TextBlock Text="{Binding InspectedAction.ResourceCost}" Classes="decision-description" TextWrapping="Wrap"
-                                               TextAlignment="Center" IsVisible="{Binding InspectedAction.HasResourceCost, FallbackValue=False}" />
-                                </StackPanel>
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4" IsVisible="{Binding ShowParameters}" IsEnabled="{Binding CanEdit}">
-                                    <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap" TextAlignment="Center"
-                                               HorizontalAlignment="Center" />
-                                    <Panel HorizontalAlignment="Center">
-                                        <Border Height="2" Margin="12,0" VerticalAlignment="Center" Opacity="0.32" IsHitTestVisible="False">
-                                            <Border.Background>
-                                                <ImageBrush Source="/Assets/Deck/Controls/line.png" Stretch="Fill" />
-                                            </Border.Background>
-                                        </Border>
-                                        <ListBox x:Name="MovementAxis" Background="Transparent" Theme="{StaticResource BattleSegmentGroup}"
-                                             AutomationProperties.Name="{x:Static loc:BattleText.StepParameters}"
-                                             ItemsSource="{Binding MovementPositions}"
-                                             SelectedItem="{Binding SelectedPosition, Mode=TwoWay}">
-                                        <ListBox.Styles>
-                                            <Style Selector="ListBoxItem" x:DataType="vm:MovementPosition">
-                                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                                                <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
-                                                <Setter Property="ToolTip.Placement" Value="Top" />
-                                                <Setter Property="ToolTip.VerticalOffset" Value="-6" />
-                                            </Style>
-                                        </ListBox.Styles>
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:MovementPosition">
-                                                <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
-                                                          OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
-                                                          RenderTransformOrigin="50%,50%">
-                                                    <Border.Styles>
-                                                        <Style Selector="Border.reverse">
-                                                            <Setter Property="RenderTransform" Value="scaleX(-1)" />
-                                                        </Style>
-                                                    </Border.Styles>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
+                        <Grid x:Name="DecisionCardArea" Grid.Column="1" Classes="decision-card-area" VerticalAlignment="Stretch"
+                              HorizontalAlignment="Stretch">
+                            <StackPanel x:Name="ContextPromptCard" IsVisible="{Binding !HasSelectedAction}"
+                                        VerticalAlignment="Center" HorizontalAlignment="Stretch" Spacing="2">
+                                <TextBlock x:Name="ContextPromptTitle" Classes="decision-title"
+                                           Text="{Binding DecisionCardTitle}"
+                                           TextAlignment="Center" TextWrapping="Wrap"
+                                           HorizontalAlignment="Stretch" />
+                                <TextBlock x:Name="ContextPromptExplanation" Classes="decision-description"
+                                           Text="{Binding DecisionCardExplanation}"
+                                           TextWrapping="Wrap" TextAlignment="Center"
+                                           HorizontalAlignment="Stretch"
+                                           IsVisible="{Binding HasDecisionCardExplanation}" />
+                                <TextBlock x:Name="ContextPromptCost" Classes="decision-description"
+                                           Text="{Binding DecisionCardCost}"
+                                           TextWrapping="Wrap" TextAlignment="Center"
+                                           HorizontalAlignment="Stretch"
+                                           IsVisible="{Binding HasDecisionCardCost}" />
+                            </StackPanel>
+                            <Grid x:Name="SelectedCard" IsVisible="{Binding HasSelectedAction}"
+                                  RowDefinitions="Auto,*,Auto" VerticalAlignment="Stretch">
+                                <TextBlock x:Name="SelectedActionTitle" Grid.Row="0" Classes="decision-title"
+                                           Text="{Binding DecisionCardTitle}"
+                                           HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                           TextAlignment="Center" TextWrapping="Wrap"
+                                           ToolTip.Tip="{Binding DecisionDescription}" />
+                                <Panel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                                    <StackPanel x:Name="SimpleSelectedContent" IsVisible="{Binding !HasParameters}"
+                                                VerticalAlignment="Center" HorizontalAlignment="Stretch" Spacing="3">
+                                        <TextBlock Classes="decision-description" Text="{Binding DecisionCardExplanation}"
+                                                   TextWrapping="Wrap" TextAlignment="Center"
+                                                   HorizontalAlignment="Stretch"
+                                                   IsVisible="{Binding HasDecisionCardExplanation}" />
+                                        <TextBlock x:Name="SimpleSelectedCost" Classes="decision-description"
+                                                   Text="{Binding DecisionCardCost}"
+                                                   TextWrapping="Wrap" TextAlignment="Center"
+                                                   HorizontalAlignment="Stretch"
+                                                   IsVisible="{Binding HasDecisionCardCost}" />
+                                    </StackPanel>
+                                    <StackPanel x:Name="ParameterSelectedContent" IsVisible="{Binding HasParameters}"
+                                                VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                                                Spacing="2" IsEnabled="{Binding CanEdit}">
+                                        <TextBlock Classes="decision-description" Text="{Binding DecisionCardExplanation}"
+                                                   TextWrapping="Wrap" TextAlignment="Center"
+                                                   HorizontalAlignment="Stretch"
+                                                   IsVisible="{Binding ShowParameterDescription}" />
+                                        <TextBlock x:Name="ParameterSelectedCost" Classes="decision-description"
+                                                   Text="{Binding DecisionCardCost}"
+                                                   TextWrapping="Wrap" TextAlignment="Center"
+                                                   HorizontalAlignment="Stretch"
+                                                   IsVisible="{Binding ShowParameterResourceCost}" />
+                                        <Panel IsVisible="{Binding ShowParameters}" HorizontalAlignment="Center">
+                                            <Border Height="2" Margin="12,0" VerticalAlignment="Center" Opacity="0.32" IsHitTestVisible="False">
+                                                <Border.Background>
+                                                    <ImageBrush Source="/Assets/Deck/Controls/line.png" Stretch="Fill" />
+                                                </Border.Background>
+                                            </Border>
+                                            <ListBox x:Name="MovementAxis" Background="Transparent" Theme="{StaticResource BattleSegmentGroup}"
+                                                     AutomationProperties.Name="{x:Static loc:BattleText.StepParameters}"
+                                                     ItemsSource="{Binding MovementPositions}"
+                                                     SelectedItem="{Binding SelectedPosition, Mode=TwoWay}">
+                                            <ListBox.Styles>
+                                                <Style Selector="ListBoxItem" x:DataType="vm:MovementPosition">
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                                    <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
+                                                    <Setter Property="ToolTip.Placement" Value="Top" />
+                                                    <Setter Property="ToolTip.VerticalOffset" Value="-6" />
+                                                </Style>
+                                            </ListBox.Styles>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:MovementPosition">
+                                                    <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
+                                                            OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
+                                                            RenderTransformOrigin="50%,50%">
+                                                        <Border.Styles>
+                                                            <Style Selector="Border.reverse">
+                                                                <Setter Property="RenderTransform" Value="scaleX(-1)" />
+                                                            </Style>
+                                                        </Border.Styles>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Panel>
+                                        <ListBox x:Name="DirectionAxis" Classes="direction-axis" Theme="{StaticResource BattleSegmentGroup}"
+                                                 HorizontalAlignment="Center"
+                                                 AutomationProperties.Name="Направление действия"
+                                                 IsVisible="{Binding ShowDirection}"
+                                                 IsEnabled="{Binding CanEdit}"
+                                                 ItemsSource="{Binding DirectionPositions}"
+                                                 SelectedItem="{Binding SelectedDirectionPosition, Mode=TwoWay}">
+                                            <ListBox.Styles>
+                                                <Style Selector="ListBoxItem" x:DataType="vm:DirectionPosition">
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                                    <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
+                                                    <Setter Property="ToolTip.Placement" Value="Top" />
+                                                    <Setter Property="ToolTip.VerticalOffset" Value="-6" />
+                                                </Style>
+                                            </ListBox.Styles>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:DirectionPosition">
+                                                    <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
+                                                            OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
+                                                            RenderTransformOrigin="50%,50%">
+                                                        <Border.Styles>
+                                                            <Style Selector="Border.reverse">
+                                                                <Setter Property="RenderTransform" Value="scaleX(-1)" />
+                                                            </Style>
+                                                        </Border.Styles>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
                                         </ListBox>
-                                    </Panel>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding ShowDirection}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4">
-                                    <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap"
-                                               TextAlignment="Center" HorizontalAlignment="Center" />
-                                    <ListBox x:Name="DirectionAxis" Classes="direction-axis" Theme="{StaticResource BattleSegmentGroup}"
-                                             HorizontalAlignment="Center"
-                                             AutomationProperties.Name="Направление действия"
-                                             IsEnabled="{Binding CanEdit}"
-                                             ItemsSource="{Binding DirectionPositions}"
-                                             SelectedItem="{Binding SelectedDirectionPosition, Mode=TwoWay}">
-                                        <ListBox.Styles>
-                                            <Style Selector="ListBoxItem" x:DataType="vm:DirectionPosition">
-                                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                                                <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
-                                                <Setter Property="ToolTip.Placement" Value="Top" />
-                                                <Setter Property="ToolTip.VerticalOffset" Value="-6" />
-                                            </Style>
-                                        </ListBox.Styles>
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:DirectionPosition">
-                                                <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
-                                                        OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
-                                                        RenderTransformOrigin="50%,50%">
-                                                    <Border.Styles>
-                                                        <Style Selector="Border.reverse">
-                                                            <Setter Property="RenderTransform" Value="scaleX(-1)" />
-                                                        </Style>
-                                                    </Border.Styles>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </StackPanel>
-                                <Grid IsVisible="{Binding ShowJump}" ColumnDefinitions="*,Auto" ColumnSpacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Classes="decision-description" Text="{Binding DecisionDescription}" TextWrapping="Wrap"
-                                               TextAlignment="Center" VerticalAlignment="Center" />
-                                    <views:BattleSpatialPicker Grid.Column="1" ItemsSource="{Binding JumpOptions}"
-                                                               SelectedItem="{Binding SpatialSelection, Mode=TwoWay}"
-                                                               IsMirrored="{Binding IsFacingLeft}" AutomationProperties.Name="Направление и высота прыжка" />
-                                </Grid>
-                                <StackPanel IsVisible="{Binding CanArmCancel}" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding DecisionDescription}" Classes="decision-description" TextWrapping="Wrap" TextAlignment="Center" />
-                                    <ToggleButton IsChecked="{Binding ArmCancel, Mode=TwoWay}"
-                                              Theme="{StaticResource BattleSwitch}" HorizontalAlignment="Center"
-                                              ToolTip.Placement="Top" ToolTip.Tip="{Binding CancelMarkHelp}" Content="Свободная отмена"
-                                              AutomationProperties.Name="Отметить приём для свободной отмены" />
-                                </StackPanel>
-                            </Panel>
+                                        <Grid x:Name="JumpRow" Classes="jump-row" IsVisible="{Binding ShowJump}" ColumnDefinitions="*,Auto"
+                                              HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center"
+                                                        HorizontalAlignment="Stretch">
+                                                <TextBlock Classes="decision-description" Text="{Binding DecisionCardExplanation}"
+                                                           TextWrapping="Wrap" TextAlignment="Center"
+                                                           HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="JumpSelectedCost" Classes="decision-description"
+                                                           Text="{Binding DecisionCardCost}"
+                                                           TextWrapping="Wrap" TextAlignment="Center"
+                                                           HorizontalAlignment="Stretch"
+                                                           IsVisible="{Binding HasDecisionCardCost}" />
+                                            </StackPanel>
+                                            <views:BattleSpatialPicker Grid.Column="1" ItemsSource="{Binding JumpOptions}"
+                                                                       SelectedItem="{Binding SpatialSelection, Mode=TwoWay}"
+                                                                       IsMirrored="{Binding IsFacingLeft}"
+                                                                       AutomationProperties.Name="Направление и высота прыжка" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Panel>
+                                <ToggleButton x:Name="ArmCancelToggle" Grid.Row="2"
+                                              IsChecked="{Binding ArmCancel, Mode=TwoWay}"
+                                              IsVisible="{Binding CanArmCancel}"
+                                              Classes.player-two="{Binding IsSecondPlayer}"
+                                              Theme="{StaticResource BattleCancelCheck}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="0,1,0,1"
+                                              ToolTip.Placement="Top" ToolTip.Tip="{Binding CancelMarkHelp}"
+                                              Content="Отмена приёма"
+                                              AutomationProperties.Name="Отмена приёма"
+                                              AutomationProperties.HelpText="{Binding CancelMarkHelp}" />
+                            </Grid>
                         </Grid>
-                        <Grid Grid.Column="4" RowDefinitions="20,70" VerticalAlignment="Center">
-                            <views:BattleSpatialPicker IsRadial="True" Grid.Row="1" HorizontalAlignment="Center" ItemsSource="{Binding DiOptions}"
-                                                            SelectedItem="{Binding DiSelection, Mode=OneWay}" ChoiceInvoked="OnDiChoice"
-                                                            AutomationProperties.Name="DI · направление отбрасывания"
-                                                            ToolTip.Tip="DI: направление отбрасывания. Правая кнопка — нейтраль. Esc — отмена выбора." />
-                            <TextBlock Text="DI" Classes="di-title" HorizontalAlignment="Center" IsHitTestVisible="False" />
+                        <Grid x:Name="DiGroup" Grid.Column="2" Classes="di-section" Classes.available="{Binding IsDiAvailable}"
+                              RowDefinitions="28,70" VerticalAlignment="Center">
+                            <TextBlock x:Name="DiTitle" Grid.Row="0" Text="Отбрасывание" Classes="di-title"
+                                       HorizontalAlignment="Stretch" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <views:BattleSpatialPicker x:Name="DiPicker" Grid.Row="1" IsRadial="True" HorizontalAlignment="Center"
+                                                            ItemsSource="{Binding DiOptions}"
+                                                            SelectedItem="{Binding DiSelection, Mode=OneWay}"
+                                                            ChoiceInvoked="OnDiChoice"
+                                                            IsEnabled="{Binding IsDiAvailable}"
+                                                            AutomationProperties.Name="Влияние на отбрасывание"
+                                                            ToolTip.Tip="Влияние на отбрасывание: выберите направление. Правая кнопка — нейтраль. Esc — сбросить выбор." />
                         </Grid>
-                        <Button Grid.Column="5" x:Name="ConfirmDecision" Theme="{StaticResource DeckConfirm}"
+                        <Button Grid.Column="3" x:Name="ConfirmDecision" Theme="{StaticResource DeckConfirm}"
                                 Classes="player-confirm"
                                 AutomationProperties.Name="{x:Static loc:BattleText.LockIn}"
                                 AutomationProperties.HelpText="{Binding ConfirmationHelp}" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -756,6 +796,7 @@
                                                                      AutomationProperties.Name="{Binding Name}"
                                                                      AutomationProperties.HelpText="{Binding Tooltip}"
                                                                      Classes.inspect-only="{Binding !IsAvailable}"
+                                                                     IsEnabled="{Binding IsAvailable}"
                                                                      GotFocus="OnActionFocus" LostFocus="OnActionBlur"
                                                                      ToolTip.VerticalOffset="-6"
                                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"

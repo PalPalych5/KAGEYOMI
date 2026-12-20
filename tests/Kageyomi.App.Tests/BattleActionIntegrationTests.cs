@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
+using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
@@ -38,6 +39,22 @@ public sealed class BattleActionIntegrationTests
             .Select(player => new PlayerDecisionPrompt(
                 player,
                 [reason],
+                engine.GetAvailableChoices(state, player)))
+            .ToArray();
+        state.PendingDecisionWindow = new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
+        return state;
+    }
+
+    private static GameState WithPromptReasons(
+        SimulationEngine engine,
+        GameState state,
+        DecisionReason[] reasons,
+        params PlayerId[] players)
+    {
+        var prompts = players
+            .Select(player => new PlayerDecisionPrompt(
+                player,
+                reasons,
                 engine.GetAvailableChoices(state, player)))
             .ToArray();
         state.PendingDecisionWindow = new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
@@ -179,7 +196,9 @@ public sealed class BattleActionIntegrationTests
         var battle = CreateBattle(engine, state);
         try
         {
-            Assert.Equal("Подъём после падения", battle.DecisionReasonText);
+            Assert.Equal("Восстановление", battle.DecisionCardTitle);
+            Assert.Equal("Выберите способ подъёма", battle.DecisionCardExplanation);
+            Assert.Null(battle.DecisionCardCost);
             Assert.True(battle.TechRoll.IsAvailable);
             Assert.Equal(PickerKind.Direction, battle.TechRoll.Picker);
 
@@ -215,8 +234,9 @@ public sealed class BattleActionIntegrationTests
             Assert.Equal(
                 DecisionReason.Ready,
                 battle.Snapshot.ActiveDecisionWindow.GetPrompt(player)!.Reasons.Single());
-            Assert.Equal(string.Empty, battle.DecisionReasonText);
-            Assert.False(battle.HasDecisionReason);
+            Assert.Equal("Выберите действие", battle.DecisionCardTitle);
+            Assert.Null(battle.DecisionCardExplanation);
+            Assert.False(battle.HasDecisionCardCost);
         }
         finally
         {
@@ -521,8 +541,9 @@ public sealed class BattleActionIntegrationTests
         var redStatuses = new List<string>();
         try
         {
-            Assert.Equal(string.Empty, battle.DecisionReasonText);
-            Assert.False(battle.HasDecisionReason);
+            Assert.Equal("Выберите действие", battle.DecisionCardTitle);
+            Assert.Null(battle.DecisionCardExplanation);
+            Assert.False(battle.HasDecisionCardCost);
             battle.PropertyChanged += (_, change) =>
             {
                 if (change.PropertyName == nameof(BattleViewModel.RedFighter))
@@ -537,8 +558,9 @@ public sealed class BattleActionIntegrationTests
             Assert.False(battle.HasBattleHistory);
             Assert.Empty(battle.BattleHistory);
             Assert.NotNull(battle.HandoffMessage);
-            Assert.Equal(string.Empty, battle.DecisionReasonText);
-            Assert.False(battle.HasDecisionReason);
+            Assert.Equal("Выберите действие", battle.DecisionCardTitle);
+            Assert.Null(battle.DecisionCardExplanation);
+            Assert.False(battle.HasDecisionCardCost);
 
             battle.AcceptHandoff();
             battle.SelectAction(FindAction(battle, "wait"));
@@ -569,6 +591,205 @@ public sealed class BattleActionIntegrationTests
             battle.RestartMatch();
             Assert.False(battle.HasBattleHistory);
             Assert.Empty(battle.BattleHistory);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task HitCancelUsesActionTileAndRecordsChronicle()
+    {
+        var engine = new SimulationEngine();
+        var state = engine.CreateInitialState();
+        state.Player1.CurrentMoveId = "quick_strike";
+        state.Player1.MoveFrame = 5;
+        state.Player1.HasPendingHitCancel = true;
+        state.Player2.HitstunFrames = 10;
+        WithPrompt(engine, state, DecisionReason.HitCancelOpportunity, PlayerId.Player1);
+        var battle = CreateBattle(engine, state);
+        try
+        {
+            Assert.Equal("Продолжение серии", battle.DecisionCardTitle);
+            Assert.Equal("Выберите новый приём", battle.DecisionCardExplanation);
+            Assert.Equal("Без расхода зарядов", battle.DecisionCardCost);
+            Assert.Equal("Оставить приём", battle.Hold.Name);
+            Assert.Contains("заряд отмены не тратится", battle.Hold.Description);
+            var sweep = FindAction(battle, "sweep");
+            Assert.True(sweep.IsAvailable);
+            Assert.Equal(ChoiceKind.StartMove, sweep.CoreChoice!.Kind);
+            battle.SelectAction(sweep);
+            Assert.True(battle.CanLockIn);
+            Assert.Equal("Без расхода зарядов", battle.DecisionCardCost);
+            Assert.Equal("Подтвердить: новый приём после попадания, без расхода зарядов.", battle.ConfirmationHelp);
+
+            await battle.LockInAsync();
+
+            Assert.Null(battle.TurnError);
+            Assert.Equal(2, battle.Snapshot.Player1.FreeCancelCharges);
+            Assert.Contains(battle.BattleHistory, entry => entry.EventText == "Продолжение серии");
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Theory]
+    [InlineData(PlayerId.Player1)]
+    [InlineData(PlayerId.Player2)]
+    public async Task DiCanBeConfirmedForBothPlayersAndUpdatesHudModel(PlayerId player)
+    {
+        var engine = new SimulationEngine();
+        var state = engine.CreateInitialState();
+        var subject = state.GetFighter(player);
+        subject.HitstunFrames = 20;
+        subject.HasPendingHitReaction = true;
+        WithPromptReasons(engine, state,
+            [DecisionReason.HitReaction, DecisionReason.BurstOpportunity], player);
+        var battle = CreateBattle(engine, state);
+        try
+        {
+            Assert.Equal("Получен удар", battle.DecisionCardTitle);
+            Assert.Equal("Выберите реакцию", battle.DecisionCardExplanation);
+            Assert.Null(battle.DecisionCardCost);
+            Assert.True(battle.Di.IsAvailable);
+            Assert.True(battle.IsDiAvailable);
+            Assert.Equal("Отбрасывание", battle.Di.Name);
+            Assert.Equal("Продолжить", battle.Hold.Name);
+            Assert.Equal("Продолжить восстановление без изменения отбрасывания и без Всплеска.", battle.Hold.Description);
+            battle.SelectAction(battle.Di);
+            Assert.True(battle.ShowDi);
+            Assert.Equal("Нейтраль", battle.DiSelection.Name);
+            Assert.True(battle.CanLockIn);
+
+            var upLeft = BattleParameters.Di.Single(option => option.Name == "Вверх-влево");
+            battle.DiSelection = upLeft;
+            Assert.True(battle.CanLockIn);
+            Assert.Equal(upLeft, battle.DiSelection);
+
+            await battle.LockInAsync();
+
+            Assert.Null(battle.TurnError);
+            var snapshot = player == PlayerId.Player1 ? battle.Snapshot.Player1 : battle.Snapshot.Player2;
+            var hud = player == PlayerId.Player1 ? battle.BlueFighter : battle.RedFighter;
+            Assert.Equal(DIDirection.UpLeft, snapshot.DISelection);
+            Assert.Equal(DIDirection.UpLeft, hud.DiSelection);
+            Assert.Equal("Вверх-влево", hud.DiDirectionName);
+            Assert.Contains("Влияние на отбрасывание: Вверх-влево", hud.StatusTooltip);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Theory]
+    [InlineData(PlayerId.Player1)]
+    [InlineData(PlayerId.Player2)]
+    public async Task EnergyWaveCanBeSelectedConfirmedAndUpdatesSuperAndChronicle(PlayerId player)
+    {
+        var engine = new SimulationEngine();
+        var opponent = player == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1;
+        var state = engine.CreateInitialState();
+        state.GetFighter(player).SuperMeter = SimulationConstants.MaxSuperMeter;
+        var opponentState = state.GetFighter(opponent);
+        opponentState.CurrentMoveId = "heavy_strike";
+        opponentState.MoveFrame = 0;
+        opponentState.MovePhase = MovePhase.Startup;
+        WithPrompt(engine, state, DecisionReason.Ready, player);
+        var battle = CreateBattle(engine, state);
+        try
+        {
+            var energyWave = FindAction(battle, "energy-wave");
+            Assert.True(energyWave.IsAvailable);
+            Assert.Contains("Супер 100", energyWave.ResourceCost);
+            battle.SelectAction(energyWave);
+            Assert.True(battle.CanLockIn);
+
+            await battle.LockInAsync();
+
+            Assert.Null(battle.TurnError);
+            var subject = player == PlayerId.Player1 ? battle.Snapshot.Player1 : battle.Snapshot.Player2;
+            var target = player == PlayerId.Player1 ? battle.Snapshot.Player2 : battle.Snapshot.Player1;
+            var hud = player == PlayerId.Player1 ? battle.BlueFighter : battle.RedFighter;
+            Assert.Equal(0, subject.SuperMeter);
+            Assert.Equal(0, hud.SuperPercent);
+            Assert.True(target.Health < SimulationConstants.DefaultMaxHealth);
+            var actorName = player == PlayerId.Player1 ? BattleText.PlayerOne : BattleText.PlayerTwo;
+            Assert.Contains(battle.BattleHistory, entry =>
+                entry.EventText == "Энергетическая волна" &&
+                entry.Consequence == "запуск" &&
+                entry.ActorName == actorName);
+            Assert.Contains(battle.BattleHistory, entry =>
+                entry.ActorName == actorName &&
+                entry.EventText == "Энергетическая волна" &&
+                entry.Damage == 12);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Fact]
+    public void ParameterCardUsesSingleDescriptionForCombinedControlStates()
+    {
+        var engine = new SimulationEngine();
+        var battle = CreateBattle(engine);
+        try
+        {
+            battle.SelectAction(FindAction(battle, "step"));
+            Assert.True(battle.ShowParameters);
+            Assert.True(battle.ShowParameterDescription);
+            Assert.True(battle.CanArmCancel);
+
+            battle.ArmCancel = true;
+            Assert.True(battle.CanArmCancel);
+            Assert.True(battle.ShowParameters);
+            Assert.True(battle.ShowParameterDescription);
+            Assert.True(FindAction(battle, "step").CanArmCancel);
+
+            battle.SelectAction(FindAction(battle, "quick-strike"));
+            battle.ArmCancel = true;
+            Assert.True(battle.CanArmCancel);
+            Assert.True(battle.HasParameters);
+            Assert.False(battle.ShowParameters);
+
+            battle.SelectAction(FindAction(battle, "dash"));
+            Assert.True(battle.ShowParameters);
+            Assert.True(battle.ShowParameterDescription);
+
+            battle.SelectAction(FindAction(battle, "jump"));
+            Assert.True(battle.ShowJump);
+            Assert.True(battle.HasParameters);
+            Assert.False(battle.ShowParameterDescription);
+
+            battle.SelectAction(FindAction(battle, "dodge"));
+            Assert.True(battle.ShowDirection);
+            Assert.True(battle.ShowParameterDescription);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Fact]
+    public void EnergyWaveIsUnavailableWithoutFullSuper()
+    {
+        var engine = new SimulationEngine();
+        var battle = CreateBattle(engine);
+        try
+        {
+            var energyWave = FindAction(battle, "energy-wave");
+            Assert.False(energyWave.IsAvailable);
+            Assert.Contains("Супер", energyWave.AvailabilityText);
+            battle.SelectAction(energyWave);
+            Assert.Null(battle.InspectedAction);
+            Assert.Null(battle.SelectedAction);
+            Assert.False(battle.CanLockIn);
         }
         finally
         {
