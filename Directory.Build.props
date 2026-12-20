@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Единый источник версии приложения KAGEYOMI (SemVer 2.0.0). -->
+    <!-- Версия приложения независима от версии сетевого протокола (ProtocolVersion) и правил симуляции (RulesetVersion). -->
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix></VersionSuffix>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
+    <InformationalVersion Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</InformationalVersion>
+    <InformationalVersion Condition="'$(VersionSuffix)' == ''">$(VersionPrefix)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>
