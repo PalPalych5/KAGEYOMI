@@ -36,25 +36,30 @@ internal static class AttackAnimation
         Stance(59, 83, -124, 11, -18, 8, .63));
 
     private static JointAngles SweepKick(double spine, double head, double frontThigh,
-        double frontShin, double hip) =>
-        Stance(spine, head, -126, 14, -140, -55, hip) with
+        double frontShin, double hip, double frontArm, double frontForearm,
+        double rearArm, double rearForearm) =>
+        Stance(spine, head, frontArm, frontForearm, rearArm, rearForearm, hip) with
         {
             FrontThigh = frontThigh - spine,
             FrontShin = frontShin - frontThigh
         };
 
     // Опорная задняя нога остаётся внизу; передняя выполняет низкий мах.
+    // Передняя рука поднята в защиту, задняя отведена за корпус для баланса.
+    // Поддерживаем отдельные силуэты рук и кистей в обеих ударных позах.
     private static readonly AttackClip Sweep = new(
         Stance(117, 94, -53, 65, -126, 12, .40),
-        SweepKick(143, 98, -12, -20, .39),
-        SweepKick(132, 95, -23, -35, .43),
+        SweepKick(143, 98, -12, -20, .39, 5, 125, -155, -110),
+        SweepKick(132, 95, -23, -35, .43, 0, 118, -150, -105),
         LiftLeg: true);
 
     private static readonly AttackClip Uppercut = new(
         Stance(76, 84, -114, 20, -145, -45, .43),
-        Stance(83, 75, -55, 60, 53, 83, .78),
-        // После контакта локоть остаётся впереди плеча, без переразгибания.
-        Stance(91, 77, -63, 52, 75, 88, .76));
+        // Поднимаем плечевую кость, а кулак держим почти над локтем.
+        // Голова слегка отведена назад, чтобы сохранить зазор перед лицом
+        // без чрезмерного горизонтального выноса плеча.
+        Stance(83, 100, -55, 60, 44, 94, .78),
+        Stance(91, 106, -63, 52, 50, 99, .76));
 
     // Воздушный удар ногой; положение корня по Y по-прежнему задаёт Core.
     private static readonly AttackClip AirStrike = new(
@@ -138,9 +143,9 @@ internal static class AttackAnimation
             if (p >= .75)
                 return Mix(clip.Windup, rest, (p - .75) * 4);
 
-            // Абсолютный угол ударного плеча меняется с +53° до -145°.
-            // Кратчайшая дуга (+162°) ведёт через голову за спину.
-            // Здесь нужна дуга -198°: вперёд, вниз и только затем к замаху.
+            // Возвращаем плечо по явно заданной нисходящей дуге
+            // от контакта к замаху. Не используем кратчайший поворот:
+            // при художественной правке углов он может пройти через голову.
             // Остальные суставы и опорные стопы интерполируем как обычно.
             double t = (p - .25) * 2;
             var angles = Mix(clip.Contact, clip.Windup, t);

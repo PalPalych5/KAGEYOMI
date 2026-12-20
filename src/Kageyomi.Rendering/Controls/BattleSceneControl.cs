@@ -16,8 +16,11 @@ public class BattleSceneControl : Grid
 
     private double _horizontalPan;
     private double _zoom = CoordinateTransform.StartZoom;
-    private bool _overview = true;
+    private bool _automatic = true;
     private CoordinateTransform _camera;
+
+    internal bool IsAutomaticCamera => _automatic;
+    internal CoordinateTransform Camera => _camera;
 
     // Предыдущая проекция именно Core, не демонстрационный Frame.
     // Храним между окнами решений; сбрасываем при разрыве последовательности.
@@ -44,27 +47,30 @@ public class BattleSceneControl : Grid
 
     public void PanBy(double screenDelta)
     {
-        if (!_camera.IsValid || !double.IsFinite(screenDelta))
+        if (!_camera.IsValid || !double.IsFinite(screenDelta) || screenDelta == 0)
             return;
 
+        _automatic = false;
         _horizontalPan -= screenDelta / _camera.Scale;
         UpdateCamera(Frame);
     }
 
     public void ZoomAt(double wheelDelta, double viewportX)
     {
-        if (!_camera.IsValid || !double.IsFinite(wheelDelta) || !double.IsFinite(viewportX))
+        if (!_camera.IsValid || !double.IsFinite(wheelDelta) || wheelDelta == 0 || !double.IsFinite(viewportX))
             return;
 
-        var minimum = CoordinateTransform.OverviewZoom(Bounds.Width, _camera.Scale / _zoom, _camera.ArenaWidth);
+        var minimum = Math.Min(_zoom, CoordinateTransform.OverviewZoom(
+            Bounds.Width, _camera.Scale / _zoom, _camera.ArenaWidth));
         var zoom = Math.Clamp(_zoom * Math.Pow(1.15, wheelDelta),
             minimum, CoordinateTransform.MaxZoom);
         if (zoom == _zoom)
             return;
 
+        // Прокрутка за пределами масштаба не отключает автокамеру.
+        _automatic = false;
         var cursorOffset = viewportX - Bounds.Width / 2;
         _horizontalPan += cursorOffset / _camera.Scale * (1 - _zoom / zoom);
-        _overview = zoom == minimum;
         _zoom = zoom;
         UpdateCamera(Frame);
     }
@@ -72,7 +78,7 @@ public class BattleSceneControl : Grid
     public void ResetCamera()
     {
         _horizontalPan = 0;
-        _overview = true;
+        _automatic = true;
         _zoom = CoordinateTransform.StartZoom;
         UpdateCamera(Frame);
     }
@@ -161,7 +167,7 @@ public class BattleSceneControl : Grid
         }
 
         if (change.Property == ShowGridProperty && _arenaLayer is not null)
-            UpdateCamera(Frame);
+            UpdateCamera(Frame, track: false);
 
         if (change.Property == FrameProperty &&
             _arenaLayer is not null &&
@@ -187,32 +193,38 @@ public class BattleSceneControl : Grid
 
     private void UpdateLayers(in RenderFrame previous, in RenderFrame frame)
     {
-        if (previous.WorldLeft != frame.WorldLeft || previous.WorldRight != frame.WorldRight ||
-            previous.WorldFloorY != frame.WorldFloorY || previous.ArenaHeight != frame.ArenaHeight)
+        bool arenaChanged = previous.WorldLeft != frame.WorldLeft || previous.WorldRight != frame.WorldRight ||
+            previous.WorldFloorY != frame.WorldFloorY || previous.ArenaHeight != frame.ArenaHeight;
+        if (arenaChanged || _automatic)
         {
-            UpdateCamera(frame);
+            bool consecutive = !arenaChanged && (long)frame.FrameIndex == (long)previous.FrameIndex + 1;
+            // Даже неподвижные бойцы получают следующие кадры: камера должна
+            // успеть прийти к цели. При перемотке/сбросе истории сразу кадрируем заново.
+            UpdateCamera(frame, smooth: consecutive, skipUnchanged: !arenaChanged);
         }
 
         _fighterLayer.UpdateFrame(in frame);
         _effectsLayer.UpdateFrame(in frame);
     }
 
-    private void UpdateCamera(in RenderFrame frame)
+    private void UpdateCamera(in RenderFrame frame, bool smooth = false,
+        bool track = true, bool skipUnchanged = false)
     {
+        var previousCamera = _camera;
+        if (_automatic && track && AutomaticCamera.TryCalculate(Bounds.Size, in frame, out var target))
+        {
+            if (smooth && _camera.IsValid)
+                target = AutomaticCamera.Advance(Bounds.Size, in frame,
+                    new CameraTarget(_horizontalPan, _zoom), target);
+            _zoom = target.Zoom;
+            _horizontalPan = target.Pan;
+        }
+
         _camera = CreateCamera(frame);
         if (_camera.IsValid)
         {
-            var minimum = CoordinateTransform.OverviewZoom(Bounds.Width, _camera.Scale / _zoom, frame.ArenaWidth);
-            if (_overview || _zoom < minimum)
-            {
-                _zoom = minimum;
-                _horizontalPan = 0;
-                _camera = CreateCamera(frame);
-            }
-
             var visibleWidth = Bounds.Width / _camera.Scale;
-            var arenaWidth = frame.ArenaWidth;
-            var limit = CoordinateTransform.PanLimit(arenaWidth, visibleWidth);
+            var limit = AutomaticCamera.PanLimit(frame.ArenaWidth, visibleWidth);
             var pan = Math.Clamp(_horizontalPan, -limit, limit);
             if (pan != _horizontalPan)
             {
@@ -220,6 +232,13 @@ public class BattleSceneControl : Grid
                 _camera = CreateCamera(frame);
             }
         }
+
+        // При установившейся камере не перерисовываем фон на каждом Wait.
+        // Изменение размера, сетки и ручное управление проходят без этой оптимизации.
+        if (skipUnchanged && previousCamera.IsValid && _camera.IsValid &&
+            previousCamera.Scale == _camera.Scale && previousCamera.Left == _camera.Left &&
+            previousCamera.GroundY == _camera.GroundY)
+            return;
 
         _environment.UpdateCamera(_camera, Bounds.Height, _zoom);
         _arenaLayer.UpdateCamera(_camera, ShowGrid);

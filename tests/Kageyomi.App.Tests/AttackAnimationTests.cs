@@ -3,6 +3,7 @@ using Xunit;
 using Kageyomi.Core;
 using Kageyomi.Rendering.Animation;
 using Kageyomi.Rendering.Models;
+using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.App.Tests;
 
@@ -125,6 +126,43 @@ public sealed class AttackAnimationTests
     }
 
     [Fact]
+    public void RealSweepKeepsGuardHandAndCounterbalanceArmSeparate()
+    {
+        // Оба игрока выполняют настоящую подсечку из стартовых позиций,
+        // вне дальности попадания. Проверяем каждую выполненную активную
+        // фазу, не подменяя события симуляции или положение суставов.
+        var engine = new SimulationEngine();
+        var state = engine.CreateInitialState();
+        var initial = engine.CreateSnapshot(state);
+        var action = Catalog.GetById("sweep")!;
+        var choice = DecisionChoice.StartMove(action.Id);
+        var result = engine.ApplyChoicesAndSimulate(state,
+            [new(PlayerId.Player1, choice), new(PlayerId.Player2, choice)]);
+        var timeline = RenderFrameTimeline.Build(result.FrameSnapshots.Prepend(initial));
+
+        int first = action.StartupFrames + 1;
+        int last = action.StartupFrames + action.ActiveFrames;
+        for (int i = first; i <= last; i++)
+        {
+            var frame = timeline.GetFrame(i);
+            foreach (var fighter in new[] { frame.Player1, frame.Player2 })
+            {
+                var pose = Pose(fighter);
+                Assert.True(pose.FrontElbow.X > pose.Shoulder.X + .30);
+                Assert.True(pose.FrontHand.X > pose.Shoulder.X + .15);
+                Assert.True(pose.FrontHand.Y > pose.Shoulder.Y + .18);
+                Assert.True(pose.RearElbow.X < pose.Shoulder.X - .25);
+                Assert.True(pose.RearHand.X < pose.Shoulder.X - .35);
+                Assert.True(pose.RearHand.Y < pose.Shoulder.Y - .30);
+                Assert.True(pose.RearHand.Y > .12);
+                Assert.True(pose.FrontHand.X - pose.RearHand.X > .55);
+                AssertPoint(Idle.RearFoot, pose.RearFoot);
+                AssertLengths(pose);
+            }
+        }
+    }
+
+    [Fact]
     public void RealUppercutRetracesContactAndWindupDuringRecovery()
     {
         // Из обычных стартовых точек оба апперкота проходят мимо цели.
@@ -150,6 +188,27 @@ public sealed class AttackAnimationTests
             {
                 var render = timeline.GetFrame(frame);
                 return Pose(playerOne ? render.Player1 : render.Player2);
+            }
+
+            // Проверяем силуэт не только по суставам: в активной фазе и при
+            // опускании кулак и рукав не должны закрывать голову и повязку.
+            // Реальный матч содержит оба направления, а геометрия локальна.
+            for (int i = contact; i <= endActive + 3 * quarter; i++)
+            {
+                var pose = At(i);
+                var frame = timeline.GetFrame(i);
+                var motion = playerOne ? frame.Player1.Headband : frame.Player2.Headband;
+                AssertUppercutClearsHead(in pose, motion, i, playerOne);
+                if (i <= endActive)
+                {
+                    Assert.True(pose.RearHand.Y > pose.Head.Y,
+                        $"Uppercut fist is not above head at frame {i}");
+                    // Рука поднимается вверх, а не вытягивается горизонтально.
+                    // Предплечье почти вертикально; локоть остаётся впереди.
+                    Assert.InRange(pose.RearElbow.Y - pose.Shoulder.Y, .28, .34);
+                    Assert.InRange(pose.RearElbow.X - pose.Shoulder.X, .27, .32);
+                    Assert.InRange(pose.RearHand.X - pose.RearElbow.X, -.065, .015);
+                }
             }
 
             // От крайней позы возвращаемся к моменту контакта, затем опускаем руку впереди тела.
@@ -186,6 +245,54 @@ public sealed class AttackAnimationTests
             AssertPoint(Idle.FrontFoot, At(action.TotalFrames).FrontFoot);
             AssertPoint(Idle.RearFoot, At(action.TotalFrames).RearFoot);
         }
+    }
+
+    private static void AssertUppercutClearsHead(in SkeletonPose pose, HeadbandMotion motion,
+        int frame, bool playerOne)
+    {
+        var head = FighterSilhouette.CreateContours(in pose, motion)[^1];
+        var headParts = FighterSilhouette.CreateHeadbandContours(in pose, motion).Append(head);
+        var arm = FighterSilhouette.CreateArmContours(in pose, rear: true);
+        foreach (var part in headParts)
+            foreach (var sleeve in arm)
+                Assert.False(PolygonsOverlap(part, sleeve),
+                    $"Uppercut arm overlaps head or headband at frame {frame}, playerOne={playerOne}");
+    }
+
+    private static bool PolygonsOverlap(Point[] a, Point[] b)
+    {
+        static double Cross(Point p, Point q, Point r) =>
+            (q.X - p.X) * (r.Y - p.Y) - (q.Y - p.Y) * (r.X - p.X);
+
+        static bool Contains(Point p, Point[] polygon)
+        {
+            bool inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+            {
+                var x = polygon[i];
+                var y = polygon[j];
+                if ((x.Y > p.Y) != (y.Y > p.Y) &&
+                    p.X < (y.X - x.X) * (p.Y - x.Y) / (y.Y - x.Y) + x.X)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        if (Contains(a[0], b) || Contains(b[0], a)) return true;
+        for (int i = 0; i < a.Length; i++)
+        {
+            var p = a[i];
+            var q = a[(i + 1) % a.Length];
+            for (int j = 0; j < b.Length; j++)
+            {
+                var r = b[j];
+                var s = b[(j + 1) % b.Length];
+                if (Cross(p, q, r) * Cross(p, q, s) < 0 &&
+                    Cross(r, s, p) * Cross(r, s, q) < 0)
+                    return true;
+            }
+        }
+        return false;
     }
 
     [Theory]
@@ -258,7 +365,16 @@ public sealed class AttackAnimationTests
             previous = live;
         }
         foreach (int i in new[] { action.TotalFrames, action.StartupFrames + 1, 0, 6, 1 })
-            Assert.Equal(RenderFrameAdapter.FromSnapshot(snapshots[i]), timeline.GetFrame(i));
+        {
+            // Ткань хранит инерцию (как Step и боевые эффекты — предыдущий кадр).
+            // Проверяем точную проекцию от опорного кадра и независимость скелета.
+            RenderFrame? anchor = i == 0 ? null : timeline.GetFrame(i - 1);
+            var actual = timeline.GetFrame(i);
+            Assert.Equal(RenderFrameAdapter.FromSnapshot(snapshots[i], anchor), actual);
+            var isolated = RenderFrameAdapter.FromSnapshot(snapshots[i]);
+            Assert.Equal(Pose(isolated.Player1), Pose(actual.Player1));
+            Assert.Equal(Pose(isolated.Player2), Pose(actual.Player2));
+        }
     }
 
     private static void AssertPoint(Point expected, Point actual)

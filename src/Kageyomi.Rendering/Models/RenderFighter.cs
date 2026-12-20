@@ -25,6 +25,15 @@ public readonly record struct RenderFighter(
     /// <summary>Последнее известное направление текущего клипа перемещения.</summary>
     internal MovementVisualContext? MovementContext { get; init; }
 
+    /// <summary>Инерция ткани, вычисленная для данного визуального кадра.</summary>
+    internal HeadbandMotion Headband { get; init; }
+
+    /// <summary>Короткий след ударной конечности в мировых координатах.</summary>
+    internal AttackTrailState AttackTrail { get; init; }
+
     // Core сбрасывает CurrentActionId в момент успешного блока.
     internal bool LowGuard { get; init; }
+
+    // Визуальное удержание стойки на ключевых кадрах Parry.
+    internal bool ParryGuard { get; init; }
 }

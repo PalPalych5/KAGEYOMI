@@ -29,6 +29,9 @@ internal static class DefenseAnimation
     private static readonly JointAngles AirGuard = Absolute(102, 91,
         -36, 104, -73, 72, -3, -145, -53, -154);
 
+    internal static SkeletonPose ParryGuardPose(bool grounded, bool lowGuard) =>
+        Create(!grounded ? AirGuard : lowGuard ? LowGuard : HighGuard);
+
     public static bool TrySample(FighterSnapshot fighter, ActionAnimationTime? time,
         RenderFighter? previous, int frameIndex, out SkeletonPose pose,
         out MovementVisualContext? movement)
