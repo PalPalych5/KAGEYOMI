@@ -634,6 +634,72 @@ public sealed class LanIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task BattleViewModel_StateChangedWhenOpponentConfirms_PreservesSelectedActionAndVisualHighlight()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new FakeBattleSession(initialSnapshot);
+        var vm = new BattleViewModel(session, () => new FramePlaybackController(), "Хост", "Гость");
+        try
+        {
+            var stepOption = vm.ActionGroups
+                .SelectMany(g => g.Options)
+                .First(o => o.Key == "step");
+            vm.SelectAction(stepOption);
+            var forwardMedium = vm.MovementPositions.First(p => !p.IsNeutral);
+            vm.SelectedPosition = forwardMedium;
+
+            Assert.True(stepOption.IsSelected);
+            Assert.Same(stepOption, vm.InspectedAction);
+            Assert.Equal(forwardMedium, vm.SelectedPosition);
+
+            // Соперник подтверждает своё решение -> приходит StateChanged, окно игрока не меняется.
+            session.IsOpponentReady = true;
+            session.RaiseStateChanged();
+
+            Assert.NotNull(vm.InspectedAction);
+            Assert.Equal("step", vm.InspectedAction!.Key);
+            Assert.True(vm.InspectedAction.IsSelected);
+            Assert.Contains(vm.InspectedAction, vm.ActionGroups.SelectMany(g => g.Options));
+            Assert.False(stepOption.IsSelected);
+            Assert.Equal(forwardMedium, vm.SelectedPosition);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BattleViewModel_StateChangedWhenActionBecomesUnavailable_ClearsSelection()
+    {
+        var initialSnapshot = new LocalMatchSession().Snapshot;
+        var session = new FakeBattleSession(initialSnapshot);
+        var vm = new BattleViewModel(session, () => new FramePlaybackController(), "Хост", "Гость");
+        try
+        {
+            var waitOption = vm.ActionGroups
+                .SelectMany(g => g.Options)
+                .First(o => o.Key == "wait");
+            vm.SelectAction(waitOption);
+            Assert.True(vm.HasSelectedAction);
+            Assert.True(waitOption.IsSelected);
+
+            // Окно решений исчезает (действие больше не доступно).
+            session.CanSubmit = false;
+            session.IsWaitingForOpponent = true;
+            session.RaiseStateChanged();
+
+            Assert.Null(vm.InspectedAction);
+            Assert.False(vm.HasSelectedAction);
+            Assert.False(waitOption.IsSelected);
+        }
+        finally
+        {
+            await vm.DisposeSessionAsync();
+        }
+    }
+
     private sealed class FakeBattleSession : IBattleSession
     {
         public FakeBattleSession(FrameSnapshot snapshot)

@@ -1276,6 +1276,8 @@ public sealed class BattleViewModel : ViewModelBase
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
 
+        ReconcileInspectedAction();
+
         this.RaisePropertyChanged(nameof(ActionGroups));
         this.RaisePropertyChanged(nameof(ContextActions));
         this.RaisePropertyChanged(nameof(Di));
@@ -1290,6 +1292,9 @@ public sealed class BattleViewModel : ViewModelBase
             GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions,
             GetDirectionPositions(), nameof(DirectionPositions));
+
+        ValidateSelectedParameters();
+
         this.RaisePropertyChanged(nameof(DecisionCardTitle));
         this.RaisePropertyChanged(nameof(DecisionCardExplanation));
         this.RaisePropertyChanged(nameof(DecisionCardCost));
@@ -1297,6 +1302,81 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasDecisionCardCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
         this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
+    }
+
+    private void ReconcileInspectedAction()
+    {
+        if (_inspectedAction is not { } previous)
+            return;
+
+        var matched = _actionGroups
+            .SelectMany(group => group.Options)
+            .Concat(_contextActions)
+            .FirstOrDefault(option => string.Equals(option.Key, previous.Key, StringComparison.Ordinal));
+
+        if (matched is { IsAvailable: true })
+        {
+            if (!ReferenceEquals(previous, matched))
+            {
+                previous.IsSelected = false;
+                matched.IsSelected = true;
+                this.RaiseAndSetIfChanged(ref _inspectedAction, matched, nameof(InspectedAction));
+                this.RaisePropertyChanged(nameof(SelectedAction));
+            }
+            else
+            {
+                matched.IsSelected = true;
+            }
+            return;
+        }
+
+        if (_isSubmitting)
+            return;
+
+        previous.IsSelected = false;
+        this.RaiseAndSetIfChanged(ref _inspectedAction, null, nameof(InspectedAction));
+        this.RaisePropertyChanged(nameof(SelectedAction));
+        this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
+        this.RaisePropertyChanged(nameof(SelectedDirection));
+        this.RaisePropertyChanged(nameof(SelectedIntensity));
+        this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
+        this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
+        this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+        this.RaisePropertyChanged(nameof(HasSelectedAction));
+        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+        this.RaisePropertyChanged(nameof(ShowParameters));
+        this.RaisePropertyChanged(nameof(ShowJump));
+        this.RaisePropertyChanged(nameof(ShowDirection));
+        this.RaisePropertyChanged(nameof(ShowDi));
+        this.RaisePropertyChanged(nameof(CanArmCancel));
+        this.RaisePropertyChanged(nameof(HasParameters));
+        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+    }
+
+    private void ValidateSelectedParameters()
+    {
+        if (_inspectedAction is not { } action)
+            return;
+
+        if (_selectedPosition is not null && !_movementPositions.Contains(_selectedPosition))
+        {
+            this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
+            this.RaisePropertyChanged(nameof(SelectedDirection));
+            this.RaisePropertyChanged(nameof(SelectedIntensity));
+        }
+
+        if (_spatialSelection is not null)
+        {
+            var validSpatial = ShowDi ? DiOptions.Contains(_spatialSelection) : ShowJump && JumpOptions.Contains(_spatialSelection);
+            if (!validSpatial)
+                this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
+        }
+
+        if (_selectedDirectionPosition is not null && !_directionPositions.Contains(_selectedDirectionPosition))
+            this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
+
+        if (_armCancel && !action.CanArmCancel)
+            this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
     }
 
     private void RefreshWindow()
