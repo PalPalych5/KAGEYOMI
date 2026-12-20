@@ -124,6 +124,7 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void Burst_BreaksCombo_ConsumesAndRegeneratesMeter_AndAllowsCounterplay()
       {
+         // 1. Burst в окне реакции прерывает комбо, тратит 100% шкалы и отталкивает без урона
          var state = CreateCloseRangeState();
          var hitTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
          {
@@ -145,6 +146,7 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(burstTurn.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActorId == PlayerId.Player2 && e.DamageDealt == 0);
          Assert.Equal(100, burstTurn.State.Player1.Health);
 
+         // 2. Контригра против Burst: блок останавливает импульс Burst и позволяет наказать восстановление
          var counterState = CreateCloseRangeState(-350, 350);
          counterState.Player2.HitstunFrames = 10;
          counterState.Player2.HasPendingHitReaction = true;
@@ -173,6 +175,7 @@ namespace Kageyomi.Core.Tests
          });
          Assert.Equal(94, punish.State.Player2.Health);
 
+         // 3. Пассивное и боевое восстановление BurstMeter с ограничением [0, 100]
          var regenState = _simulator.CreateInitialState();
          regenState.Player1.BurstMeter = 0;
          regenState.Player2.BurstMeter = 99;
