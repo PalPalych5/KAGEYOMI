@@ -130,7 +130,7 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          TcpClient? accepted = null;
-         CancellationTokenSource? handshakeSessionCts = null;
+         CancellationTokenSource? sessionCts = null;
          bool receiveLoopStarted = false;
 
          try
@@ -138,7 +138,7 @@ namespace Kageyomi.Core.Multiplayer
             accepted = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
             accepted.NoDelay = true;
             var stream = accepted.GetStream();
-            handshakeSessionCts = new CancellationTokenSource();
+            sessionCts = new CancellationTokenSource();
 
             lock (_sync)
             {
@@ -147,14 +147,14 @@ namespace Kageyomi.Core.Multiplayer
 
                _client = accepted;
                _stream = stream;
-               _sessionCts = handshakeSessionCts;
+               _sessionCts = sessionCts;
                _status = NetworkSessionStatus.Handshaking;
             }
             StateChanged?.Invoke();
 
             using var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
-                handshakeSessionCts.Token);
+                sessionCts.Token);
             handshakeCts.CancelAfter(handshakeTimeout ?? NetworkProtocolConstants.DefaultHandshakeTimeout);
 
             var hello = await TcpMessageFramer.ReadMessageAsync(stream, handshakeCts.Token).ConfigureAwait(false);
@@ -201,7 +201,7 @@ namespace Kageyomi.Core.Multiplayer
 
             lock (_sync)
             {
-               if (_disposed || _status != NetworkSessionStatus.Handshaking || !ReferenceEquals(_sessionCts, handshakeSessionCts))
+               if (_disposed || _status != NetworkSessionStatus.Handshaking || !ReferenceEquals(_sessionCts, sessionCts))
                   throw new OperationCanceledException("Сессия была закрыта во время рукопожатия.");
 
                _clientPlayerName = clientName;
@@ -215,7 +215,8 @@ namespace Kageyomi.Core.Multiplayer
                _localRematchRequested = false;
                _opponentRematchRequested = false;
                _status = NetworkSessionStatus.InMatch;
-               var loopCts = handshakeSessionCts;
+
+               var loopCts = sessionCts;
                _receiveLoop = Task.Run(() => ReceiveLoopAsync(stream, loopCts));
                receiveLoopStarted = true;
             }
@@ -238,11 +239,8 @@ namespace Kageyomi.Core.Multiplayer
          {
             if (!receiveLoopStarted)
             {
-               handshakeSessionCts?.Dispose();
-               if (accepted is not null && Status != NetworkSessionStatus.InMatch)
-               {
-                  try { accepted.Dispose(); } catch { }
-               }
+               try { accepted?.Dispose(); } catch { }
+               sessionCts?.Dispose();
             }
          }
       }
@@ -449,6 +447,16 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          await DisconnectAsync("Сессия закрыта.").ConfigureAwait(false);
+
+         Task? receiveLoop;
+         lock (_sync)
+            receiveLoop = _receiveLoop;
+
+         if (!_inReceiveLoop.Value && receiveLoop is not null)
+         {
+            try { await receiveLoop.ConfigureAwait(false); } catch { }
+         }
+
          _sendLock.Dispose();
       }
 
@@ -789,13 +797,18 @@ namespace Kageyomi.Core.Multiplayer
          TcpListener? listener;
          TcpClient? client;
          CancellationTokenSource? cts;
+         Task? receiveLoop;
          bool notify;
 
          lock (_sync)
          {
-            notify = _status is not (NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted);
-            _status = status;
-            _lastError = status == NetworkSessionStatus.Faulted ? reason : null;
+            bool alreadyTerminated = _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted;
+            notify = !alreadyTerminated;
+            if (!alreadyTerminated)
+            {
+               _status = status;
+               _lastError = status == NetworkSessionStatus.Faulted ? reason : null;
+            }
             _isResolving = false;
             _submittedChoices.Clear();
 
@@ -806,20 +819,23 @@ namespace Kageyomi.Core.Multiplayer
             _stream = null;
             cts = _sessionCts;
             _sessionCts = null;
+            receiveLoop = _receiveLoop;
          }
 
-         try { cts?.Cancel(); } catch { }
+         try { cts?.Cancel(); } catch (ObjectDisposedException) { }
          try { listener?.Stop(); } catch { }
          try { client?.Dispose(); } catch { }
-         cts?.Dispose();
+
+         if (!_inReceiveLoop.Value && receiveLoop is not null)
+         {
+            try { await receiveLoop.ConfigureAwait(false); } catch { }
+         }
 
          if (notify)
          {
             Disconnected?.Invoke(reason);
             StateChanged?.Invoke();
          }
-
-         await Task.CompletedTask;
       }
 
       private static string NormalizeName(string? name, string fallback)
