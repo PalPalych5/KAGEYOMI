@@ -20,44 +20,14 @@
 
     <ControlTheme x:Key="BattleActionTile" TargetType="RadioButton">
         <Setter Property="FocusAdorner" Value="{x:Null}" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource DeckTileNormalBrush}" />
         <Setter Property="Foreground" Value="#FFF8E9" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Transitions">
-            <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.11" Easing="CubicEaseOut" />
-                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
-            </Transitions>
-        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
-                <!-- Прозрачный Background обязателен на внешнем Border, чтобы вся прямоугольная
-                     поверхность плитки (края, углы, промежутки) участвовала в hit testing,
-                     пока декоративные текстурные слои ниже остаются IsHitTestVisible="False".
-                     CornerRadius задаётся прямо на слоях без ClipToBounds на контейнере,
-                     чтобы Skia не создавал отдельный RRect clip layer на каждую плитку. -->
                 <Border Background="{TemplateBinding Background}" CornerRadius="5"
                         BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
                     <Panel Background="Transparent">
-                        <Border Name="NormalTileSurface" CornerRadius="4" IsHitTestVisible="False"
-                                Background="{StaticResource DeckTileNormalBrush}" />
-                        <Border Name="DisabledTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
-                                Background="{StaticResource DeckTileDisabledBrush}">
-                            <Border.Transitions>
-                                <Transitions>
-                                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                                </Transitions>
-                            </Border.Transitions>
-                        </Border>
-                        <Border Name="HoverTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
-                                Background="{StaticResource DeckTileHoverBrush}">
-                            <Border.Transitions>
-                                <Transitions>
-                                    <DoubleTransition Property="Opacity" Duration="0:0:0.11" Easing="CubicEaseOut" />
-                                </Transitions>
-                            </Border.Transitions>
-                        </Border>
                         <Border Name="SelectedTileSurface" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
                                 Background="{StaticResource DeckTileSelectedBrush}">
                             <Border.Transitions>
@@ -74,14 +44,12 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^.inspect-only, ^:disabled">
+            <Setter Property="Background" Value="{StaticResource DeckTileDisabledBrush}" />
             <Setter Property="Foreground" Value="#CBC8C0" />
             <Setter Property="Opacity" Value="0.76" />
         </Style>
-        <Style Selector="^.inspect-only /template/ Border#DisabledTileSurface, ^:disabled /template/ Border#DisabledTileSurface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="^:pointerover:not(:disabled):not(:checked) /template/ Border#HoverTileSurface">
-            <Setter Property="Opacity" Value="1" />
+        <Style Selector="^:pointerover:not(:disabled):not(:checked)">
+            <Setter Property="Background" Value="{StaticResource DeckTileHoverBrush}" />
         </Style>
         <Style Selector="^:checked">
             <Setter Property="Foreground" Value="#141311" />

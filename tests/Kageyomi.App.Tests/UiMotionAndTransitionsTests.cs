@@ -180,13 +180,10 @@ public sealed class UiMotionAndTransitionsTests
         Assert.True(rootBg is "{TemplateBinding Background}" or "Transparent",
             $"Outer BattleActionTile Border Background must be hit-testable, got '{rootBg ?? "null"}'.");
 
-        // Декоративные текстурные слои не должны перехватывать ввод.
-        foreach (var layerName in new[] { "NormalTileSurface", "DisabledTileSurface", "HoverTileSurface", "SelectedTileSurface" })
-        {
-            var layer = template.Descendants(ns + "Border")
-                .First(b => (string?)b.Attribute("Name") == layerName);
-            Assert.Equal("False", (string?)layer.Attribute("IsHitTestVisible"));
-        }
+        // Декоративный слой плавного выбора не должен перехватывать ввод.
+        var selectedLayer = template.Descendants(ns + "Border")
+            .First(b => (string?)b.Attribute("Name") == "SelectedTileSurface");
+        Assert.Equal("False", (string?)selectedLayer.Attribute("IsHitTestVisible"));
     }
 
     [Fact]
