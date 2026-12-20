@@ -1,3 +1,7 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 using Kageyomi.App.Views.Ui;
@@ -155,5 +159,83 @@ public sealed class UiMotionAndTransitionsTests
         Assert.False(state.IsAnimating);
         Assert.Equal(123.0, state.CurrentY);
         Assert.Equal(123.0, state.TargetY);
+    }
+
+    [Fact]
+    public void BattleActionTileTemplateHasHitTestableRootAndNonInterceptingLayers()
+    {
+        var repoRoot = FindRepoRoot();
+        var path = Path.Combine(repoRoot, "src", "Kageyomi.App", "Views", "BattleResources.axaml");
+        var doc = XDocument.Load(path);
+        XNamespace ns = "https://github.com/avaloniaui";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        var tileTheme = doc.Descendants(ns + "ControlTheme")
+            .First(e => (string?)e.Attribute(x + "Key") == "BattleActionTile");
+        var template = tileTheme.Descendants(ns + "ControlTemplate").First();
+        var rootBorder = template.Elements(ns + "Border").First();
+
+        // Внешний Border обязан иметь Background (иначе Avalonia исключает края/углы из hit testing).
+        var rootBg = (string?)rootBorder.Attribute("Background");
+        Assert.True(rootBg is "{TemplateBinding Background}" or "Transparent",
+            $"Outer BattleActionTile Border Background must be hit-testable, got '{rootBg ?? "null"}'.");
+
+        // Декоративные текстурные слои не должны перехватывать ввод.
+        foreach (var layerName in new[] { "NormalTileSurface", "DisabledTileSurface", "HoverTileSurface", "SelectedTileSurface" })
+        {
+            var layer = template.Descendants(ns + "Border")
+                .First(b => (string?)b.Attribute("Name") == layerName);
+            Assert.Equal("False", (string?)layer.Attribute("IsHitTestVisible"));
+        }
+    }
+
+    [Fact]
+    public void HowToPlayCaveatLabelsHaveLeftAndVerticalPaddingWithoutClipping()
+    {
+        var repoRoot = FindRepoRoot();
+        var path = Path.Combine(repoRoot, "src", "Kageyomi.App", "Views", "Screens", "HowToPlayView.axaml");
+        var doc = XDocument.Load(path);
+        XNamespace ns = "https://github.com/avaloniaui";
+
+        var caveatSelectors = new[]
+        {
+            "TextBlock.section-title",
+            "TextBlock.guide-title",
+            "TextBlock.guide-section-title",
+            "TextBlock.guide-subheading",
+            "TextBlock.guide-group-heading",
+            "TextBlock.cycle-title",
+            "TextBlock.guide-diagram-title",
+            "TextBlock.brush-button-label"
+        };
+
+        foreach (var selector in caveatSelectors)
+        {
+            var style = doc.Descendants(ns + "Style")
+                .First(s => (string?)s.Attribute("Selector") == selector);
+            var padding = style.Elements(ns + "Setter")
+                .FirstOrDefault(s => (string?)s.Attribute("Property") == "Padding")
+                ?.Attribute("Value")?.Value;
+            Assert.NotNull(padding);
+            var parts = padding!.Split(',').Select(double.Parse).ToArray();
+            Assert.Equal(4, parts.Length);
+            Assert.True(parts[0] >= 6.0, $"{selector}: left padding {parts[0]} < 6 (Caveat overhangs clip).");
+            Assert.True(parts[1] >= 2.0, $"{selector}: top padding {parts[1]} < 2.");
+            Assert.True(parts[2] >= 10.0, $"{selector}: right padding {parts[2]} < 10.");
+            Assert.True(parts[3] >= 4.0, $"{selector}: bottom padding {parts[3]} < 4.");
+
+            var clip = style.Elements(ns + "Setter")
+                .FirstOrDefault(s => (string?)s.Attribute("Property") == "ClipToBounds")
+                ?.Attribute("Value")?.Value;
+            Assert.Equal("False", clip);
+        }
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KAGEYOMI.slnx")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
 }

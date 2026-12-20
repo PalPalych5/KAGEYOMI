@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -250,6 +251,172 @@ internal static class UiAnimationsCapture
             await Task.Delay(620);
         });
 
+        // Clip 8: Battle action tile sequential & rapid selection diagnostics
+        var battleView = window.GetVisualDescendants().OfType<BattleView>().FirstOrDefault()
+            ?? throw new InvalidOperationException("BattleView not found.");
+        var battleModel = battleView.DataContext as BattleViewModel
+            ?? throw new InvalidOperationException("BattleViewModel not found.");
+        var actionDiag = new List<string>();
+        var allTiles = battleView.GetVisualDescendants().OfType<RadioButton>()
+            .Where(rb => rb.GroupName == "BattleAction")
+            .ToList();
+        var actionLayout = battleView.FindControl<Grid>("ActionLayout");
+        void LogBattleProp(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(BattleViewModel.ActionGroups)
+                or nameof(BattleViewModel.ContextActions)
+                or nameof(BattleViewModel.CanEdit)
+                or nameof(BattleViewModel.InspectedAction)
+                or nameof(BattleViewModel.HasSelectedAction))
+            {
+                actionDiag.Add($"VM.{e.PropertyName}");
+            }
+        }
+        battleModel.PropertyChanged += LogBattleProp;
+        var tileOpacityChanges = new List<string>();
+        var tileSubscriptions = new List<EventHandler<AvaloniaPropertyChangedEventArgs>>();
+        foreach (var tile in allTiles)
+        {
+            EventHandler<AvaloniaPropertyChangedEventArgs> handler = (s, e) =>
+            {
+                if (e.Property == Visual.OpacityProperty
+                    || e.Property == Avalonia.Input.InputElement.IsEnabledProperty
+                    || e.Property == Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty
+                    || e.Property == Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
+                {
+                    var name = AutomationProperties.GetName(tile) ?? "?";
+                    tileOpacityChanges.Add($"TILE[{name}].{e.Property.Name}: {e.OldValue} -> {e.NewValue}");
+                }
+            };
+            tile.PropertyChanged += handler;
+            tileSubscriptions.Add(handler);
+        }
+        var targetActions = new[] { "step", "jump", "quick-strike", "high-block", "heavy-strike", "step" };
+        var actionOptions = targetActions
+            .Select(key => battleModel.ActionGroups.SelectMany(g => g.Options).FirstOrDefault(o => o.Key == key && o.IsAvailable))
+            .Where(o => o is not null)
+            .Cast<ActionOption>()
+            .ToList();
+        try
+        {
+            await RecordClipAsync("clip_08_battle_actions", async () =>
+            {
+                await Task.Delay(150);
+                // Последовательный выбор
+                for (var i = 0; i < Math.Min(3, actionOptions.Count); i++)
+                {
+                    actionDiag.Add($"--- SELECT {actionOptions[i].Key} ---");
+                    tileOpacityChanges.Clear();
+                    battleModel.SelectActionTileCommand.Execute(actionOptions[i]);
+                    await Task.Delay(260);
+                    actionDiag.Add($"  tileEvents={tileOpacityChanges.Count}");
+                    foreach (var line in tileOpacityChanges)
+                        actionDiag.Add("  " + line);
+                }
+                // Быстрое переключение
+                foreach (var opt in actionOptions)
+                {
+                    actionDiag.Add($"--- FAST SELECT {opt.Key} ---");
+                    tileOpacityChanges.Clear();
+                    battleModel.SelectActionTileCommand.Execute(opt);
+                    await Task.Delay(110);
+                    actionDiag.Add($"  tileEvents={tileOpacityChanges.Count}");
+                    foreach (var line in tileOpacityChanges)
+                        actionDiag.Add("  " + line);
+                }
+                await Task.Delay(250);
+            });
+        }
+        finally
+        {
+            battleModel.PropertyChanged -= LogBattleProp;
+            for (var i = 0; i < allTiles.Count; i++)
+                allTiles[i].PropertyChanged -= tileSubscriptions[i];
+        }
+        report.AppendLine($"BattleTileDiag tiles={allTiles.Count} events={string.Join(" | ", actionDiag.Take(40))}");
+        File.WriteAllLines(Path.Combine(dir, "battle_tile_diag.txt"), actionDiag, Encoding.UTF8);
+
+        // Проверка реального coordinate hit testing в 9 точках каждой доступной плитки
+        // на разрешениях 1920x1080, 1280x720, 1024x768 и 800x600.
+        var hitTestLines = new List<string>();
+        var testResolutions = new (int W, int H)[] { (1920, 1080), (1280, 720), (1024, 768), (800, 600) };
+        var savedW = window.Width;
+        var savedH = window.Height;
+        try
+        {
+            foreach (var (rw, rh) in testResolutions)
+            {
+                window.Width = rw;
+                window.Height = rh;
+                await Task.Delay(120);
+                await WaitFrames(5);
+
+                var currentTiles = battleView.GetVisualDescendants().OfType<RadioButton>()
+                    .Where(rb => rb.GroupName == "BattleAction" && rb.IsVisible && rb.Bounds.Width > 4 && rb.Bounds.Height > 4)
+                    .ToList();
+                // Выбираем первую доступную плитку для проверки как selected, так и unselected.
+                var firstAvailable = currentTiles.FirstOrDefault(rb => rb.IsEffectivelyEnabled);
+                if (firstAvailable?.CommandParameter is ActionOption firstOpt)
+                {
+                    battleModel.SelectActionTileCommand.Execute(firstOpt);
+                    await WaitFrames(3);
+                }
+
+                // Проверяем отсутствие перекрытий соседних плиток.
+                var tileRects = currentTiles
+                    .Select(rb => (Tile: rb, Name: AutomationProperties.GetName(rb) ?? "?", Rect: new Rect(rb.TranslatePoint(new Point(0, 0), window) ?? default, rb.Bounds.Size)))
+                    .ToList();
+                for (var i = 0; i < tileRects.Count; i++)
+                {
+                    for (var j = i + 1; j < tileRects.Count; j++)
+                    {
+                        var inter = tileRects[i].Rect.Intersect(tileRects[j].Rect);
+                        if (inter.Width > 1.0 && inter.Height > 1.0)
+                            throw new InvalidOperationException($"{rw}x{rh}: Tile overlap between '{tileRects[i].Name}' and '{tileRects[j].Name}': {inter}");
+                    }
+                }
+
+                var checkedTiles = 0;
+                var checkedPoints = 0;
+                foreach (var (tile, name, rect) in tileRects)
+                {
+                    if (!tile.IsEffectivelyEnabled)
+                        continue;
+
+                    const double inset = 2.0;
+                    var xs = new[] { inset, rect.Width / 2.0, Math.Max(inset, rect.Width - inset) };
+                    var ys = new[] { inset, rect.Height / 2.0, Math.Max(inset, rect.Height - inset) };
+                    foreach (var lx in xs)
+                    {
+                        foreach (var ly in ys)
+                        {
+                            var winPt = new Point(rect.X + lx, rect.Y + ly);
+                            var hit = window.InputHitTest(winPt) as Visual;
+                            var belongsToTile = hit is not null && (ReferenceEquals(hit, tile) || tile.IsVisualAncestorOf(hit));
+                            if (!belongsToTile)
+                            {
+                                var hitDesc = hit is null ? "null" : $"{hit.GetType().Name}({(hit as Control)?.Name})";
+                                throw new InvalidOperationException(
+                                    $"{rw}x{rh}: HitTest FAIL on tile '{name}' (checked={tile.IsChecked}) at local ({lx:F1},{ly:F1}) size={rect.Width:F1}x{rect.Height:F1} -> hit={hitDesc}");
+                            }
+                            checkedPoints++;
+                        }
+                    }
+                    checkedTiles++;
+                }
+                hitTestLines.Add($"{rw}x{rh}: OK tiles={checkedTiles} points={checkedPoints} overlaps=0");
+            }
+        }
+        finally
+        {
+            window.Width = savedW;
+            window.Height = savedH;
+            await Task.Delay(120);
+            await WaitFrames(4);
+        }
+        report.AppendLine("HitTest9Point=" + string.Join("; ", hitTestLines));
+        File.WriteAllLines(Path.Combine(dir, "battle_tile_hittest.txt"), hitTestLines, Encoding.UTF8);
+
         // Clip 4: Pause open -> Confirm open -> Confirm close -> Pause close
         await RecordClipAsync("clip_04_pause_confirm", async () =>
         {
@@ -357,6 +524,90 @@ internal static class UiAnimationsCapture
 
         if (model.CurrentScreen != AppScreen.MainMenu || overlay.IsVisible)
             throw new InvalidOperationException($"Rapid switch left invalid state: screen={model.CurrentScreen}, overlayVisible={overlay.IsVisible}");
+
+        // Проверка выделения сухой кистью на обоих LAN-экранах (все 5 TextBox)
+        string SaveStaticShot(string fileName)
+        {
+            var size = new PixelSize(Math.Max(1, (int)Math.Round(window.Bounds.Width)), Math.Max(1, (int)Math.Round(window.Bounds.Height)));
+            using var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96, 96));
+            rtb.Render(window);
+            var fullPath = Path.Combine(dir, fileName);
+            rtb.Save(fullPath);
+            return fullPath;
+        }
+        void AssertDryBrushSelection(TextBox box, Avalonia.Media.Imaging.Bitmap expectedBitmap, string label)
+        {
+            if (box.SelectionBrush is not Avalonia.Media.IImageBrush brush)
+                throw new InvalidOperationException($"{label}: SelectionBrush is {box.SelectionBrush?.GetType().Name ?? "null"}, expected IImageBrush.");
+            if (Math.Abs(brush.Opacity - 0.52) > 0.01)
+                throw new InvalidOperationException($"{label}: SelectionBrush.Opacity={brush.Opacity}, expected 0.52.");
+            if (!ReferenceEquals(brush.Source, expectedBitmap))
+                throw new InvalidOperationException($"{label}: SelectionBrush.Source is not the shared cached bitmap.");
+        }
+
+        UiMotion.InstantMode = true;
+        try
+        {
+            model.OpenLanHost();
+            await WaitFrames(6);
+            var hostNameBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "HostNameBox")
+                ?? throw new InvalidOperationException("HostNameBox not found.");
+            var hostPortBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "HostPortBox")
+                ?? throw new InvalidOperationException("HostPortBox not found.");
+            AssertDryBrushSelection(hostNameBox, Views.Screens.MatchSetupAssets.SelectionPlayerOne, "HostNameBox");
+            AssertDryBrushSelection(hostPortBox, Views.Screens.MatchSetupAssets.SelectionPlayerOne, "HostPortBox");
+            hostNameBox.Text = "Акира";
+            hostPortBox.Text = "7777";
+            hostNameBox.Focus();
+            hostNameBox.SelectAll();
+            await Task.Delay(260);
+            await WaitFrames(4);
+            SaveStaticShot("lan_host_name_selection.png");
+            hostPortBox.Focus();
+            hostPortBox.SelectAll();
+            await Task.Delay(260);
+            await WaitFrames(4);
+            SaveStaticShot("lan_host_port_selection.png");
+
+            model.OpenLanJoin();
+            await WaitFrames(6);
+            var joinNameBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "JoinNameBox")
+                ?? throw new InvalidOperationException("JoinNameBox not found.");
+            var joinAddrBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "JoinAddressBox")
+                ?? throw new InvalidOperationException("JoinAddressBox not found.");
+            var joinPortBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "JoinPortBox")
+                ?? throw new InvalidOperationException("JoinPortBox not found.");
+            AssertDryBrushSelection(joinNameBox, Views.Screens.MatchSetupAssets.SelectionPlayerTwo, "JoinNameBox");
+            AssertDryBrushSelection(joinAddrBox, Views.Screens.MatchSetupAssets.SelectionPlayerTwo, "JoinAddressBox");
+            AssertDryBrushSelection(joinPortBox, Views.Screens.MatchSetupAssets.SelectionPlayerTwo, "JoinPortBox");
+            joinNameBox.Text = "Кэнзи";
+            joinAddrBox.Text = "192.168.1.42";
+            joinPortBox.Text = "7777";
+            joinNameBox.Focus();
+            joinNameBox.SelectAll();
+            await Task.Delay(260);
+            await WaitFrames(4);
+            SaveStaticShot("lan_join_name_selection.png");
+            joinAddrBox.Focus();
+            joinAddrBox.SelectionStart = 4;
+            joinAddrBox.SelectionEnd = 10;
+            await Task.Delay(260);
+            await WaitFrames(4);
+            SaveStaticShot("lan_join_addr_partial_selection.png");
+            joinPortBox.Focus();
+            joinPortBox.SelectAll();
+            await Task.Delay(260);
+            await WaitFrames(4);
+            SaveStaticShot("lan_join_port_selection.png");
+
+            report.AppendLine($"LanSelectionCheck=OK decodeCount={Views.Screens.MatchSetupAssets.DecodeCount}");
+            model.NavigateToMainMenu();
+            await WaitFrames(4);
+        }
+        finally
+        {
+            UiMotion.InstantMode = false;
+        }
 
         report.AppendLine($"FinalScreen={model.CurrentScreen} OverlayVisible={overlay.IsVisible}");
         report.AppendLine("Status=OK");
