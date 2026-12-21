@@ -23,7 +23,8 @@ internal sealed class AvaloniaAudioAssetProvider : IAudioAssetProvider
 /// <summary>
 /// Потокобезопасный кэш декодированных PCM-клипов с фоновой загрузкой.
 /// Декодирование выполняется вне UI-потока и вне блокировок; одновременные запросы
-/// одного файла объединяются, временная ошибка не кэшируется и допускает повтор.
+/// одного файла объединяются, неудачная загрузка временно кэшируется с ограниченным
+/// экспоненциальным backoff и после истечения задержки допускает повтор.
 /// </summary>
 internal sealed class AudioClipRepository : IDisposable
 {
@@ -31,12 +32,18 @@ internal sealed class AudioClipRepository : IDisposable
     private readonly object _gate = new();
     private readonly Dictionary<string, PcmClip> _clips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Task<PcmClip?>> _inFlight = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FailureState> _failures = new(StringComparer.Ordinal);
+    private readonly Func<long> _clockMs;
     private bool _disposed;
 
-    public AudioClipRepository(IAudioAssetProvider provider)
+    internal const int BaseRetryDelayMs = 500;
+    internal const int MaxRetryDelayMs = 8000;
+
+    public AudioClipRepository(IAudioAssetProvider provider, Func<long>? clockMs = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         _provider = provider;
+        _clockMs = clockMs ?? (() => Environment.TickCount64);
     }
 
     public bool TryGetCached(string relativePath, out PcmClip? clip)
@@ -76,6 +83,9 @@ internal sealed class AudioClipRepository : IDisposable
                 return Task.FromResult<PcmClip?>(null);
             if (_clips.TryGetValue(relativePath, out var cached))
                 return Task.FromResult<PcmClip?>(cached);
+            long now = _clockMs();
+            if (_failures.TryGetValue(relativePath, out var failure) && now < failure.RetryAfterMs)
+                return Task.FromResult<PcmClip?>(null);
             if (!_inFlight.TryGetValue(relativePath, out task!))
             {
                 task = Task.Run(() => LoadCore(relativePath));
@@ -89,6 +99,7 @@ internal sealed class AudioClipRepository : IDisposable
     private PcmClip? LoadCore(string relativePath)
     {
         PcmClip? clip = null;
+        string? errorMessage = null;
         try
         {
             if (!IsDisposed())
@@ -100,8 +111,7 @@ internal sealed class AudioClipRepository : IDisposable
         }
         catch (Exception error)
         {
-            System.Diagnostics.Trace.TraceWarning(
-                $"Audio asset '{relativePath}' is unavailable: {error.Message}");
+            errorMessage = error.Message;
             clip = null;
         }
 
@@ -111,9 +121,32 @@ internal sealed class AudioClipRepository : IDisposable
             if (_disposed)
                 return null;
             if (clip is not null)
+            {
                 _clips[relativePath] = clip;
-            return clip;
+                _failures.Remove(relativePath);
+                return clip;
+            }
+
+            int failureCount = _failures.TryGetValue(relativePath, out var previous)
+                ? previous.Count + 1
+                : 1;
+            long now = _clockMs();
+            _failures[relativePath] = new FailureState(
+                failureCount,
+                now + RetryDelayMs(failureCount));
+            if (failureCount == 1 && errorMessage is not null)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    $"Audio asset '{relativePath}' is unavailable: {errorMessage}");
+            }
+            return null;
         }
+    }
+
+    internal static int RetryDelayMs(int failureCount)
+    {
+        int shift = Math.Clamp(failureCount - 1, 0, 4);
+        return Math.Min(MaxRetryDelayMs, BaseRetryDelayMs << shift);
     }
 
     private bool IsDisposed()
@@ -131,6 +164,9 @@ internal sealed class AudioClipRepository : IDisposable
             _disposed = true;
             _clips.Clear();
             _inFlight.Clear();
+            _failures.Clear();
         }
     }
+
+    private readonly record struct FailureState(int Count, long RetryAfterMs);
 }

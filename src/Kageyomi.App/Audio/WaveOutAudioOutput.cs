@@ -27,6 +27,14 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
     private readonly object _deviceGate = new();
     private static readonly int WaveHeaderSize = Marshal.SizeOf<WaveOutHeader>();
 
+    private enum LifecycleState
+    {
+        Created,
+        Running,
+        Stopped,
+        Disposed
+    }
+
     private IntPtr _deviceHandle;
     private AutoResetEvent? _bufferDone;
     private CancellationTokenSource? _cancellation;
@@ -34,7 +42,7 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
     private BufferSlot?[]? _slots;
     private IAudioSampleSource? _source;
     private volatile bool _running;
-    private bool _disposed;
+    private LifecycleState _state = LifecycleState.Created;
     private bool _cleanupCompleted;
 
     public WaveOutAudioOutput()
@@ -86,19 +94,27 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
 
         lock (_deviceGate)
         {
-            if (_disposed)
-                return false;
-            if (IsRunning)
-                return true;
-            if (_cleanupCompleted)
-                return false;
+            switch (_state)
+            {
+                case LifecycleState.Disposed:
+                case LifecycleState.Stopped:
+                    return false;
+                case LifecycleState.Running:
+                    return IsRunning;
+            }
 
             try
             {
                 bool opened = OpenDeviceLocked(source, format);
                 if (!opened)
+                {
+                    _state = LifecycleState.Stopped;
                     CleanupResourcesLocked();
-                return opened;
+                    return false;
+                }
+
+                _state = LifecycleState.Running;
+                return true;
             }
             catch (Exception error)
             {
@@ -106,6 +122,7 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
                 var cancellation = _cancellation;
                 _cancellation = null;
                 _thread = null;
+                _state = LifecycleState.Stopped;
                 CleanupResourcesLocked();
                 cancellation?.Dispose();
                 return false;
@@ -275,11 +292,13 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         }
         finally
         {
-            _running = false;
             lock (_deviceGate)
             {
+                _running = false;
                 if (ReferenceEquals(_cancellation, cancellation))
                     _cancellation = null;
+                if (_state == LifecycleState.Running)
+                    _state = LifecycleState.Stopped;
                 CleanupResourcesLocked();
             }
             cancellation.Dispose();
@@ -401,9 +420,9 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         Thread? thread;
         lock (_deviceGate)
         {
-            if (_disposed)
+            if (_state == LifecycleState.Disposed)
                 return;
-            _disposed = true;
+            _state = LifecycleState.Disposed;
             cancellation = _cancellation;
             _cancellation = null;
             thread = _thread;

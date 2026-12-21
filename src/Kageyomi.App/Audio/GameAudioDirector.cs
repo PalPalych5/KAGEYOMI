@@ -14,6 +14,7 @@ namespace Kageyomi.App.Audio;
 /// </summary>
 internal interface IGameAudio : IAudioSettingsObserver, IDisposable
 {
+    void UpdatePlaybackContext(AudioPlaybackContext context);
     void SetMusic(AudioMusicTrack track);
     void SetAmbience(AudioAmbienceTrack track);
     void PlayUi(AudioUiCue cue);
@@ -31,6 +32,10 @@ internal sealed class NullGameAudio : IGameAudio
     }
 
     public void Apply(AudioSettings settings)
+    {
+    }
+
+    public void UpdatePlaybackContext(AudioPlaybackContext context)
     {
     }
 
@@ -67,14 +72,42 @@ internal sealed class NullGameAudio : IGameAudio
 /// </summary>
 internal sealed class GameAudioDirector : IGameAudio
 {
+    private enum CueCategory
+    {
+        Ui,
+        Combat,
+        Stinger
+    }
+
+    private readonly record struct CueRequestToken(
+        long NavigationGeneration,
+        long MatchGeneration,
+        long PauseGeneration,
+        bool IsBattleScreen,
+        AudioMatchPhase MatchPhase,
+        bool Paused);
+
+    private readonly record struct DeferredStinger(
+        AudioCueSpec Spec,
+        PcmClip Clip,
+        long MatchGeneration);
+
     private readonly object _controlGate = new();
     private readonly object _pendingGate = new();
     private readonly HashSet<Task> _pending = new();
+    private readonly List<DeferredStinger> _deferredStingers = new();
     private readonly AudioMixer _mixer;
     private readonly AudioClipRepository _clips;
     private readonly IAudioOutput _output;
-    private readonly bool _available;
     private bool _disposed;
+    private bool _available;
+    private bool _initializationInProgress = true;
+    private bool _initializationCompleted;
+    private bool _outputDisposeClaimed;
+    private bool _preloadRequested;
+    private AudioPlaybackContext _lifecycle = AudioPlaybackContext.Initial;
+    private bool _paused;
+    private long _pauseGeneration;
 
     private AudioMusicTrack _music = AudioMusicTrack.None;
     private AudioAmbienceTrack _ambience = AudioAmbienceTrack.None;
@@ -94,21 +127,134 @@ internal sealed class GameAudioDirector : IGameAudio
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(output);
         _mixer = new AudioMixer(AudioFormat.OutputSampleRate, clockMs);
-        _clips = new AudioClipRepository(provider);
+        _clips = new AudioClipRepository(provider, clockMs);
         _output = output;
-        try
-        {
-            _available = _output.TryStart(_mixer, AudioFormat.Output);
-        }
-        catch (Exception error)
-        {
-            Trace.TraceWarning($"Audio output is unavailable: {error.Message}");
-            _available = false;
-        }
+        Track(Task.Run(InitializeOutput));
     }
 
     public static GameAudioDirector CreateDefault() =>
         new(new AvaloniaAudioAssetProvider(), AudioOutputFactory.CreateDefault());
+
+    private void InitializeOutput()
+    {
+        bool disposedBeforeStart;
+        lock (_controlGate)
+            disposedBeforeStart = _disposed;
+
+        if (disposedBeforeStart)
+        {
+            CompleteDisposedInitialization();
+            return;
+        }
+
+        bool started = false;
+        try
+        {
+            started = _output.TryStart(_mixer, AudioFormat.Output);
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning($"Audio output is unavailable: {error.Message}");
+            started = false;
+        }
+
+        bool disposeOutput = false;
+        bool startPreload = false;
+        bool startMusic = false;
+        bool startAmbience = false;
+        long musicRequestId = 0;
+        long ambienceRequestId = 0;
+        AudioMusicTrack musicTrack = AudioMusicTrack.None;
+        AudioAmbienceTrack ambienceTrack = AudioAmbienceTrack.None;
+        AudioLoopSpec? musicSpec = null;
+        AudioLoopSpec? ambienceSpec = null;
+        CancellationTokenSource? musicCts = null;
+        CancellationTokenSource? ambienceCts = null;
+
+        lock (_controlGate)
+        {
+            _initializationInProgress = false;
+            _initializationCompleted = true;
+            if (_disposed)
+            {
+                _available = false;
+                if (!_outputDisposeClaimed)
+                {
+                    _outputDisposeClaimed = true;
+                    disposeOutput = true;
+                }
+            }
+            else if (!started)
+            {
+                _available = false;
+                _preloadRequested = false;
+            }
+            else
+            {
+                _available = true;
+                startPreload = _preloadRequested;
+                _preloadRequested = false;
+
+                if (_music != AudioMusicTrack.None &&
+                    !_musicLoaded &&
+                    _musicLoadCts is null &&
+                    AudioCatalog.GetMusic(_music) is { } pendingMusicSpec)
+                {
+                    musicCts = new CancellationTokenSource();
+                    _musicLoadCts = musicCts;
+                    musicRequestId = _musicRequestId;
+                    musicTrack = _music;
+                    musicSpec = pendingMusicSpec;
+                    startMusic = true;
+                }
+
+                if (_ambience != AudioAmbienceTrack.None &&
+                    !_ambienceLoaded &&
+                    _ambienceLoadCts is null &&
+                    AudioCatalog.GetAmbience(_ambience) is { } pendingAmbienceSpec)
+                {
+                    ambienceCts = new CancellationTokenSource();
+                    _ambienceLoadCts = ambienceCts;
+                    ambienceRequestId = _ambienceRequestId;
+                    ambienceTrack = _ambience;
+                    ambienceSpec = pendingAmbienceSpec;
+                    startAmbience = true;
+                }
+            }
+        }
+
+        if (disposeOutput)
+        {
+            DisposeOutputSafely();
+            return;
+        }
+
+        if (startMusic && musicCts is not null && musicSpec is not null)
+            Track(ApplyMusicAsync(musicRequestId, musicTrack, musicSpec, musicCts));
+        if (startAmbience && ambienceCts is not null && ambienceSpec is not null)
+            Track(ApplyAmbienceAsync(ambienceRequestId, ambienceTrack, ambienceSpec, ambienceCts));
+        if (startPreload)
+            StartPreload();
+    }
+
+    private void CompleteDisposedInitialization()
+    {
+        bool disposeOutput = false;
+        lock (_controlGate)
+        {
+            _initializationInProgress = false;
+            _initializationCompleted = true;
+            _available = false;
+            if (!_outputDisposeClaimed)
+            {
+                _outputDisposeClaimed = true;
+                disposeOutput = true;
+            }
+        }
+
+        if (disposeOutput)
+            DisposeOutputSafely();
+    }
 
     internal bool IsAvailable
     {
@@ -147,16 +293,38 @@ internal sealed class GameAudioDirector : IGameAudio
     /// </summary>
     public void StartPreload()
     {
-        CancellationTokenSource cts;
+        CancellationTokenSource? cts = null;
         lock (_controlGate)
         {
-            if (_disposed || !IsPlayableLocked || _preloadCts is not null)
+            if (_disposed || _preloadCts is not null)
+                return;
+            if (!_available)
+            {
+                if (!_initializationCompleted)
+                    _preloadRequested = true;
+                return;
+            }
+            if (!IsPlayableLocked)
                 return;
             cts = new CancellationTokenSource();
             _preloadCts = cts;
         }
 
-        Track(PreloadCuesAsync(cts));
+        Track(PreloadCuesAsync(cts!));
+    }
+
+    public void UpdatePlaybackContext(AudioPlaybackContext context)
+    {
+        lock (_controlGate)
+        {
+            if (_disposed)
+                return;
+            bool matchChanged = _lifecycle.MatchGeneration != context.MatchGeneration ||
+                                _lifecycle.MatchPhase != context.MatchPhase;
+            _lifecycle = context;
+            if (matchChanged)
+                _deferredStingers.Clear();
+        }
     }
 
     private async Task PreloadCuesAsync(CancellationTokenSource cts)
@@ -405,19 +573,23 @@ internal sealed class GameAudioDirector : IGameAudio
         try
         {
             AudioCueSpec spec;
+            CueRequestToken token;
             lock (_controlGate)
             {
                 if (!IsPlayableLocked)
                     return;
                 spec = AudioCatalog.GetUi(cue);
+                token = CaptureRequestTokenLocked();
+                if (!IsRequestRelevantLocked(CueCategory.Ui, token))
+                    return;
                 if (_clips.TryGetCached(spec.RelativePath, out var clip) && clip is not null)
                 {
-                    _mixer.PlayOneShot(clip, spec.Bus, spec.Gain, spec.MaxVoices, spec.MinIntervalMs);
+                    PlayOneShotLocked(CueCategory.Ui, spec, clip, token);
                     return;
                 }
             }
 
-            Track(LoadAndPlayCueAsync(spec));
+            Track(LoadAndPlayCueAsync(spec, CueCategory.Ui, token));
         }
         catch (Exception error)
         {
@@ -430,19 +602,24 @@ internal sealed class GameAudioDirector : IGameAudio
         try
         {
             AudioCueSpec spec;
+            CueRequestToken token;
+            var category = IsStinger(cue) ? CueCategory.Stinger : CueCategory.Combat;
             lock (_controlGate)
             {
                 if (!IsPlayableLocked)
                     return;
                 spec = AudioCatalog.GetCombat(cue);
+                token = CaptureRequestTokenLocked();
+                if (!IsRequestRelevantLocked(category, token))
+                    return;
                 if (_clips.TryGetCached(spec.RelativePath, out var clip) && clip is not null)
                 {
-                    _mixer.PlayOneShot(clip, spec.Bus, spec.Gain, spec.MaxVoices, spec.MinIntervalMs);
+                    PlayOneShotLocked(category, spec, clip, token);
                     return;
                 }
             }
 
-            Track(LoadAndPlayCueAsync(spec));
+            Track(LoadAndPlayCueAsync(spec, category, token));
         }
         catch (Exception error)
         {
@@ -450,7 +627,76 @@ internal sealed class GameAudioDirector : IGameAudio
         }
     }
 
-    private async Task LoadAndPlayCueAsync(AudioCueSpec spec)
+    private static bool IsStinger(AudioCombatCue cue) =>
+        cue is AudioCombatCue.MatchStart
+            or AudioCombatCue.MatchVictory
+            or AudioCombatCue.MatchDefeat
+            or AudioCombatCue.MatchDraw;
+
+    private CueRequestToken CaptureRequestTokenLocked() =>
+        new(
+            _lifecycle.NavigationGeneration,
+            _lifecycle.MatchGeneration,
+            _pauseGeneration,
+            _lifecycle.IsBattleScreen,
+            _lifecycle.MatchPhase,
+            _paused);
+
+    private static bool IsRequestRelevantLocked(CueCategory category, CueRequestToken token) =>
+        category switch
+        {
+            CueCategory.Ui => true,
+            CueCategory.Stinger => token.MatchPhase != AudioMatchPhase.None,
+            _ => token.IsBattleScreen &&
+                 token.MatchPhase == AudioMatchPhase.InProgress &&
+                 !token.Paused
+        };
+
+    private bool IsCueStillRelevantLocked(CueCategory category, CueRequestToken token)
+    {
+        if (!IsPlayableLocked)
+            return false;
+
+        return category switch
+        {
+            CueCategory.Ui =>
+                token.NavigationGeneration == _lifecycle.NavigationGeneration &&
+                token.MatchGeneration == _lifecycle.MatchGeneration,
+            CueCategory.Stinger =>
+                token.MatchGeneration == _lifecycle.MatchGeneration &&
+                _lifecycle.MatchPhase != AudioMatchPhase.None,
+            _ =>
+                token.NavigationGeneration == _lifecycle.NavigationGeneration &&
+                token.MatchGeneration == _lifecycle.MatchGeneration &&
+                token.IsBattleScreen &&
+                _lifecycle.IsBattleScreen &&
+                token.MatchPhase == AudioMatchPhase.InProgress &&
+                _lifecycle.MatchPhase == AudioMatchPhase.InProgress &&
+                !token.Paused &&
+                !_paused &&
+                token.PauseGeneration == _pauseGeneration
+        };
+    }
+
+    private void PlayOneShotLocked(
+        CueCategory category,
+        AudioCueSpec spec,
+        PcmClip clip,
+        CueRequestToken token)
+    {
+        if (category == CueCategory.Stinger && _paused)
+        {
+            _deferredStingers.Add(new DeferredStinger(spec, clip, token.MatchGeneration));
+            return;
+        }
+
+        _mixer.PlayOneShot(clip, spec.Bus, spec.Gain, spec.MaxVoices, spec.MinIntervalMs);
+    }
+
+    private async Task LoadAndPlayCueAsync(
+        AudioCueSpec spec,
+        CueCategory category,
+        CueRequestToken token)
     {
         try
         {
@@ -460,9 +706,9 @@ internal sealed class GameAudioDirector : IGameAudio
 
             lock (_controlGate)
             {
-                if (!IsPlayableLocked)
+                if (!IsCueStillRelevantLocked(category, token))
                     return;
-                _mixer.PlayOneShot(clip, spec.Bus, spec.Gain, spec.MaxVoices, spec.MinIntervalMs);
+                PlayOneShotLocked(category, spec, clip, token);
             }
         }
         catch (Exception error)
@@ -479,7 +725,36 @@ internal sealed class GameAudioDirector : IGameAudio
             {
                 if (_disposed)
                     return;
+                if (_paused != paused)
+                {
+                    _paused = paused;
+                    _pauseGeneration++;
+                }
                 _mixer.SetPaused(paused);
+
+                if (!paused && _deferredStingers.Count > 0)
+                {
+                    var deferred = _deferredStingers.ToArray();
+                    _deferredStingers.Clear();
+                    if (!IsPlayableLocked)
+                        return;
+
+                    foreach (var pending in deferred)
+                    {
+                        if (pending.MatchGeneration != _lifecycle.MatchGeneration ||
+                            _lifecycle.MatchPhase == AudioMatchPhase.None)
+                        {
+                            continue;
+                        }
+
+                        _mixer.PlayOneShot(
+                            pending.Clip,
+                            pending.Spec.Bus,
+                            pending.Spec.Gain,
+                            pending.Spec.MaxVoices,
+                            pending.Spec.MinIntervalMs);
+                    }
+                }
             }
         }
         catch (Exception error)
@@ -553,31 +828,34 @@ internal sealed class GameAudioDirector : IGameAudio
         CancellationTokenSource? musicCts;
         CancellationTokenSource? ambienceCts;
         CancellationTokenSource? preloadCts;
+        bool disposeOutputNow = false;
         lock (_controlGate)
         {
             if (_disposed)
                 return;
             _disposed = true;
+            _available = false;
             musicCts = _musicLoadCts;
             _musicLoadCts = null;
             ambienceCts = _ambienceLoadCts;
             _ambienceLoadCts = null;
             preloadCts = _preloadCts;
             _preloadCts = null;
+            _preloadRequested = false;
+            _deferredStingers.Clear();
+            if (!_initializationInProgress && !_outputDisposeClaimed)
+            {
+                _outputDisposeClaimed = true;
+                disposeOutputNow = true;
+            }
         }
 
         CancelQuietly(musicCts);
         CancelQuietly(ambienceCts);
         CancelQuietly(preloadCts);
 
-        try
-        {
-            _output.Dispose();
-        }
-        catch (Exception error)
-        {
-            Trace.TraceWarning($"Audio output shutdown failed: {error.Message}");
-        }
+        if (disposeOutputNow)
+            DisposeOutputSafely();
 
         try
         {
@@ -595,6 +873,18 @@ internal sealed class GameAudioDirector : IGameAudio
         catch (Exception error)
         {
             Trace.TraceWarning($"Audio mixer shutdown failed: {error.Message}");
+        }
+    }
+
+    private void DisposeOutputSafely()
+    {
+        try
+        {
+            _output.Dispose();
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning($"Audio output shutdown failed: {error.Message}");
         }
     }
 }

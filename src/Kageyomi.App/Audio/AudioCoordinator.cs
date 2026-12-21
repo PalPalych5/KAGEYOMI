@@ -19,6 +19,10 @@ internal sealed class AudioCoordinator : IDisposable
     private bool _pendingMatchStart;
     private AudioCombatCue? _pendingOutcomeCue;
     private bool _disposed;
+    private long _navigationGeneration;
+    private long _matchGeneration;
+    private bool _isBattleScreen;
+    private AudioMatchPhase _matchPhase = AudioMatchPhase.None;
 
     public AudioCoordinator(MainViewModel model, IGameAudio audio)
     {
@@ -29,6 +33,8 @@ internal sealed class AudioCoordinator : IDisposable
         _feed = new BattleAudioFeed(audio);
 
         _paused = model.IsBattleMenuOpen;
+        _isBattleScreen = model.CurrentScreen == AppScreen.Battle;
+        PublishPlaybackContext();
         _feed.SetPaused(_paused);
         _audio.SetPaused(_paused);
 
@@ -40,10 +46,22 @@ internal sealed class AudioCoordinator : IDisposable
         AttachBattle(model.Battle);
     }
 
+    private void PublishPlaybackContext()
+    {
+        _audio.UpdatePlaybackContext(new AudioPlaybackContext(
+            _navigationGeneration,
+            _matchGeneration,
+            _isBattleScreen,
+            _matchPhase));
+    }
+
     private void OnScreenChanged(AppScreen from, AppScreen to)
     {
         if (_disposed)
             return;
+        _navigationGeneration++;
+        _isBattleScreen = to == AppScreen.Battle;
+        PublishPlaybackContext();
         ApplyTracks(to);
         if (to != AppScreen.Battle && _paused)
             ApplyPaused(false);
@@ -74,6 +92,13 @@ internal sealed class AudioCoordinator : IDisposable
         }
 
         _battle = battle;
+        _matchGeneration++;
+        _matchPhase = battle is null
+            ? AudioMatchPhase.None
+            : battle.Snapshot.MatchStatus == MatchStatus.Finished
+                ? AudioMatchPhase.Finished
+                : AudioMatchPhase.InProgress;
+        PublishPlaybackContext();
         _feed.Reset();
         _pendingMatchStart = battle is not null;
         _pendingOutcomeCue = null;
@@ -130,6 +155,9 @@ internal sealed class AudioCoordinator : IDisposable
     {
         if (_disposed)
             return;
+        _matchGeneration++;
+        _matchPhase = AudioMatchPhase.Finished;
+        PublishPlaybackContext();
         var cue = ResolveOutcomeCue(
             outcome,
             _battle?.IsNetworked == true,
@@ -160,16 +188,25 @@ internal sealed class AudioCoordinator : IDisposable
     {
         if (_disposed)
             return;
-        _feed.Reset();
-        _pendingMatchStart = _battle is not null;
-        _pendingOutcomeCue = null;
-        TryPlayPendingMatchStart();
+        BeginNewMatch();
     }
 
     private void OnMatchRestarted()
     {
         if (_disposed)
             return;
+        BeginNewMatch();
+    }
+
+    private void BeginNewMatch()
+    {
+        _matchGeneration++;
+        _matchPhase = _battle?.Snapshot.MatchStatus == MatchStatus.Finished
+            ? AudioMatchPhase.Finished
+            : _battle is null
+                ? AudioMatchPhase.None
+                : AudioMatchPhase.InProgress;
+        PublishPlaybackContext();
         _feed.Reset();
         _pendingMatchStart = _battle is not null;
         _pendingOutcomeCue = null;

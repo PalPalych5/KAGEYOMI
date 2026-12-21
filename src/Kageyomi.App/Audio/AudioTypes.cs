@@ -94,6 +94,29 @@ internal sealed class PcmClip
     public int FrameCount => Samples.Length / Channels;
 }
 
+/// <summary>Фаза жизненного цикла матча с точки зрения актуальности звуковых сигналов.</summary>
+internal enum AudioMatchPhase
+{
+    None,
+    InProgress,
+    Finished
+}
+
+/// <summary>
+/// Контекст экранной/матчевой принадлежности звуковых сигналов. Поколения меняются
+/// при навигации и смене матчевого сценария; пауза учитывается отдельно в директоре.
+/// </summary>
+internal readonly record struct AudioPlaybackContext(
+    long NavigationGeneration,
+    long MatchGeneration,
+    bool IsBattleScreen,
+    AudioMatchPhase MatchPhase)
+{
+    /// <summary>Контекст по умолчанию для прямого использования директора вне координатора.</summary>
+    public static AudioPlaybackContext Initial { get; } =
+        new(0, 0, IsBattleScreen: true, AudioMatchPhase.InProgress);
+}
+
 /// <summary>Описание ресурса и правил его воспроизведения.</summary>
 internal sealed record AudioCueSpec(
     string RelativePath,
