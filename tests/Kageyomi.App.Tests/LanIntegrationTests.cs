@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.App.Models;
+using Kageyomi.App.Models.Replay;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
@@ -225,6 +226,80 @@ public sealed class LanIntegrationTests
             await hostVm.DisposeSessionAsync();
             await clientVm.DisposeSessionAsync();
         }
+    }
+
+    [Fact]
+    public async Task LanAdaptersReplayActualMatchFromHandshakeAndKeepItAcrossRematch()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync(timeLimitFrames: 10);
+        await using var hostAdapter = new NetworkBattleSessionAdapter(host, a => a());
+        await using var clientAdapter = new NetworkBattleSessionAdapter(client, a => a());
+        var hostInitial = hostAdapter.Snapshot;
+        var clientInitial = clientAdapter.Snapshot;
+        Assert.Equal(0, hostInitial.FrameIndex);
+        Assert.Equal(0, clientInitial.FrameIndex);
+
+        // Реальное LAN-рукопожатие и несимметричное окно после Wait/Step.
+        var window = hostAdapter.CurrentWindow!;
+        var validations = await Task.WhenAll(
+            hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
+            clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice()));
+        Assert.All(validations, validation => Assert.True(validation.IsValid));
+        await WaitUntilAsync(() => hostAdapter.Snapshot.FrameIndex == 6 &&
+            clientAdapter.Snapshot.FrameIndex == 6);
+        Assert.True(hostAdapter.CanSubmit);
+        Assert.False(clientAdapter.CanSubmit);
+
+        window = hostAdapter.CurrentWindow!;
+        Assert.True((await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex,
+            PlayerId.Player1, WaitChoice())).IsValid);
+        await WaitUntilAsync(() => hostAdapter.Snapshot.MatchStatus == MatchStatus.Finished &&
+            clientAdapter.Snapshot.MatchStatus == MatchStatus.Finished);
+
+        var hostRecord = Assert.IsType<MatchRecord>(hostAdapter.GetMatchRecordCopy());
+        var clientRecord = Assert.IsType<MatchRecord>(clientAdapter.GetMatchRecordCopy());
+        Assert.Same(hostInitial, hostRecord.FrameSnapshots[0]);
+        Assert.Same(clientInitial, clientRecord.FrameSnapshots[0]);
+        Assert.Equal(Enumerable.Range(0, 11), hostRecord.FrameSnapshots.Select(f => f.FrameIndex));
+        Assert.Equal(Enumerable.Range(0, 11), clientRecord.FrameSnapshots.Select(f => f.FrameIndex));
+        Assert.Equal(hostRecord.DecisionLog.ToArray(), clientRecord.DecisionLog.ToArray());
+        Assert.Equal(hostRecord.CombatEvents.ToArray(), clientRecord.CombatEvents.ToArray());
+        Assert.Equal(hostRecord.Outcome, clientRecord.Outcome);
+
+        var hostReplay = new ReplayController(hostRecord, SimulationConstants.FramesPerSecond);
+        var clientReplay = new ReplayController(clientRecord, SimulationConstants.FramesPerSecond);
+        foreach (var replay in new[] { hostReplay, clientReplay })
+        {
+            replay.SetSpeed(2);
+            replay.Play();
+            Assert.Equal(10, replay.Advance(TimeSpan.FromSeconds(1)).Count);
+            Assert.True(replay.IsAtEnd);
+            Assert.False(replay.IsPlaying);
+            Assert.Equal(MatchStatus.Finished, replay.CurrentFrame.MatchStatus);
+        }
+        Assert.Same(hostAdapter.Snapshot, hostReplay.CurrentFrame);
+        Assert.Same(clientAdapter.Snapshot, clientReplay.CurrentFrame);
+
+        await hostAdapter.RequestRematchAsync();
+        await WaitUntilAsync(() => clientAdapter.OpponentRematchRequested);
+        await clientAdapter.RequestRematchAsync();
+        await WaitUntilAsync(() => hostAdapter.Snapshot.FrameIndex == 0 &&
+            clientAdapter.Snapshot.FrameIndex == 0);
+        foreach (var adapter in new[] { hostAdapter, clientAdapter })
+        {
+            var next = Assert.IsType<MatchRecord>(adapter.GetMatchRecordCopy());
+            Assert.Same(adapter.Snapshot, Assert.Single(next.FrameSnapshots));
+            Assert.Empty(next.DecisionLog);
+            Assert.Empty(next.CombatEvents);
+        }
+
+        // Ранее открытый повтор не зависит от очистки сетевой истории.
+        hostReplay.Restart();
+        clientReplay.Restart();
+        Assert.Same(hostInitial, hostReplay.CurrentFrame);
+        Assert.Same(clientInitial, clientReplay.CurrentFrame);
+        Assert.Equal(11, hostReplay.FrameCount);
+        Assert.Equal(11, clientReplay.FrameCount);
     }
 
     [Fact]
