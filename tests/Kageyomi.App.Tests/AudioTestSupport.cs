@@ -33,6 +33,7 @@ internal sealed class FakeAudioOutput : IAudioOutput
 {
     public bool StartResult { get; set; } = true;
     public bool ThrowOnStart { get; set; }
+    public bool ThrowOnDispose { get; set; }
     public IAudioSampleSource? Source { get; private set; }
     public AudioFormat Format { get; private set; }
     public bool IsRunning { get; private set; }
@@ -55,14 +56,32 @@ internal sealed class FakeAudioOutput : IAudioOutput
     {
         DisposeCount++;
         IsRunning = false;
+        if (ThrowOnDispose)
+            throw new InvalidOperationException("Simulated output shutdown failure.");
     }
 }
 
 internal sealed class TestAudioAssetProvider : IAudioAssetProvider
 {
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _openCounts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _remainingFailures = new(StringComparer.Ordinal);
 
     public bool ThrowForAll { get; set; }
+    public Func<string, Stream>? OpenHandler { get; set; }
+    public Action<string>? BeforeOpen { get; set; }
+
+    public int OpenCount(string relativePath)
+    {
+        lock (_openCounts)
+            return _openCounts.TryGetValue(relativePath, out var count) ? count : 0;
+    }
+
+    public void FailNextOpens(string relativePath, int count)
+    {
+        lock (_remainingFailures)
+            _remainingFailures[relativePath] = count;
+    }
 
     public void AddWave(string relativePath, short[] samples, int sampleRate = 1000, int channels = 1)
     {
@@ -81,12 +100,44 @@ internal sealed class TestAudioAssetProvider : IAudioAssetProvider
         AddWave(relativePath, samples, sampleRate, channels);
     }
 
+    public void AddAllCatalogWaves(short value = 5000)
+    {
+        foreach (var path in AudioCatalog.AllRelativePaths)
+        {
+            if (path.StartsWith("Music/", StringComparison.Ordinal) ||
+                path.StartsWith("Ambience/", StringComparison.Ordinal))
+            {
+                AddConstantWave(path, value, frames: 2205, sampleRate: 22050, channels: 2);
+            }
+            else
+            {
+                AddConstantWave(path, value, frames: 441, sampleRate: 44100);
+            }
+        }
+    }
+
     public void AddRaw(string relativePath, byte[] bytes) => _files[relativePath] = bytes;
 
     public Stream Open(string relativePath)
     {
+        lock (_openCounts)
+            _openCounts[relativePath] = _openCounts.TryGetValue(relativePath, out var count) ? count + 1 : 1;
+
+        BeforeOpen?.Invoke(relativePath);
+        if (OpenHandler is not null)
+            return OpenHandler(relativePath);
         if (ThrowForAll)
             throw new FileNotFoundException("Simulated missing asset.", relativePath);
+
+        lock (_remainingFailures)
+        {
+            if (_remainingFailures.TryGetValue(relativePath, out var failures) && failures > 0)
+            {
+                _remainingFailures[relativePath] = failures - 1;
+                throw new IOException("Simulated temporary read failure.");
+            }
+        }
+
         if (!_files.TryGetValue(relativePath, out var bytes))
             throw new FileNotFoundException("Missing test asset.", relativePath);
         return new MemoryStream(bytes, writable: false);

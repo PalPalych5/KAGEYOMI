@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Kageyomi.App.Audio;
 
@@ -44,7 +45,6 @@ internal static class WavPcmDecoder
         bool hasFormat = false;
         short[]? samples = null;
         Span<byte> chunkHeader = stackalloc byte[8];
-        Span<byte> sampleBytes = stackalloc byte[2];
 
         while (true)
         {
@@ -95,10 +95,11 @@ internal static class WavPcmDecoder
 
                 int sampleCount = checked((int)(chunkSize / sizeof(short)));
                 short[] decoded = new short[sampleCount];
-                for (int i = 0; i < sampleCount; i++)
+                stream.ReadExactly(MemoryMarshal.AsBytes(decoded.AsSpan()));
+                if (!BitConverter.IsLittleEndian)
                 {
-                    stream.ReadExactly(sampleBytes);
-                    decoded[i] = BinaryPrimitives.ReadInt16LittleEndian(sampleBytes);
+                    for (int i = 0; i < decoded.Length; i++)
+                        decoded[i] = BinaryPrimitives.ReverseEndianness(decoded[i]);
                 }
 
                 samples = decoded;

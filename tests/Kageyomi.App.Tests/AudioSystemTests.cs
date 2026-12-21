@@ -204,23 +204,10 @@ public sealed class AudioSystemTests
     }
 
     [Fact]
-    public void GameAudioDirectorSwitchesTracksPlaysCuesAndAppliesSettings()
+    public async Task GameAudioDirectorSwitchesTracksPlaysCuesAndAppliesSettings()
     {
         var provider = new TestAudioAssetProvider();
-        foreach (var path in new[]
-                 {
-                     "Music/menu_theme.wav",
-                     "Music/battle_theme.wav",
-                     "Ambience/menu_garden.wav",
-                     "Ambience/battle_waterfall.wav"
-                 })
-        {
-            provider.AddConstantWave(path, 5000, frames: 2205, sampleRate: 22050, channels: 2);
-        }
-        provider.AddConstantWave("Ui/ui_click.wav", 5000, frames: 441, sampleRate: 44100);
-        provider.AddConstantWave("Combat/hit_light.wav", 5000, frames: 441, sampleRate: 44100);
-        provider.AddConstantWave("Stingers/match_start.wav", 5000, frames: 441, sampleRate: 44100);
-
+        provider.AddAllCatalogWaves();
         var output = new FakeAudioOutput();
         using var director = new GameAudioDirector(provider, output);
         Assert.True(director.IsAvailable);
@@ -232,13 +219,19 @@ public sealed class AudioSystemTests
         Assert.Equal(0.48, director.Mixer.GetBusGain(AudioBus.Music), precision: 6);
 
         director.SetMusic(AudioMusicTrack.Menu);
-        Assert.Equal(1, director.Mixer.ActiveVoiceCount);
-        director.SetMusic(AudioMusicTrack.Menu);
-        Assert.Equal(1, director.Mixer.ActiveVoiceCount);
-
         director.SetAmbience(AudioAmbienceTrack.Menu);
+        director.StartPreload();
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(AudioMusicTrack.Menu, director.CurrentMusic);
+        Assert.Equal(AudioAmbienceTrack.Menu, director.CurrentAmbience);
         Assert.Equal(2, director.Mixer.ActiveVoiceCount);
+
+        director.SetMusic(AudioMusicTrack.Menu);
+        Assert.Equal(2, director.Mixer.ActiveVoiceCount);
+
         director.SetMusic(AudioMusicTrack.Battle);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(AudioMusicTrack.Battle, director.CurrentMusic);
         Assert.Equal(3, director.Mixer.ActiveVoiceCount);
         var buffer = new short[44100 * 2];
         output.Source!.Render(buffer);
@@ -262,7 +255,7 @@ public sealed class AudioSystemTests
     }
 
     [Fact]
-    public void GameAudioDirectorDegradesSafelyWithoutDeviceOrAssets()
+    public async Task GameAudioDirectorDegradesSafelyWithoutDeviceOrAssets()
     {
         var provider = new TestAudioAssetProvider { ThrowForAll = true };
         var failedOutput = new FakeAudioOutput { StartResult = false };
@@ -276,6 +269,7 @@ public sealed class AudioSystemTests
             director.PlayCombat(AudioCombatCue.HitHeavy);
             director.SetPaused(true);
             director.SetPaused(false);
+            await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
         }
         Assert.Equal(1, failedOutput.DisposeCount);
@@ -286,6 +280,7 @@ public sealed class AudioSystemTests
             Assert.False(director.IsAvailable);
             director.SetMusic(AudioMusicTrack.Menu);
             director.PlayUi(AudioUiCue.Confirm);
+            await director.WaitForPendingLoadsAsync();
         }
 
         var runningOutput = new FakeAudioOutput();
@@ -297,19 +292,27 @@ public sealed class AudioSystemTests
             Assert.True(director.IsAvailable);
             director.SetMusic(AudioMusicTrack.Menu);
             director.PlayUi(AudioUiCue.Click);
+            await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
         }
     }
 
     [Fact]
-    public void DirectorDisposeIsIdempotentAndStopsOutput()
+    public async Task DirectorDisposeIsIdempotentAndCleansUpEvenIfOutputDisposeThrows()
     {
-        var output = new FakeAudioOutput();
         var provider = new TestAudioAssetProvider();
+        provider.AddAllCatalogWaves();
+        var output = new FakeAudioOutput();
         var director = new GameAudioDirector(provider, output);
+        director.SetMusic(AudioMusicTrack.Menu);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(1, director.Mixer.ActiveVoiceCount);
+
+        output.ThrowOnDispose = true;
         director.Dispose();
         director.Dispose();
         Assert.Equal(1, output.DisposeCount);
+        Assert.Equal(0, director.Mixer.ActiveVoiceCount);
         director.SetMusic(AudioMusicTrack.Menu);
         director.PlayUi(AudioUiCue.Click);
         Assert.False(director.IsAvailable);
@@ -377,6 +380,13 @@ public sealed class AudioSystemTests
             Assert.Equal("CC0 1.0 Universal", asset.GetProperty("source").GetProperty("license").GetString());
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("author").GetString()));
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("pageUrl").GetString()));
+
+            string file = Path.Combine(audioRoot, output.Replace('/', Path.DirectorySeparatorChar));
+            var runtime = asset.GetProperty("runtime");
+            Assert.Equal(runtime.GetProperty("bytes").GetInt64(), new FileInfo(file).Length);
+            string expectedHash = runtime.GetProperty("sha256").GetString()!;
+            string actualHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+            Assert.Equal(expectedHash, actualHash);
         }
     }
 
@@ -395,7 +405,7 @@ public sealed class AudioSystemTests
     }
 
     [Fact]
-    public void WaveOutBackendDegradesSafelyOrRendersSilenceWithoutCrashing()
+    public void WaveOutBackendPlaysContinuouslyOrDegradesSafelyOnWindows()
     {
         if (!OperatingSystem.IsWindows())
             return;
@@ -405,11 +415,28 @@ public sealed class AudioSystemTests
         bool started = output.TryStart(source, AudioFormat.Output);
         if (started)
         {
-            Assert.True(SpinWait.SpinUntil(() => source.CallCount > 0, TimeSpan.FromSeconds(2)));
+            Assert.True(
+                SpinWait.SpinUntil(() => source.CallCount > 3, TimeSpan.FromSeconds(2)),
+                $"Expected continuous rendering beyond initial buffers, got {source.CallCount}.");
             Assert.True(output.IsRunning);
         }
         output.Dispose();
         Assert.False(output.IsRunning);
+    }
+
+    [Fact]
+    public void ImmediateWaveOutStartDisposeOnWindowsDoesNotCrash()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        for (int i = 0; i < 5; i++)
+        {
+            var output = new WaveOutAudioOutput();
+            output.TryStart(new ZeroAudioSource(), AudioFormat.Output);
+            output.Dispose();
+            Assert.False(output.IsRunning);
+        }
     }
 
     private sealed class ZeroAudioSource : IAudioSampleSource

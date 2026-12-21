@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Kageyomi.App.Audio;
 
@@ -95,26 +94,6 @@ internal sealed class PcmClip
     public int SampleRate { get; }
     public int Channels { get; }
     public int FrameCount => Samples.Length / Channels;
-
-    public double MonoSample(int frame)
-    {
-        var index = frame * Channels;
-        return Channels == 1
-            ? Samples[index] / 32768.0
-            : (Samples[index] + Samples[index + 1]) / 65536.0;
-    }
-
-    public (double Left, double Right) StereoSample(int frame)
-    {
-        var index = frame * Channels;
-        if (Channels == 1)
-        {
-            var value = Samples[index] / 32768.0;
-            return (value, value);
-        }
-
-        return (Samples[index] / 32768.0, Samples[index + 1] / 32768.0);
-    }
 }
 
 /// <summary>Описание ресурса и правил его воспроизведения.</summary>

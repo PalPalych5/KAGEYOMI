@@ -83,4 +83,10 @@ internal static class AudioCatalog
             .Concat(UiCues.Values.Select(spec => spec.RelativePath))
             .Concat(CombatCues.Values.Select(spec => spec.RelativePath))
             .Distinct(StringComparer.Ordinal);
+
+    /// <summary>Короткие эффекты и стингеры, которые разумно предзагрузить в фоне.</summary>
+    public static IEnumerable<string> PreloadPaths =>
+        UiCues.Values.Select(spec => spec.RelativePath)
+            .Concat(CombatCues.Values.Select(spec => spec.RelativePath))
+            .Distinct(StringComparer.Ordinal);
 }
