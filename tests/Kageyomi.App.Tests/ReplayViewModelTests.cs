@@ -1,3 +1,4 @@
+using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
@@ -64,6 +65,66 @@ public sealed class ReplayViewModelTests
         var reopened = new ReplayViewModel(Assert.IsType<MatchRecord>(adapter.GetMatchRecordCopy()));
         Assert.Equal(0, reopened.Frame);
         Assert.Equal(1, reopened.SpeedIndex);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task CombatChronicleDependsOnlyOnSelectedFrameAtEverySpeed(int speedIndex)
+    {
+        var record = await ReplayTestMatch.RecordContactAsync(120);
+        var hit = record.FrameSnapshots.First(f => f.Events.Any(e => e.Type == CombatEventType.Hit));
+        int afterHit = record.FrameSnapshots.First(f =>
+            f.FrameIndex > hit.FrameIndex && f.Events.Count == 0).FrameIndex;
+
+        var playback = new ReplayViewModel(record, "Blue", "Red");
+        var seek = new ReplayViewModel(record, "Blue", "Red");
+
+        void Verify(ReplayViewModel replay)
+        {
+            var expected = BattleHistoryFormatter.Format(record.FrameSnapshots.Take(replay.Frame + 1)
+                .SelectMany(f => f.Events).ToArray(), "Blue", "Red");
+            Assert.Equal(expected.ToArray(), replay.BattleHistory.ToArray());
+            Assert.Equal(string.Join(" · ", expected.Select(e => $"{e.FrameIndex}: {e.PlainText}")),
+                replay.EventText);
+            Assert.All(replay.BattleHistory, entry => Assert.True(entry.FrameIndex <= replay.Frame));
+        }
+
+        seek.SeekPosition = afterHit;
+        Assert.Contains(seek.BattleHistory, entry => entry.FrameIndex == hit.FrameIndex &&
+            entry.Damage is > 0);
+        Verify(seek);
+
+        playback.SpeedIndex = speedIndex;
+        playback.TogglePlayback();
+        var tick = TimeSpan.FromTicks((TimeSpan.TicksPerSecond + SimulationConstants.FramesPerSecond - 1) /
+            SimulationConstants.FramesPerSecond);
+        for (int i = 0; playback.IsPlaying; i++)
+        {
+            Assert.True(i <= record.FrameSnapshots.Count * 2 + 2);
+            playback.Advance(tick);
+            seek.SeekPosition = playback.SeekPosition;
+            Verify(playback);
+            Assert.Equal(playback.BattleHistory.ToArray(), seek.BattleHistory.ToArray());
+            Assert.Equal(playback.EventText, seek.EventText);
+        }
+
+        Assert.Equal(record.FrameSnapshots[^1].FrameIndex, playback.Frame);
+        // Переход назад не оставляет событий финала и восстанавливает прежнюю хронику.
+        playback.SeekPosition = afterHit;
+        Verify(playback);
+        Assert.DoesNotContain(playback.BattleHistory, e => e.FrameIndex > afterHit);
+        playback.Restart();
+        Verify(playback);
+        Assert.Equal(0, playback.Frame);
+        Assert.Empty(playback.BattleHistory);
+
+        // Один большой tick может охватить много окон принятия решений.
+        playback.TogglePlayback();
+        playback.Advance(TimeSpan.FromSeconds(10));
+        Verify(playback);
+        Assert.Equal(record.FrameSnapshots[^1].FrameIndex, playback.Frame);
     }
 
     [Fact]

@@ -14,13 +14,27 @@ public sealed class ReplayViewModel : ViewModelBase
 {
     private readonly ReplayPresentation _replay;
     private ReplayPresentationFrame _current;
+    private readonly CombatEvent[] _events;
+    private readonly int[] _eventCountByPosition;
+    private int _displayedEventCount = -1;
+    private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
     private string _eventText = string.Empty;
 
     public ReplayViewModel(MatchRecord record, string? playerOneName = null, string? playerTwoName = null)
     {
         _replay = new ReplayPresentation(record, playerOneName, playerTwoName);
         _current = _replay.Current;
-        _eventText = FormatEvents(_current.Events);
+        // События берём из тех же авторитетных снимков, что и HUD/Rendering.
+        // Индекс позволяет выбрать префикс за O(1), не копируя события при seek.
+        _eventCountByPosition = new int[_replay.FrameCount];
+        var events = new List<CombatEvent>();
+        for (int i = 0; i < _replay.FrameCount; i++)
+        {
+            events.AddRange(record.FrameSnapshots[i].Events);
+            _eventCountByPosition[i] = events.Count;
+        }
+        _events = events.ToArray();
+        UpdateChronicle();
     }
 
     public RenderFrame VisualFrame => _current.RenderFrame;
@@ -31,6 +45,8 @@ public sealed class ReplayViewModel : ViewModelBase
     public int Frame => _current.Hud.Frame;
     public int FrameCount => _replay.FrameCount;
     public string FrameLabel => $"Кадр {Frame} · {_replay.Position + 1} / {FrameCount}";
+    /// <summary>Последние события сыгранного боя до выбранного кадра включительно.</summary>
+    public IReadOnlyList<BattleHistoryEntry> BattleHistory => _battleHistory;
     public string EventText => _eventText;
     public bool IsPlaying => _replay.IsPlaying;
     public bool CanPlay => IsPlaying || !_replay.IsAtEnd;
@@ -48,7 +64,7 @@ public sealed class ReplayViewModel : ViewModelBase
             int position = (int)Math.Round(Math.Clamp(value, 0, FrameCount - 1));
             if (position == _replay.Position) return;
             var frame = _replay.Seek(position);
-            Publish(frame, frame.Events);
+            Publish(frame);
             NotifyPlayback();
         }
     }
@@ -81,7 +97,7 @@ public sealed class ReplayViewModel : ViewModelBase
     internal void Restart()
     {
         var frame = _replay.Restart();
-        Publish(frame, frame.Events);
+        Publish(frame);
         NotifyPlayback();
     }
 
@@ -96,24 +112,16 @@ public sealed class ReplayViewModel : ViewModelBase
             if (presentFrame is not null)
                 foreach (var frame in frames)
                     presentFrame(frame.RenderFrame);
-            // Проекция обработала все кадры; HUD соответствует последнему.
-            // События промежуточных кадров сохраняем в подписи даже при 2x.
-            var events = frames.SelectMany(frame => frame.Events).ToArray();
-            Publish(frames[^1], events, keepPreviousEvent: true);
+            Publish(frames[^1]);
         }
         if (wasPlaying != IsPlaying) NotifyPlayback();
     }
 
-    private void Publish(ReplayPresentationFrame frame, IReadOnlyList<CombatEvent> events,
-        bool keepPreviousEvent = false)
+    private void Publish(ReplayPresentationFrame frame)
     {
         var previous = _current;
         _current = frame;
-        if (!keepPreviousEvent || events.Count > 0)
-        {
-            _eventText = FormatEvents(events);
-            this.RaisePropertyChanged(nameof(EventText));
-        }
+        UpdateChronicle();
 
         this.RaisePropertyChanged(nameof(VisualFrame));
         if (previous.Hud.BlueFighter != frame.Hud.BlueFighter)
@@ -136,13 +144,20 @@ public sealed class ReplayViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(PlayPauseLabel));
     }
 
-    private string FormatEvents(IReadOnlyList<CombatEvent> events)
+    private void UpdateChronicle()
     {
-        // Используем тот же перевод действий и имена, что и в хронике боя.
-        var entries = BattleHistoryFormatter.Format(events, _current.Hud.BlueFighter.Name,
-            _current.Hud.RedFighter.Name);
-        return entries.Count > 0
-            ? string.Join(" · ", entries.Select(e => $"{e.FrameIndex}: {e.PlainText}"))
-            : string.Join(" · ", events.Select(e => $"{e.FrameIndex}: {e.Message ?? e.Type.ToString()}"));
+        int count = _eventCountByPosition[_replay.Position];
+        if (count == _displayedEventCount)
+            return; // Между событиями хроника остаётся неизменной.
+
+        _displayedEventCount = count;
+        var prefix = new ArraySegment<CombatEvent>(_events, 0, count);
+        _battleHistory = BattleHistoryFormatter.Format(prefix, BlueFighter.Name, RedFighter.Name);
+        var text = string.Join(" · ", _battleHistory.Select(e => $"{e.FrameIndex}: {e.PlainText}"));
+        bool textChanged = _eventText != text;
+        _eventText = text;
+        this.RaisePropertyChanged(nameof(BattleHistory));
+        if (textChanged)
+            this.RaisePropertyChanged(nameof(EventText));
     }
 }

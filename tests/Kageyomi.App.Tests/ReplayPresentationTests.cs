@@ -1,6 +1,5 @@
 using Kageyomi.App.Models;
 using Kageyomi.App.Models.Replay;
-using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
 using Kageyomi.Rendering.Controls;
@@ -71,23 +70,7 @@ public sealed class ReplayPresentationTests
     public async Task RecordedContactAndItsLifetimeSurviveArbitrarySeek(
         string defenderAction, CombatEventType type)
     {
-        var session = new LocalMatchSession(timeLimitFrames: 120);
-        var step = DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High);
-        await PlayWindow(session, step, step);
-        await PlayWindow(session, DecisionChoice.StartMove("quick_strike"),
-            DecisionChoice.StartMove(defenderAction));
-
-        while (!session.IsFinished)
-        {
-            var window = session.CurrentWindow!;
-            DecisionChoice first = window.GetPrompt(PlayerId.Player1)?.Reasons.Contains(DecisionReason.Ready) == true
-                ? DecisionChoice.StartMove("wait") : DecisionChoice.Continue();
-            DecisionChoice second = window.GetPrompt(PlayerId.Player2)?.Reasons.Contains(DecisionReason.Ready) == true
-                ? DecisionChoice.StartMove("wait") : DecisionChoice.Continue();
-            await PlayWindow(session, first, second);
-        }
-
-        var record = Assert.IsType<MatchRecord>(session.CompletedRecord);
+        var record = await ReplayTestMatch.RecordContactAsync(120, defenderAction);
         var contact = record.FrameSnapshots.First(f => f.Events.Any(e => e.Type == type));
         var timeline = RenderFrameTimeline.Build(record.FrameSnapshots);
         var source = Assert.Single(timeline.GetFrame(contact.FrameIndex).CombatEffects!,
@@ -127,26 +110,7 @@ public sealed class ReplayPresentationTests
         Assert.Equal(record.FrameSnapshots.Skip(1).SelectMany(f => f.Events).ToArray(),
             advanced.SelectMany(f => f.Events).ToArray());
         Assert.True(replay.IsAtEnd);
-        Assert.Same(record.FrameSnapshots[^1], session.Snapshot);
-    }
-
-    private static async Task PlayWindow(LocalMatchSession session,
-        DecisionChoice first, DecisionChoice second)
-    {
-        var window = session.CurrentWindow!;
-        while (!session.CanResolve)
-        {
-            if (session.IsHandoff)
-            {
-                Assert.True(session.AcceptHandoff());
-                continue;
-            }
-
-            var player = session.ActivePlayer!.Value;
-            Assert.True(session.SubmitChoice(window.TurnIndex, window.FrameIndex, player,
-                player == PlayerId.Player1 ? first : second).IsValid);
-        }
-        await session.ResolveAsync();
+        Assert.Same(record.FrameSnapshots[^1], replay.Current.Snapshot);
     }
 
     [Fact]
