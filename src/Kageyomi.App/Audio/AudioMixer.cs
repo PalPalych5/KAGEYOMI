@@ -43,7 +43,6 @@ internal sealed class AudioMixer : IAudioSampleSource
     public int OutputSampleRate => _outputRate;
     public bool IsPaused => _paused;
     internal AudioSettings Settings => _settings;
-    internal double PauseDuckAmount => _pauseDuck;
     internal int ActiveVoiceCount
     {
         get

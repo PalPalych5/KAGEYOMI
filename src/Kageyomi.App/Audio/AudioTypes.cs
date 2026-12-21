@@ -64,8 +64,6 @@ internal readonly record struct AudioFormat(int SampleRate, int Channels)
     public const int OutputChannels = 2;
 
     public static AudioFormat Output { get; } = new(OutputSampleRate, OutputChannels);
-
-    public int BytesPerFrame => Channels * sizeof(short);
 }
 
 /// <summary>Декодированный PCM-клип, общий для голосов микшера.</summary>
