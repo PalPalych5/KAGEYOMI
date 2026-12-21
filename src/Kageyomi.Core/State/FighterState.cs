@@ -88,6 +88,7 @@ namespace Kageyomi.Core
 
       public DIDirection DISelection { get; set; } = DIDirection.Neutral;
       public DIDirection AppliedDIDuringCurrentStun { get; set; } = DIDirection.Neutral;
+      public int CumulativeDIHorizontalApplied { get; set; }
       public bool HasPendingHitReaction { get; set; }
       public bool HasPendingHitCancel { get; set; }
       public ComboState Combo { get; set; } = new();
@@ -135,6 +136,7 @@ namespace Kageyomi.Core
          BlockStartedFrame = BlockStartedFrame,
          DISelection = DISelection,
          AppliedDIDuringCurrentStun = AppliedDIDuringCurrentStun,
+         CumulativeDIHorizontalApplied = CumulativeDIHorizontalApplied,
          HasPendingHitReaction = HasPendingHitReaction,
          HasPendingHitCancel = HasPendingHitCancel,
          Combo = Combo.Clone(),
