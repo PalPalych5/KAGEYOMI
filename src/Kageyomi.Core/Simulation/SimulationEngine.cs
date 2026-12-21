@@ -786,7 +786,7 @@ namespace Kageyomi.Core
          fighter.HasPendingHitReaction = false;
          fighter.HasPendingHitCancel = false;
          fighter.AppliedDIDuringCurrentStun = DIDirection.Neutral;
-
+         fighter.CumulativeDIHorizontalApplied = 0;
          fighter.CurrentMoveId = burst.Id;
          fighter.MoveFrame = 0;
          fighter.MovePhase = MovePhase.Startup;
@@ -961,7 +961,18 @@ namespace Kageyomi.Core
          if (diX == 0 && diY == 0)
             return;
 
-         int nextVx = fighter.Velocity.X + diX * SimulationConstants.DIPerFrameHorizontal;
+         int deltaX = 0;
+         if (diX != 0)
+         {
+            int nextCumulativeX = Math.Clamp(
+                fighter.CumulativeDIHorizontalApplied + diX * SimulationConstants.DIPerFrameHorizontal,
+                -SimulationConstants.DIMaxHorizontalCumulative,
+                SimulationConstants.DIMaxHorizontalCumulative);
+            deltaX = nextCumulativeX - fighter.CumulativeDIHorizontalApplied;
+            fighter.CumulativeDIHorizontalApplied = nextCumulativeX;
+         }
+
+         int nextVx = fighter.Velocity.X + deltaX;
          int nextVy = Math.Max(
              SimulationConstants.MaxFallSpeedPerFrame,
              fighter.Velocity.Y + diY * SimulationConstants.DIPerFrameVertical);
@@ -1112,6 +1123,7 @@ namespace Kageyomi.Core
          fighter.InvulnerabilityFrames = 0;
          fighter.BlockStartedFrame = null;
          fighter.AppliedDIDuringCurrentStun = DIDirection.Neutral;
+         fighter.CumulativeDIHorizontalApplied = 0;
          if (fighter.Grounded)
             fighter.Velocity = IntVector2.Zero;
          fighter.AttackHitRegistry.Clear();
