@@ -90,6 +90,35 @@ public sealed class ReactionAnimationTests
         Assert.Equal(0, Lowest(end), 8);
     }
 
+    [Fact]
+    public void LandingAnimationDoesNotWaitForLongKnockdownTimer()
+    {
+        var airborne = Source(FighterAnimationState.Knockdown, ground: false) with
+        {
+            StateFrame = 8,
+            KnockdownFrames = 24
+        };
+        var flying = Resolve(airborne);
+        var landing = Source(FighterAnimationState.Knockdown) with
+        {
+            StateFrame = 9,
+            KnockdownFrames = 23
+        };
+        var firstGround = Resolve(landing, flying);
+        Assert.NotEqual(Pose(flying), Pose(firstGround));
+        Assert.Equal(1, firstGround.KnockdownGroundedFrames);
+
+        var current = firstGround;
+        for (int i = 1; i < 6; i++)
+            current = Resolve(landing with { StateFrame = 9 + i, KnockdownFrames = 23 - i }, current);
+        Assert.Equal(6, current.KnockdownGroundedFrames);
+        Assert.NotEqual(Pose(firstGround), Pose(current));
+        Assert.True(Math.Abs(Pose(current).Shoulder.Y - Pose(current).Hip.Y) < .20);
+
+        var held = Resolve(landing with { StateFrame = 15, KnockdownFrames = 17 }, current);
+        Assert.Equal(Pose(current), Pose(held));
+    }
+
     [Theory]
     [InlineData("getup", 0)]
     [InlineData("tech_roll", 1)]

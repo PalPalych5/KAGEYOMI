@@ -11,6 +11,7 @@ internal static class FighterAnimationResolver
         var result = new RenderFighter(World(fighter.Position.X), World(fighter.Position.Y),
             fighter.Facing == FacingDirection.Left ? -1 : 1)
         {
+            KnockdownGroundedFrames = ReactionAnimation.GetKnockdownGroundedFrames(fighter, previous),
             LowGuard = fighter.Grounded && (fighter.AnimationState == FighterAnimationState.LowBlock ||
                 fighter.AnimationState == FighterAnimationState.Blockstun &&
                 (fighter.CurrentActionId == "low_block" ||
