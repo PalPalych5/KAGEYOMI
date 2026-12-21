@@ -57,10 +57,10 @@
         <Style Selector="Grid.resources-row-2x2">
             <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm Grid.resources-row-4">
+        <Style Selector="views|BattleView.hud-sm Grid.resources-row-4, views|ReplayView.hud-sm Grid.resources-row-4">
             <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm Grid.resources-row-2x2">
+        <Style Selector="views|BattleView.hud-sm Grid.resources-row-2x2, views|ReplayView.hud-sm Grid.resources-row-2x2">
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
@@ -72,82 +72,82 @@
             <Setter Property="ColumnSpacing" Value="14" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name">
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name, views|ReplayView.hud-lg TextBlock.fighter-name">
             <Setter Property="FontSize" Value="30" />
             <Setter Property="Padding" Value="4,1,8,4" />
             <Setter Property="Margin" Value="0,0,0,-3" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-hp">
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-hp, views|ReplayView.hud-lg TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="17" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg Grid.health-row">
+        <Style Selector="views|BattleView.hud-lg Grid.health-row, views|ReplayView.hud-lg Grid.health-row">
             <Setter Property="Height" Value="26" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg Grid.resources-row-4">
+        <Style Selector="views|BattleView.hud-lg Grid.resources-row-4, views|ReplayView.hud-lg Grid.resources-row-4">
             <Setter Property="ColumnSpacing" Value="3" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock">
+        <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock, views|ReplayView.hud-lg StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg views|InkMeter.burst-meter">
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.burst-meter, views|ReplayView.hud-lg views|InkMeter.burst-meter">
             <Setter Property="Width" Value="76" />
             <Setter Property="Height" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg views|InkMeter.super-meter">
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.super-meter, views|ReplayView.hud-lg views|InkMeter.super-meter">
             <Setter Property="Width" Value="76" />
             <Setter Property="Height" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg views|InkMeter.cancel-meter">
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.cancel-meter, views|ReplayView.hud-lg views|InkMeter.cancel-meter">
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="13" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name">
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name, views|ReplayView.hud-md TextBlock.fighter-name">
             <Setter Property="FontSize" Value="27" />
             <Setter Property="Padding" Value="3,1,8,3" />
             <Setter Property="Margin" Value="0,0,0,-2" />
         </Style>
-        <Style Selector="views|BattleView.hud-md TextBlock.fighter-hp">
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-hp, views|ReplayView.hud-md TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="15.5" />
         </Style>
-        <Style Selector="views|BattleView.hud-md Grid.health-row">
+        <Style Selector="views|BattleView.hud-md Grid.health-row, views|ReplayView.hud-md Grid.health-row">
             <Setter Property="Height" Value="24" />
         </Style>
-        <Style Selector="views|BattleView.hud-md Grid.resources-row-4">
+        <Style Selector="views|BattleView.hud-md Grid.resources-row-4, views|ReplayView.hud-md Grid.resources-row-4">
             <Setter Property="ColumnSpacing" Value="6" />
         </Style>
-        <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock">
+        <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock, views|ReplayView.hud-md StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="11.5" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.burst-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.burst-meter, views|ReplayView.hud-md views|InkMeter.burst-meter">
             <Setter Property="Width" Value="62" />
             <Setter Property="Height" Value="11" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.super-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.super-meter, views|ReplayView.hud-md views|InkMeter.super-meter">
             <Setter Property="Width" Value="62" />
             <Setter Property="Height" Value="11" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.cancel-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.cancel-meter, views|ReplayView.hud-md views|InkMeter.cancel-meter">
             <Setter Property="Width" Value="28" />
             <Setter Property="Height" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.air-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.air-meter, views|ReplayView.hud-md views|InkMeter.air-meter">
             <Setter Property="Width" Value="15" />
             <Setter Property="Height" Value="15" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name">
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name, views|ReplayView.hud-sm TextBlock.fighter-name">
             <Setter Property="FontSize" Value="24" />
             <Setter Property="Padding" Value="3,1,7,3" />
             <Setter Property="Margin" Value="0,0,0,-2" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-hp">
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-hp, views|ReplayView.hud-sm TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="14.5" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm Grid.health-row">
+        <Style Selector="views|BattleView.hud-sm Grid.health-row, views|ReplayView.hud-sm Grid.health-row">
             <Setter Property="Height" Value="22" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm StackPanel.stat TextBlock">
+        <Style Selector="views|BattleView.hud-sm StackPanel.stat TextBlock, views|ReplayView.hud-sm StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="11" />
         </Style>
         <!-- Длинные имена: сохраняем читаемость и показываем максимум символов,
@@ -155,13 +155,13 @@
         <Style Selector="TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="28" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name.long-name">
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name.long-name, views|ReplayView.hud-lg TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="26" />
         </Style>
-        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name.long-name">
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name.long-name, views|ReplayView.hud-md TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="23" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name.long-name">
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name.long-name, views|ReplayView.hud-sm TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="19" />
         </Style>
     </UserControl.Styles>
