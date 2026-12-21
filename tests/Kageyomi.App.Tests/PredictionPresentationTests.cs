@@ -971,7 +971,7 @@ public sealed class PredictionPresentationTests
     }
 
     [Fact]
-    public void PredictionPanel_IsNotWiredIntoBattleOrAnyOtherProductionScreen()
+    public void PredictionPanel_IsWiredOnlyIntoBattleScreen()
     {
         var appRoot = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App");
         string[] ownFiles = ProductionPredictionFilePaths(appRoot);
@@ -986,7 +986,15 @@ public sealed class PredictionPresentationTests
             .Select(Path.GetFullPath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var expected = ownFiles.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string battleView = Path.Combine(appRoot, "Views", "BattleView.axaml");
+        string battleViewModel = Path.Combine(appRoot, "ViewModels", "BattleViewModel.cs");
+        // The HUD selector binds to PredictionPanelViewModel only on the battle screen.
+        string opponentPicker = Path.Combine(appRoot, "Views", "Ui", "OpponentForecastPicker.axaml");
+        var expected = ownFiles.Concat(new[] { battleView, battleViewModel, opponentPicker })
+            .Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.Contains("<ui:OpponentForecastPicker", File.ReadAllText(battleView));
+        Assert.Contains("DataContext=\"{Binding PredictionPanel}\"", File.ReadAllText(battleView));
 
         Assert.Equal(
             expected.OrderBy(path => path, StringComparer.OrdinalIgnoreCase),
@@ -994,7 +1002,6 @@ public sealed class PredictionPresentationTests
 
         foreach (string relativePath in new[]
                  {
-                     Path.Combine("Views", "BattleView.axaml"),
                      Path.Combine("Views", "BattleView.axaml.cs"),
                      Path.Combine("Views", "MainWindow.axaml"),
                      Path.Combine("Views", "MainWindow.axaml.cs")
