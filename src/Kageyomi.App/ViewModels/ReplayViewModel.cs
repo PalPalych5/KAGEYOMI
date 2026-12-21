@@ -85,12 +85,17 @@ public sealed class ReplayViewModel : ViewModelBase
         NotifyPlayback();
     }
 
-    internal void Advance(TimeSpan elapsed)
+    internal void Advance(TimeSpan elapsed, Action<RenderFrame>? presentFrame = null)
     {
         bool wasPlaying = IsPlaying;
         var frames = _replay.Advance(elapsed);
         if (frames.Count > 0)
         {
+            // Автокамере нужны последовательные кадры даже при 2x или задержке UI.
+            // HUD и подпись событий публикуются один раз для последнего кадра.
+            if (presentFrame is not null)
+                foreach (var frame in frames)
+                    presentFrame(frame.RenderFrame);
             // Проекция обработала все кадры; HUD соответствует последнему.
             // События промежуточных кадров сохраняем в подписи даже при 2x.
             var events = frames.SelectMany(frame => frame.Events).ToArray();
@@ -131,6 +136,13 @@ public sealed class ReplayViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(PlayPauseLabel));
     }
 
-    private static string FormatEvents(IEnumerable<CombatEvent> events) =>
-        string.Join(" · ", events.Select(e => $"{e.FrameIndex}: {e.Message ?? e.Type.ToString()}"));
+    private string FormatEvents(IReadOnlyList<CombatEvent> events)
+    {
+        // Используем тот же перевод действий и имена, что и в хронике боя.
+        var entries = BattleHistoryFormatter.Format(events, _current.Hud.BlueFighter.Name,
+            _current.Hud.RedFighter.Name);
+        return entries.Count > 0
+            ? string.Join(" · ", entries.Select(e => $"{e.FrameIndex}: {e.PlainText}"))
+            : string.Join(" · ", events.Select(e => $"{e.FrameIndex}: {e.Message ?? e.Type.ToString()}"));
+    }
 }
