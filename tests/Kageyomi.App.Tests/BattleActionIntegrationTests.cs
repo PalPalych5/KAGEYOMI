@@ -754,7 +754,8 @@ public sealed class BattleActionIntegrationTests
             var hud = player == PlayerId.Player1 ? battle.BlueFighter : battle.RedFighter;
             Assert.Equal(0, subject.SuperMeter);
             Assert.Equal(0, hud.SuperPercent);
-            Assert.True(target.Health < SimulationConstants.DefaultMaxHealth);
+            int damage = new DefaultActionCatalog().GetById("energy_wave")!.Damage;
+            Assert.Equal(SimulationConstants.DefaultMaxHealth - damage, target.Health);
             var actorName = player == PlayerId.Player1 ? BattleText.PlayerOne : BattleText.PlayerTwo;
             Assert.Contains(battle.BattleHistory, entry =>
                 entry.EventText == "Энергетическая волна" &&
@@ -763,7 +764,7 @@ public sealed class BattleActionIntegrationTests
             Assert.Contains(battle.BattleHistory, entry =>
                 entry.ActorName == actorName &&
                 entry.EventText == "Энергетическая волна" &&
-                entry.Damage == 12);
+                entry.Damage == damage);
         }
         finally
         {

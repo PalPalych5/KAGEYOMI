@@ -131,7 +131,11 @@ public sealed class CoreAnimationIntegrationTests
         Assert.Equal(expected, rising.Player2.AnimationState);
         var fallenPose = Pose(timeline.GetFrame(down.FrameIndex).Player2);
         var landing = match.Frames.First(f => f.FrameIndex > fall.FrameIndex && f.Player2.Grounded);
-        var landingPose = Pose(timeline.GetFrame(landing.FrameIndex).Player2);
+        var landingFrame = timeline.GetFrame(landing.FrameIndex).Player2;
+        Assert.Equal(0, timeline.GetFrame(fall.FrameIndex).Player2.KnockdownGroundedFrames);
+        Assert.Equal(1, landingFrame.KnockdownGroundedFrames);
+        Assert.Equal(6, timeline.GetFrame(down.FrameIndex).Player2.KnockdownGroundedFrames);
+        var landingPose = Pose(landingFrame);
         Assert.NotEqual(landingPose, Pose(timeline.GetFrame(fall.FrameIndex).Player2));
         Assert.NotEqual(fallenPose, landingPose);
         Assert.NotEqual(fallenPose, Pose(timeline.GetFrame(rising.FrameIndex).Player2));

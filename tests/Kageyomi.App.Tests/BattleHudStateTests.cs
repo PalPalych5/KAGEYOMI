@@ -16,7 +16,7 @@ public sealed class BattleHudStateTests
 
         Assert.Equal(0, hud.Frame);
         Assert.Equal(1, hud.Turn);
-        Assert.Equal("00:45", hud.Timer);
+        Assert.Equal(MatchClockExpectation.AtElapsedFrame(), hud.Timer);
         Assert.Equal(BattleText.PlayerOne, hud.BlueFighter.Name);
         Assert.Equal(BattleText.PlayerTwo, hud.RedFighter.Name);
         Assert.Equal(snapshot.Player1.Health, hud.BlueFighter.Health);
@@ -211,7 +211,7 @@ public sealed class BattleHudStateTests
             Assert.Equal(initial.RedFighter.Health, hud.RedFighter.Health);
             Assert.Equal(snapshot.Player1.CurrentActionId == "wait" ? "Ожидание" : "Готов",
                 hud.BlueFighter.StatusText);
-            Assert.Equal("00:45", hud.Timer);
+            Assert.Equal(MatchClockExpectation.AtElapsedFrame(snapshot.FrameIndex), hud.Timer);
         }
         var final = BattleHudState.FromSnapshot(result.FrameSnapshots[^1]);
         Assert.Equal(6, final.Frame);
@@ -233,7 +233,7 @@ public sealed class BattleHudStateTests
         Assert.Equal(4, finished.Frame);
 
         var restarted = BattleHudState.FromSnapshot(engine.CreateSnapshot(engine.CreateInitialState()));
-        Assert.Equal("00:45", restarted.Timer);
+        Assert.Equal(MatchClockExpectation.AtElapsedFrame(), restarted.Timer);
         Assert.Equal(0, restarted.Frame);
         Assert.Equal(1, restarted.Turn);
     }

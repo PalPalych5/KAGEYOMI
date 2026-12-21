@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.App.Models;
+using Kageyomi.App.Models.Replay;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
@@ -224,6 +225,142 @@ public sealed class LanIntegrationTests
         {
             await hostVm.DisposeSessionAsync();
             await clientVm.DisposeSessionAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LanAdaptersReplayActualMatchFromHandshakeAndKeepItAcrossRematch()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync(timeLimitFrames: 10);
+        await using var hostAdapter = new NetworkBattleSessionAdapter(host, a => a());
+        await using var clientAdapter = new NetworkBattleSessionAdapter(client, a => a());
+        var hostInitial = hostAdapter.Snapshot;
+        var clientInitial = clientAdapter.Snapshot;
+        Assert.Equal(0, hostInitial.FrameIndex);
+        Assert.Equal(0, clientInitial.FrameIndex);
+
+        // Реальное LAN-рукопожатие и несимметричное окно после Wait/Step.
+        var window = hostAdapter.CurrentWindow!;
+        var validations = await Task.WhenAll(
+            hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
+            clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice()));
+        Assert.All(validations, validation => Assert.True(validation.IsValid));
+        await WaitUntilAsync(() => hostAdapter.Snapshot.FrameIndex == 6 &&
+            clientAdapter.Snapshot.FrameIndex == 6);
+        Assert.True(hostAdapter.CanSubmit);
+        Assert.False(clientAdapter.CanSubmit);
+
+        window = hostAdapter.CurrentWindow!;
+        Assert.True((await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex,
+            PlayerId.Player1, WaitChoice())).IsValid);
+        await WaitUntilAsync(() => hostAdapter.Snapshot.MatchStatus == MatchStatus.Finished &&
+            clientAdapter.Snapshot.MatchStatus == MatchStatus.Finished);
+
+        var hostRecord = Assert.IsType<MatchRecord>(hostAdapter.GetMatchRecordCopy());
+        var clientRecord = Assert.IsType<MatchRecord>(clientAdapter.GetMatchRecordCopy());
+        Assert.Same(hostInitial, hostRecord.FrameSnapshots[0]);
+        Assert.Same(clientInitial, clientRecord.FrameSnapshots[0]);
+        Assert.Equal(Enumerable.Range(0, 11), hostRecord.FrameSnapshots.Select(f => f.FrameIndex));
+        Assert.Equal(Enumerable.Range(0, 11), clientRecord.FrameSnapshots.Select(f => f.FrameIndex));
+        Assert.Equal(hostRecord.DecisionLog.ToArray(), clientRecord.DecisionLog.ToArray());
+        Assert.Equal(hostRecord.CombatEvents.ToArray(), clientRecord.CombatEvents.ToArray());
+        Assert.Equal(hostRecord.Outcome, clientRecord.Outcome);
+
+        var hostReplay = new ReplayController(hostRecord, SimulationConstants.FramesPerSecond);
+        var clientReplay = new ReplayController(clientRecord, SimulationConstants.FramesPerSecond);
+        foreach (var replay in new[] { hostReplay, clientReplay })
+        {
+            replay.SetSpeed(2);
+            replay.Play();
+            Assert.Equal(10, replay.Advance(TimeSpan.FromSeconds(1)).Count);
+            Assert.True(replay.IsAtEnd);
+            Assert.False(replay.IsPlaying);
+            Assert.Equal(MatchStatus.Finished, replay.CurrentFrame.MatchStatus);
+        }
+        Assert.Same(hostAdapter.Snapshot, hostReplay.CurrentFrame);
+        Assert.Same(clientAdapter.Snapshot, clientReplay.CurrentFrame);
+
+        await hostAdapter.RequestRematchAsync();
+        await WaitUntilAsync(() => clientAdapter.OpponentRematchRequested);
+        await clientAdapter.RequestRematchAsync();
+        await WaitUntilAsync(() => hostAdapter.Snapshot.FrameIndex == 0 &&
+            clientAdapter.Snapshot.FrameIndex == 0);
+        foreach (var adapter in new[] { hostAdapter, clientAdapter })
+        {
+            var next = Assert.IsType<MatchRecord>(adapter.GetMatchRecordCopy());
+            Assert.Same(adapter.Snapshot, Assert.Single(next.FrameSnapshots));
+            Assert.Empty(next.DecisionLog);
+            Assert.Empty(next.CombatEvents);
+        }
+
+        // Ранее открытый повтор не зависит от очистки сетевой истории.
+        hostReplay.Restart();
+        clientReplay.Restart();
+        Assert.Same(hostInitial, hostReplay.CurrentFrame);
+        Assert.Same(clientInitial, clientReplay.CurrentFrame);
+        Assert.Equal(11, hostReplay.FrameCount);
+        Assert.Equal(11, clientReplay.FrameCount);
+    }
+
+    [Fact]
+    public async Task LanResultsOpenReplayAndAcceptedRematchClosesItOnBothSides()
+    {
+        var (host, client) = await ConnectLoopbackPairAsync(timeLimitFrames: 4);
+        var directory = Path.Combine(Path.GetTempPath(), $"kageyomi-replay-lan-{Guid.NewGuid():N}");
+        using var hostModel = new MainViewModel(Path.Combine(directory, "host.json"));
+        using var clientModel = new MainViewModel(Path.Combine(directory, "client.json"));
+        hostModel.StartPreparedLan(host, action => action());
+        clientModel.StartPreparedLan(client, action => action());
+        var hostBattle = Assert.IsType<BattleViewModel>(hostModel.Battle);
+        var clientBattle = Assert.IsType<BattleViewModel>(clientModel.Battle);
+
+        try
+        {
+            foreach (var battle in new[] { hostBattle, clientBattle })
+            {
+                battle.SelectAction(battle.ActionGroups.SelectMany(group => group.Options)
+                    .Single(option => option.Key == "wait"));
+                Assert.True(battle.CanLockIn);
+            }
+
+            await Task.WhenAll(hostBattle.LockInAsync(), clientBattle.LockInAsync());
+            await WaitUntilAsync(() => hostBattle.IsMatchFinished && clientBattle.IsMatchFinished);
+
+            Assert.True(hostModel.TryShowFinishedMatchResults());
+            Assert.True(clientModel.TryShowFinishedMatchResults());
+            Assert.True(hostModel.Results!.CanReplay);
+            Assert.True(clientModel.Results!.CanReplay);
+
+            await hostBattle.RequestRematchAsync();
+            await WaitUntilAsync(() => clientBattle.OpponentRematchRequested);
+            Assert.True(hostModel.TryOpenReplay());
+            Assert.True(clientModel.TryOpenReplay());
+            var hostReplay = Assert.IsType<ReplayViewModel>(hostModel.Replay);
+            var clientReplay = Assert.IsType<ReplayViewModel>(clientModel.Replay);
+            Assert.Equal(5, hostReplay.FrameCount);
+            Assert.Equal(5, clientReplay.FrameCount);
+            Assert.Equal(hostReplay.VisualFrame, clientReplay.VisualFrame);
+            Assert.Equal(host.HostPlayerName, clientReplay.BlueFighter.Name);
+            hostReplay.TogglePlayback();
+            clientReplay.TogglePlayback();
+
+            await clientBattle.RequestRematchAsync();
+            await WaitUntilAsync(() => hostModel.CurrentScreen == AppScreen.Battle &&
+                clientModel.CurrentScreen == AppScreen.Battle);
+            Assert.False(hostReplay.IsPlaying);
+            Assert.False(clientReplay.IsPlaying);
+            Assert.Null(hostModel.Replay);
+            Assert.Null(clientModel.Replay);
+            Assert.Null(hostModel.Results);
+            Assert.Null(clientModel.Results);
+            Assert.Equal(0, hostBattle.Frame);
+            Assert.Equal(0, clientBattle.Frame);
+        }
+        finally
+        {
+            await hostBattle.DisposeSessionAsync();
+            await clientBattle.DisposeSessionAsync();
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
     }
 
