@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Screens;
@@ -51,6 +52,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(Button.ClickEvent, OnGlobalUiButtonClick, RoutingStrategies.Bubble);
+        AddHandler(UiAudio.RequestedEvent, OnUiAudioRequested, RoutingStrategies.Bubble);
         BattleLoadingOverlay.PointerPressed += (_, e) =>
         {
             if (_preparation is null)
@@ -162,6 +165,16 @@ public partial class MainWindow : Window
     }
 
     internal BattleView? BattleScreen => BattleHost.Content as BattleView;
+
+    private void PlayUi(AudioUiCue cue) => _model?.Audio?.PlayUi(cue);
+
+    private void OnGlobalUiButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is Button button)
+            PlayUi(UiAudioCueResolver.Resolve(button.Name));
+    }
+
+    private void OnUiAudioRequested(object? sender, UiAudioRequestedEventArgs e) => PlayUi(e.Cue);
 
     private void ScheduleIdlePrewarm()
     {
@@ -1189,21 +1202,25 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.Escape && _pendingNavigation is not null)
         {
+            PlayUi(AudioUiCue.Back);
             OnCancelNavigation(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsSettingsOpen: true })
         {
+            PlayUi(AudioUiCue.Back);
             OnCloseSettings(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsBattleMenuOpen: true })
         {
+            PlayUi(AudioUiCue.Back);
             OnResume(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Results })
         {
+            PlayUi(AudioUiCue.Back);
             OnResultsMainMenu(this, e);
             e.Handled = true;
         }
@@ -1214,11 +1231,13 @@ public partial class MainWindow : Window
                          or AppScreen.LanHost or AppScreen.LanJoin
                  })
         {
+            PlayUi(AudioUiCue.Back);
             OnContentBack(this, e);
             e.Handled = true;
         }
         else if (_pendingNavigation is not null && e.Key is Key.Left or Key.Right)
         {
+            PlayUi(AudioUiCue.Adjust);
             var focused = FocusManager?.GetFocusedElement() as Button;
             var target = focused == CancelNavigation ? AcceptNavigation : CancelNavigation;
             _confirmHighlight.FocusFromKeyboard(target, NavigationMethod.Directional);
@@ -1226,6 +1245,7 @@ public partial class MainWindow : Window
         }
         else if (DataContext is MainViewModel { IsPauseVisible: true } && _pendingNavigation is null && e.Key is Key.Up or Key.Down)
         {
+            PlayUi(AudioUiCue.Adjust);
             MoveFocus(_pauseMenuButtons, _pauseHighlight, e.Key == Key.Down ? 1 : -1);
             e.Handled = true;
         }

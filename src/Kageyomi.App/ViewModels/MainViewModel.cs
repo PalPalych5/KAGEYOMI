@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.IO;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
@@ -46,7 +47,13 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private LanSetupViewModel? _lanJoinSetup;
 
     private readonly SettingsViewModel _settings;
+    private IGameAudio? _audio;
+    private AudioCoordinator? _audioCoordinator;
     private bool _isSettingsOpen;
+
+    internal event Action<AppScreen, AppScreen>? ScreenChanged;
+    internal event Action<BattleViewModel?>? BattleChanged;
+    internal event Action<bool>? BattlePauseChanged;
 
     public MainViewModel() : this(PrepareSettingsPath(
         Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
@@ -160,6 +167,25 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public void AttachAudioSettingsObserver(IAudioSettingsObserver observer) =>
         _settings.AttachAudioObserver(observer);
 
+    /// <summary>
+    /// Подключает полноценную звуковую подсистему: настройки громкости и обработку
+    /// событий навигации/матча/паузы. Владелец подсистемы передаётся MainViewModel.
+    /// </summary>
+    internal void AttachGameAudio(IGameAudio audio)
+    {
+        ArgumentNullException.ThrowIfNull(audio);
+        _audioCoordinator?.Dispose();
+        _audioCoordinator = null;
+        var previous = _audio;
+        _audio = audio;
+        if (previous is not null && !ReferenceEquals(previous, audio))
+            previous.Dispose();
+        _settings.AttachAudioObserver(audio);
+        _audioCoordinator = new AudioCoordinator(this, audio);
+    }
+
+    internal IGameAudio? Audio => _audio;
+
     public void ResetSettingsToDefaults() => _settings.ResetToDefaults();
 
     public void FlushPendingSettingsSave() => _settings.FlushPendingSave();
@@ -171,6 +197,11 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         if (_lanConnector is LanMatchConnector connector)
             _ = connector.DiscardPendingSessionAsync();
         Battle?.Stop();
+        _audioCoordinator?.Dispose();
+        _audioCoordinator = null;
+        var audio = _audio;
+        _audio = null;
+        audio?.Dispose();
         _settings.Dispose();
     }
 
@@ -190,6 +221,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             this.RaisePropertyChanged(nameof(CanRestartCurrentMatch));
             this.RaisePropertyChanged(nameof(IsMainMenuVisible));
             this.RaisePropertyChanged(nameof(IsBattleVisible));
+            BattleChanged?.Invoke(value);
         }
     }
 
@@ -222,6 +254,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             Battle?.SetPlaybackPaused(value);
             this.RaisePropertyChanged(nameof(IsPauseVisible));
             this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
+            BattlePauseChanged?.Invoke(value);
         }
     }
 
@@ -399,6 +432,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private void SetScreen(AppScreen screen)
     {
         if (_currentScreen == screen) return;
+        var previous = _currentScreen;
         _currentScreen = screen;
         this.RaisePropertyChanged(nameof(CurrentScreen));
         this.RaisePropertyChanged(nameof(IsMainMenuVisible));
@@ -406,5 +440,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         this.RaisePropertyChanged(nameof(IsContentScreenVisible));
         this.RaisePropertyChanged(nameof(IsPauseVisible));
         this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
+        ScreenChanged?.Invoke(previous, screen);
     }
 }

@@ -3,6 +3,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 
@@ -40,6 +41,7 @@ public partial class App : Application
             else
             {
                 model = new MainViewModel();
+                model.AttachGameAudio(GameAudioDirector.CreateDefault());
             }
             Resources["BattleShowArenaGrid"] = model.ShowArenaGrid;
             model.PropertyChanged += (_, change) =>

@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
 
@@ -55,7 +56,13 @@ public partial class SettingsView : UserControl
         ActionNamesSelector.StepRequested += _ => _model?.ToggleActionNames();
 
         foreach (var slider in _volumeSliders)
-            slider.DragCompleted += () => _model?.FlushPendingSave();
+        {
+            slider.DragCompleted += () =>
+            {
+                _model?.FlushPendingSave();
+                UiAudio.Request(this, AudioUiCue.Adjust);
+            };
+        }
 
         DataContextChanged += (_, _) => AttachModel();
         SizeChanged += (_, _) => ApplyLayout();
