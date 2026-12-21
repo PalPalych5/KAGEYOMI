@@ -68,19 +68,20 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High))
          });
 
-         Assert.Equal(12, result.FrameSnapshots.Count);
+         Assert.Equal(13, result.FrameSnapshots.Count);
 
-         // Кадры 1-2: подготовка к прыжку на земле
+         // Кадры 1-3: подготовка к прыжку на земле
          Assert.True(result.FrameSnapshots[0].Player1.Grounded);
          Assert.True(result.FrameSnapshots[1].Player1.Grounded);
-         Assert.Equal(0, result.FrameSnapshots[1].Player1.Position.Y);
+         Assert.True(result.FrameSnapshots[2].Player1.Grounded);
+         Assert.Equal(0, result.FrameSnapshots[2].Player1.Position.Y);
 
-         // Кадр 3: отрыв от земли
-         Assert.False(result.FrameSnapshots[2].Player1.Grounded);
-         Assert.Equal(SimulationConstants.JumpLowVerticalVelocity, result.FrameSnapshots[2].Player1.Position.Y);
-         Assert.Equal(SimulationConstants.JumpHighVerticalVelocity, result.FrameSnapshots[2].Player2.Position.Y);
+         // Кадр 4: отрыв от земли
+         Assert.False(result.FrameSnapshots[3].Player1.Grounded);
+         Assert.Equal(SimulationConstants.JumpLowVerticalVelocity, result.FrameSnapshots[3].Player1.Position.Y);
+         Assert.Equal(SimulationConstants.JumpHighVerticalVelocity, result.FrameSnapshots[3].Player2.Position.Y);
 
-         // На 12-м кадре оба в воздухе, открывается воздушное окно решений
+         // На 13-м кадре оба в воздухе, открывается воздушное окно решений
          Assert.False(result.State.Player1.Grounded);
          Assert.False(result.State.Player2.Grounded);
          Assert.True(result.State.Player2.Position.Y > result.State.Player1.Position.Y);
@@ -94,40 +95,42 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         // 1. P1 прыгает вверх, P2 ждёт
+         // 1. P1 прыгает вверх (13 кадров), P2 ждёт (6 + 6 + 1 кадров до выхода P1 в воздух)
          var jumpTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
          {
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Neutral, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
-         // Проматываем до завершения Jump (кадр 12)
          var waitTurn = _simulator.ApplyChoicesAndSimulate(jumpTurn.State, new[]
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
-
-         Assert.False(waitTurn.State.Player1.Grounded);
-         Assert.Equal(1, waitTurn.State.Player1.AirOptionsRemaining);
-
-         // 2. P1 делает Air Dash вперёд (13 кадров)
-         var airDashTurn = _simulator.ApplyChoicesAndSimulate(waitTurn.State, new[]
+         var finishJumpTurn = _simulator.ApplyChoicesAndSimulate(waitTurn.State, new[]
          {
-            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
 
-         // На кадре 18 (через 6 кадров) заканчивает Wait P2, P1 всё ещё в Air Dash с 0 AirOptions
-         Assert.Equal(6, airDashTurn.FrameSnapshots.Count);
+         Assert.Equal(13, finishJumpTurn.State.FrameIndex);
+         Assert.True(finishJumpTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.False(finishJumpTurn.State.Player1.Grounded);
+         Assert.Equal(1, finishJumpTurn.State.Player1.AirOptionsRemaining);
+
+         // 2. P1 делает Air Dash вперёд (13 кадров -> завершится на кадре 26), P2 доигрывает Wait (5 кадров -> кадр 18)
+         var airDashTurn = _simulator.ApplyChoicesAndSimulate(finishJumpTurn.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward))
+         });
+
+         Assert.Equal(5, airDashTurn.FrameSnapshots.Count);
          Assert.Equal("air_dash", airDashTurn.State.Player1.CurrentMoveId);
          Assert.Equal(0, airDashTurn.State.Player1.AirOptionsRemaining);
          Assert.Equal(FighterAnimationState.AirDash, airDashTurn.FrameSnapshots[1].Player1.AnimationState);
 
-         // Доигрываем оставшиеся 7 кадров Air Dash (P2 ждёт ещё дважды по 6 кадров — хватит на 7 кадров)
+         // Доигрываем оставшиеся 8 кадров Air Dash
          var finishAirDash = _simulator.ApplyChoicesAndSimulate(airDashTurn.State, new[]
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
-         // На кадре 24 заканчивает Wait P2, остался 1 кадр Air Dash у P1
          var afterAirDash = _simulator.ApplyChoicesAndSimulate(finishAirDash.State, new[]
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
@@ -137,7 +140,6 @@ namespace Kageyomi.Core.Tests
          Assert.False(afterAirDash.State.Player1.Grounded);
          Assert.Equal(0, afterAirDash.State.Player1.AirOptionsRemaining);
 
-         // Повторный Air Dash в воздухе запрещён
          var secondAirDashValidation = _simulator.ValidateChoice(
              afterAirDash.State,
              PlayerId.Player1,
@@ -148,7 +150,7 @@ namespace Kageyomi.Core.Tests
          // 3. Падение до приземления: в воздухе Wait показывает позу Jump, а при касании пола восстанавливается AirOptions
          var current = afterAirDash.State;
          bool sawAirWaitAsJump = false;
-         for (int step = 0; step < 12 && !current.Player1.Grounded; step++)
+         for (int step = 0; step < 16 && !current.Player1.Grounded; step++)
          {
             var choices = current.PendingDecisionWindow!.Prompts
                 .Select(p => new PlayerChoice(p.PlayerId, DecisionChoice.StartMove("wait")))
@@ -426,7 +428,6 @@ namespace Kageyomi.Core.Tests
             }
          }
 
-         // Dash
          var s0 = _simulator.CreateInitialState();
          var dashChoices = new[]
          {
@@ -435,7 +436,6 @@ namespace Kageyomi.Core.Tests
          };
          AssertMatchesPredict(_simulator, s0, dashChoices);
 
-         // Jump
          var jumpChoices = new[]
          {
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High)),
@@ -448,14 +448,16 @@ namespace Kageyomi.Core.Tests
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
+         var jumpTurn3 = _simulator.ApplyChoicesAndSimulate(jumpTurn2.State, new[]
+         {
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+         });
 
-         // AirDash в воздухе
          var airChoices = new[]
          {
-            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Backward)),
-            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Backward))
          };
-         AssertMatchesPredict(_simulator, jumpTurn2.State, airChoices);
+         AssertMatchesPredict(_simulator, jumpTurn3.State, airChoices);
       }
 
       [Fact]

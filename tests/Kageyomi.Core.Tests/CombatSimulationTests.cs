@@ -81,7 +81,7 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void OutOfRangeAttack_MissesWithoutDamageOrEvents()
       {
-         var state = _simulator.CreateInitialState(); // Старт на дистанции 3000 (-1500 и +1500)
+         var state = _simulator.CreateInitialState();
 
          var result = SimulateUntilPlayerReady(state, PlayerId.Player1, "quick_strike");
 
@@ -97,9 +97,9 @@ namespace Kageyomi.Core.Tests
          var quickState = CreateCloseRangeState();
          var quickRes = SimulateUntilPlayerReady(quickState, PlayerId.Player1, "quick_strike");
          Assert.Equal(94, quickRes.State.Player2.Health);
-         Assert.Equal(3, quickRes.State.Player2.HitstunFrames); // 12 кадров Hitstun с кадра 5, P1 готов на 14 -> осталось 3
+         Assert.Equal(3, quickRes.State.Player2.HitstunFrames);
 
-         // 2. Heavy Strike (14 урона, 3 активных кадра, но урон наносится ровно 1 раз)
+         // 2. Heavy Strike (15 урона, 3 активных кадра, урон наносится ровно 1 раз)
          var heavyState = CreateCloseRangeState();
          var heavyRes = _simulator.ApplyChoicesAndSimulate(heavyState, new[]
          {
@@ -107,7 +107,7 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
          var afterHeavy = SimulateUntilPlayerReady(heavyRes.State, PlayerId.Player1);
-         Assert.Equal(86, afterHeavy.State.Player2.Health);
+         Assert.Equal(85, afterHeavy.State.Player2.Health);
 
          // 3. Uppercut (10 урона, подброс в воздух)
          var upperState = CreateCloseRangeState();
@@ -120,7 +120,6 @@ namespace Kageyomi.Core.Tests
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
-         // На кадре 7 удар попал и открыл HitReaction; после Continue P2 подлетает в воздух
          var afterUpper = _simulator.ApplyChoicesAndSimulate(upperHit.State, new[]
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
@@ -130,7 +129,7 @@ namespace Kageyomi.Core.Tests
          Assert.True(afterUpper.State.Player2.Position.Y > 0);
          Assert.True(afterUpper.State.Player2.HitstunFrames > 0);
 
-         // 4. Sweep (8 урона, Knockdown)
+         // 4. Sweep (8 урона, долгий Knockdown 24 кадра)
          var sweepState = CreateCloseRangeState();
          var sweepTurn1 = _simulator.ApplyChoicesAndSimulate(sweepState, new[]
          {
@@ -143,6 +142,7 @@ namespace Kageyomi.Core.Tests
          });
          Assert.Equal(92, sweepTurn2.State.Player2.Health);
          Assert.True(sweepTurn2.State.Player2.IsKnockedDown);
+         Assert.Equal(24, sweepTurn2.State.Player2.KnockdownFrames);
          Assert.Contains(sweepTurn2.CombatEvents, e => e.Type == CombatEventType.Knockdown);
 
          // 5. Air Strike (8 урона с воздуха по стоячему сопернику)
@@ -182,7 +182,17 @@ namespace Kageyomi.Core.Tests
          Assert.True(t2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player2));
          Assert.False(t2.NextDecisionWindow.RequiresPlayer(PlayerId.Player1));
 
-         // 2. High Block НЕ блокирует Sweep (Low)
+         // 2. High Block (12 активных кадров) блокирует Heavy Strike, запущенный одновременно
+         var heavyVsHigh = CreateCloseRangeState();
+         var heavyBlockRes = _simulator.ApplyChoicesAndSimulate(heavyVsHigh, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("high_block"))
+         });
+         Assert.Equal(100, heavyBlockRes.State.Player2.Health);
+         Assert.Contains(heavyBlockRes.CombatEvents, e => e.Type == CombatEventType.Block);
+
+         // 3. High Block НЕ блокирует Sweep (Low)
          var sweepVsHigh = CreateCloseRangeState();
          var sweepHit = _simulator.ApplyChoicesAndSimulate(sweepVsHigh, new[]
          {
@@ -193,7 +203,7 @@ namespace Kageyomi.Core.Tests
          Assert.True(sweepHit.State.Player2.IsKnockedDown);
          Assert.Contains(sweepHit.CombatEvents, e => e.Type == CombatEventType.Hit);
 
-         // 3. Low Block блокирует Sweep (Low)
+         // 4. Low Block блокирует Sweep (Low) и даёт заметное преимущество (+12)
          var sweepVsLow = CreateCloseRangeState();
          var sweepBlock = _simulator.ApplyChoicesAndSimulate(sweepVsLow, new[]
          {
@@ -202,8 +212,11 @@ namespace Kageyomi.Core.Tests
          });
          Assert.Equal(100, sweepBlock.State.Player2.Health);
          Assert.Contains(sweepBlock.CombatEvents, e => e.Type == CombatEventType.Block);
+         Assert.True(sweepBlock.NextDecisionWindow!.RequiresPlayer(PlayerId.Player2));
+         Assert.False(sweepBlock.NextDecisionWindow.RequiresPlayer(PlayerId.Player1));
+         Assert.Equal(14, sweepBlock.State.FrameIndex);
 
-         // 4. Low Block НЕ блокирует Heavy Strike (High)
+         // 5. Low Block НЕ блокирует Heavy Strike (High)
          var heavyVsLow = CreateCloseRangeState();
          var hv1 = _simulator.ApplyChoicesAndSimulate(heavyVsLow, new[]
          {
@@ -214,10 +227,10 @@ namespace Kageyomi.Core.Tests
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("low_block"))
          });
-         Assert.Equal(86, hv2.State.Player2.Health);
+         Assert.Equal(85, hv2.State.Player2.Health);
          Assert.Contains(hv2.CombatEvents, e => e.Type == CombatEventType.Hit);
 
-         // 5. Air Block в воздухе блокирует наземную Mid-атаку
+         // 6. Air Block в воздухе блокирует наземную Mid-атаку
          var airBlockState = CreateCloseRangeState();
          airBlockState.Player2.Position = new IntVector2(450, 1000);
          airBlockState.Player2.Grounded = false;
@@ -337,7 +350,7 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("dodge", MoveDirection.Forward))
          });
-         Assert.Equal(86, d1.State.Player2.Health);
+         Assert.Equal(85, d1.State.Player2.Health);
          Assert.Contains(d1.CombatEvents, e => e.Type == CombatEventType.Hit);
       }
 
@@ -430,7 +443,7 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void GetupAndTechRoll_AreInvulnerableInActive_AndPunishableInRecovery()
       {
-         // 1. Getup: Active кадры 3..10, Recovery кадры 11..12 -> Heavy Strike (активен на кадре 11) попадает в Recovery
+         // 1. Getup: Active кадры 3..10, Recovery кадры 11..12 -> Heavy Strike (активен 10..12) попадает на кадре 11
          var getupState = CreateCloseRangeState();
          getupState.Player2.IsKnockedDown = true;
          getupState.Player2.KnockdownFrames = 2;
@@ -445,8 +458,8 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("getup"))
          });
 
-         Assert.Equal(86, gTurn2.State.Player2.Health);
-         Assert.Contains(gTurn2.CombatEvents, e => e.Type == CombatEventType.Hit);
+         Assert.Equal(85, gTurn2.State.Player2.Health);
+         Assert.Contains(gTurn2.CombatEvents, e => e.Type == CombatEventType.Hit && e.FrameIndex == 11);
          Assert.False(gTurn2.State.Player2.IsKnockedDown);
          Assert.Equal(0, gTurn2.State.Player2.KnockdownFrames);
 
@@ -459,10 +472,10 @@ namespace Kageyomi.Core.Tests
          Assert.False(gAfterHitstun.State.Player2.IsKnockedDown);
          Assert.Contains(DecisionReason.Ready, gAfterHitstun.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons);
 
-         // 2. TechRoll вперёд: Active кадры 3..12 (неуязвим на кадрах 11 и 12), Recovery кадры 13..16 -> 3-й активный кадр Heavy Strike (кадр 13) попадает!
+         // 2. TechRoll вперёд (старт с кадра 1): Active кадры 2..11, Recovery кадры 12..15 -> 3-й активный кадр Heavy Strike (кадр 12) попадает
          var rollState = CreateCloseRangeState();
          rollState.Player2.IsKnockedDown = true;
-         rollState.Player2.KnockdownFrames = 2;
+         rollState.Player2.KnockdownFrames = 1;
          RefreshPrompts(rollState);
 
          var rTurn1 = _simulator.ApplyChoicesAndSimulate(rollState, new[]
@@ -474,19 +487,34 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("tech_roll", MoveDirection.Forward))
          });
 
-         Assert.Equal(86, rTurn2.State.Player2.Health);
-         Assert.Contains(rTurn2.CombatEvents, e => e.Type == CombatEventType.Hit && e.FrameIndex == 13);
+         Assert.Equal(85, rTurn2.State.Player2.Health);
+         Assert.Contains(rTurn2.CombatEvents, e => e.Type == CombatEventType.Hit && e.FrameIndex == 12);
          Assert.False(rTurn2.State.Player2.IsKnockedDown);
          Assert.Equal(0, rTurn2.State.Player2.KnockdownFrames);
 
-         var rHitSnap = rTurn2.FrameSnapshots[10]; // Кадр 13
-         Assert.Equal(13, rHitSnap.FrameIndex);
+         var rHitSnap = rTurn2.FrameSnapshots[10]; // Кадр 12
+         Assert.Equal(12, rHitSnap.FrameIndex);
          Assert.Equal(FighterAnimationState.Hitstun, rHitSnap.Player2.AnimationState);
          Assert.NotEmpty(rHitSnap.Player2.WorldHurtboxes);
 
          var rAfterHitstun = SimulateUntilPlayerReady(rTurn2.State, PlayerId.Player2);
          Assert.False(rAfterHitstun.State.Player2.IsKnockedDown);
          Assert.Contains(DecisionReason.Ready, rAfterHitstun.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons);
+      }
+
+      [Fact]
+      public void Uppercut_CatchesHighJump()
+      {
+         var state = CreateCloseRangeState();
+
+         var res = _simulator.ApplyChoicesAndSimulate(state, new[]
+         {
+            new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("uppercut")),
+            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("jump", MoveDirection.Neutral, MoveIntensity.High))
+         });
+
+         Assert.Equal(90, res.State.Player2.Health);
+         Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActionId == "uppercut");
       }
 
       [Fact]
@@ -558,7 +586,6 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void Knockout_And_DoubleKnockout_EndMatchImmediately()
       {
-         // 1. Одиночный KO
          var koState = CreateCloseRangeState();
          koState.Player2.Health = 6;
 
@@ -584,7 +611,6 @@ namespace Kageyomi.Core.Tests
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
              }));
 
-         // 2. Двойной KO (Trade убивает обоих одновременно -> Draw с причиной DoubleKnockout)
          var doubleKoState = CreateCloseRangeState();
          doubleKoState.Player1.Health = 10;
          doubleKoState.Player2.Health = 8;
@@ -660,8 +686,6 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void Predict_FrameAdvantageP1_MatchesExactFramesUntilWakeup_OnAirborneKnockdown()
       {
-         // 1. Grab подбрасывает P2 на кадре 6 (окно HitReaction); далее P2 подтверждает Continue,
-         // к окончанию Grab (кадр 20) P2 ещё в воздухе, и Wakeup наступает на кадре 34 (+14).
          var grabState = CreateCloseRangeState();
          var afterGrabHit = _simulator.ApplyChoicesAndSimulate(grabState, new[]
          {
@@ -693,7 +717,6 @@ namespace Kageyomi.Core.Tests
          int actualFramesUntilWakeup = current.FrameIndex - grabAtRecovery.State.FrameIndex;
          Assert.Equal(actualFramesUntilWakeup, grabPrediction.FrameAdvantageP1);
 
-         // 2. Боец только что получил вертикальный импульс с уровня пола (Position.Y == 0, Grounded == false, vy = 150)
          var launchState = CreateCloseRangeState();
          launchState.Player2.Grounded = false;
          launchState.Player2.Position = new IntVector2(450, 0);
@@ -727,7 +750,6 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         // В Hitstun обычные атаки отклоняются
          var hitstunState = state.Clone();
          hitstunState.Player1.HitstunFrames = 5;
          RefreshPrompts(hitstunState);
@@ -738,7 +760,6 @@ namespace Kageyomi.Core.Tests
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
              }));
 
-         // В Blockstun команды отклоняются
          var blockstunState = state.Clone();
          blockstunState.Player1.BlockstunFrames = 4;
          RefreshPrompts(blockstunState);
@@ -749,7 +770,6 @@ namespace Kageyomi.Core.Tests
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
              }));
 
-         // В Knockdown (пока KnockdownFrames > 0) даже Getup отклоняется
          var kdState = state.Clone();
          kdState.Player1.IsKnockedDown = true;
          kdState.Player1.KnockdownFrames = 4;
@@ -761,7 +781,6 @@ namespace Kageyomi.Core.Tests
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
              }));
 
-         // В окне Wakeup (KnockdownFrames == 0) недоступны обычные атаки и блоки
          kdState.Player1.KnockdownFrames = 0;
          RefreshPrompts(kdState);
          Assert.False(_simulator.ValidateChoice(kdState, PlayerId.Player1, DecisionChoice.StartMove("quick_strike")).IsValid);

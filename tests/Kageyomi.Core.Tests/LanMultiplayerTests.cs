@@ -366,5 +366,48 @@ namespace Kageyomi.Core.Tests
          client.HandleRematchStarted(dummyRematch);
          Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
       }
+      [Fact]
+      public async Task NetworkSerialization_PreservesCumulativeDIHorizontalApplied()
+      {
+         var catalog = new DefaultActionCatalog();
+         var simulator = new SimulationEngine(catalog);
+
+         // 1. Проверка маппинга граничных значений ±DIMaxHorizontalCumulative
+         var sampleState = simulator.CreateInitialState();
+         sampleState.Player1.CumulativeDIHorizontalApplied = SimulationConstants.DIMaxHorizontalCumulative;
+         sampleState.Player2.CumulativeDIHorizontalApplied = -SimulationConstants.DIMaxHorizontalCumulative;
+
+         var roundTripped = NetworkMapper.ToDomain(NetworkMapper.ToDto(sampleState), catalog);
+         Assert.Equal(SimulationConstants.DIMaxHorizontalCumulative, roundTripped.Player1.CumulativeDIHorizontalApplied);
+         Assert.Equal(-SimulationConstants.DIMaxHorizontalCumulative, roundTripped.Player2.CumulativeDIHorizontalApplied);
+
+         // 2. Проверка синхронизации накопленного DI по TCP в реальном loopback-матче
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var _h = host;
+         await using var _c = client;
+
+         // Сближаем бойцов через Step High (P1 и P2), чтобы Uppercut гарантированно достал
+         Assert.True((await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))).IsValid);
+         await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 10 && client.CurrentSnapshot!.FrameIndex == 10);
+
+         // P1 бьёт Uppercut (активен на кадре 17), P2 ждёт (6 кадров -> кадр 16, затем ещё раз ждёт)
+         Assert.True((await host.SubmitLocalChoiceAsync(2, 10, DecisionChoice.StartMove("uppercut"))).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(2, 10, DecisionChoice.StartMove("wait"))).IsValid);
+         await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 16 && client.CurrentSnapshot!.FrameIndex == 16);
+
+         Assert.True((await client.SubmitLocalChoiceAsync(3, 16, DecisionChoice.StartMove("wait"))).IsValid);
+         await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 17 && client.CurrentSnapshot!.FrameIndex == 17);
+
+         // На кадре 17 у P2 открыто окно HitReaction -> выбираем DI вправо, после чего P1 доигрывает Recovery до кадра 35
+         Assert.True((await client.SubmitLocalChoiceAsync(4, 17, DecisionChoice.ReactWithDI(DIDirection.Right))).IsValid);
+         await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 35 && client.CurrentSnapshot!.FrameIndex == 35);
+
+         var hostDI = host.GetPublicStateCopy()!.Player2.CumulativeDIHorizontalApplied;
+         var clientDI = client.GetPublicStateCopy()!.Player2.CumulativeDIHorizontalApplied;
+
+         Assert.True(hostDI > 0);
+         Assert.Equal(hostDI, clientDI);
+      }
    }
 }
