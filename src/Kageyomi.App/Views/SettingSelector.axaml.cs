@@ -140,13 +140,11 @@ public partial class SettingSelector : UserControl
 
         if (e.Key is Key.Left or Key.Right)
         {
-            UiAudio.Request(this, AudioUiCue.Adjust);
             e.Handled = true;
             StepRequested?.Invoke(e.Key == Key.Left ? -1 : 1);
         }
         else if (e.Key is Key.Enter or Key.Space)
         {
-            UiAudio.Request(this, AudioUiCue.Adjust);
             e.Handled = true;
             StepRequested?.Invoke(1);
         }

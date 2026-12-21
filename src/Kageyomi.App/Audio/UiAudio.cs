@@ -31,6 +31,9 @@ public static class UiAudio
     public static void Request(Interactive source, AudioUiCue cue)
     {
         ArgumentNullException.ThrowIfNull(source);
+        // Пошаговая настройка и служебная навигация не звучат: это уменьшает шум интерфейса.
+        if (cue == AudioUiCue.Adjust)
+            return;
         source.RaiseEvent(new UiAudioRequestedEventArgs(RequestedEvent, cue));
     }
 }
@@ -48,7 +51,11 @@ internal static class UiAudioRouting
         root.AddHandler(Button.ClickEvent, (_, args) =>
         {
             if (args.Source is Button button)
-                play(UiAudioCueResolver.Resolve(button.Name));
+            {
+                var cue = UiAudioCueResolver.Resolve(button.Name);
+                if (cue != AudioUiCue.Adjust)
+                    play(cue);
+            }
         }, RoutingStrategies.Bubble);
         root.AddHandler(UiAudio.RequestedEvent, (_, args) => play(args.Cue), RoutingStrategies.Bubble);
     }

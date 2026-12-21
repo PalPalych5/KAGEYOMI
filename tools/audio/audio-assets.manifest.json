@@ -3,81 +3,33 @@
   "generator": "tools/audio/prepare_audio_assets.py",
   "assets": [
     {
-      "output": "Music/menu_theme.wav",
-      "kind": "music",
-      "transform": "Декодирование OGG, ресемплинг 44.1→22.05 кГц, нормализация RMS −20 dBFS, 2-секундный equal-power кроссфейд конца в начало для бесшовного цикла.",
-      "source": {
-        "path": "hot_spring_town_1.ogg",
-        "title": "Hot Springs Town",
-        "author": "Kistol",
-        "pageUrl": "https://opengameart.org/content/hot-springs-town",
-        "license": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "2a38145b9f898aab620ff6b70e2ceb7604fe01e3eeee1a2e34f885796d654869"
-      },
-      "runtime": {
-        "bytes": 13935644,
-        "sha256": "311948939941406af0530076ca4abbb80b2b59b1a462e481c05f0dc07b633522",
-        "durationSeconds": 158.0,
-        "sampleRate": 22050,
-        "channels": 2,
-        "subtype": "PCM_16",
-        "rmsDb": -20.0,
-        "peakDb": -3.98
-      }
-    },
-    {
-      "output": "Music/battle_theme.wav",
-      "kind": "music",
-      "transform": "Декодирование OGG, ресемплинг 44.1→22.05 кГц, нормализация RMS −20 dBFS, 1-секундный equal-power кроссфейд для бесшовного цикла.",
-      "source": {
-        "path": "dark_shrine_loop.ogg",
-        "title": "Dark Shrine Loop",
-        "author": "qubodup (remix of «Shrine» by yd)",
-        "pageUrl": "https://opengameart.org/content/dark-shrine-loop",
-        "license": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "9580618dc851f70c3a11b5ff87672867de44cd38b35dabf926d6befde20e78d0"
-      },
-      "runtime": {
-        "bytes": 4901540,
-        "sha256": "341d0a0ef93ec5c11f19708f384f8593b9fed2f8a75aff9d988bce945645cb3d",
-        "durationSeconds": 55.572517,
-        "sampleRate": 22050,
-        "channels": 2,
-        "subtype": "PCM_16",
-        "rmsDb": -20.0,
-        "peakDb": -3.9
-      }
-    },
-    {
       "output": "Ambience/menu_garden.wav",
       "kind": "ambience",
-      "transform": "Декодирование OGG, ресемплинг 48→22.05 кГц, моно, нормализация RMS −26 dBFS, 1.5-секундный кроссфейд цикла.",
+      "transform": "Декодирование FLAC, ресемплинг к 22.05 кГц, моно, нормализация RMS −28 dBFS, 1.5-секундный кроссфейд цикла.",
       "source": {
-        "path": "ambient_birds.ogg",
-        "title": "Ambient Bird Sounds",
-        "author": "isaiah658",
-        "pageUrl": "https://opengameart.org/content/ambient-bird-sounds",
+        "path": "freesound/606960__magnesus__wind-in-a-forest.flac",
+        "title": "Wind in a forest",
+        "author": "Magnesus",
+        "pageUrl": "https://freesound.org/people/Magnesus/sounds/606960/",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "359e4e3f9da9d75aac64cede511c7e3ef8b461f9d9f8c230f8f80e44c4b3e35f"
+        "sha256": "857a9f3951d79852f2f4ce8ad71b54e53d8765a8afc20bd9c99edcb85dc05083"
       },
       "runtime": {
-        "bytes": 1287246,
-        "sha256": "93634919fc3ddaae41716c7101f756c05050e4a11c8b40181140b6d928babc55",
-        "durationSeconds": 29.188254,
+        "bytes": 1110494,
+        "sha256": "1d6531f609ebc5a4d1ee5b627a2f4310e14f932daea06f911ee817f77844194e",
+        "durationSeconds": 25.180272,
         "sampleRate": 22050,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -26.0,
-        "peakDb": -3.12
+        "rmsDb": -28.0,
+        "peakDb": -5.47
       }
     },
     {
       "output": "Ambience/battle_waterfall.wav",
       "kind": "ambience",
-      "transform": "Фрагмент 00:30–01:10 исходной записи, ресемплинг 48→22.05 кГц, моно, нормализация RMS −26 dBFS, 3-секундный кроссфейд цикла.",
+      "transform": "Фрагмент 00:30–01:10 исходной записи, ресемплинг 48→22.05 кГц, моно, нормализация RMS −28 dBFS, 3-секундный кроссфейд цикла.",
       "source": {
         "path": "park_ambience_river.wav",
         "title": "Park ambiences",
@@ -85,136 +37,112 @@
         "pageUrl": "https://opengameart.org/content/park-ambiences",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "f2dbec0ca21c24740cc57c0317a0c250d581c63eb96f21269aebeaed018ec686"
+        "sha256": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf"
       },
       "runtime": {
         "bytes": 1631744,
-        "sha256": "43743e59fade7357b98ff2ee2abbcd8e6a1853f544cca11fb13bb6ea48787609",
+        "sha256": "6f9ab979fa58255ebd2d667fa638c0aca4a4bf626ca06feadebd443a313f5d0c",
         "durationSeconds": 37.0,
         "sampleRate": 22050,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -26.0,
-        "peakDb": -10.78
+        "rmsDb": -28.0,
+        "peakDb": -12.78
       }
     },
     {
       "output": "Ui/ui_click.wav",
       "kind": "sfx",
-      "transform": "Короткий щелчок выбора; моно, peak −3 dBFS.",
+      "transform": "Мягкий удар по woodblock; моно, peak −3 dBFS.",
       "source": {
-        "path": "kenney_interfaceSounds/Audio/select_001.ogg",
-        "title": "Interface Sounds (1.0)",
-        "author": "Kenney (www.kenney.nl)",
-        "pageUrl": "https://opengameart.org/content/interface-sounds",
+        "path": "freesound/692828__hollandm__woodblock-soft.wav",
+        "title": "Woodblock-soft.wav",
+        "author": "hollandm",
+        "pageUrl": "https://freesound.org/people/hollandm/sounds/692828/",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "aec0c31ea934a35936ae0d2ab8fac8123c93aa5647f935853a58dbaf90278b7a"
+        "sha256": "995620f09197c48feeb408684d8cd6f1362248ee2bc7672066b84f57303bdad0"
       },
       "runtime": {
-        "bytes": 3862,
-        "sha256": "17f9e24a8f1d1e24a7b6de0d79ea171449af9db08e2e375dc2445d6b8b7569b6",
-        "durationSeconds": 0.043288,
+        "bytes": 17278,
+        "sha256": "de30ee9204075f4a49b30fbf799db6acbb20626b4334f70d72a65ae8159a9822",
+        "durationSeconds": 0.195397,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -20.01,
+        "rmsDb": -26.31,
         "peakDb": -3.0
       }
     },
     {
       "output": "Ui/ui_confirm.wav",
       "kind": "sfx",
-      "transform": "Мягкое подтверждение; моно, peak −3 dBFS.",
+      "transform": "Тактильный деревянный щелчок подтверждения; моно, peak −3 dBFS.",
       "source": {
-        "path": "kenney_interfaceSounds/Audio/confirmation_003.ogg",
-        "title": "Interface Sounds (1.0)",
-        "author": "Kenney (www.kenney.nl)",
-        "pageUrl": "https://opengameart.org/content/interface-sounds",
+        "path": "freesound/822568__qubodup__user-interface-elegant-wooden-confirmation-sound.wav",
+        "title": "User Interface Elegant Wooden Confirmation Sound",
+        "author": "qubodup",
+        "pageUrl": "https://freesound.org/people/qubodup/sounds/822568/",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "3091bf0be0497f825769ee0733ca7bdc3bcd59bd6c6e8f2ba8f93d580ff38022"
+        "sha256": "b5769a33ddd219dfb8a88eafd3e3610360586e00490a1e86751e003fb461df66"
       },
       "runtime": {
-        "bytes": 28446,
-        "sha256": "e2361ea2de47a1db50fb38ecf0f032587150c12cc893ddfb3212b131ca7c9be6",
-        "durationSeconds": 0.322018,
+        "bytes": 22600,
+        "sha256": "a3dd216851eddd095854ccf06b2e9f884a92fba58a82dc052b8a24f50fd8b9e9",
+        "durationSeconds": 0.255737,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -17.16,
+        "rmsDb": -25.38,
         "peakDb": -3.0
       }
     },
     {
       "output": "Ui/ui_back.wav",
       "kind": "sfx",
-      "transform": "Мягкий возврат/отмена; моно, peak −3 dBFS.",
+      "transform": "Мягкий шелест бумаги; моно, peak −3 dBFS.",
       "source": {
-        "path": "kenney_interfaceSounds/Audio/back_002.ogg",
-        "title": "Interface Sounds (1.0)",
-        "author": "Kenney (www.kenney.nl)",
-        "pageUrl": "https://opengameart.org/content/interface-sounds",
+        "path": "paper/Paper Sound - 1.wav",
+        "title": "Various Paper Sound Effects",
+        "author": "Luckius",
+        "pageUrl": "https://opengameart.org/content/various-paper-sound-effects",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "61581c58194e3f19f531072edabbc344204c7e0a2887b8ededce4357bcf09195"
+        "sha256": "d04ac578637259182dc4c9e03664217d9c80c0da90d5784563dbe43bd6a264cc"
       },
       "runtime": {
-        "bytes": 6204,
-        "sha256": "1d05861adff7e99d8f6b056c0975ea75380da4506f671e02e9647c00760a1fad",
-        "durationSeconds": 0.069841,
+        "bytes": 43052,
+        "sha256": "a0030604250e06232c1a630b85f76f6ab016e1de01188f55b95c385c2a1b654b",
+        "durationSeconds": 0.487619,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -19.17,
+        "rmsDb": -26.08,
         "peakDb": -3.0
       }
     },
     {
       "output": "Ui/ui_denied.wav",
       "kind": "sfx",
-      "transform": "Короткий отказ/ошибка; моно, peak −3 dBFS.",
+      "transform": "Приглушённый низкий деревянный стук отказа; моно, peak −3 dBFS.",
       "source": {
-        "path": "kenney_interfaceSounds/Audio/error_004.ogg",
-        "title": "Interface Sounds (1.0)",
-        "author": "Kenney (www.kenney.nl)",
-        "pageUrl": "https://opengameart.org/content/interface-sounds",
+        "path": "wood_metal/wood_hit_05.ogg",
+        "title": "100 CC0 metal and wood SFX",
+        "author": "rubberduck",
+        "pageUrl": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "0b574cea597d96507e782ae9764f88482ce49f46e931e57054bf7150047f2d69"
+        "sha256": "a6e1a4cfb65c4fc46248b3db84666275d466c2434c283028c7f0ce70035e75de"
       },
       "runtime": {
-        "bytes": 9102,
-        "sha256": "62e3748029787068ef1447b750b75827fa0c467374e070db38e06718e980f772",
-        "durationSeconds": 0.102698,
+        "bytes": 12522,
+        "sha256": "ad162da25cb327f99f340e8b2a1e4c6628654797aefa4b58a8b17aae48efe0b7",
+        "durationSeconds": 0.141474,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -17.11,
-        "peakDb": -3.0
-      }
-    },
-    {
-      "output": "Ui/ui_adjust.wav",
-      "kind": "sfx",
-      "transform": "Тихий шаг регулировки; моно, peak −3 dBFS.",
-      "source": {
-        "path": "kenney_interfaceSounds/Audio/toggle_004.ogg",
-        "title": "Interface Sounds (1.0)",
-        "author": "Kenney (www.kenney.nl)",
-        "pageUrl": "https://opengameart.org/content/interface-sounds",
-        "license": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "d7bf2236fc95a0fe1e3b278259392bcb062644e2d4ec5f9c96f7c09a9928262f"
-      },
-      "runtime": {
-        "bytes": 5880,
-        "sha256": "c46e19b38d7a73c9a36af941abef13a6609bbd6581a06a8fb1929767e9bded4a",
-        "durationSeconds": 0.066168,
-        "sampleRate": 44100,
-        "channels": 1,
-        "subtype": "PCM_16",
-        "rmsDb": -13.29,
+        "rmsDb": -23.64,
         "peakDb": -3.0
       }
     },
@@ -341,48 +269,48 @@
     {
       "output": "Combat/block.wav",
       "kind": "sfx",
-      "transform": "Глухой удар по блоку; моно, peak −3 dBFS.",
+      "transform": "Короткий глухой удар блока; моно, peak −3 dBFS.",
       "source": {
-        "path": "impact_blocks/impact.10.ogg",
+        "path": "impact_blocks/impact.8.ogg",
         "title": "10 Impact/Shield Blocks",
         "author": "StarNinjas",
         "pageUrl": "https://opengameart.org/content/10-impactshield-blocks",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "d51c100b3ac661628a2eea9168e56011feb78d8142495c19981d2356dcd339a8"
+        "sha256": "ea0351509f3ecb6a1e01e508de5706b37b5cadcb1b285c4656a4cf6bbf4e2784"
       },
       "runtime": {
-        "bytes": 54888,
-        "sha256": "4455fbc884e8c7a350753a51e4ef042346591eaab9b65cfa72582d9fc0787302",
-        "durationSeconds": 0.621814,
+        "bytes": 48228,
+        "sha256": "60560dbb0cd6e38cbc6f05dde0f06be87f4be3153b2da4dadb028ada71e54dab",
+        "durationSeconds": 0.546304,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -26.97,
+        "rmsDb": -27.54,
         "peakDb": -3.0
       }
     },
     {
       "output": "Combat/parry.wav",
       "kind": "sfx",
-      "transform": "Короткий звон парирования; моно, peak −3 dBFS.",
+      "transform": "Более звонкий металлический резонанс парирования; моно, peak −3 dBFS.",
       "source": {
-        "path": "sword_clash/sword_clash.5.ogg",
+        "path": "sword_clash/sword_clash.3.ogg",
         "title": "20 Sword Sound Effects (Attacks and Clashes)",
         "author": "StarNinjas",
         "pageUrl": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "09e36369f2556e6a234ce78ec797447518ef7671f8224fc64747a7fa66ea229a"
+        "sha256": "6c588bc79b7e4fe202e3b65fa849954d684d2d2342f6ad04813540854c421663"
       },
       "runtime": {
-        "bytes": 50898,
-        "sha256": "3875e522ab7b4fc4bf9115d496a9c0190505f82ecbcc982833c880f69092770d",
-        "durationSeconds": 0.576576,
+        "bytes": 81964,
+        "sha256": "4fdc69721df2779f0ffad09b268800bcd6a08f4e6f696c54ef15c341adadd11c",
+        "durationSeconds": 0.928798,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -24.07,
+        "rmsDb": -24.64,
         "peakDb": -3.0
       }
     },
@@ -413,24 +341,24 @@
     {
       "output": "Combat/burst.wav",
       "kind": "sfx",
-      "transform": "Импульс Burst; моно, peak −3 dBFS.",
+      "transform": "Длинный звенящий акцент специального действия; моно, peak −3 dBFS.",
       "source": {
-        "path": "impact_blocks/impact.4.ogg",
-        "title": "10 Impact/Shield Blocks",
+        "path": "sword_clash/sword_clash.9.ogg",
+        "title": "20 Sword Sound Effects (Attacks and Clashes)",
         "author": "StarNinjas",
-        "pageUrl": "https://opengameart.org/content/10-impactshield-blocks",
+        "pageUrl": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "15aff919bdc41aa1b6458132e67db84e488b0708abff024afc7a475f17a98b3c"
+        "sha256": "aabd55ad99a1d171b50d741923077488a1021460fab35adf4fb7f36def49adc0"
       },
       "runtime": {
-        "bytes": 103672,
-        "sha256": "8582954a54c25f5816aaa752ac23840229bdf21b5f5236944728cde46436c802",
-        "durationSeconds": 1.174921,
+        "bytes": 96300,
+        "sha256": "9ab13126ffb003761471e6f00a7243448acc652814ea5ebd07aa0a7f7a9b8c09",
+        "durationSeconds": 1.091338,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -28.54,
+        "rmsDb": -28.1,
         "peakDb": -3.0
       }
     },
@@ -485,96 +413,72 @@
     {
       "output": "Stingers/match_start.wav",
       "kind": "sfx",
-      "transform": "Гонг начала матча; моно, peak −3 dBFS.",
+      "transform": "Мягкий малый гонг, начало матча; обрезка до 3.0 с с затуханием 0.8 с, моно, peak −3 dBFS.",
       "source": {
-        "path": "100_cc0_sfx/gong_01.ogg",
-        "title": "100 CC0 SFX",
-        "author": "rubberduck",
-        "pageUrl": "https://opengameart.org/content/100-cc0-sfx",
+        "path": "freesound/369428__cabled_mess__small-gong_soft-hit_raw.wav",
+        "title": "Small Gong_Soft Hit_RAW",
+        "author": "cabled_mess",
+        "pageUrl": "https://freesound.org/people/cabled_mess/sounds/369428/",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "4780a38e91688b59899b3679cf3534b4b75654b45a177af9d9fb681c447f7f9a"
+        "sha256": "99d1478577d8012bff9438e9b380de6cbca7d00427ec3710480c1914ca3aa780"
       },
       "runtime": {
-        "bytes": 125670,
-        "sha256": "58e60fb4b92178540893c8b62504b3428e64fe044fd18f4834d8cb387dd335d8",
-        "durationSeconds": 1.424331,
+        "bytes": 264644,
+        "sha256": "86a71309fbc368435ab27d33721b60904f8a05cff887d48b420d28ddf9350103",
+        "durationSeconds": 3.0,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -23.55,
-        "peakDb": -3.0
-      }
-    },
-    {
-      "output": "Stingers/match_victory.wav",
-      "kind": "sfx",
-      "transform": "Стальной язычковый барабан, победа; моно, peak −3 dBFS.",
-      "source": {
-        "path": "mystery_sting.ogg",
-        "title": "Mystery Sting",
-        "author": "railkill",
-        "pageUrl": "https://opengameart.org/content/mystery-sting",
-        "license": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "419d40045111692f6fab58e1dbbe23c5ecdd661f44af16ab04473b3c843c0497"
-      },
-      "runtime": {
-        "bytes": 490174,
-        "sha256": "23fc894e7c46630f3891830de569f6cfe13b612a5d09e90062a0d10c3c321187",
-        "durationSeconds": 5.557029,
-        "sampleRate": 44100,
-        "channels": 1,
-        "subtype": "PCM_16",
-        "rmsDb": -17.77,
+        "rmsDb": -19.9,
         "peakDb": -3.0
       }
     },
     {
       "output": "Stingers/match_defeat.wav",
       "kind": "sfx",
-      "transform": "Низкий гонг, поражение; моно, peak −3 dBFS.",
+      "transform": "Низкий мягкий гонг, поражение; обрезка до 5.0 с с затуханием 1.2 с, моно, peak −3 dBFS.",
       "source": {
-        "path": "100_cc0_sfx/gong_02.ogg",
-        "title": "100 CC0 SFX",
-        "author": "rubberduck",
-        "pageUrl": "https://opengameart.org/content/100-cc0-sfx",
+        "path": "freesound/119545__vrodge__instrument_gong_soft.aiff",
+        "title": "Instrument_gong_soft.aif",
+        "author": "vrodge",
+        "pageUrl": "https://freesound.org/people/vrodge/sounds/119545/",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "eb53bd74d92ed2422568ed5770615b177b0a4d281f55959e6aa263d756412524"
+        "sha256": "987e9ae2977d28e5a1c1d5108c5329406d53f81e2f8ed6bd0c172177ce6cbbbd"
       },
       "runtime": {
-        "bytes": 94482,
-        "sha256": "66d6a183febcd8cda9c9ea8077bb95d0c7503af9843ab4e77a9b752cd88f0874",
-        "durationSeconds": 1.070726,
+        "bytes": 441044,
+        "sha256": "b581ae1f9c9015e7f6be85bf63e466a52f5dc9d6a09d223317ac661c264cc260",
+        "durationSeconds": 5.0,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -21.78,
+        "rmsDb": -22.6,
         "peakDb": -3.0
       }
     },
     {
       "output": "Stingers/match_draw.wav",
       "kind": "sfx",
-      "transform": "Колокол, ничья; моно, peak −3 dBFS.",
+      "transform": "Японский храмовый колокол, ничья; обрезка до 6.0 с с затуханием 1.5 с, моно, peak −3 dBFS.",
       "source": {
-        "path": "100_cc0_sfx/bell_01.ogg",
-        "title": "100 CC0 SFX",
-        "author": "rubberduck",
-        "pageUrl": "https://opengameart.org/content/100-cc0-sfx",
+        "path": "freesound/668647__tec_studio__temple_bell_002.wav",
+        "title": "temple_bell_002.wav",
+        "author": "tec_studio",
+        "pageUrl": "https://freesound.org/people/tec_studio/sounds/668647/",
         "license": "CC0 1.0 Universal",
         "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "sha256": "b29cf8f3885eb2a266a16455227288dd3e004ea0414d2823b1a8677915f862d1"
+        "sha256": "9e98568a304e710113290b2ac72d75d94e2b3822424dda27271adb4e47cf8dea"
       },
       "runtime": {
-        "bytes": 111864,
-        "sha256": "d9904688dfd54b7176a0eca88323add9e94fabc86ed90fff429ad7740e0b1c36",
-        "durationSeconds": 1.2678,
+        "bytes": 529244,
+        "sha256": "eff28d6c06ad3829d280850cfd3137b930b79bb9320d94b6472d4cac78d8b8b2",
+        "durationSeconds": 6.0,
         "sampleRate": 44100,
         "channels": 1,
         "subtype": "PCM_16",
-        "rmsDb": -26.89,
+        "rmsDb": -13.09,
         "peakDb": -3.0
       }
     }

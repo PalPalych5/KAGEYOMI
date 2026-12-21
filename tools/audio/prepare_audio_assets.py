@@ -58,14 +58,10 @@ class AssetRecipe:
     loop_fade_s: float | None = None
     start_s: float = 0.0
     duration_s: float | None = None
+    max_duration_s: float | None = None
+    fade_out_s: float | None = None
 
 
-KENNEY = SourceInfo(
-    source="kenney_interfaceSounds/Audio/{file}",
-    page_url="https://opengameart.org/content/interface-sounds",
-    title="Interface Sounds (1.0)",
-    author="Kenney (www.kenney.nl)",
-)
 SWOSHES = SourceInfo(
     source="swoshes/{file}",
     page_url="https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes",
@@ -102,35 +98,59 @@ SWISHES = SourceInfo(
     title="Swishes Sound Pack",
     author="artisticdude",
 )
-MYSTERY_STING = SourceInfo(
-    source="mystery_sting.ogg",
-    page_url="https://opengameart.org/content/mystery-sting",
-    title="Mystery Sting",
-    author="railkill",
+WOOD_METAL = SourceInfo(
+    source="wood_metal/{file}",
+    page_url="https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    title="100 CC0 metal and wood SFX",
+    author="rubberduck",
 )
-HOT_SPRINGS = SourceInfo(
-    source="hot_spring_town_1.ogg",
-    page_url="https://opengameart.org/content/hot-springs-town",
-    title="Hot Springs Town",
-    author="Kistol",
-)
-DARK_SHRINE = SourceInfo(
-    source="dark_shrine_loop.ogg",
-    page_url="https://opengameart.org/content/dark-shrine-loop",
-    title="Dark Shrine Loop",
-    author="qubodup (remix of «Shrine» by yd)",
-)
-AMBIENT_BIRDS = SourceInfo(
-    source="ambient_birds.ogg",
-    page_url="https://opengameart.org/content/ambient-bird-sounds",
-    title="Ambient Bird Sounds",
-    author="isaiah658",
+PAPER_SOUNDS = SourceInfo(
+    source="paper/{file}",
+    page_url="https://opengameart.org/content/various-paper-sound-effects",
+    title="Various Paper Sound Effects",
+    author="Luckius",
 )
 PARK_AMBIENCES = SourceInfo(
     source="park_ambience_river.wav",
     page_url="https://opengameart.org/content/park-ambiences",
     title="Park ambiences",
     author="Thimras",
+)
+FREESOUND_HOLLANDM = SourceInfo(
+    source="freesound/692828__hollandm__woodblock-soft.wav",
+    page_url="https://freesound.org/people/hollandm/sounds/692828/",
+    title="Woodblock-soft.wav",
+    author="hollandm",
+)
+FREESOUND_QUBODUP = SourceInfo(
+    source="freesound/822568__qubodup__user-interface-elegant-wooden-confirmation-sound.wav",
+    page_url="https://freesound.org/people/qubodup/sounds/822568/",
+    title="User Interface Elegant Wooden Confirmation Sound",
+    author="qubodup",
+)
+FREESOUND_MAGNESUS = SourceInfo(
+    source="freesound/606960__magnesus__wind-in-a-forest.flac",
+    page_url="https://freesound.org/people/Magnesus/sounds/606960/",
+    title="Wind in a forest",
+    author="Magnesus",
+)
+FREESOUND_CABLED_MESS = SourceInfo(
+    source="freesound/369428__cabled_mess__small-gong_soft-hit_raw.wav",
+    page_url="https://freesound.org/people/cabled_mess/sounds/369428/",
+    title="Small Gong_Soft Hit_RAW",
+    author="cabled_mess",
+)
+FREESOUND_VRODGE = SourceInfo(
+    source="freesound/119545__vrodge__instrument_gong_soft.aiff",
+    page_url="https://freesound.org/people/vrodge/sounds/119545/",
+    title="Instrument_gong_soft.aif",
+    author="vrodge",
+)
+FREESOUND_TEC_STUDIO = SourceInfo(
+    source="freesound/668647__tec_studio__temple_bell_002.wav",
+    page_url="https://freesound.org/people/tec_studio/sounds/668647/",
+    title="temple_bell_002.wav",
+    author="tec_studio",
 )
 
 
@@ -147,6 +167,8 @@ def recipe(
     loop_fade_s: float | None = None,
     start_s: float = 0.0,
     duration_s: float | None = None,
+    max_duration_s: float | None = None,
+    fade_out_s: float | None = None,
 ) -> tuple[AssetRecipe, SourceInfo]:
     source = info.source.format(file=Path(output).stem)
     return (
@@ -162,6 +184,8 @@ def recipe(
             loop_fade_s=loop_fade_s,
             start_s=start_s,
             duration_s=duration_s,
+            max_duration_s=max_duration_s,
+            fade_out_s=fade_out_s,
         ),
         info,
     )
@@ -178,36 +202,14 @@ def build_recipes() -> list[tuple[AssetRecipe, SourceInfo]]:
 
     items: list[tuple[AssetRecipe, SourceInfo]] = [
         recipe(
-            "Music/menu_theme.wav",
-            HOT_SPRINGS,
-            "music",
-            "Декодирование OGG, ресемплинг 44.1→22.05 кГц, нормализация RMS −20 dBFS, "
-            "2-секундный equal-power кроссфейд конца в начало для бесшовного цикла.",
-            channels=2,
-            sample_rate=OUTPUT_SAMPLE_RATE,
-            target_rms_db=-20.0,
-            loop_fade_s=2.0,
-        ),
-        recipe(
-            "Music/battle_theme.wav",
-            DARK_SHRINE,
-            "music",
-            "Декодирование OGG, ресемплинг 44.1→22.05 кГц, нормализация RMS −20 dBFS, "
-            "1-секундный equal-power кроссфейд для бесшовного цикла.",
-            channels=2,
-            sample_rate=OUTPUT_SAMPLE_RATE,
-            target_rms_db=-20.0,
-            loop_fade_s=1.0,
-        ),
-        recipe(
             "Ambience/menu_garden.wav",
-            AMBIENT_BIRDS,
+            FREESOUND_MAGNESUS,
             "ambience",
-            "Декодирование OGG, ресемплинг 48→22.05 кГц, моно, нормализация RMS −26 dBFS, "
+            "Декодирование FLAC, ресемплинг к 22.05 кГц, моно, нормализация RMS −28 dBFS, "
             "1.5-секундный кроссфейд цикла.",
             channels=1,
             sample_rate=OUTPUT_SAMPLE_RATE,
-            target_rms_db=-26.0,
+            target_rms_db=-28.0,
             loop_fade_s=1.5,
         ),
         recipe(
@@ -215,25 +217,45 @@ def build_recipes() -> list[tuple[AssetRecipe, SourceInfo]]:
             PARK_AMBIENCES,
             "ambience",
             "Фрагмент 00:30–01:10 исходной записи, ресемплинг 48→22.05 кГц, моно, "
-            "нормализация RMS −26 dBFS, 3-секундный кроссфейд цикла.",
+            "нормализация RMS −28 dBFS, 3-секундный кроссфейд цикла.",
             channels=1,
             sample_rate=OUTPUT_SAMPLE_RATE,
-            target_rms_db=-26.0,
+            target_rms_db=-28.0,
             loop_fade_s=3.0,
             start_s=30.0,
             duration_s=40.0,
         ),
     ]
 
-    # UI sounds: Kenney Interface Sounds (CC0).
-    for output, file, notes in [
-        ("Ui/ui_click.wav", "select_001.ogg", "Короткий щелчок выбора; моно, peak −3 dBFS."),
-        ("Ui/ui_confirm.wav", "confirmation_003.ogg", "Мягкое подтверждение; моно, peak −3 dBFS."),
-        ("Ui/ui_back.wav", "back_002.ogg", "Мягкий возврат/отмена; моно, peak −3 dBFS."),
-        ("Ui/ui_denied.wav", "error_004.ogg", "Короткий отказ/ошибка; моно, peak −3 dBFS."),
-        ("Ui/ui_adjust.wav", "toggle_004.ogg", "Тихий шаг регулировки; моно, peak −3 dBFS."),
-    ]:
-        items.append(recipe(output, named(KENNEY, file), "sfx", notes))
+    # UI sounds: natural wood/paper cues (CC0).
+    items.extend(
+        [
+            recipe(
+                "Ui/ui_click.wav",
+                FREESOUND_HOLLANDM,
+                "sfx",
+                "Мягкий удар по woodblock; моно, peak −3 dBFS.",
+            ),
+            recipe(
+                "Ui/ui_confirm.wav",
+                FREESOUND_QUBODUP,
+                "sfx",
+                "Тактильный деревянный щелчок подтверждения; моно, peak −3 dBFS.",
+            ),
+            recipe(
+                "Ui/ui_back.wav",
+                named(PAPER_SOUNDS, "Paper Sound - 1.wav"),
+                "sfx",
+                "Мягкий шелест бумаги; моно, peak −3 dBFS.",
+            ),
+            recipe(
+                "Ui/ui_denied.wav",
+                named(WOOD_METAL, "wood_hit_05.ogg"),
+                "sfx",
+                "Приглушённый низкий деревянный стук отказа; моно, peak −3 dBFS.",
+            ),
+        ]
+    )
 
     # Combat sounds.
     items.extend(
@@ -270,15 +292,15 @@ def build_recipes() -> list[tuple[AssetRecipe, SourceInfo]]:
             ),
             recipe(
                 "Combat/block.wav",
-                named(IMPACTS, "impact.10.ogg"),
+                named(IMPACTS, "impact.8.ogg"),
                 "sfx",
-                "Глухой удар по блоку; моно, peak −3 dBFS.",
+                "Короткий глухой удар блока; моно, peak −3 dBFS.",
             ),
             recipe(
                 "Combat/parry.wav",
-                named(SWORD_CLASH, "sword_clash.5.ogg"),
+                named(SWORD_CLASH, "sword_clash.3.ogg"),
                 "sfx",
-                "Короткий звон парирования; моно, peak −3 dBFS.",
+                "Более звонкий металлический резонанс парирования; моно, peak −3 dBFS.",
             ),
             recipe(
                 "Combat/clash.wav",
@@ -288,9 +310,9 @@ def build_recipes() -> list[tuple[AssetRecipe, SourceInfo]]:
             ),
             recipe(
                 "Combat/burst.wav",
-                named(IMPACTS, "impact.4.ogg"),
+                named(SWORD_CLASH, "sword_clash.9.ogg"),
                 "sfx",
-                "Импульс Burst; моно, peak −3 dBFS.",
+                "Длинный звенящий акцент специального действия; моно, peak −3 dBFS.",
             ),
             recipe(
                 "Combat/knockdown.wav",
@@ -306,27 +328,30 @@ def build_recipes() -> list[tuple[AssetRecipe, SourceInfo]]:
             ),
             recipe(
                 "Stingers/match_start.wav",
-                named(CC0_SFX, "gong_01.ogg"),
+                FREESOUND_CABLED_MESS,
                 "sfx",
-                "Гонг начала матча; моно, peak −3 dBFS.",
-            ),
-            recipe(
-                "Stingers/match_victory.wav",
-                MYSTERY_STING,
-                "sfx",
-                "Стальной язычковый барабан, победа; моно, peak −3 dBFS.",
+                "Мягкий малый гонг, начало матча; обрезка до 3.0 с с затуханием 0.8 с, "
+                "моно, peak −3 dBFS.",
+                max_duration_s=3.0,
+                fade_out_s=0.8,
             ),
             recipe(
                 "Stingers/match_defeat.wav",
-                named(CC0_SFX, "gong_02.ogg"),
+                FREESOUND_VRODGE,
                 "sfx",
-                "Низкий гонг, поражение; моно, peak −3 dBFS.",
+                "Низкий мягкий гонг, поражение; обрезка до 5.0 с с затуханием 1.2 с, "
+                "моно, peak −3 dBFS.",
+                max_duration_s=5.0,
+                fade_out_s=1.2,
             ),
             recipe(
                 "Stingers/match_draw.wav",
-                named(CC0_SFX, "bell_01.ogg"),
+                FREESOUND_TEC_STUDIO,
                 "sfx",
-                "Колокол, ничья; моно, peak −3 dBFS.",
+                "Японский храмовый колокол, ничья; обрезка до 6.0 с с затуханием 1.5 с, "
+                "моно, peak −3 dBFS.",
+                max_duration_s=6.0,
+                fade_out_s=1.5,
             ),
         ]
     )
@@ -395,6 +420,18 @@ def apply_edge_fades(data: np.ndarray, rate: int) -> np.ndarray:
     fade_out = min(len(result), max(1, int(rate * 0.025)))
     result[:fade_in] *= np.linspace(0.0, 1.0, fade_in, endpoint=False)[:, None]
     result[-fade_out:] *= np.linspace(1.0, 0.0, fade_out, endpoint=False)[:, None]
+    return result
+
+
+def apply_fade_out(data: np.ndarray, rate: int, seconds: float) -> np.ndarray:
+    if seconds <= 0.0:
+        return data
+    result = data.copy()
+    fade_frames = min(len(result), int(rate * seconds))
+    if fade_frames <= 0:
+        return result
+    curve = np.cos(np.linspace(0.0, np.pi / 2.0, fade_frames, endpoint=True)) ** 2
+    result[-fade_frames:] *= curve[:, None]
     return result
 
 
@@ -479,6 +516,9 @@ def process(
         )
     else:
         data = trim_silence(data, rate)
+        if asset.max_duration_s is not None and len(data) > int(rate * asset.max_duration_s):
+            data = data[: int(rate * asset.max_duration_s)]
+            data = apply_fade_out(data, rate, asset.fade_out_s or 0.0)
         data = apply_edge_fades(data, rate)
         data = normalize(
             data,

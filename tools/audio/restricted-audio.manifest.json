@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "generator": "tools/audio/fetch_restricted_audio.py",
+  "assets": [
+    {
+      "output": "Music/menu_theme.wav",
+      "kind": "music",
+      "distribution": "local-build-only",
+      "transform": "Официальный MP3 бесплатной версии, стерео 44.1→22.05 кГц, 2-секундный equal-power кроссфейд петли, нормализация до RMS −20 dBFS, PCM 16-bit WAV.",
+      "source": {
+        "kind": "http",
+        "title": "杉の朝霧 / Morning mist over cedar trees",
+        "author": "音ノ庵 (OTO NO IORI) / Mahoroba Stock",
+        "pageUrl": "https://stock.st-mahoroba.com/en/cedar-morning-mist/",
+        "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=919",
+        "fileName": "mahoroba_morning_mist.mp3",
+        "sha256": "b50b883252dcb1fa798bb7eb40f814563958e7a5d228a479af481778d3e6945d",
+        "license": "Mahoroba Stock Free License (credit required; no standalone redistribution)",
+        "licenseUrl": "https://stock.st-mahoroba.com/en/terms-of-use/",
+        "credit": "音楽：音ノ庵（OTO NO IORI）　https://stock.st-mahoroba.com/",
+        "termsNote": "Разрешается использование в играх (коммерческих и некоммерческих) при указании авторства; запрещены перераспространение самих аудиофайлов, их продажа и распространение в виде, допускающем отдельное скачивание трека."
+      },
+      "runtime": {
+        "bytes": 17898524,
+        "sha256": "f4facc273a6caa41cb9bbe3e8e53a4b8ca2989a0ee4905c08479f660996bbe65",
+        "durationSeconds": 202.930612,
+        "sampleRate": 22050,
+        "channels": 2,
+        "subtype": "PCM_16",
+        "rmsDb": -20.0,
+        "peakDb": -8.21
+      }
+    },
+    {
+      "output": "Music/battle_theme.wav",
+      "kind": "music",
+      "distribution": "local-build-only",
+      "transform": "Официальный MP3 бесплатной версии, стерео 44.1→22.05 кГц, 1.5-секундный equal-power кроссфейд петли, нормализация до RMS −20 dBFS, PCM 16-bit WAV.",
+      "source": {
+        "kind": "http",
+        "title": "陰陽対峙 / Yin and Yang Confrontation",
+        "author": "音ノ庵 (OTO NO IORI) / Mahoroba Stock",
+        "pageUrl": "https://stock.st-mahoroba.com/en/inyo-taiji/",
+        "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=494",
+        "fileName": "mahoroba_yinyang_confrontation.mp3",
+        "sha256": "205242b475510421fd1eea2fd5fc58ea763d4a37bdb483f3dfa5031115bf7720",
+        "license": "Mahoroba Stock Free License (credit required; no standalone redistribution)",
+        "licenseUrl": "https://stock.st-mahoroba.com/en/terms-of-use/",
+        "credit": "音楽：音ノ庵（OTO NO IORI）　https://stock.st-mahoroba.com/",
+        "termsNote": "Разрешается использование в играх (коммерческих и некоммерческих) при указании авторства; запрещены перераспространение самих аудиофайлов, их продажа и распространение в виде, допускающем отдельное скачивание трека."
+      },
+      "runtime": {
+        "bytes": 23165792,
+        "sha256": "be3573b8e7d6be42b2a0e32205cd7612443b8a59bce8faac324f0754faf59c35",
+        "durationSeconds": 262.650204,
+        "sampleRate": 22050,
+        "channels": 2,
+        "subtype": "PCM_16",
+        "rmsDb": -20.0,
+        "peakDb": -8.11
+      }
+    },
+    {
+      "output": "Stingers/match_victory.wav",
+      "kind": "sfx",
+      "distribution": "local-build-only",
+      "transform": "Из OGG-архива WAFU Vol.63, моно 48→44.1 кГц, обрезка тишины, короткие краевые фейды, пик −3 dBFS, PCM 16-bit WAV.",
+      "source": {
+        "kind": "itch_free_pack",
+        "title": "Otsukare (WAFU Vol.63 — Stay As Long As You Like)",
+        "author": "WAFU Sound Works",
+        "pageUrl": "https://wafusoundworks.itch.io/wafu-vol63-japanese-idle-desktop-pet-music-pack",
+        "downloadUrl": "https://wafusoundworks.itch.io/wafu-vol63-japanese-idle-desktop-pet-music-pack",
+        "packUrl": "https://wafusoundworks.itch.io/wafu-vol63-japanese-idle-desktop-pet-music-pack",
+        "fileName": "wafu_vol63_ogg.zip",
+        "archiveMember": "OGG/Stingers/Cue_Otsukare_01.ogg",
+        "sha256": "ac4eb7231b33784d9db5b72c901d56496b816f630b29c02b193b2cd4e5d37175",
+        "license": "WAFU Sound Works Royalty-Free License (no standalone redistribution)",
+        "licenseUrl": "https://wafusoundworks.itch.io/wafu-vol63-japanese-idle-desktop-pet-music-pack",
+        "credit": "Music: WAFU Sound Works — https://wafusoundworks.itch.io/",
+        "termsNote": "Разрешается бессрочное использование в играх и другом ПО, включая коммерческие проекты, изменение и зацикливание; указание авторства не обязательно. Запрещены перепродажа/перераспространение/сублицензирование самих аудиофайлов как отдельного аудио, загрузка на стриминговые платформы и обучение ИИ."
+      },
+      "runtime": {
+        "bytes": 307718,
+        "sha256": "751ad7708653fe716d51d287a68d00ba7a9420948ef030763ec014bad6702bbd",
+        "durationSeconds": 3.488367,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -15.54,
+        "peakDb": -3.0
+      }
+    }
+  ]
+}

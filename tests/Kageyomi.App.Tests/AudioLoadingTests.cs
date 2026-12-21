@@ -300,12 +300,13 @@ public sealed class AudioLoadingTests
 
             var buffer = new short[44100 * 2];
             output.Source!.Render(buffer);
-            Assert.InRange(buffer[^2], 7900, 8100);
+            int expected = (int)Math.Round(8000 * AudioCatalog.GetMusic(AudioMusicTrack.Battle)!.Gain);
+            Assert.InRange(buffer[^2], expected - 100, expected + 100);
 
             menuRelease.Set();
             await director.WaitForPendingLoadsAsync();
             output.Source.Render(buffer);
-            Assert.InRange(buffer[^2], 7900, 8100);
+            Assert.InRange(buffer[^2], expected - 100, expected + 100);
             Assert.Equal(AudioMusicTrack.Battle, director.CurrentMusic);
         }
         finally
@@ -356,12 +357,13 @@ public sealed class AudioLoadingTests
 
             var buffer = new short[44100 * 2];
             output.Source!.Render(buffer);
-            Assert.InRange(buffer[^2], 7900, 8100);
+            int expected = (int)Math.Round(8000 * AudioCatalog.GetAmbience(AudioAmbienceTrack.Battle)!.Gain);
+            Assert.InRange(buffer[^2], expected - 100, expected + 100);
 
             menuRelease.Set();
             await director.WaitForPendingLoadsAsync();
             output.Source.Render(buffer);
-            Assert.InRange(buffer[^2], 7900, 8100);
+            Assert.InRange(buffer[^2], expected - 100, expected + 100);
             Assert.Equal(AudioAmbienceTrack.Battle, director.CurrentAmbience);
         }
         finally

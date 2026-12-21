@@ -31,4 +31,9 @@
     <ProjectReference Include="..\Kageyomi.Core\Kageyomi.Core.csproj" />
     <ProjectReference Include="..\Kageyomi.Rendering\Kageyomi.Rendering.csproj" />
   </ItemGroup>
+
+  <Target Name="CheckRestrictedAudioAssets" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('Assets\Audio\Music\menu_theme.wav') Or !Exists('Assets\Audio\Music\battle_theme.wav') Or !Exists('Assets\Audio\Stingers\match_victory.wav')"
+           Text="Restricted audio assets are missing. Run: uv run tools/audio/fetch_restricted_audio.py" />
+  </Target>
 </Project>

@@ -347,11 +347,15 @@ public sealed class AudioSystemTests
         string root = FindRepoRoot();
         string audioRoot = Path.Combine(root, "src", "Kageyomi.App", "Assets", "Audio");
         string notice = File.ReadAllText(Path.Combine(audioRoot, "NOTICE.md"));
+        string gitignore = File.ReadAllText(Path.Combine(root, ".gitignore"));
         Assert.True(File.Exists(Path.Combine(audioRoot, "CC0-1.0.txt")));
         Assert.True(File.Exists(Path.Combine(root, "tools", "audio", "prepare_audio_assets.py")));
+        Assert.True(File.Exists(Path.Combine(root, "tools", "audio", "fetch_restricted_audio.py")));
+        Assert.True(File.Exists(Path.Combine(root, "tools", "audio", "restricted-audio.manifest.json")));
 
         var paths = AudioCatalog.AllRelativePaths.ToArray();
         Assert.NotEmpty(paths);
+        Assert.DoesNotContain("Ui/ui_adjust.wav", paths);
         Assert.Contains("Music/menu_theme.wav", paths);
         Assert.Contains("Music/battle_theme.wav", paths);
         Assert.Contains("Ambience/menu_garden.wav", paths);
@@ -379,15 +383,33 @@ public sealed class AudioSystemTests
             Assert.Contains(relativePath, notice);
         }
 
-        string manifestPath = Path.Combine(root, "tools", "audio", "audio-assets.manifest.json");
-        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
-        var assets = manifest.RootElement.GetProperty("assets").EnumerateArray().ToArray();
+        string committedManifestPath = Path.Combine(root, "tools", "audio", "audio-assets.manifest.json");
+        string restrictedManifestPath = Path.Combine(root, "tools", "audio", "restricted-audio.manifest.json");
+        using var committedManifest = JsonDocument.Parse(File.ReadAllText(committedManifestPath));
+        using var restrictedManifest = JsonDocument.Parse(File.ReadAllText(restrictedManifestPath));
+        var committedAssets = committedManifest.RootElement.GetProperty("assets").EnumerateArray().ToArray();
+        var restrictedAssets = restrictedManifest.RootElement.GetProperty("assets").EnumerateArray().ToArray();
+        var assets = committedAssets.Concat(restrictedAssets).ToArray();
         Assert.Equal(paths.Length, assets.Length);
+        Assert.Equal(paths.Length, assets.Select(asset => asset.GetProperty("output").GetString()).Distinct().Count());
+        Assert.Equal(3, restrictedAssets.Length);
+        foreach (var asset in committedAssets)
+        {
+            Assert.Equal("CC0 1.0 Universal", asset.GetProperty("source").GetProperty("license").GetString());
+        }
+        foreach (var asset in restrictedAssets)
+        {
+            string output = asset.GetProperty("output").GetString()!;
+            Assert.Equal("local-build-only", asset.GetProperty("distribution").GetString());
+            Assert.NotEqual("CC0 1.0 Universal", asset.GetProperty("source").GetProperty("license").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("credit").GetString()));
+            Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("termsNote").GetString()));
+            Assert.Contains($"src/Kageyomi.App/Assets/Audio/{output}", gitignore);
+        }
         foreach (var asset in assets)
         {
             string output = asset.GetProperty("output").GetString()!;
             Assert.Contains(output, paths);
-            Assert.Equal("CC0 1.0 Universal", asset.GetProperty("source").GetProperty("license").GetString());
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("author").GetString()));
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("pageUrl").GetString()));
 

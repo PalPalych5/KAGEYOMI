@@ -60,7 +60,6 @@ public partial class SettingsView : UserControl
             slider.DragCompleted += () =>
             {
                 _model?.FlushPendingSave();
-                UiAudio.Request(this, AudioUiCue.Adjust);
             };
         }
 

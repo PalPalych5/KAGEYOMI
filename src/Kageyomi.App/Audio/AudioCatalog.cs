@@ -20,45 +20,46 @@ internal static class AudioCatalog
     private static readonly IReadOnlyDictionary<AudioUiCue, AudioCueSpec> UiCues =
         new Dictionary<AudioUiCue, AudioCueSpec>
         {
-            [AudioUiCue.Click] = new("Ui/ui_click.wav", AudioBus.UiSfx, 0.55f, MaxVoices: 1, MinIntervalMs: 40),
-            [AudioUiCue.Confirm] = new("Ui/ui_confirm.wav", AudioBus.UiSfx, 0.60f, MaxVoices: 1, MinIntervalMs: 60),
-            [AudioUiCue.Back] = new("Ui/ui_back.wav", AudioBus.UiSfx, 0.55f, MaxVoices: 1, MinIntervalMs: 50),
-            [AudioUiCue.Denied] = new("Ui/ui_denied.wav", AudioBus.UiSfx, 0.55f, MaxVoices: 1, MinIntervalMs: 90),
-            [AudioUiCue.Adjust] = new("Ui/ui_adjust.wav", AudioBus.UiSfx, 0.38f, MaxVoices: 1, MinIntervalMs: 35)
+            [AudioUiCue.Click] = new("Ui/ui_click.wav", AudioBus.UiSfx, 0.56f, MaxVoices: 1, MinIntervalMs: 40),
+            [AudioUiCue.Confirm] = new("Ui/ui_confirm.wav", AudioBus.UiSfx, 0.59f, MaxVoices: 1, MinIntervalMs: 60),
+            [AudioUiCue.Back] = new("Ui/ui_back.wav", AudioBus.UiSfx, 0.50f, MaxVoices: 1, MinIntervalMs: 50),
+            [AudioUiCue.Denied] = new("Ui/ui_denied.wav", AudioBus.UiSfx, 0.53f, MaxVoices: 1, MinIntervalMs: 90)
+            // AudioUiCue.Adjust намеренно не имеет ресурса: пошаговая настройка и
+            // служебная навигация не озвучиваются (см. UiAudio).
         };
 
     private static readonly IReadOnlyDictionary<AudioCombatCue, AudioCueSpec> CombatCues =
         new Dictionary<AudioCombatCue, AudioCueSpec>
         {
-            [AudioCombatCue.AttackLight] = new("Combat/attack_light.wav", AudioBus.CombatSfx, 0.65f, MaxVoices: 2, MinIntervalMs: 25),
-            [AudioCombatCue.AttackHeavy] = new("Combat/attack_heavy.wav", AudioBus.CombatSfx, 0.75f, MaxVoices: 2, MinIntervalMs: 25),
-            [AudioCombatCue.AttackSuper] = new("Combat/attack_super.wav", AudioBus.CombatSfx, 0.80f, MaxVoices: 1, MinIntervalMs: 40),
-            [AudioCombatCue.HitLight] = new("Combat/hit_light.wav", AudioBus.CombatSfx, 0.65f, MaxVoices: 2, MinIntervalMs: 25),
-            [AudioCombatCue.HitHeavy] = new("Combat/hit_heavy.wav", AudioBus.CombatSfx, 0.68f, MaxVoices: 2, MinIntervalMs: 25),
-            [AudioCombatCue.Block] = new("Combat/block.wav", AudioBus.CombatSfx, 1.10f, MaxVoices: 2, MinIntervalMs: 25),
-            [AudioCombatCue.Parry] = new("Combat/parry.wav", AudioBus.CombatSfx, 1.15f, MaxVoices: 1, MinIntervalMs: 40),
-            [AudioCombatCue.Clash] = new("Combat/clash.wav", AudioBus.CombatSfx, 1.05f, MaxVoices: 1, MinIntervalMs: 40),
-            [AudioCombatCue.Burst] = new("Combat/burst.wav", AudioBus.CombatSfx, 1.25f, MaxVoices: 1, MinIntervalMs: 80),
-            [AudioCombatCue.Knockdown] = new("Combat/knockdown.wav", AudioBus.CombatSfx, 0.70f, MaxVoices: 1, MinIntervalMs: 50),
-            [AudioCombatCue.Cancel] = new("Combat/cancel.wav", AudioBus.CombatSfx, 0.40f, MaxVoices: 1, MinIntervalMs: 50),
-            [AudioCombatCue.MatchStart] = new("Stingers/match_start.wav", AudioBus.CombatSfx, 0.90f, MaxVoices: 1, MinIntervalMs: 250),
-            [AudioCombatCue.MatchVictory] = new("Stingers/match_victory.wav", AudioBus.CombatSfx, 0.75f, MaxVoices: 1, MinIntervalMs: 250),
-            [AudioCombatCue.MatchDefeat] = new("Stingers/match_defeat.wav", AudioBus.CombatSfx, 0.85f, MaxVoices: 1, MinIntervalMs: 250),
-            [AudioCombatCue.MatchDraw] = new("Stingers/match_draw.wav", AudioBus.CombatSfx, 1.00f, MaxVoices: 1, MinIntervalMs: 250)
+            [AudioCombatCue.AttackLight] = new("Combat/attack_light.wav", AudioBus.CombatSfx, 0.40f, MaxVoices: 2, MinIntervalMs: 25),
+            [AudioCombatCue.AttackHeavy] = new("Combat/attack_heavy.wav", AudioBus.CombatSfx, 0.42f, MaxVoices: 2, MinIntervalMs: 25),
+            [AudioCombatCue.AttackSuper] = new("Combat/attack_super.wav", AudioBus.CombatSfx, 0.45f, MaxVoices: 1, MinIntervalMs: 40),
+            [AudioCombatCue.HitLight] = new("Combat/hit_light.wav", AudioBus.CombatSfx, 0.42f, MaxVoices: 2, MinIntervalMs: 25),
+            [AudioCombatCue.HitHeavy] = new("Combat/hit_heavy.wav", AudioBus.CombatSfx, 0.45f, MaxVoices: 2, MinIntervalMs: 25),
+            [AudioCombatCue.Block] = new("Combat/block.wav", AudioBus.CombatSfx, 0.62f, MaxVoices: 2, MinIntervalMs: 25),
+            [AudioCombatCue.Parry] = new("Combat/parry.wav", AudioBus.CombatSfx, 0.56f, MaxVoices: 1, MinIntervalMs: 40),
+            [AudioCombatCue.Clash] = new("Combat/clash.wav", AudioBus.CombatSfx, 0.56f, MaxVoices: 1, MinIntervalMs: 40),
+            [AudioCombatCue.Burst] = new("Combat/burst.wav", AudioBus.CombatSfx, 0.72f, MaxVoices: 1, MinIntervalMs: 80),
+            [AudioCombatCue.Knockdown] = new("Combat/knockdown.wav", AudioBus.CombatSfx, 0.47f, MaxVoices: 1, MinIntervalMs: 50),
+            [AudioCombatCue.Cancel] = new("Combat/cancel.wav", AudioBus.CombatSfx, 0.32f, MaxVoices: 1, MinIntervalMs: 50),
+            [AudioCombatCue.MatchStart] = new("Stingers/match_start.wav", AudioBus.CombatSfx, 0.52f, MaxVoices: 1, MinIntervalMs: 250),
+            [AudioCombatCue.MatchVictory] = new("Stingers/match_victory.wav", AudioBus.CombatSfx, 0.42f, MaxVoices: 1, MinIntervalMs: 250),
+            [AudioCombatCue.MatchDefeat] = new("Stingers/match_defeat.wav", AudioBus.CombatSfx, 0.52f, MaxVoices: 1, MinIntervalMs: 250),
+            [AudioCombatCue.MatchDraw] = new("Stingers/match_draw.wav", AudioBus.CombatSfx, 0.32f, MaxVoices: 1, MinIntervalMs: 250)
         };
 
     private static readonly IReadOnlyDictionary<AudioMusicTrack, AudioLoopSpec> MusicTracks =
         new Dictionary<AudioMusicTrack, AudioLoopSpec>
         {
-            [AudioMusicTrack.Menu] = new("Music/menu_theme.wav", 1.0f),
-            [AudioMusicTrack.Battle] = new("Music/battle_theme.wav", 1.0f)
+            [AudioMusicTrack.Menu] = new("Music/menu_theme.wav", 0.6725f),
+            [AudioMusicTrack.Battle] = new("Music/battle_theme.wav", 0.4611f)
         };
 
     private static readonly IReadOnlyDictionary<AudioAmbienceTrack, AudioLoopSpec> AmbienceTracks =
         new Dictionary<AudioAmbienceTrack, AudioLoopSpec>
         {
-            [AudioAmbienceTrack.Menu] = new("Ambience/menu_garden.wav", 1.0f),
-            [AudioAmbienceTrack.Battle] = new("Ambience/battle_waterfall.wav", 1.0f)
+            [AudioAmbienceTrack.Menu] = new("Ambience/menu_garden.wav", 0.3185f),
+            [AudioAmbienceTrack.Battle] = new("Ambience/battle_waterfall.wav", 0.2010f)
         };
 
     public static AudioCueSpec GetUi(AudioUiCue cue) =>

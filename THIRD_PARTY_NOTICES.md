@@ -20,29 +20,56 @@
   - `Copyright (c) 2023 Phosphor Icons.`
   - Лицензия: MIT (`src/Kageyomi.App/Assets/Phosphor/LICENSE.txt`, `src/Kageyomi.App/Assets/Phosphor/NOTICE.md`).
 
-## 3. Аудиоресурсы (CC0 1.0 Universal)
+## 3. Аудиоресурсы
 
-Звуковое сопровождение KAGEYOMI подготовлено из материалов, опубликованных под
-[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Происхождение,
-авторы, исходные файлы и внесённые изменения зафиксированы в
-`src/Kageyomi.App/Assets/Audio/NOTICE.md` и машинном манифесте
-`tools/audio/audio-assets.manifest.json`; полный текст лицензии встроен в
-`src/Kageyomi.App/Assets/Audio/CC0-1.0.txt`.
+Происхождение, авторы, исходные файлы, внесённые изменения и контрольные суммы
+зафиксированы в `src/Kageyomi.App/Assets/Audio/NOTICE.md`,
+`tools/audio/audio-assets.manifest.json` и
+`tools/audio/restricted-audio.manifest.json`.
+
+### 3.1. Материалы под CC0 1.0 Universal
+
+Полный текст лицензии встроен в `src/Kageyomi.App/Assets/Audio/CC0-1.0.txt`.
+Все перечисленные файлы подготовлены скриптом `tools/audio/prepare_audio_assets.py`.
 
 | Назначение | Автор / источник | Лицензия |
 | --- | --- | --- |
-| Музыка меню (`Music/menu_theme.wav`) | Kistol — [Hot Springs Town](https://opengameart.org/content/hot-springs-town) | CC0 1.0 |
-| Музыка боя (`Music/battle_theme.wav`) | qubodup (ремикс «Shrine» от yd) — [Dark Shrine Loop](https://opengameart.org/content/dark-shrine-loop) | CC0 1.0 |
-| Атмосфера меню (`Ambience/menu_garden.wav`) | isaiah658 — [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-sounds) | CC0 1.0 |
+| Атмосфера меню (`Ambience/menu_garden.wav`) | Magnesus — [Wind in a forest](https://freesound.org/people/Magnesus/sounds/606960/) | CC0 1.0 |
 | Атмосфера боя (`Ambience/battle_waterfall.wav`) | Thimras — [Park ambiences](https://opengameart.org/content/park-ambiences) | CC0 1.0 |
-| Интерфейс (`Ui/*.wav`) | Kenney — [Interface Sounds (1.0)](https://opengameart.org/content/interface-sounds) | CC0 1.0 |
+| Клик интерфейса (`Ui/ui_click.wav`) | hollandm — [Woodblock-soft](https://freesound.org/people/hollandm/sounds/692828/) | CC0 1.0 |
+| Подтверждение (`Ui/ui_confirm.wav`) | qubodup — [User Interface Elegant Wooden Confirmation Sound](https://freesound.org/people/qubodup/sounds/822568/) | CC0 1.0 |
+| Назад (`Ui/ui_back.wav`) | Luckius — [Various Paper Sound Effects](https://opengameart.org/content/various-paper-sound-effects) | CC0 1.0 |
+| Отказ (`Ui/ui_denied.wav`) | rubberduck — [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | CC0 1.0 |
 | Замахи атак (`Combat/attack_*.wav`) | qubodup — [Swish - bamboo stick weapon swhoshes](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes) | CC0 1.0 |
 | Удары (`Combat/hit_*.wav`) | Independent.nu — [37 hits/punches](https://opengameart.org/content/37-hitspunches) | CC0 1.0 |
-| Блок/Burst (`Combat/block.wav`, `Combat/burst.wav`) | StarNinjas — [10 Impact/Shield Blocks](https://opengameart.org/content/10-impactshield-blocks) | CC0 1.0 |
-| Парирование/столкновение (`Combat/parry.wav`, `Combat/clash.wav`) | StarNinjas — [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | CC0 1.0 |
-| Нокдаун, гонги, колокол (`Combat/knockdown.wav`, `Stingers/*`) | rubberduck — [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | CC0 1.0 |
+| Блок (`Combat/block.wav`) | StarNinjas — [10 Impact/Shield Blocks](https://opengameart.org/content/10-impactshield-blocks) | CC0 1.0 |
+| Парирование, столкновение, спецакцент (`Combat/parry.wav`, `clash.wav`, `burst.wav`) | StarNinjas — [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | CC0 1.0 |
+| Нокдаун (`Combat/knockdown.wav`) | rubberduck — [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | CC0 1.0 |
 | Отмена (`Combat/cancel.wav`) | artisticdude — [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | CC0 1.0 |
-| Победа (`Stingers/match_victory.wav`) | railkill — [Mystery Sting](https://opengameart.org/content/mystery-sting) | CC0 1.0 |
+| Старт матча (`Stingers/match_start.wav`) | cabled_mess — [Small Gong_Soft Hit_RAW](https://freesound.org/people/cabled_mess/sounds/369428/) | CC0 1.0 |
+| Поражение (`Stingers/match_defeat.wav`) | vrodge — [Instrument_gong_soft](https://freesound.org/people/vrodge/sounds/119545/) | CC0 1.0 |
+| Ничья (`Stingers/match_draw.wav`) | tec_studio — [temple_bell_002](https://freesound.org/people/tec_studio/sounds/668647/) | CC0 1.0 |
+
+### 3.2. Локально подключаемые материалы (не распространяются отдельно)
+
+Эти ресурсы не хранятся в публичном репозитории. Их получает и подготавливает
+`tools/audio/fetch_restricted_audio.py` с официальных страниц авторов при сборке
+(или из локального кэша); сгенерированные WAV-файлы исключены из Git и
+встраиваются только в готовое приложение как часть игры.
+
+| Назначение | Автор / произведение | Условия использования |
+| --- | --- | --- |
+| Музыка меню (`Music/menu_theme.wav`) | 音ノ庵 (OTO NO IORI) / Mahoroba Stock — [杉の朝霧 / Morning mist over cedar trees](https://stock.st-mahoroba.com/en/cedar-morning-mist/) | Бесплатная лицензия Mahoroba Stock: использование в играх (коммерческих и некоммерческих) разрешено; обязательна атрибуция; перераспространение/продажа исходных аудиофайлов и распространение в виде, допускающем отдельное скачивание трека, запрещены. [Условия](https://stock.st-mahoroba.com/en/terms-of-use/). |
+| Музыка боя и повтора (`Music/battle_theme.wav`) | 音ノ庵 (OTO NO IORI) / Mahoroba Stock — [陰陽対峙 / Yin and Yang Confrontation](https://stock.st-mahoroba.com/en/inyo-taiji/) | Те же условия Mahoroba Stock. |
+| Победа (`Stingers/match_victory.wav`) | WAFU Sound Works — [WAFU Vol.63 «Stay As Long As You Like»](https://wafusoundworks.itch.io/wafu-vol63-japanese-idle-desktop-pet-music-pack), `Cue_Otsukare_01.ogg` | Бесплатная royalty-free лицензия WAFU Sound Works: использование в играх и другом ПО, изменение и зацикливание разрешены, указание авторства не обязательно; перепродажа/перераспространение/сублицензирование самих аудиофайлов как отдельного аудио, загрузка на стриминговые платформы и обучение ИИ запрещены. |
+
+Обязательная строка атрибуции Mahoroba Stock:
+
+`音楽：音ノ庵（OTO NO IORI）　https://stock.st-mahoroba.com/`
+
+Рекомендуемая (необязательная) строка для WAFU Sound Works:
+
+`Music: WAFU Sound Works — https://wafusoundworks.itch.io/`
 
 ## 4. Прямые и транзитивные зависимости (.NET / UI / рендеринг, Release win-x64)
 

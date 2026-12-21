@@ -1217,7 +1217,6 @@ public partial class MainWindow : Window
         }
         else if (_pendingNavigation is not null && e.Key is Key.Left or Key.Right)
         {
-            PlayUi(AudioUiCue.Adjust);
             var focused = FocusManager?.GetFocusedElement() as Button;
             var target = focused == CancelNavigation ? AcceptNavigation : CancelNavigation;
             _confirmHighlight.FocusFromKeyboard(target, NavigationMethod.Directional);
@@ -1225,7 +1224,6 @@ public partial class MainWindow : Window
         }
         else if (DataContext is MainViewModel { IsPauseVisible: true } && _pendingNavigation is null && e.Key is Key.Up or Key.Down)
         {
-            PlayUi(AudioUiCue.Adjust);
             MoveFocus(_pauseMenuButtons, _pauseHighlight, e.Key == Key.Down ? 1 : -1);
             e.Handled = true;
         }
