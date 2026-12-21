@@ -528,8 +528,8 @@ internal static class GameScreensCapture
             await WaitFrames(4);
             await Task.Delay(150);
             await WaitFrames(2);
-            if (model.CurrentScreen != AppScreen.LanHost || model.LanHostSetup.CanStart)
-                throw new InvalidOperationException("LAN host screen did not open without an attached connector.");
+            if (model.CurrentScreen != AppScreen.LanHost || !model.LanHostSetup.CanStart)
+                throw new InvalidOperationException("LAN host screen did not open with an attached connector.");
             if (FocusedLabel() == "Имя бойца")
                 throw new InvalidOperationException("LAN host must not focus a field on open.");
             var startLan = window.GetVisualDescendants().OfType<Button>()
@@ -538,8 +538,8 @@ internal static class GameScreensCapture
                 throw new InvalidOperationException("Legacy StartLanButton should be replaced by PrimaryButton.");
             var primaryLan = window.GetVisualDescendants().OfType<Button>()
                 .FirstOrDefault(button => button.Name == "PrimaryButton");
-            if (primaryLan is not { IsEffectivelyEnabled: false })
-                throw new InvalidOperationException("LAN primary action must be disabled without a connector.");
+            if (primaryLan is not { IsEffectivelyEnabled: true })
+                throw new InvalidOperationException("LAN primary action must be enabled with a valid host name and connector.");
             report.AppendLine($"LanHost=OK LocalAddresses={model.LanHostSetup.LocalAddresses.Count} CanStart={model.LanHostSetup.CanStart}");
             await SaveSizesAsync(window, dir, "lan_host");
             model.LanHostSetup.PlayerName = LongOne;
@@ -639,9 +639,9 @@ internal static class GameScreensCapture
             report.AppendLine("MenuExitConfirm=OK");
 
             report.AppendLine($"SetupAssetDecodes={MatchSetupAssets.DecodeCount}");
-            if (MatchSetupAssets.DecodeCount != 5)
+            if (MatchSetupAssets.DecodeCount != 7)
                 throw new InvalidOperationException(
-                    $"Setup textures were decoded {MatchSetupAssets.DecodeCount} times; expected exactly 5 (one per asset).");
+                    $"Setup textures were decoded {MatchSetupAssets.DecodeCount} times; expected exactly 7 (one per asset).");
             report.AppendLine("Status=OK");
         }
         finally
