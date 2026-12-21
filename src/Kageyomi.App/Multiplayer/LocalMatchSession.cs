@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.Core;
+using Kageyomi.App.Models.Replay;
 
 namespace Kageyomi.App.Multiplayer;
 
@@ -21,6 +22,7 @@ internal sealed class LocalMatchSession
 {
     private readonly IGameSimulator _simulator;
     private readonly bool _isTraining;
+    private readonly MatchRecorder _recorder;
 
     private GameState _state;
 
@@ -36,7 +38,7 @@ internal sealed class LocalMatchSession
         _simulator = simulator ?? new SimulationEngine();
         _isTraining = trainingMode;
         _state = _simulator.CreateInitialState(timeLimitFrames);
-        Initialize();
+        _recorder = Initialize();
     }
 
     internal LocalMatchSession(
@@ -50,13 +52,14 @@ internal sealed class LocalMatchSession
         _simulator = simulator;
         _isTraining = trainingMode;
         _state = initialState;
-        Initialize();
+        _recorder = Initialize();
     }
 
-    private void Initialize()
+    private MatchRecorder Initialize()
     {
         Snapshot = _simulator.CreateSnapshot(_state);
         _decisions = CreateDecisionCollection(Snapshot.ActiveDecisionWindow);
+        return new MatchRecorder(_state, Snapshot);
     }
 
     /// <summary>
@@ -64,6 +67,9 @@ internal sealed class LocalMatchSession
     /// Отображаемый кадр воспроизведения хранится отдельно.
     /// </summary>
     public FrameSnapshot Snapshot { get; private set; } = null!;
+
+    /// <summary>Полная история доступна только после завершения матча.</summary>
+    internal MatchRecord? CompletedRecord => _recorder.CompletedRecord;
 
     public DecisionWindow? CurrentWindow =>
         Snapshot.ActiveDecisionWindow;
@@ -267,6 +273,9 @@ internal sealed class LocalMatchSession
                 ? null
                 : CreateDecisionCollection(finalSnapshot.ActiveDecisionWindow,
                     choices[choices.Count - 1].PlayerId);
+
+            // Записываем только успешно разрешённое окно, до публикации состояния.
+            _recorder.Append(resolved);
 
             // Публикуем результат только после успешного расчёта.
             _state = result.State;

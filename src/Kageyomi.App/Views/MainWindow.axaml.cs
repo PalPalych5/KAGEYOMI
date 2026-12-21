@@ -317,7 +317,6 @@ public partial class MainWindow : Window
             if (_observedBattle is not null)
             {
                 _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
-                _observedBattle.MatchReset -= OnBattleMatchReset;
                 _observedBattle.Disconnected -= OnBattleDisconnected;
                 _observedBattle.NetworkStateChanged -= OnBattleNetworkStateChanged;
             }
@@ -325,7 +324,6 @@ public partial class MainWindow : Window
             if (_observedBattle is not null)
             {
                 _observedBattle.PropertyChanged += OnBattlePropertyChanged;
-                _observedBattle.MatchReset += OnBattleMatchReset;
                 _observedBattle.Disconnected += OnBattleDisconnected;
                 _observedBattle.NetworkStateChanged += OnBattleNetworkStateChanged;
             }
@@ -360,29 +358,7 @@ public partial class MainWindow : Window
 
     private void ShowResultsForFinishedMatch()
     {
-        if (_model is not { CurrentScreen: AppScreen.Battle, Battle: { IsMatchFinished: true } battle } model ||
-            model.Results is not null ||
-            battle.TurnError is not null ||
-            battle.Snapshot.MatchStatus != MatchStatus.Finished ||
-            battle.Snapshot.Outcome.Type == MatchOutcomeType.None)
-            return;
-
-        var results = new ResultsViewModel(
-            battle.Snapshot,
-            battle.PlayerOneName,
-            battle.PlayerTwoName,
-            battle.IsTraining,
-            canReplay: CanReplayFromResults(),
-            isNetworked: battle.IsNetworked);
-        if (battle.IsNetworked)
-        {
-            results.UpdateNetworkRematchState(
-                battle.LocalRematchRequested,
-                battle.OpponentRematchRequested,
-                battle.IsDisconnected,
-                battle.NetworkDisconnectReason ?? battle.TurnError);
-        }
-        model.ShowResults(results);
+        _model?.TryShowFinishedMatchResults();
     }
 
     private void OnBattleNetworkStateChanged() => SyncResultsNetworkState();
@@ -401,25 +377,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnBattleMatchReset()
-    {
-        if (_model is not { CurrentScreen: AppScreen.Results, Battle: not null } model)
-            return;
+    private void OnResultsReplay(object? sender, RoutedEventArgs e) => _model?.TryOpenReplay();
 
-        model.DismissResults();
-        Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
-    }
-
-    /// <summary>
-    /// Повтор подключается вместе с записью матча. До этого он с экрана результатов
-    /// недоступен и кнопка не показывается.
-    /// </summary>
-    private bool CanReplayFromResults() => false;
-
-    private void OnResultsReplay(object? sender, RoutedEventArgs e)
-    {
-        // Кнопка видна только при CanReplay=true; навигация подключается вместе с повтором.
-    }
+    private void OnReplayClose(object? sender, RoutedEventArgs e) => _model?.CloseReplay();
 
     private void SyncContentScreen()
     {
@@ -473,6 +433,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_model.CurrentScreen == AppScreen.Replay)
+        {
+            if (ScreenHost.Content is ReplayView existing &&
+                ReferenceEquals(existing.DataContext, _model.Replay))
+                return;
+
+            ClearContentScreen();
+            if (_model.Replay is not { } replay) return;
+
+            var view = new ReplayView { DataContext = replay };
+            view.CloseRequested += OnReplayClose;
+            ScreenHost.Content = view;
+            return;
+        }
+
         if (_model.CurrentScreen == AppScreen.Results)
         {
             ClearContentScreen();
@@ -512,6 +487,12 @@ public partial class MainWindow : Window
             resultsView.MainMenuRequested -= OnResultsMainMenu;
             resultsView.ReplayRequested -= OnResultsReplay;
         }
+        else if (ScreenHost.Content is ReplayView replayView)
+        {
+            replayView.CloseRequested -= OnReplayClose;
+            replayView.Stop();
+            replayView.DataContext = null;
+        }
 
         ScreenHost.Content = null;
     }
@@ -544,6 +525,9 @@ public partial class MainWindow : Window
                 break;
             case AppScreen.Results:
                 (ScreenHost.Content as ResultsView)?.FocusInitial();
+                break;
+            case AppScreen.Replay:
+                (ScreenHost.Content as ReplayView)?.FocusInitial();
                 break;
             case AppScreen.Battle:
                 BattleScreen?.Focus();
@@ -1207,6 +1191,11 @@ public partial class MainWindow : Window
         {
             PlayUi(AudioUiCue.Back);
             OnResume(this, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Replay })
+        {
+            OnReplayClose(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Results })

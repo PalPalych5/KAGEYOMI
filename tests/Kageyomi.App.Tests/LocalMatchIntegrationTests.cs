@@ -166,7 +166,7 @@ public sealed class LocalMatchIntegrationTests
             }
             Assert.Equal(60, battle.Frame);
             Assert.Equal(11, battle.Turn);
-            Assert.Equal("00:44", battle.Timer);
+            Assert.Equal(MatchClockExpectation.AtElapsedFrame(60), battle.Timer);
             Assert.Equal(start.Player1.Position, battle.Snapshot.Player1.Position);
             Assert.Equal(start.Player2.Position, battle.Snapshot.Player2.Position);
             Assert.Equal(initialBlue.Health, battle.BlueFighter.Health);
@@ -209,7 +209,7 @@ public sealed class LocalMatchIntegrationTests
             Assert.False(fresh.IsHandoff);
             Assert.Equal(0, fresh.Frame);
             Assert.Equal(1, fresh.Turn);
-            Assert.Equal("00:45", fresh.Timer);
+            Assert.Equal(MatchClockExpectation.AtElapsedFrame(), fresh.Timer);
             Assert.Null(fresh.InspectedAction);
             old.AcceptHandoff();
             await old.LockInAsync();
