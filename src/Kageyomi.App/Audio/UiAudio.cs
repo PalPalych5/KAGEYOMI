@@ -35,6 +35,25 @@ public static class UiAudio
     }
 }
 
+/// <summary>
+/// Подключает обработчики UI-звука к корневому элементу Avalonia. Вынесено отдельно,
+/// чтобы маршрутизация кнопок и UiAudio.RequestedEvent проверялась тестами без окна.
+/// </summary>
+internal static class UiAudioRouting
+{
+    public static void Attach(Interactive root, Action<AudioUiCue> play)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(play);
+        root.AddHandler(Button.ClickEvent, (_, args) =>
+        {
+            if (args.Source is Button button)
+                play(UiAudioCueResolver.Resolve(button.Name));
+        }, RoutingStrategies.Bubble);
+        root.AddHandler(UiAudio.RequestedEvent, (_, args) => play(args.Cue), RoutingStrategies.Bubble);
+    }
+}
+
 /// <summary>Классификация стандартных кнопок по семантике UI-звука.</summary>
 internal static class UiAudioCueResolver
 {

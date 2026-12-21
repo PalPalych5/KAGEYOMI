@@ -52,8 +52,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        AddHandler(Button.ClickEvent, OnGlobalUiButtonClick, RoutingStrategies.Bubble);
-        AddHandler(UiAudio.RequestedEvent, OnUiAudioRequested, RoutingStrategies.Bubble);
+        UiAudioRouting.Attach(this, PlayUi);
         BattleLoadingOverlay.PointerPressed += (_, e) =>
         {
             if (_preparation is null)
@@ -167,14 +166,6 @@ public partial class MainWindow : Window
     internal BattleView? BattleScreen => BattleHost.Content as BattleView;
 
     private void PlayUi(AudioUiCue cue) => _model?.Audio?.PlayUi(cue);
-
-    private void OnGlobalUiButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (e.Source is Button button)
-            PlayUi(UiAudioCueResolver.Resolve(button.Name));
-    }
-
-    private void OnUiAudioRequested(object? sender, UiAudioRequestedEventArgs e) => PlayUi(e.Cue);
 
     private void ScheduleIdlePrewarm()
     {

@@ -41,7 +41,9 @@ public partial class App : Application
             else
             {
                 model = new MainViewModel();
-                model.AttachGameAudio(GameAudioDirector.CreateDefault());
+                var audio = GameAudioDirector.CreateDefault();
+                model.AttachGameAudio(audio);
+                audio.StartPreload();
             }
             Resources["BattleShowArenaGrid"] = model.ShowArenaGrid;
             model.PropertyChanged += (_, change) =>

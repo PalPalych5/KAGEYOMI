@@ -40,8 +40,6 @@ internal sealed class AudioCoordinator : IDisposable
         AttachBattle(model.Battle);
     }
 
-    internal BattleAudioFeed Feed => _feed;
-
     private void OnScreenChanged(AppScreen from, AppScreen to)
     {
         if (_disposed)

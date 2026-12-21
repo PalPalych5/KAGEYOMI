@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Kageyomi.App.Audio;
 using Kageyomi.Core;
 using Xunit;
@@ -111,6 +113,27 @@ public sealed class CombatAudioTests
     }
 
     [Fact]
+    public void BattleAudioFeedRejectsCallsFromForeignThread()
+    {
+        var feed = new BattleAudioFeed(new RecordingGameAudio());
+        Exception? caught = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                feed.Reset();
+            }
+            catch (Exception error)
+            {
+                caught = error;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        Assert.IsType<InvalidOperationException>(caught);
+    }
+
+    [Fact]
     public void BattleAudioFeedGatesPausedCuesAndReplaysHistoryDeterministically()
     {
         var audio = new RecordingGameAudio();
@@ -124,6 +147,7 @@ public sealed class CombatAudioTests
         Assert.Equal(new[] { AudioCombatCue.AttackLight, AudioCombatCue.HitLight }, audio.CombatCues);
 
         feed.SetPaused(true);
+        Assert.True(feed.IsPaused);
         feed.OnFrameDisplayed(AudioTestData.Frame(2, player2Action: "heavy_strike", player2MoveFrame: 1));
         feed.OnCombatEvents([AudioTestData.Event(CombatEventType.Block)]);
         Assert.Equal(2, audio.CombatCues.Count);
