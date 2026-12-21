@@ -7,33 +7,72 @@ namespace Kageyomi.App.Audio;
 
 /// <summary>
 /// Аудиовыход Windows через встроенный winmm waveOut (PCM 16-bit stereo).
-/// Реализация не требует сторонних пакетов и нативных библиотек; ошибки устройства
-/// (отсутствие звуковой карты, занятое устройство) переводят вывод в неактивное
-/// состояние без исключений наружу.
+/// Поток-владелец рендерит буферы и освобождает нативные ресурсы только после остановки
+/// цикла; Dispose ограниченно ждёт завершения потока и при таймауте не освобождает
+/// память, которой ещё может пользоваться драйвер/поток.
 /// </summary>
 internal sealed class WaveOutAudioOutput : IAudioOutput
 {
-    private const uint WaveMapper = 0xFFFFFFFF;
-    private const uint CallbackEvent = 0x00050000;
-    private const uint WaveHdrDone = 0x00000001;
-    private const uint MmSysErrNoError = 0;
-    private const uint WaveErrStillPlaying = 33;
-    private const int BufferCount = 3;
-    private const int BufferMilliseconds = 15;
-    private const int JoinTimeoutMilliseconds = 1000;
+    private const int DefaultBufferCount = 3;
+    private const int DefaultBufferMilliseconds = 15;
+    private const int DefaultWaitTimeoutMilliseconds = 25;
+    private const int DefaultShutdownTimeoutMilliseconds = 1000;
 
+    private readonly IWaveOutNativeApi _native;
+    private readonly bool _platformSupported;
+    private readonly int _bufferCount;
+    private readonly int _bufferMilliseconds;
+    private readonly int _waitTimeoutMilliseconds;
+    private readonly int _shutdownTimeoutMilliseconds;
     private readonly object _deviceGate = new();
-    private static readonly int WaveHeaderSize = Marshal.SizeOf<WaveHeader>();
+    private static readonly int WaveHeaderSize = Marshal.SizeOf<WaveOutHeader>();
 
     private IntPtr _deviceHandle;
     private AutoResetEvent? _bufferDone;
     private CancellationTokenSource? _cancellation;
     private Thread? _thread;
-    private BufferSlot[]? _slots;
+    private BufferSlot?[]? _slots;
     private IAudioSampleSource? _source;
-    private AudioFormat _format;
     private volatile bool _running;
     private bool _disposed;
+    private bool _cleanupCompleted;
+
+    public WaveOutAudioOutput()
+        : this(
+            new WinMmWaveOutNativeApi(),
+            platformSupported: OperatingSystem.IsWindows(),
+            bufferCount: DefaultBufferCount,
+            bufferMilliseconds: DefaultBufferMilliseconds,
+            waitTimeoutMilliseconds: DefaultWaitTimeoutMilliseconds,
+            shutdownTimeoutMilliseconds: DefaultShutdownTimeoutMilliseconds)
+    {
+    }
+
+    internal WaveOutAudioOutput(
+        IWaveOutNativeApi native,
+        bool platformSupported = true,
+        int bufferCount = DefaultBufferCount,
+        int bufferMilliseconds = DefaultBufferMilliseconds,
+        int waitTimeoutMilliseconds = DefaultWaitTimeoutMilliseconds,
+        int shutdownTimeoutMilliseconds = DefaultShutdownTimeoutMilliseconds)
+    {
+        ArgumentNullException.ThrowIfNull(native);
+        if (bufferCount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(bufferCount));
+        if (bufferMilliseconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(bufferMilliseconds));
+        if (waitTimeoutMilliseconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(waitTimeoutMilliseconds));
+        if (shutdownTimeoutMilliseconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(shutdownTimeoutMilliseconds));
+
+        _native = native;
+        _platformSupported = platformSupported;
+        _bufferCount = bufferCount;
+        _bufferMilliseconds = bufferMilliseconds;
+        _waitTimeoutMilliseconds = waitTimeoutMilliseconds;
+        _shutdownTimeoutMilliseconds = shutdownTimeoutMilliseconds;
+    }
 
     public bool IsRunning => _running && _thread is { IsAlive: true };
 
@@ -42,7 +81,7 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         ArgumentNullException.ThrowIfNull(source);
         if (format.SampleRate <= 0 || format.Channels is not (1 or 2))
             return false;
-        if (!OperatingSystem.IsWindows())
+        if (!_platformSupported)
             return false;
 
         lock (_deviceGate)
@@ -51,30 +90,35 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
                 return false;
             if (IsRunning)
                 return true;
-        }
+            if (_cleanupCompleted)
+                return false;
 
-        try
-        {
-            if (!OpenDevice(source, format))
+            try
             {
-                CleanupResources();
+                bool opened = OpenDeviceLocked(source, format);
+                if (!opened)
+                    CleanupResourcesLocked();
+                return opened;
+            }
+            catch (Exception error)
+            {
+                Trace.TraceWarning($"Audio output initialization failed: {error.Message}");
+                var cancellation = _cancellation;
+                _cancellation = null;
+                _thread = null;
+                CleanupResourcesLocked();
+                cancellation?.Dispose();
                 return false;
             }
-
-            return true;
-        }
-        catch (Exception error)
-        {
-            Trace.TraceWarning($"Audio output initialization failed: {error.Message}");
-            CleanupResources();
-            return false;
         }
     }
 
-    private bool OpenDevice(IAudioSampleSource source, AudioFormat format)
+    private bool OpenDeviceLocked(IAudioSampleSource source, AudioFormat format)
     {
-        _bufferDone = new AutoResetEvent(false);
-        var waveFormat = new WaveFormatEx
+        var bufferDone = new AutoResetEvent(false);
+        _bufferDone = bufferDone;
+
+        var waveFormat = new WaveOutFormat
         {
             FormatTag = 1,
             Channels = (ushort)format.Channels,
@@ -85,64 +129,94 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
             Size = 0
         };
 
-        uint result = waveOutOpen(
-            out var handle,
-            WaveMapper,
-            ref waveFormat,
-            _bufferDone.SafeWaitHandle.DangerousGetHandle(),
-            IntPtr.Zero,
-            CallbackEvent);
-        if (result != MmSysErrNoError || handle == IntPtr.Zero)
+        uint result;
+        IntPtr handle;
+        try
+        {
+            result = _native.WaveOutOpen(
+                out handle,
+                WaveOutNativeConstants.WaveMapper,
+                ref waveFormat,
+                bufferDone.SafeWaitHandle.DangerousGetHandle(),
+                IntPtr.Zero,
+                WaveOutNativeConstants.CallbackEvent);
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning($"waveOutOpen failed: {error.Message}");
+            return false;
+        }
+
+        if (result != WaveOutNativeConstants.MmSysErrNoError || handle == IntPtr.Zero)
         {
             Trace.TraceWarning($"waveOutOpen failed with error {result}; audio disabled.");
             return false;
         }
 
-        lock (_deviceGate)
-            _deviceHandle = handle;
+        _deviceHandle = handle;
 
-        int framesPerBuffer = Math.Max(64, format.SampleRate * BufferMilliseconds / 1000);
+        int framesPerBuffer = Math.Max(64, format.SampleRate * _bufferMilliseconds / 1000);
         int samplesPerBuffer = framesPerBuffer * format.Channels;
-        var slots = new BufferSlot[BufferCount];
-        for (int i = 0; i < slots.Length; i++)
+        var slots = new BufferSlot?[_bufferCount];
+        try
         {
-            var data = new short[samplesPerBuffer];
-            var dataHandle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var headerPtr = Marshal.AllocHGlobal(WaveHeaderSize);
-            var slot = new BufferSlot(data, dataHandle, headerPtr);
-            slots[i] = slot;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var data = new short[samplesPerBuffer];
+                var dataHandle = GCHandle.Alloc(data, GCHandleType.Pinned);
+                var headerPtr = Marshal.AllocHGlobal(WaveHeaderSize);
+                slots[i] = new BufferSlot(data, dataHandle, headerPtr);
+            }
+        }
+        catch
+        {
+            foreach (var slot in slots)
+                slot?.Dispose();
+            throw;
         }
 
         _slots = slots;
         _source = source;
-        _format = format;
-        _cancellation = new CancellationTokenSource();
-        _running = true;
-        _thread = new Thread(() => RenderLoop(_cancellation.Token))
+
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        var thread = new Thread(() => RenderLoop(cancellation))
         {
             IsBackground = true,
             Name = "Kageyomi.Audio"
         };
-        _thread.Start();
+        _thread = thread;
+        _running = true;
+        try
+        {
+            thread.Start();
+        }
+        catch
+        {
+            _running = false;
+            _thread = null;
+            _cancellation = null;
+            cancellation.Dispose();
+            throw;
+        }
+
         return true;
     }
 
-    private void RenderLoop(CancellationToken token)
+    private void RenderLoop(CancellationTokenSource cancellation)
     {
-        var slots = _slots;
-        if (slots is null)
-        {
-            _running = false;
-            return;
-        }
-
+        var token = cancellation.Token;
         try
         {
+            var slots = _slots;
+            if (slots is null)
+                return;
+
             foreach (var slot in slots)
             {
                 if (token.IsCancellationRequested)
                     return;
-                if (!RenderAndQueue(slot))
+                if (slot is null || !RenderAndQueue(slot, token))
                 {
                     _running = false;
                     return;
@@ -151,27 +225,34 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
 
             while (!token.IsCancellationRequested)
             {
-                _bufferDone?.WaitOne(50);
+                try
+                {
+                    _bufferDone?.WaitOne(_waitTimeoutMilliseconds);
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+
                 if (token.IsCancellationRequested)
                     break;
 
-                bool queuedAny = false;
                 foreach (var slot in slots)
                 {
                     if (token.IsCancellationRequested)
                         break;
-                    if (!slot.Queued)
+                    if (slot is null || !slot.Queued)
                         continue;
 
-                    WaveHeader header;
+                    WaveOutHeader header;
                     lock (_deviceGate)
                     {
                         if (_deviceHandle == IntPtr.Zero)
                             return;
-                        header = Marshal.PtrToStructure<WaveHeader>(slot.HeaderPtr);
+                        header = Marshal.PtrToStructure<WaveOutHeader>(slot.HeaderPtr);
                     }
 
-                    if ((header.dwFlags & WaveHdrDone) == 0)
+                    if ((header.dwFlags & WaveOutNativeConstants.WaveHdrDone) == 0)
                         continue;
 
                     if (!PrepareSlotForReuse(slot))
@@ -180,17 +261,12 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
                         return;
                     }
 
-                    if (!RenderAndQueue(slot))
+                    if (!RenderAndQueue(slot, token))
                     {
                         _running = false;
                         return;
                     }
-
-                    queuedAny = true;
                 }
-
-                if (!queuedAny && token.IsCancellationRequested)
-                    break;
             }
         }
         catch (Exception error)
@@ -200,6 +276,13 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         finally
         {
             _running = false;
+            lock (_deviceGate)
+            {
+                if (ReferenceEquals(_cancellation, cancellation))
+                    _cancellation = null;
+                CleanupResourcesLocked();
+            }
+            cancellation.Dispose();
         }
     }
 
@@ -209,29 +292,44 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         {
             if (_deviceHandle == IntPtr.Zero)
                 return false;
-            slot.Queued = false;
-            if (!slot.Prepared)
-                return true;
-            uint result = waveOutUnprepareHeader(_deviceHandle, slot.HeaderPtr, (uint)WaveHeaderSize);
-            slot.Prepared = false;
-            if (result != MmSysErrNoError && result != WaveErrStillPlaying)
+
+            uint result;
+            try
+            {
+                result = _native.WaveOutUnprepareHeader(
+                    _deviceHandle,
+                    slot.HeaderPtr,
+                    (uint)WaveHeaderSize);
+            }
+            catch (Exception error)
+            {
+                Trace.TraceWarning($"waveOutUnprepareHeader failed: {error.Message}");
+                return false;
+            }
+
+            if (result != WaveOutNativeConstants.MmSysErrNoError)
             {
                 Trace.TraceWarning($"waveOutUnprepareHeader failed with error {result}.");
                 return false;
             }
-        }
 
-        return true;
+            slot.Prepared = false;
+            slot.Queued = false;
+            return true;
+        }
     }
 
-    private bool RenderAndQueue(BufferSlot slot)
+    private bool RenderAndQueue(BufferSlot slot, CancellationToken token)
     {
         var source = _source;
         if (source is null)
             return false;
 
         source.Render(slot.Data.AsSpan());
-        var header = new WaveHeader
+        if (token.IsCancellationRequested)
+            return false;
+
+        var header = new WaveOutHeader
         {
             lpData = slot.DataHandle.AddrOfPinnedObject(),
             dwBufferLength = (uint)(slot.Data.Length * sizeof(short)),
@@ -248,16 +346,44 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
             if (_deviceHandle == IntPtr.Zero)
                 return false;
             Marshal.StructureToPtr(header, slot.HeaderPtr, false);
-            uint prepare = waveOutPrepareHeader(_deviceHandle, slot.HeaderPtr, (uint)WaveHeaderSize);
-            if (prepare != MmSysErrNoError)
+
+            uint prepare;
+            try
+            {
+                prepare = _native.WaveOutPrepareHeader(
+                    _deviceHandle,
+                    slot.HeaderPtr,
+                    (uint)WaveHeaderSize);
+            }
+            catch (Exception error)
+            {
+                Trace.TraceWarning($"waveOutPrepareHeader failed: {error.Message}");
+                return false;
+            }
+
+            if (prepare != WaveOutNativeConstants.MmSysErrNoError)
             {
                 Trace.TraceWarning($"waveOutPrepareHeader failed with error {prepare}.");
                 return false;
             }
 
             slot.Prepared = true;
-            uint write = waveOutWrite(_deviceHandle, slot.HeaderPtr, (uint)WaveHeaderSize);
-            if (write != MmSysErrNoError)
+
+            uint write;
+            try
+            {
+                write = _native.WaveOutWrite(
+                    _deviceHandle,
+                    slot.HeaderPtr,
+                    (uint)WaveHeaderSize);
+            }
+            catch (Exception error)
+            {
+                Trace.TraceWarning($"waveOutWrite failed: {error.Message}");
+                return false;
+            }
+
+            if (write != WaveOutNativeConstants.MmSysErrNoError)
             {
                 Trace.TraceWarning($"waveOutWrite failed with error {write}.");
                 return false;
@@ -273,7 +399,6 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
     {
         CancellationTokenSource? cancellation;
         Thread? thread;
-        IntPtr handle;
         lock (_deviceGate)
         {
             if (_disposed)
@@ -283,120 +408,145 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
             _cancellation = null;
             thread = _thread;
             _thread = null;
-            handle = _deviceHandle;
+            _running = false;
         }
 
-        _running = false;
-        cancellation?.Cancel();
+        CancelQuietly(cancellation);
 
-        if (handle != IntPtr.Zero)
+        if (thread is not null)
         {
+            if (thread == Thread.CurrentThread)
+            {
+                // Dispose вызван из потока рендера: очистку выполнит его finally.
+                return;
+            }
+
+            bool exited;
             try
             {
-                lock (_deviceGate)
-                    waveOutReset(handle);
-            }
-            catch (Exception error)
-            {
-                Trace.TraceWarning($"waveOutReset failed: {error.Message}");
-            }
-        }
-
-        if (thread is not null && thread != Thread.CurrentThread)
-        {
-            try
-            {
-                thread.Join(JoinTimeoutMilliseconds);
+                exited = thread.Join(_shutdownTimeoutMilliseconds);
             }
             catch (Exception)
             {
+                exited = false;
+            }
+
+            if (!exited)
+            {
+                // Поток ещё использует буферы/заголовки. Не освобождаем нативные ресурсы,
+                // пока он не завершит рендер и не выполнит очистку в своём finally.
+                Trace.TraceWarning(
+                    "Audio output thread did not stop within shutdown timeout; cleanup deferred.");
+                return;
             }
         }
 
-        CleanupResources();
-        cancellation?.Dispose();
-    }
-
-    private void CleanupResources()
-    {
         lock (_deviceGate)
+            CleanupResourcesLocked();
+    }
+
+    private static void CancelQuietly(CancellationTokenSource? cancellation)
+    {
+        if (cancellation is null)
+            return;
+        try
         {
-            var handle = _deviceHandle;
-            if (handle != IntPtr.Zero && _slots is not null)
+            cancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Поток рендера уже завершился и освободил источник отмены.
+        }
+    }
+
+    private void CleanupResourcesLocked()
+    {
+        if (_cleanupCompleted)
+            return;
+        _cleanupCompleted = true;
+
+        var handle = _deviceHandle;
+        var slots = _slots;
+        bool canFreeBuffers = true;
+
+        if (handle != IntPtr.Zero)
+        {
+            uint reset = InvokeNative("waveOutReset", () => _native.WaveOutReset(handle));
+            if (reset != WaveOutNativeConstants.MmSysErrNoError)
             {
-                foreach (var slot in _slots)
+                Trace.TraceWarning(
+                    $"waveOutReset failed with error {reset}; native buffers are retained.");
+                canFreeBuffers = false;
+            }
+
+            if (canFreeBuffers && slots is not null)
+            {
+                foreach (var slot in slots)
                 {
-                    if (!slot.Prepared)
+                    if (slot is null || !slot.Prepared)
                         continue;
-                    try
+
+                    uint unprepare = InvokeNative(
+                        "waveOutUnprepareHeader",
+                        () => _native.WaveOutUnprepareHeader(handle, slot.HeaderPtr, (uint)WaveHeaderSize));
+                    if (unprepare != WaveOutNativeConstants.MmSysErrNoError)
                     {
-                        waveOutUnprepareHeader(handle, slot.HeaderPtr, (uint)WaveHeaderSize);
+                        Trace.TraceWarning(
+                            $"waveOutUnprepareHeader failed with error {unprepare}; native buffers are retained.");
+                        canFreeBuffers = false;
+                        break;
                     }
-                    catch (Exception)
-                    {
-                    }
+
                     slot.Prepared = false;
+                    slot.Queued = false;
                 }
             }
 
-            if (handle != IntPtr.Zero)
+            if (canFreeBuffers)
             {
-                try
+                uint close = InvokeNative("waveOutClose", () => _native.WaveOutClose(handle));
+                if (close != WaveOutNativeConstants.MmSysErrNoError)
                 {
-                    waveOutClose(handle);
+                    Trace.TraceWarning(
+                        $"waveOutClose failed with error {close}; native buffers are retained.");
+                    canFreeBuffers = false;
                 }
-                catch (Exception error)
+                else
                 {
-                    Trace.TraceWarning($"waveOutClose failed: {error.Message}");
+                    _deviceHandle = IntPtr.Zero;
                 }
-                _deviceHandle = IntPtr.Zero;
             }
         }
 
-        if (_slots is not null)
+        if (canFreeBuffers)
         {
-            foreach (var slot in _slots)
+            if (slots is not null)
             {
-                if (slot.HeaderPtr != IntPtr.Zero)
-                    Marshal.FreeHGlobal(slot.HeaderPtr);
-                if (slot.DataHandle.IsAllocated)
-                    slot.DataHandle.Free();
+                foreach (var slot in slots)
+                    slot?.Dispose();
+                _slots = null;
             }
-            _slots = null;
+
+            _bufferDone?.Dispose();
+            _bufferDone = null;
+            _source = null;
         }
-
-        _bufferDone?.Dispose();
-        _bufferDone = null;
-        _source = null;
-        _running = false;
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct WaveFormatEx
+    private static uint InvokeNative(string operation, Func<uint> call)
     {
-        public ushort FormatTag;
-        public ushort Channels;
-        public uint SamplesPerSec;
-        public uint AvgBytesPerSec;
-        public ushort BlockAlign;
-        public ushort BitsPerSample;
-        public ushort Size;
+        try
+        {
+            return call();
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning($"{operation} failed: {error.Message}");
+            return uint.MaxValue;
+        }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WaveHeader
-    {
-        public IntPtr lpData;
-        public uint dwBufferLength;
-        public uint dwBytesRecorded;
-        public IntPtr dwUser;
-        public uint dwFlags;
-        public uint dwLoops;
-        public IntPtr lpNext;
-        public IntPtr reserved;
-    }
-
-    private sealed class BufferSlot
+    private sealed class BufferSlot : IDisposable
     {
         public BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr)
         {
@@ -410,29 +560,13 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         public IntPtr HeaderPtr { get; }
         public bool Prepared;
         public bool Queued;
+
+        public void Dispose()
+        {
+            if (HeaderPtr != IntPtr.Zero)
+                Marshal.FreeHGlobal(HeaderPtr);
+            if (DataHandle.IsAllocated)
+                DataHandle.Free();
+        }
     }
-
-    [DllImport("winmm.dll", EntryPoint = "waveOutOpen")]
-    private static extern uint waveOutOpen(
-        out IntPtr hWaveOut,
-        uint uDeviceID,
-        ref WaveFormatEx lpFormat,
-        IntPtr dwCallback,
-        IntPtr dwInstance,
-        uint dwFlags);
-
-    [DllImport("winmm.dll", EntryPoint = "waveOutClose")]
-    private static extern uint waveOutClose(IntPtr hWaveOut);
-
-    [DllImport("winmm.dll", EntryPoint = "waveOutPrepareHeader")]
-    private static extern uint waveOutPrepareHeader(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
-
-    [DllImport("winmm.dll", EntryPoint = "waveOutUnprepareHeader")]
-    private static extern uint waveOutUnprepareHeader(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
-
-    [DllImport("winmm.dll", EntryPoint = "waveOutWrite")]
-    private static extern uint waveOutWrite(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
-
-    [DllImport("winmm.dll", EntryPoint = "waveOutReset")]
-    private static extern uint waveOutReset(IntPtr hWaveOut);
 }
