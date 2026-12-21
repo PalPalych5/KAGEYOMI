@@ -1,4 +1,5 @@
 using System;
+using Kageyomi.App.Models.Replay;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
 
@@ -15,13 +16,17 @@ internal sealed class AudioCoordinator : IDisposable
     private readonly IGameAudio _audio;
     private readonly BattleAudioFeed _feed;
     private BattleViewModel? _battle;
+    private ReplayViewModel? _replay;
+    private ReplayAudioAdapter? _replayAdapter;
     private bool _paused;
     private bool _pendingMatchStart;
     private AudioCombatCue? _pendingOutcomeCue;
     private bool _disposed;
     private long _navigationGeneration;
     private long _matchGeneration;
+    private long _replayGeneration;
     private bool _isBattleScreen;
+    private bool _isReplay;
     private AudioMatchPhase _matchPhase = AudioMatchPhase.None;
 
     public AudioCoordinator(MainViewModel model, IGameAudio audio)
@@ -34,6 +39,7 @@ internal sealed class AudioCoordinator : IDisposable
 
         _paused = model.IsBattleMenuOpen;
         _isBattleScreen = model.CurrentScreen == AppScreen.Battle;
+        _isReplay = model.CurrentScreen == AppScreen.Replay;
         PublishPlaybackContext();
         _feed.SetPaused(_paused);
         _audio.SetPaused(_paused);
@@ -41,9 +47,12 @@ internal sealed class AudioCoordinator : IDisposable
         _model.ScreenChanged += OnScreenChanged;
         _model.BattleChanged += OnBattleChanged;
         _model.BattlePauseChanged += OnPauseChanged;
+        _model.ReplayChanged += OnReplayChanged;
 
         ApplyTracks(model.CurrentScreen);
         AttachBattle(model.Battle);
+        if (model.Replay is not null)
+            AttachReplay(model.Replay);
     }
 
     private void PublishPlaybackContext()
@@ -52,7 +61,9 @@ internal sealed class AudioCoordinator : IDisposable
             _navigationGeneration,
             _matchGeneration,
             _isBattleScreen,
-            _matchPhase));
+            _matchPhase,
+            _isReplay,
+            _replayGeneration));
     }
 
     private void OnScreenChanged(AppScreen from, AppScreen to)
@@ -61,12 +72,66 @@ internal sealed class AudioCoordinator : IDisposable
             return;
         _navigationGeneration++;
         _isBattleScreen = to == AppScreen.Battle;
+        _isReplay = to == AppScreen.Replay;
         PublishPlaybackContext();
         ApplyTracks(to);
         if (to != AppScreen.Battle && _paused)
             ApplyPaused(false);
         PlayPendingOutcome();
         TryPlayPendingMatchStart();
+    }
+
+    private void OnReplayChanged(ReplayViewModel? replay)
+    {
+        if (_disposed)
+            return;
+        AttachReplay(replay);
+    }
+
+    private void AttachReplay(ReplayViewModel? replay)
+    {
+        DetachReplay();
+        _replay = replay;
+        _replayGeneration++;
+        if (replay is not null)
+        {
+            _replayAdapter = new ReplayAudioAdapter(_audio, replay);
+            replay.PositionReset += OnReplayPositionReset;
+            replay.PlaybackStateChanged += OnReplayPlaybackStateChanged;
+        }
+        PublishPlaybackContext();
+    }
+
+    private void DetachReplay()
+    {
+        if (_replay is not null)
+        {
+            _replay.PositionReset -= OnReplayPositionReset;
+            _replay.PlaybackStateChanged -= OnReplayPlaybackStateChanged;
+        }
+        _replayAdapter?.Dispose();
+        _replayAdapter = null;
+        _replay = null;
+    }
+
+    private void OnReplayPositionReset(ReplayPresentationFrame frame)
+    {
+        if (_disposed)
+            return;
+        _replayGeneration++;
+        PublishPlaybackContext();
+    }
+
+    private void OnReplayPlaybackStateChanged(bool playing)
+    {
+        if (_disposed)
+            return;
+        // Естественное достижение финального кадра не отменяет звуки последнего кадра;
+        // пользовательская пауза, перемотка/рестарт и выход обрабатываются отдельно.
+        if (!playing && _replay is { CanPlay: false })
+            return;
+        _replayGeneration++;
+        PublishPlaybackContext();
     }
 
     private void OnBattleChanged(BattleViewModel? battle)
@@ -245,7 +310,7 @@ internal sealed class AudioCoordinator : IDisposable
 
     private void ApplyTracks(AppScreen screen)
     {
-        bool battle = screen == AppScreen.Battle;
+        bool battle = screen is AppScreen.Battle or AppScreen.Replay;
         _audio.SetMusic(battle ? AudioMusicTrack.Battle : AudioMusicTrack.Menu);
         _audio.SetAmbience(battle ? AudioAmbienceTrack.Battle : AudioAmbienceTrack.Menu);
     }
@@ -258,6 +323,8 @@ internal sealed class AudioCoordinator : IDisposable
         _model.ScreenChanged -= OnScreenChanged;
         _model.BattleChanged -= OnBattleChanged;
         _model.BattlePauseChanged -= OnPauseChanged;
+        _model.ReplayChanged -= OnReplayChanged;
+        DetachReplay();
         if (_battle is not null)
         {
             _battle.FrameDisplayed -= OnFrameDisplayed;

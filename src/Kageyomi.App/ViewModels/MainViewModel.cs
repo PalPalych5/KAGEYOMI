@@ -57,6 +57,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     internal event Action<AppScreen, AppScreen>? ScreenChanged;
     internal event Action<BattleViewModel?>? BattleChanged;
     internal event Action<bool>? BattlePauseChanged;
+    internal event Action<ReplayViewModel?>? ReplayChanged;
 
     public MainViewModel() : this(PrepareSettingsPath(
         Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
@@ -408,6 +409,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
         _replay = new ReplayViewModel(record, results.PlayerOneName, results.PlayerTwoName);
         this.RaisePropertyChanged(nameof(Replay));
+        ReplayChanged?.Invoke(_replay);
         SetScreen(AppScreen.Replay);
         return true;
     }
@@ -428,6 +430,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _replay.Pause();
         _replay = null;
         this.RaisePropertyChanged(nameof(Replay));
+        ReplayChanged?.Invoke(null);
     }
 
     private void ClearReplay()

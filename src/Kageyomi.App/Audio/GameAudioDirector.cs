@@ -85,7 +85,9 @@ internal sealed class GameAudioDirector : IGameAudio
         long PauseGeneration,
         bool IsBattleScreen,
         AudioMatchPhase MatchPhase,
-        bool Paused);
+        bool Paused,
+        bool IsReplay,
+        long ReplayGeneration);
 
     private readonly record struct DeferredStinger(
         AudioCueSpec Spec,
@@ -320,7 +322,9 @@ internal sealed class GameAudioDirector : IGameAudio
             if (_disposed)
                 return;
             bool matchChanged = _lifecycle.MatchGeneration != context.MatchGeneration ||
-                                _lifecycle.MatchPhase != context.MatchPhase;
+                                _lifecycle.MatchPhase != context.MatchPhase ||
+                                _lifecycle.IsReplay != context.IsReplay ||
+                                _lifecycle.ReplayGeneration != context.ReplayGeneration;
             _lifecycle = context;
             if (matchChanged)
                 _deferredStingers.Clear();
@@ -640,16 +644,19 @@ internal sealed class GameAudioDirector : IGameAudio
             _pauseGeneration,
             _lifecycle.IsBattleScreen,
             _lifecycle.MatchPhase,
-            _paused);
+            _paused,
+            _lifecycle.IsReplay,
+            _lifecycle.ReplayGeneration);
 
     private static bool IsRequestRelevantLocked(CueCategory category, CueRequestToken token) =>
         category switch
         {
             CueCategory.Ui => true,
-            CueCategory.Stinger => token.MatchPhase != AudioMatchPhase.None,
-            _ => token.IsBattleScreen &&
-                 token.MatchPhase == AudioMatchPhase.InProgress &&
-                 !token.Paused
+            CueCategory.Stinger => !token.IsReplay && token.MatchPhase != AudioMatchPhase.None,
+            _ => !token.Paused &&
+                 (token.IsReplay
+                     ? token.MatchPhase != AudioMatchPhase.None
+                     : token.IsBattleScreen && token.MatchPhase == AudioMatchPhase.InProgress)
         };
 
     private bool IsCueStillRelevantLocked(CueCategory category, CueRequestToken token)
@@ -664,17 +671,22 @@ internal sealed class GameAudioDirector : IGameAudio
                 token.MatchGeneration == _lifecycle.MatchGeneration,
             CueCategory.Stinger =>
                 token.MatchGeneration == _lifecycle.MatchGeneration &&
+                token.IsReplay == _lifecycle.IsReplay &&
                 _lifecycle.MatchPhase != AudioMatchPhase.None,
             _ =>
                 token.NavigationGeneration == _lifecycle.NavigationGeneration &&
                 token.MatchGeneration == _lifecycle.MatchGeneration &&
-                token.IsBattleScreen &&
-                _lifecycle.IsBattleScreen &&
-                token.MatchPhase == AudioMatchPhase.InProgress &&
-                _lifecycle.MatchPhase == AudioMatchPhase.InProgress &&
+                token.IsReplay == _lifecycle.IsReplay &&
+                token.ReplayGeneration == _lifecycle.ReplayGeneration &&
+                token.PauseGeneration == _pauseGeneration &&
                 !token.Paused &&
                 !_paused &&
-                token.PauseGeneration == _pauseGeneration
+                (token.IsReplay
+                    ? _lifecycle.MatchPhase != AudioMatchPhase.None
+                    : token.IsBattleScreen &&
+                      _lifecycle.IsBattleScreen &&
+                      token.MatchPhase == AudioMatchPhase.InProgress &&
+                      _lifecycle.MatchPhase == AudioMatchPhase.InProgress)
         };
     }
 

@@ -105,12 +105,16 @@ internal enum AudioMatchPhase
 /// <summary>
 /// Контекст экранной/матчевой принадлежности звуковых сигналов. Поколения меняются
 /// при навигации и смене матчевого сценария; пауза учитывается отдельно в директоре.
+/// В режиме повтора дополнительно фиксируются поколение позиции/состояния повтора
+/// и признак воспроизведения записи.
 /// </summary>
 internal readonly record struct AudioPlaybackContext(
     long NavigationGeneration,
     long MatchGeneration,
     bool IsBattleScreen,
-    AudioMatchPhase MatchPhase)
+    AudioMatchPhase MatchPhase,
+    bool IsReplay = false,
+    long ReplayGeneration = 0)
 {
     /// <summary>Контекст по умолчанию для прямого использования директора вне координатора.</summary>
     public static AudioPlaybackContext Initial { get; } =
