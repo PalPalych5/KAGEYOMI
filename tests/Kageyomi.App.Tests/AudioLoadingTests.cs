@@ -74,17 +74,66 @@ public sealed class AudioLoadingTests
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 1000, frames: 50, sampleRate: 8000);
         provider.FailNextOpens(path, 1);
-        using var repository = new AudioClipRepository(provider);
+        long now = 0;
+        using var repository = new AudioClipRepository(provider, () => now);
 
         Assert.Null(await repository.LoadAsync(path));
         Assert.Equal(1, provider.OpenCount(path));
 
+        now += AudioClipRepository.BaseRetryDelayMs;
         var clip = await repository.LoadAsync(path);
         Assert.NotNull(clip);
         Assert.Equal(2, provider.OpenCount(path));
 
         Assert.Same(clip, await repository.LoadAsync(path));
         Assert.Equal(2, provider.OpenCount(path));
+    }
+
+    [Fact]
+    public async Task RepositoryAppliesBoundedBackoffAndRecoversAfterClockAdvance()
+    {
+        const string path = "Ui/ui_click.wav";
+        var provider = new TestAudioAssetProvider();
+        provider.AddConstantWave(path, 1000, frames: 50, sampleRate: 8000);
+        provider.FailNextOpens(path, 2);
+        long now = 0;
+        using var repository = new AudioClipRepository(provider, () => now);
+
+        Assert.Null(await repository.LoadAsync(path));
+        Assert.Equal(1, provider.OpenCount(path));
+
+        Assert.Null(await repository.LoadAsync(path));
+        Assert.Equal(1, provider.OpenCount(path));
+
+        now += AudioClipRepository.BaseRetryDelayMs - 1;
+        Assert.Null(await repository.LoadAsync(path));
+        Assert.Equal(1, provider.OpenCount(path));
+
+        now += 1;
+        Assert.Null(await repository.LoadAsync(path));
+        Assert.Equal(2, provider.OpenCount(path));
+
+        now += AudioClipRepository.BaseRetryDelayMs;
+        Assert.Null(await repository.LoadAsync(path));
+        Assert.Equal(2, provider.OpenCount(path));
+
+        now += AudioClipRepository.BaseRetryDelayMs;
+        var clip = await repository.LoadAsync(path);
+        Assert.NotNull(clip);
+        Assert.Equal(3, provider.OpenCount(path));
+        Assert.Same(clip, await repository.LoadAsync(path));
+        Assert.Equal(3, provider.OpenCount(path));
+    }
+
+    [Fact]
+    public void RepositoryRetryDelayIsBounded()
+    {
+        Assert.Equal(500, AudioClipRepository.RetryDelayMs(1));
+        Assert.Equal(1000, AudioClipRepository.RetryDelayMs(2));
+        Assert.Equal(2000, AudioClipRepository.RetryDelayMs(3));
+        Assert.Equal(4000, AudioClipRepository.RetryDelayMs(4));
+        Assert.Equal(8000, AudioClipRepository.RetryDelayMs(5));
+        Assert.Equal(8000, AudioClipRepository.RetryDelayMs(50));
     }
 
     [Fact]
@@ -159,11 +208,13 @@ public sealed class AudioLoadingTests
     {
         const string path = "Ui/ui_click.wav";
         var provider = new TestAudioAssetProvider();
-        using var repository = new AudioClipRepository(provider);
+        long now = 0;
+        using var repository = new AudioClipRepository(provider, () => now);
 
         Assert.Null(await repository.LoadAsync(path));
 
         provider.AddConstantWave(path, 1000, frames: 50, sampleRate: 8000);
+        now += AudioClipRepository.BaseRetryDelayMs;
         Assert.NotNull(await repository.LoadAsync(path));
         Assert.Equal(2, provider.OpenCount(path));
     }
@@ -187,6 +238,7 @@ public sealed class AudioLoadingTests
         using var director = new GameAudioDirector(provider, output);
         try
         {
+            await director.WaitForPendingLoadsAsync();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             director.SetMusic(AudioMusicTrack.Menu);
             watch.Stop();
@@ -234,6 +286,7 @@ public sealed class AudioLoadingTests
         using var director = new GameAudioDirector(provider, output);
         try
         {
+            await director.WaitForPendingLoadsAsync();
             director.Apply(new AudioSettings(100, 100, 100, 100, 100));
             director.SetMusic(AudioMusicTrack.Menu);
             Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2)));
@@ -289,6 +342,7 @@ public sealed class AudioLoadingTests
         using var director = new GameAudioDirector(provider, output);
         try
         {
+            await director.WaitForPendingLoadsAsync();
             director.Apply(new AudioSettings(100, 100, 100, 100, 100));
             director.SetAmbience(AudioAmbienceTrack.Menu);
             Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2)));
@@ -336,6 +390,7 @@ public sealed class AudioLoadingTests
         using var director = new GameAudioDirector(provider, output);
         try
         {
+            await director.WaitForPendingLoadsAsync();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             director.PlayUi(AudioUiCue.Click);
             director.PlayCombat(AudioCombatCue.HitLight);
@@ -356,20 +411,68 @@ public sealed class AudioLoadingTests
     }
 
     [Fact]
-    public async Task FailedMusicLoadCanBeRetriedByNextRequest()
+    public async Task RepeatedCombatEventsDuringFailureBackoffDoNotStartLoads()
+    {
+        const string path = "Combat/hit_light.wav";
+        var provider = new TestAudioAssetProvider();
+        provider.AddConstantWave(path, 1234, frames: 441, sampleRate: 44100);
+        provider.FailNextOpens(path, 2);
+        long now = 0;
+        var output = new FakeAudioOutput();
+        using var director = new GameAudioDirector(provider, output, () => now);
+        await director.WaitForPendingLoadsAsync();
+
+        director.PlayCombat(AudioCombatCue.HitLight);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(1, provider.OpenCount(path));
+        Assert.Equal(0, director.Mixer.StartedOneShotCount);
+
+        for (int i = 0; i < 10; i++)
+        {
+            director.PlayCombat(AudioCombatCue.HitLight);
+            await director.WaitForPendingLoadsAsync();
+        }
+        Assert.Equal(1, provider.OpenCount(path));
+        Assert.Equal(0, director.Mixer.StartedOneShotCount);
+
+        now += AudioClipRepository.BaseRetryDelayMs;
+        director.PlayCombat(AudioCombatCue.HitLight);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(2, provider.OpenCount(path));
+        Assert.Equal(0, director.Mixer.StartedOneShotCount);
+
+        for (int i = 0; i < 10; i++)
+        {
+            director.PlayCombat(AudioCombatCue.HitLight);
+            await director.WaitForPendingLoadsAsync();
+        }
+        Assert.Equal(2, provider.OpenCount(path));
+        Assert.Equal(0, director.Mixer.StartedOneShotCount);
+
+        now += AudioClipRepository.BaseRetryDelayMs * 2;
+        director.PlayCombat(AudioCombatCue.HitLight);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(3, provider.OpenCount(path));
+        Assert.Equal(1, director.Mixer.StartedOneShotCount);
+    }
+
+    [Fact]
+    public async Task FailedMusicLoadCanBeRetriedAfterBackoffByNextRequest()
     {
         const string path = "Music/menu_theme.wav";
         var provider = new TestAudioAssetProvider();
         provider.AddAllCatalogWaves();
         provider.FailNextOpens(path, 1);
         var output = new FakeAudioOutput();
-        using var director = new GameAudioDirector(provider, output);
+        long now = 0;
+        using var director = new GameAudioDirector(provider, output, () => now);
 
         director.SetMusic(AudioMusicTrack.Menu);
         await director.WaitForPendingLoadsAsync();
         Assert.Equal(0, director.Mixer.ActiveVoiceCount);
         Assert.Equal(1, provider.OpenCount(path));
 
+        now += AudioClipRepository.BaseRetryDelayMs;
         director.SetMusic(AudioMusicTrack.Menu);
         await director.WaitForPendingLoadsAsync();
         Assert.Equal(1, director.Mixer.ActiveVoiceCount);

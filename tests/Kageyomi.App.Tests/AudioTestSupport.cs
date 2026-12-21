@@ -16,15 +16,22 @@ internal sealed class RecordingGameAudio : IGameAudio
     public List<AudioAmbienceTrack> Ambience { get; } = new();
     public List<AudioUiCue> UiCues { get; } = new();
     public List<AudioCombatCue> CombatCues { get; } = new();
+    public List<int> CombatThreadIds { get; } = new();
     public List<bool> PauseStates { get; } = new();
+    public List<AudioPlaybackContext> PlaybackContexts { get; } = new();
     public int DisposeCount { get; private set; }
     public bool IsDisposed => DisposeCount > 0;
 
     public void Apply(AudioSettings settings) => AppliedSettings.Add(settings);
+    public void UpdatePlaybackContext(AudioPlaybackContext context) => PlaybackContexts.Add(context);
     public void SetMusic(AudioMusicTrack track) => Music.Add(track);
     public void SetAmbience(AudioAmbienceTrack track) => Ambience.Add(track);
     public void PlayUi(AudioUiCue cue) => UiCues.Add(cue);
-    public void PlayCombat(AudioCombatCue cue) => CombatCues.Add(cue);
+    public void PlayCombat(AudioCombatCue cue)
+    {
+        CombatCues.Add(cue);
+        CombatThreadIds.Add(Environment.CurrentManagedThreadId);
+    }
     public void SetPaused(bool paused) => PauseStates.Add(paused);
     public void Dispose() => DisposeCount++;
 }
@@ -39,10 +46,15 @@ internal sealed class FakeAudioOutput : IAudioOutput
     public bool IsRunning { get; private set; }
     public int StartCount { get; private set; }
     public int DisposeCount { get; private set; }
+    public int StartThreadId { get; private set; }
+    private bool _disposed;
 
     public bool TryStart(IAudioSampleSource source, AudioFormat format)
     {
         StartCount++;
+        StartThreadId = Environment.CurrentManagedThreadId;
+        if (_disposed)
+            return false;
         if (ThrowOnStart)
             throw new InvalidOperationException("No audio device.");
 
@@ -55,7 +67,59 @@ internal sealed class FakeAudioOutput : IAudioOutput
     public void Dispose()
     {
         DisposeCount++;
+        _disposed = true;
         IsRunning = false;
+        if (ThrowOnDispose)
+            throw new InvalidOperationException("Simulated output shutdown failure.");
+    }
+}
+
+internal sealed class BlockingAudioOutput : IAudioOutput, IDisposable
+{
+    private readonly object _gate = new();
+    private bool _disposed;
+    private bool _running;
+
+    public ManualResetEventSlim Entered { get; } = new(false);
+    public ManualResetEventSlim Release { get; } = new(false);
+    public bool StartResult { get; set; } = true;
+    public bool ThrowOnStart { get; set; }
+    public bool ThrowOnDispose { get; set; }
+    public IAudioSampleSource? Source { get; private set; }
+    public AudioFormat Format { get; private set; }
+    public bool IsRunning { get { lock (_gate) return _running; } }
+    public int StartCount { get; private set; }
+    public int DisposeCount { get; private set; }
+    public int StartThreadId { get; private set; }
+
+    public bool TryStart(IAudioSampleSource source, AudioFormat format)
+    {
+        StartCount++;
+        StartThreadId = Environment.CurrentManagedThreadId;
+        Entered.Set();
+        Release.Wait(TimeSpan.FromSeconds(10));
+        if (ThrowOnStart)
+            throw new InvalidOperationException("No audio device.");
+
+        lock (_gate)
+        {
+            if (_disposed)
+                return false;
+            Source = source;
+            Format = format;
+            _running = StartResult;
+            return StartResult;
+        }
+    }
+
+    public void Dispose()
+    {
+        DisposeCount++;
+        lock (_gate)
+        {
+            _disposed = true;
+            _running = false;
+        }
         if (ThrowOnDispose)
             throw new InvalidOperationException("Simulated output shutdown failure.");
     }

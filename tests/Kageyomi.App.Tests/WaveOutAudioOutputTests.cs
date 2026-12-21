@@ -72,15 +72,19 @@ public sealed class WaveOutAudioOutputTests
     [Fact]
     public void DisposeIsIdempotentAndReleasesBuffersAfterReset()
     {
-        var api = new FakeWaveOutNativeApi();
-        var output = CreateOutput(api);
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        var output = CreateOutput(api, bufferCount: 2);
         Assert.True(output.TryStart(new ZeroAudioSource(), Format));
-        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls >= 2, TimeSpan.FromSeconds(2)));
+        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+        Assert.Equal(0, api.UnprepareCalls);
 
         output.Dispose();
         output.Dispose();
 
+        Assert.Equal(1, api.OpenCalls);
         Assert.Equal(1, api.CloseCalls);
+        Assert.Equal(1, api.ResetCalls);
+        Assert.Equal(2, api.UnprepareCalls);
         Assert.Equal(0, api.InQueueCount);
         Assert.Empty(api.Violations);
         var calls = api.CallsSnapshot();
@@ -292,18 +296,22 @@ public sealed class WaveOutAudioOutputTests
     [Fact]
     public void ResetFailureRetainsNativeResourcesInsteadOfFreeingUnsafeBuffers()
     {
-        var api = new FakeWaveOutNativeApi { ResetResult = 10 };
-        var output = CreateOutput(api);
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false, ResetResult = 10 };
+        var output = CreateOutput(api, bufferCount: 2);
 
         Assert.True(output.TryStart(new ZeroAudioSource(), Format));
-        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls >= 2, TimeSpan.FromSeconds(2)));
+        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+        Assert.Equal(0, api.UnprepareCalls);
         output.Dispose();
         output.Dispose();
 
+        Assert.Equal(1, api.OpenCalls);
         Assert.Equal(1, api.ResetCalls);
         Assert.Equal(0, api.UnprepareCalls);
         Assert.Equal(0, api.CloseCalls);
+        Assert.Equal(2, api.InQueueCount);
         Assert.False(output.IsRunning);
+        Assert.Empty(api.Violations);
     }
 
     [Fact]
@@ -352,6 +360,116 @@ public sealed class WaveOutAudioOutputTests
         Assert.Equal(1, api.ResetCalls);
         Assert.Equal(0, api.CloseCalls);
         Assert.False(output.IsRunning);
+    }
+
+    [Fact]
+    public void OpenPassesWaveFormatAndCallbackEventHandle()
+    {
+        var api = new FakeWaveOutNativeApi();
+        using var output = CreateOutput(api);
+        Assert.True(output.TryStart(new ZeroAudioSource(), new AudioFormat(8000, 1)));
+
+        Assert.Equal(WaveOutNativeConstants.CallbackEvent, api.OpenFlags);
+        Assert.NotEqual(IntPtr.Zero, api.CallbackHandle);
+        var format = Assert.NotNull(api.LastFormat);
+        Assert.Equal(1, format.FormatTag);
+        Assert.Equal(1, format.Channels);
+        Assert.Equal(8000u, format.SamplesPerSec);
+        Assert.Equal(16000u, format.AvgBytesPerSec);
+        Assert.Equal(2, format.BlockAlign);
+        Assert.Equal(16, format.BitsPerSample);
+        Assert.Equal(0, format.Size);
+    }
+
+    [Fact]
+    public void CallbackEventSignalsManagedBufferCompletion()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        using var output = new WaveOutAudioOutput(
+            api,
+            platformSupported: true,
+            bufferCount: 2,
+            bufferMilliseconds: 5,
+            waitTimeoutMilliseconds: 1000,
+            shutdownTimeoutMilliseconds: 1500);
+
+        Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+        Assert.Equal(1, api.CompleteBuffers(1));
+        Assert.Equal(1, api.CallbackSignals);
+
+        var timeout = OperatingSystem.IsWindows()
+            ? TimeSpan.FromMilliseconds(500)
+            : TimeSpan.FromSeconds(3);
+        Assert.True(
+            SpinWait.SpinUntil(() => api.WriteCalls > 2, timeout),
+            "Buffer reuse did not happen after completion signal.");
+        Assert.Empty(api.Violations);
+    }
+
+    [Fact]
+    public void PartialBufferCompletionReusesOnlyCompletedSlot()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        using var output = new WaveOutAudioOutput(
+            api,
+            platformSupported: true,
+            bufferCount: 3,
+            bufferMilliseconds: 5,
+            waitTimeoutMilliseconds: 5,
+            shutdownTimeoutMilliseconds: 500);
+
+        Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 3, TimeSpan.FromSeconds(2)));
+        Assert.Equal(3, api.InQueueCount);
+
+        Assert.Equal(1, api.CompleteBuffers(1));
+        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 4, TimeSpan.FromSeconds(2)));
+        Assert.True(api.UnprepareCalls >= 1);
+        Assert.Equal(3, api.InQueueCount);
+        Assert.Empty(api.Violations);
+    }
+
+    [Fact]
+    public async Task RepeatedTryStartCannotReinitializeDuringTeardown()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 500);
+        Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+        Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+
+        using var gate = new ManualResetEventSlim(false);
+        var contenders = Enumerable.Range(0, 8)
+            .Select(_ => Task.Run(() =>
+            {
+                gate.Wait();
+                for (int i = 0; i < 20; i++)
+                    output.TryStart(new ZeroAudioSource(), Format);
+            }))
+            .ToArray();
+        gate.Set();
+        output.Dispose();
+        await Task.WhenAll(contenders).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, api.OpenCalls);
+        Assert.InRange(api.CloseCalls, 0, 1);
+        Assert.False(output.TryStart(new ZeroAudioSource(), Format));
+        Assert.Equal(1, api.OpenCalls);
+        Assert.Empty(api.Violations);
+    }
+
+    [Fact]
+    public void TryStartAfterRenderFailureDoesNotReopenDevice()
+    {
+        var api = new FakeWaveOutNativeApi { WriteResult = 9 };
+        using var output = CreateOutput(api);
+
+        Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+        Assert.True(SpinWait.SpinUntil(() => api.CloseCalls == 1, TimeSpan.FromSeconds(2)));
+        Assert.False(output.IsRunning);
+        Assert.False(output.TryStart(new ZeroAudioSource(), Format));
+        Assert.Equal(1, api.OpenCalls);
+        Assert.Equal(1, api.CloseCalls);
     }
 
     private sealed class ZeroAudioSource : IAudioSampleSource

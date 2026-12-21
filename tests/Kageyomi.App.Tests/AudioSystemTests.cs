@@ -7,11 +7,16 @@ using System.Threading;
 using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Kageyomi.App.Tests;
 
 public sealed class AudioSystemTests
 {
+    private readonly ITestOutputHelper _output;
+
+    public AudioSystemTests(ITestOutputHelper output) => _output = output;
+
     private static AudioSettings FullSettings() => new(100, 100, 100, 100, 100);
 
     [Fact]
@@ -210,6 +215,7 @@ public sealed class AudioSystemTests
         provider.AddAllCatalogWaves();
         var output = new FakeAudioOutput();
         using var director = new GameAudioDirector(provider, output);
+        await director.WaitForPendingLoadsAsync();
         Assert.True(director.IsAvailable);
         Assert.Equal(1, output.StartCount);
         Assert.NotNull(output.Source);
@@ -261,6 +267,7 @@ public sealed class AudioSystemTests
         var failedOutput = new FakeAudioOutput { StartResult = false };
         using (var director = new GameAudioDirector(provider, failedOutput))
         {
+            await director.WaitForPendingLoadsAsync();
             Assert.False(director.IsAvailable);
             director.Apply(AudioSettings.Default);
             director.SetMusic(AudioMusicTrack.Menu);
@@ -277,6 +284,7 @@ public sealed class AudioSystemTests
         var throwingOutput = new FakeAudioOutput { ThrowOnStart = true };
         using (var director = new GameAudioDirector(provider, throwingOutput))
         {
+            await director.WaitForPendingLoadsAsync();
             Assert.False(director.IsAvailable);
             director.SetMusic(AudioMusicTrack.Menu);
             director.PlayUi(AudioUiCue.Confirm);
@@ -289,6 +297,7 @@ public sealed class AudioSystemTests
         corruptProvider.AddRaw("Ui/ui_click.wav", []);
         using (var director = new GameAudioDirector(corruptProvider, runningOutput))
         {
+            await director.WaitForPendingLoadsAsync();
             Assert.True(director.IsAvailable);
             director.SetMusic(AudioMusicTrack.Menu);
             director.PlayUi(AudioUiCue.Click);
@@ -304,6 +313,7 @@ public sealed class AudioSystemTests
         provider.AddAllCatalogWaves();
         var output = new FakeAudioOutput();
         var director = new GameAudioDirector(provider, output);
+        await director.WaitForPendingLoadsAsync();
         director.SetMusic(AudioMusicTrack.Menu);
         await director.WaitForPendingLoadsAsync();
         Assert.Equal(1, director.Mixer.ActiveVoiceCount);
@@ -408,17 +418,26 @@ public sealed class AudioSystemTests
     public void WaveOutBackendPlaysContinuouslyOrDegradesSafelyOnWindows()
     {
         if (!OperatingSystem.IsWindows())
+        {
+            _output.WriteLine("Non-Windows platform: real waveOut device unavailable, safe degradation path only.");
             return;
+        }
 
         using var output = new WaveOutAudioOutput();
         var source = new ZeroAudioSource();
         bool started = output.TryStart(source, AudioFormat.Output);
         if (started)
         {
+            _output.WriteLine("Real Windows waveOut device: playback verified.");
             Assert.True(
                 SpinWait.SpinUntil(() => source.CallCount > 3, TimeSpan.FromSeconds(2)),
                 $"Expected continuous rendering beyond initial buffers, got {source.CallCount}.");
             Assert.True(output.IsRunning);
+        }
+        else
+        {
+            _output.WriteLine("Real Windows waveOut device unavailable: safe degradation verified (TryStart=false).");
+            Assert.False(output.IsRunning);
         }
         output.Dispose();
         Assert.False(output.IsRunning);
@@ -428,15 +447,27 @@ public sealed class AudioSystemTests
     public void ImmediateWaveOutStartDisposeOnWindowsDoesNotCrash()
     {
         if (!OperatingSystem.IsWindows())
+        {
+            _output.WriteLine("Non-Windows platform: real waveOut lifecycle test skipped.");
             return;
+        }
 
+        int startedCount = 0;
+        int degradedCount = 0;
         for (int i = 0; i < 5; i++)
         {
             var output = new WaveOutAudioOutput();
-            output.TryStart(new ZeroAudioSource(), AudioFormat.Output);
+            bool started = output.TryStart(new ZeroAudioSource(), AudioFormat.Output);
+            if (started)
+                startedCount++;
+            else
+                degradedCount++;
             output.Dispose();
             Assert.False(output.IsRunning);
         }
+        _output.WriteLine(startedCount > 0
+            ? $"Real waveOut lifecycle verified on device ({startedCount}/5 started)."
+            : $"Real waveOut device unavailable; safe degradation verified ({degradedCount}/5 returned false).");
     }
 
     private sealed class ZeroAudioSource : IAudioSampleSource
