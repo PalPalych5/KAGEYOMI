@@ -296,6 +296,18 @@ public sealed class HowToPlayTests
         Assert.Contains("Верхние удары нижний блок не останавливает", text);
     }
 
+    [Fact]
+    public void BalanceNumbersInGuideProseFollowCore()
+    {
+        var catalog = new DefaultActionCatalog();
+        int seconds = SimulationConstants.DefaultMatchTimeLimitFrames / SimulationConstants.FramesPerSecond;
+        Assert.Contains($"На матч отведено {seconds} секунд", SectionText("Основы"));
+
+        var attack = SectionText("Атака и защита");
+        Assert.Contains($"наносит {catalog.GetById("energy_wave")!.Damage} урона", attack);
+        Assert.Contains($"Действует {catalog.GetById("air_block")!.ActiveFrames} активных кадров", attack);
+    }
+
     // --- Движение: все действия и параметры каталога ---
 
     [Fact]

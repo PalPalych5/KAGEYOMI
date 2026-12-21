@@ -57,7 +57,7 @@ public sealed class BattleLifecycleTests
         Assert.False(battle.CanEdit);
         Assert.Equal(0, battle.Frame);
         Assert.Equal(1, battle.Turn);
-        Assert.Equal("00:45", battle.Timer);
+        Assert.Equal(MatchClockExpectation.AtElapsedFrame(), battle.Timer);
         battle.SetPlaybackPaused(false);
         Assert.True(battle.IsBlueActive);
         await SubmitWait(battle);
