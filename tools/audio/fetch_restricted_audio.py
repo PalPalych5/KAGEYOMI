@@ -5,6 +5,7 @@
 #   "numpy==2.5.5",
 #   "scipy==1.18.1",
 #   "soundfile==0.14.0",
+#   "imageio-ffmpeg==0.8.2",
 # ]
 # ///
 """Получает утверждённые треки с ограниченной лицензией из официальных источников
@@ -33,13 +34,16 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any
 
+import imageio_ffmpeg
 import numpy as np
 import soundfile as sf
 
@@ -138,7 +142,8 @@ SPECS: list[dict[str, Any]] = [
         "kind": "sfx",
         "distribution": "local-build-only",
         "transform": (
-            "Из OGG-архива WAFU Vol.63, моно 48→44.1 кГц, обрезка тишины, "
+            "Декодирование OGG через FFmpeg (f32le, imageio-ffmpeg 0.8.2) для одинакового "
+            "результата на Windows и Linux; моно 48→44.1 кГц, обрезка тишины, "
             "короткие краевые фейды, пик −3 dBFS, PCM 16-bit WAV."
         ),
         "source": {
@@ -357,13 +362,59 @@ def ensure_itch_source(entry: dict[str, Any], source_dir: Path) -> Path:
     return destination
 
 
+def decode_ogg_with_ffmpeg(payload: bytes) -> tuple[np.ndarray, int]:
+    """Декодирует OGG Vorbis через FFmpeg в f32le.
+
+    libsndfile/Vorbis в колёсах Windows и Linux даёт различия порядка 1e-7
+    в декодированных сэмплах из-за различий сборки/оптимизации float-кода,
+    что после нормализации меняет отдельные PCM-сэмплы и SHA-256. FFmpeg из
+    закреплённого imageio-ffmpeg даёт побайтово одинаковый поток f32le на
+    обеих платформах; дальнейшая обработка остаётся прежней.
+    """
+    info = sf.info(io.BytesIO(payload))
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    with tempfile.TemporaryDirectory() as temp_dir:
+        source_path = Path(temp_dir) / "source.ogg"
+        source_path.write_bytes(payload)
+        result = subprocess.run(
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-nostdin",
+                "-i",
+                str(source_path),
+                "-f",
+                "f32le",
+                "-c:a",
+                "pcm_f32le",
+                "-",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"FFmpeg failed to decode OGG source: {result.stderr.decode('utf-8', 'replace')}"
+        )
+    raw = np.frombuffer(result.stdout, dtype="<f4")
+    if info.channels <= 0 or raw.size % info.channels != 0:
+        raise RuntimeError("Unexpected FFmpeg PCM layout while decoding OGG source")
+    data = raw.reshape(-1, info.channels).astype(np.float64)
+    if len(data) != info.frames:
+        raise RuntimeError(
+            f"FFmpeg decoded {len(data)} frames, expected {info.frames} from OGG header"
+        )
+    return data, int(info.samplerate)
+
+
 def read_source(entry: dict[str, Any], source_path: Path) -> tuple[np.ndarray, int]:
     source = entry["source"]
     if source["kind"] == "itch_free_pack":
         with zipfile.ZipFile(source_path) as archive:
             payload = archive.read(source["archiveMember"])
-        data, rate = sf.read(io.BytesIO(payload), always_2d=True, dtype="float64")
-        return data, int(rate)
+        return decode_ogg_with_ffmpeg(payload)
     return prep.read_audio(source_path)
 
 

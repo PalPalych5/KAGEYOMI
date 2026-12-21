@@ -64,7 +64,7 @@
       "output": "Stingers/match_victory.wav",
       "kind": "sfx",
       "distribution": "local-build-only",
-      "transform": "Из OGG-архива WAFU Vol.63, моно 48→44.1 кГц, обрезка тишины, короткие краевые фейды, пик −3 dBFS, PCM 16-bit WAV.",
+      "transform": "Декодирование OGG через FFmpeg (f32le, imageio-ffmpeg 0.8.2) для одинакового результата на Windows и Linux; моно 48→44.1 кГц, обрезка тишины, короткие краевые фейды, пик −3 dBFS, PCM 16-bit WAV.",
       "source": {
         "kind": "itch_free_pack",
         "title": "Otsukare (WAFU Vol.63 — Stay As Long As You Like)",
@@ -82,7 +82,7 @@
       },
       "runtime": {
         "bytes": 307718,
-        "sha256": "751ad7708653fe716d51d287a68d00ba7a9420948ef030763ec014bad6702bbd",
+        "sha256": "1a0a88172bd93bac47e8e43c1884f6965cbb4c1aa7b5263e57a430ca9b0d3f8b",
         "durationSeconds": 3.488367,
         "sampleRate": 44100,
         "channels": 1,

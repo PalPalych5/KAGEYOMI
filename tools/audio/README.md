@@ -3,7 +3,8 @@
 Скрипты готовят runtime-аудио для `src/Kageyomi.App/Assets/Audio/`.
 Используется [uv](https://docs.astral.sh/uv/) (Python 3.12 и зависимости из
 PEP 723-заголовков скриптов: `numpy==2.5.5`, `scipy==1.18.1`,
-`soundfile==0.14.0`).
+`soundfile==0.14.0`; для `fetch_restricted_audio.py` дополнительно
+`imageio-ffmpeg==0.8.2`).
 
 ## Две группы ресурсов
 
@@ -58,6 +59,11 @@ uv run tools/audio/fetch_restricted_audio.py --check
   именами — скрипт проверит SHA-256.
 - Готовые WAV записываются в `src/Kageyomi.App/Assets/Audio/...` и исключены в
   `.gitignore`. Сборка `Kageyomi.App` проверяет их наличие до `BeforeBuild`.
+- OGG-стингер WAFU декодируется через закреплённый `imageio-ffmpeg==0.8.2` в
+  f32le, а не через libsndfile: сборки libvorbis в колёсах Windows и Linux
+  расходятся в последних битах float-сэмплов, что меняло SHA-256 итогового WAV.
+  FFmpeg даёт побайтово одинаковый поток на обеих платформах; дальнейшие
+  ресемплинг, обрезка и нормализация остаются прежними.
 - `--write-manifest` пересчитывает runtime-хеши в
   `restricted-audio.manifest.json`; использовать только при намеренном
   обновлении утверждённых версий.
