@@ -62,7 +62,7 @@ namespace Kageyomi.Core.Tests
       }
 
       [Fact]
-      public void DI_AltersAirborneAndGroundKnockback_Persists_AndPreservesDamage()
+      public void DI_AltersAirborneAndGroundKnockback_Persists_RespectsCap_AndPreservesDamage()
       {
          static SimulationResult RunUppercutWithDI(IGameSimulator sim, DIDirection di)
          {
@@ -119,12 +119,35 @@ namespace Kageyomi.Core.Tests
 
          Assert.True(rightRes.State.Player2.Position.X > leftRes.State.Player2.Position.X);
          Assert.Equal(DIDirection.Right, rightRes.State.Player2.DISelection);
+
+         // Проверка ограничения накопленной горизонтальной добавки DI (±60)
+         var capState = _simulator.CreateInitialState();
+         capState.Player2.Grounded = false;
+         capState.Player2.Position = new IntVector2(450, 5000);
+         capState.Player2.HitstunFrames = 60;
+         capState.Player2.DISelection = DIDirection.Right;
+         capState.Player2.Velocity = new IntVector2(100, 300);
+         RefreshPrompts(capState);
+
+         var cur = capState;
+         for (int i = 0; i < 6 && cur.Player2.HitstunFrames > 0; i++)
+         {
+            var res = _simulator.ApplyChoicesAndSimulate(cur, new[]
+            {
+               new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
+            });
+            Assert.InRange(
+                res.State.Player2.CumulativeDIHorizontalApplied,
+                -SimulationConstants.DIMaxHorizontalCumulative,
+                SimulationConstants.DIMaxHorizontalCumulative);
+            cur = res.State;
+         }
+         Assert.Equal(SimulationConstants.DIMaxHorizontalCumulative, cur.Player2.CumulativeDIHorizontalApplied);
       }
 
       [Fact]
       public void Burst_BreaksCombo_ConsumesAndRegeneratesMeter_AndAllowsCounterplay()
       {
-         // 1. Burst в окне реакции прерывает комбо, тратит 100% шкалы и отталкивает без урона
          var state = CreateCloseRangeState();
          var hitTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
          {
@@ -146,7 +169,6 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(burstTurn.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActorId == PlayerId.Player2 && e.DamageDealt == 0);
          Assert.Equal(100, burstTurn.State.Player1.Health);
 
-         // 2. Контригра против Burst: блок останавливает импульс Burst и позволяет наказать восстановление
          var counterState = CreateCloseRangeState(-350, 350);
          counterState.Player2.HitstunFrames = 10;
          counterState.Player2.HasPendingHitReaction = true;
@@ -175,7 +197,6 @@ namespace Kageyomi.Core.Tests
          });
          Assert.Equal(94, punish.State.Player2.Health);
 
-         // 3. Пассивное и боевое восстановление BurstMeter с ограничением [0, 100]
          var regenState = _simulator.CreateInitialState();
          regenState.Player1.BurstMeter = 0;
          regenState.Player2.BurstMeter = 99;
@@ -233,50 +254,44 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Burst())
          });
 
-         // При StartupFrames = 2 удар Burst происходит на кадре 3 (а не на 5, как у стандартного Startup = 4)
          Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActorId == PlayerId.Player2 && e.FrameIndex == 3);
       }
 
       [Fact]
-      public void FreeCancel_And_Hold_RespectChargesWindowRulesAndRestoreOnHit()
+      public void FreeCancel_And_Hold_RespectChargesWindowRulesAndRestoreOneChargeOnHit()
       {
          var state = _simulator.CreateInitialState();
 
+         // Heavy Strike: FreeCancelMinFrame = 12, TotalFrames = 25
          var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
          {
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike", armFreeCancel: true)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
          Assert.Equal(2, turn1.State.Player1.FreeCancelCharges);
-         Assert.False(turn1.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.False(turn1.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1)); // Кадр 6 < 12
 
          var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
          {
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
-         Assert.False(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         // На кадре 12 (>= FreeCancelMinFrame = 12) открывается FreeCancelOpportunity для P1
+         Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
+         Assert.Contains(DecisionReason.FreeCancelOpportunity, turn2.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.Reasons);
 
-         var turn3 = _simulator.ApplyChoicesAndSimulate(turn2.State, new[]
-         {
-            new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         Assert.True(turn3.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
-         Assert.Contains(DecisionReason.FreeCancelOpportunity, turn3.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.Reasons);
-
-         // Проверка соответствия GetAvailableChoices списку PendingDecisionWindow в окне FreeCancelOpportunity
-         var windowChoices = turn3.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.AvailableChoices;
-         var queriedChoices = _simulator.GetAvailableChoices(turn3.State, PlayerId.Player1);
+         var windowChoices = turn2.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.AvailableChoices;
+         var queriedChoices = _simulator.GetAvailableChoices(turn2.State, PlayerId.Player1);
          Assert.Equal(
              windowChoices.Where(c => c.IsAvailable).Select(c => (c.Kind, c.Action?.Id)).ToArray(),
              queriedChoices.Where(c => c.IsAvailable).Select(c => (c.Kind, c.Action?.Id)).ToArray());
 
-         var holdTurn = _simulator.ApplyChoicesAndSimulate(turn3.State, new[]
+         var holdTurn = _simulator.ApplyChoicesAndSimulate(turn2.State, new[]
          {
             new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
          Assert.Equal(2, holdTurn.State.Player1.FreeCancelCharges);
-         Assert.Equal(24, holdTurn.State.FrameIndex);
+         Assert.Equal(18, holdTurn.State.FrameIndex);
          Assert.Equal("heavy_strike", holdTurn.State.Player1.CurrentMoveId);
          Assert.True(holdTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
 
@@ -288,6 +303,7 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(1, cancelTurn.State.Player1.FreeCancelCharges);
          Assert.Contains(cancelTurn.CombatEvents, e => e.Type == CombatEventType.FreeCancel && e.ActorId == PlayerId.Player1);
 
+         // Успешное попадание восстанавливает ровно 1 заряд Free Cancel (а не оба)
          var restoreState = CreateCloseRangeState();
          restoreState.Player1.FreeCancelCharges = 0;
          var afterHit = _simulator.ApplyChoicesAndSimulate(restoreState, new[]
@@ -295,7 +311,7 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
-         Assert.Equal(SimulationConstants.DefaultMaxFreeCancelCharges, afterHit.State.Player1.FreeCancelCharges);
+         Assert.Equal(1, afterHit.State.Player1.FreeCancelCharges);
       }
 
       [Fact]
@@ -311,7 +327,6 @@ namespace Kageyomi.Core.Tests
          Assert.True(hitTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
          Assert.Contains(DecisionReason.HitCancelOpportunity, hitTurn.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.Reasons);
 
-         // Проверка соответствия GetAvailableChoices списку PendingDecisionWindow в окне HitCancelOpportunity
          var windowChoices = hitTurn.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.AvailableChoices;
          var queriedChoices = _simulator.GetAvailableChoices(hitTurn.State, PlayerId.Player1);
          Assert.Equal(
@@ -438,6 +453,7 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void EnergyWave_SpawnsInteractsWithDefenses_AndClashesWithOpposingProjectile()
       {
+         // 1. Попадание по сопернику на дистанции (-1500 vs +1500), урон 14
          var hitState = _simulator.CreateInitialState();
          hitState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
          RefreshPrompts(hitState);
@@ -475,10 +491,11 @@ namespace Kageyomi.Core.Tests
          Assert.True(sawSpawn);
          Assert.True(sawProjectileSnapshot);
          Assert.True(sawHit);
-         Assert.Equal(88, current.Player2.Health);
+         Assert.Equal(86, current.Player2.Health);
          Assert.Empty(current.Projectiles);
          Assert.Equal(0, current.Player1.SuperMeter);
 
+         // 2. Парирование Energy Wave в 2-кадровом окне high_block
          var parryState = _simulator.CreateInitialState();
          parryState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
          RefreshPrompts(parryState);
@@ -504,6 +521,7 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(parryRes.CombatEvents, e => e.Type == CombatEventType.Parry && e.ActionId == "energy_wave");
          Assert.Empty(parryRes.State.Projectiles);
 
+         // 3. Перепрыгивание снаряда
          var jumpState = _simulator.CreateInitialState();
          jumpState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
          RefreshPrompts(jumpState);
@@ -524,6 +542,7 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(100, jumpRes.State.Player2.Health);
          Assert.Single(jumpRes.State.Projectiles);
 
+         // 4. Столкновение двух встречных Energy Wave -> взаимный Clash
          var clashState = _simulator.CreateInitialState();
          clashState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
          clashState.Player2.SuperMeter = SimulationConstants.MaxSuperMeter;
@@ -548,9 +567,9 @@ namespace Kageyomi.Core.Tests
          {
             Id = state.NextProjectileId++,
             OwnerId = PlayerId.Player1,
-            Position = new IntVector2(state.Player2.Position.X - 320, 900),
-            Velocity = new IntVector2(320, 0),
-            Damage = 12,
+            Position = new IntVector2(state.Player2.Position.X - SimulationConstants.EnergyWaveSpeedPerFrame, 900),
+            Velocity = new IntVector2(SimulationConstants.EnergyWaveSpeedPerFrame, 0),
+            Damage = 14,
             HitstunFrames = 18,
             BlockstunFrames = 10,
             Knockback = new IntVector2(280, 150),
@@ -564,7 +583,7 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
 
-         Assert.Equal(88, res.State.Player2.Health);
+         Assert.Equal(86, res.State.Player2.Health);
          Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActionId == "energy_wave");
          Assert.DoesNotContain(res.CombatEvents, e => e.Type == CombatEventType.ProjectileExpired);
          Assert.Empty(res.State.Projectiles);
@@ -578,8 +597,8 @@ namespace Kageyomi.Core.Tests
          {
             Id = state.NextProjectileId++,
             OwnerId = PlayerId.Player1,
-            Position = new IntVector2(-320, 900),
-            Velocity = new IntVector2(320, 0),
+            Position = new IntVector2(-SimulationConstants.EnergyWaveSpeedPerFrame, 900),
+            Velocity = new IntVector2(SimulationConstants.EnergyWaveSpeedPerFrame, 0),
             LocalHitbox = new IntRect(-200, -250, 400, 500),
             RemainingLifetimeFrames = 20
          });
@@ -587,9 +606,9 @@ namespace Kageyomi.Core.Tests
          {
             Id = state.NextProjectileId++,
             OwnerId = PlayerId.Player2,
-            Position = new IntVector2(320, 900),
-            Velocity = new IntVector2(-320, 0),
-            Damage = 12,
+            Position = new IntVector2(SimulationConstants.EnergyWaveSpeedPerFrame, 900),
+            Velocity = new IntVector2(-SimulationConstants.EnergyWaveSpeedPerFrame, 0),
+            Damage = 14,
             HitstunFrames = 18,
             BlockstunFrames = 10,
             Knockback = new IntVector2(280, 150),
@@ -600,9 +619,9 @@ namespace Kageyomi.Core.Tests
          {
             Id = state.NextProjectileId++,
             OwnerId = PlayerId.Player2,
-            Position = new IntVector2(320, 900),
-            Velocity = new IntVector2(-320, 0),
-            Damage = 12,
+            Position = new IntVector2(SimulationConstants.EnergyWaveSpeedPerFrame, 900),
+            Velocity = new IntVector2(-SimulationConstants.EnergyWaveSpeedPerFrame, 0),
+            Damage = 14,
             HitstunFrames = 18,
             BlockstunFrames = 10,
             Knockback = new IntVector2(280, 150),
@@ -616,7 +635,6 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
 
-         // На кадре 1 происходит ровно один Clash, а второй снаряд Player2 выживает и позже попадает в Player1
          Assert.Single(res.CombatEvents, e => e.Type == CombatEventType.Clash && e.ActionId == "energy_wave");
          Assert.Single(res.FrameSnapshots[0].Projectiles);
          Assert.Equal(PlayerId.Player2, res.FrameSnapshots[0].Projectiles[0].OwnerId);
@@ -635,14 +653,13 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("grab"))
          });
 
-         // На кадре 6 одновременно попадают Grab (Throw) и снаряд Energy Wave (Mid) в 1-й кадр high_block
          turn1.State.Projectiles.Add(new ProjectileState
          {
             Id = turn1.State.NextProjectileId++,
             OwnerId = PlayerId.Player1,
-            Position = new IntVector2(130, 900),
-            Velocity = new IntVector2(320, 0),
-            Damage = 12,
+            Position = new IntVector2(450 - SimulationConstants.EnergyWaveSpeedPerFrame, 900),
+            Velocity = new IntVector2(SimulationConstants.EnergyWaveSpeedPerFrame, 0),
+            Damage = 14,
             HitstunFrames = 18,
             BlockstunFrames = 10,
             Knockback = new IntVector2(280, 150),
@@ -657,7 +674,7 @@ namespace Kageyomi.Core.Tests
 
          Assert.DoesNotContain(turn2.CombatEvents, e => e.Type is CombatEventType.Parry or CombatEventType.Block);
          Assert.True(turn2.State.Player2.IsKnockedDown);
-         Assert.Equal(80, turn2.State.Player2.Health); // 100 - 10 (Grab) - 10 (Energy Wave с Proration 85%)
+         Assert.Equal(78, turn2.State.Player2.Health); // 100 - 10 (Grab) - 12 (Energy Wave с Proration 85%)
          Assert.Equal(2, turn2.State.Player1.Combo.HitCount);
       }
 
@@ -671,7 +688,6 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          };
 
-         // При остановке ровно на 5-м кадре (кадр попадания) окно этого кадра сохраняется
          var atHitFrame = _simulator.Predict(new PredictionRequest
          {
             BaseState = state,
@@ -686,7 +702,6 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(DecisionReason.HitCancelOpportunity, atHitFrame.EndpointDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
          Assert.Contains(DecisionReason.HitReaction, atHitFrame.EndpointDecisionWindow.GetPrompt(PlayerId.Player2)!.Reasons);
 
-         // При прогнозе дальше (до 10-го кадра) устаревшие окна 5-го кадра не всплывают
          var afterHitFrame = _simulator.Predict(new PredictionRequest
          {
             BaseState = state,
@@ -785,7 +800,7 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(pred.CombatEvents, e => e.Type == CombatEventType.ProjectileSpawned);
          Assert.Contains(pred.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActionId == "energy_wave");
          Assert.Equal(-100, pred.ResourceDeltas.Single(d => d.PlayerId == PlayerId.Player1).SuperDelta);
-         Assert.Equal(-12, pred.ResourceDeltas.Single(d => d.PlayerId == PlayerId.Player2).HealthDelta);
+         Assert.Equal(-14, pred.ResourceDeltas.Single(d => d.PlayerId == PlayerId.Player2).HealthDelta);
          Assert.Equal(SimulationConstants.BurstGainOnHitTaken + 1, pred.ResourceDeltas.Single(d => d.PlayerId == PlayerId.Player2).BurstDelta);
 
          for (int i = 0; i < 20; i++)
@@ -800,7 +815,6 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void Predict_MatchesRealSimulation_ForBurstFreeCancelHitCancelAndDI()
       {
-         // 1. Burst
          var hitState = CreateCloseRangeState();
          var afterQuickHit = _simulator.ApplyChoicesAndSimulate(hitState, new[]
          {
@@ -820,7 +834,6 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(burstActual.State.Player1.Position, burstPred.FinalState!.Player1.Position);
          Assert.Equal(burstActual.CombatEvents.Count, burstPred.CombatEvents.Count);
 
-         // 2. Hit Cancel + DI
          var hcDiChoices = new[]
          {
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("sweep")),
@@ -833,7 +846,6 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(hcDiActual.State.Player2.DISelection, hcDiPred.FinalState.Player2.DISelection);
          Assert.Contains(hcDiPred.CombatEvents, e => e.Type == CombatEventType.HitCancel);
 
-         // 3. Free Cancel
          var fcState = _simulator.CreateInitialState();
          var t1 = _simulator.ApplyChoicesAndSimulate(fcState, new[]
          {
@@ -841,15 +853,14 @@ namespace Kageyomi.Core.Tests
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          });
          var t2 = _simulator.ApplyChoicesAndSimulate(t1.State, new[] { new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait")) });
-         var t3 = _simulator.ApplyChoicesAndSimulate(t2.State, new[] { new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait")) });
 
          var fcChoices = new[]
          {
             new PlayerChoice(PlayerId.Player1, DecisionChoice.FreeCancel("step", MoveDirection.Forward, MoveIntensity.Medium)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
          };
-         var fcPred = _simulator.Predict(new PredictionRequest { BaseState = t3.State, HypotheticalChoices = fcChoices });
-         var fcActual = _simulator.ApplyChoicesAndSimulate(t3.State, fcChoices);
+         var fcPred = _simulator.Predict(new PredictionRequest { BaseState = t2.State, HypotheticalChoices = fcChoices });
+         var fcActual = _simulator.ApplyChoicesAndSimulate(t2.State, fcChoices);
          Assert.Equal(-1, fcPred.ResourceDeltas.Single(d => d.PlayerId == PlayerId.Player1).FreeCancelChargesDelta);
          Assert.Equal(fcActual.FrameSnapshots.Count, fcPred.FrameSnapshots.Count);
          Assert.Equal(fcActual.State.Player1.Position, fcPred.FinalState!.Player1.Position);

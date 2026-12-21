@@ -578,7 +578,9 @@ namespace Kageyomi.Core
                    attacker.SuperMeter + SimulationConstants.SuperGainOnHit);
             }
 
-            attacker.FreeCancelCharges = attacker.MaxFreeCancelCharges;
+            attacker.FreeCancelCharges = Math.Min(
+                attacker.MaxFreeCancelCharges,
+                attacker.FreeCancelCharges + 1);
 
             if (!string.Equals(defender.CurrentMoveId, "burst", StringComparison.Ordinal))
             {
@@ -621,13 +623,18 @@ namespace Kageyomi.Core
 
          defender.Velocity = new IntVector2(knockX, knockY);
          defender.AppliedDIDuringCurrentStun = defender.DISelection;
+         defender.CumulativeDIHorizontalApplied = 0;
 
          if (attack.CausesKnockdown)
          {
+            int knockdownDuration = string.Equals(attack.Id, "sweep", StringComparison.Ordinal)
+                ? Math.Max(SimulationConstants.DefaultKnockdownFrames, attack.HitstunFrames)
+                : SimulationConstants.DefaultKnockdownFrames;
+
             defender.IsKnockedDown = true;
             defender.KnockdownFrames = preserveExistingStun
-                ? Math.Max(defender.KnockdownFrames, SimulationConstants.DefaultKnockdownFrames)
-                : SimulationConstants.DefaultKnockdownFrames;
+                ? Math.Max(defender.KnockdownFrames, knockdownDuration)
+                : knockdownDuration;
             defender.HitstunFrames = 0;
             defender.BlockstunFrames = 0;
          }
