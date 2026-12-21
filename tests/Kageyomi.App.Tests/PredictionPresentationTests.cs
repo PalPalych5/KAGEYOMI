@@ -924,7 +924,7 @@ public sealed class PredictionPresentationTests
     }
 
     [Fact]
-    public void ProductionPredictionCode_DoesNotRunSimulationOrCallPredict()
+    public void ProductionPredictionCode_RestrictsSimulationToDedicatedComponents()
     {
         foreach (string source in ReadProductionPredictionFiles())
         {
@@ -935,22 +935,35 @@ public sealed class PredictionPresentationTests
             Assert.DoesNotContain("LocalMatchSession", source);
         }
 
-        // Ни один production-файл App, кроме шва сессии для будущего контроллера Issue #40,
-        // не запускает расчёт прогноза. Тесты используют движок как фикстуру.
+        // Запрос прогноза и вызов Core допустимы только в выделенном слое сессий.
+        // Представление и остальные компоненты App не запускают симуляцию напрямую.
         var appRoot = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App");
         string sessionPath = Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "LocalMatchSession.cs"));
+        var allowedPaths = new[]
+        {
+            sessionPath,
+            Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "IBattleSession.cs")),
+            Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "LocalBattleSessionAdapter.cs")),
+            Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "BattlePrediction.cs"))
+        }.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var violations = new List<string>();
         foreach (string path in Directory.EnumerateFiles(appRoot, "*", SearchOption.AllDirectories)
                      .Where(path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
                                  || path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
                      .Where(path => !IsBuildOutput(path)))
         {
-            if (string.Equals(Path.GetFullPath(path), sessionPath, StringComparison.OrdinalIgnoreCase))
+            if (allowedPaths.Contains(Path.GetFullPath(path)))
                 continue;
 
             string source = File.ReadAllText(path);
-            Assert.DoesNotContain(".Predict(", source);
-            Assert.DoesNotContain("PredictionRequest", source);
+            string relativePath = Path.GetRelativePath(appRoot, path);
+            if (source.Contains(".Predict(", StringComparison.Ordinal))
+                violations.Add($"Прямой вызов Predict вне слоя сессий: {relativePath}");
+            if (source.Contains("PredictionRequest", StringComparison.Ordinal))
+                violations.Add($"Создание или передача PredictionRequest вне слоя сессий: {relativePath}");
         }
+
+        Assert.Empty(violations);
 
         string sessionSource = File.ReadAllText(sessionPath);
         Assert.Contains("PredictionRequest", sessionSource);

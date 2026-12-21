@@ -76,6 +76,8 @@ internal sealed class LocalBattleSessionAdapter : IBattleSession
 
     public GameState? GetPublicStateCopy() => _session.GetPublicStateCopy();
 
+    public PredictionResult Predict(PredictionRequest request) => _session.Predict(request);
+
     /// <summary>Отдельная копия начального GameState завершённого матча.
     /// Коллекции снимков, решений и событий уже неизменяемы.</summary>
     public MatchRecord? GetMatchRecordCopy() =>

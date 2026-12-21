@@ -590,6 +590,23 @@ public sealed class BattleViewModel : ViewModelBase
             directionPosition: SelectedDirectionPosition,
             diOption: DiSelection);
 
+    /// <summary>Прогноз использует ту же команду с параметрами, что и подтверждение хода.</summary>
+    internal bool TryPredict(
+        DecisionChoice? opponentHypothesis,
+        out PredictionResult? result,
+        out string? error)
+    {
+        if (!CanEdit || BuildDecision() is not { } choice)
+        {
+            result = null;
+            error = "Выберите доступное действие и его параметры.";
+            return false;
+        }
+
+        return BattlePrediction.TryCalculate(
+            _session, Snapshot, choice, opponentHypothesis, out result, out error);
+    }
+
     public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
 
     public string ConfirmationHelp

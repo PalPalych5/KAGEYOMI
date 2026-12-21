@@ -60,6 +60,12 @@ internal interface IBattleSession : IAsyncDisposable
     GameState? GetPublicStateCopy();
 
     /// <summary>
+    /// Считает прогноз по переданной изолированной копии публичного состояния.
+    /// Сетевой режим использует стандартный Core; локальный — симулятор своей сессии.
+    /// </summary>
+    PredictionResult Predict(PredictionRequest request) => new SimulationEngine().Predict(request);
+
+    /// <summary>
     /// Возвращает копию истории матча для повтора и проверки синхронизации (Issue #41).
     /// </summary>
     MatchRecord? GetMatchRecordCopy();
