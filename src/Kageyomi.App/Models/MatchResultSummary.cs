@@ -42,6 +42,7 @@ public sealed record ResultStat(string Label, string Value)
 public sealed record MatchResultSummary
 {
     public const string LocalMatchEyebrow = "Локальный матч";
+    public const string LanMatchEyebrow = "Сетевой матч";
     public const string TrainingEyebrow = "Тренировка";
     public const string VictoryTitle = "Победа";
     public const string DrawTitle = "Ничья";
@@ -59,6 +60,9 @@ public sealed record MatchResultSummary
 
     /// <summary>Причина завершения: нокаут, победа по времени, ничья по времени или двойной нокаут.</summary>
     public MatchResultReason Reason { get; init; }
+
+    /// <summary>Матч был запущен в сетевом режиме (LAN).</summary>
+    public bool IsNetworked { get; init; }
 
     /// <summary>Матч был запущен в режиме свободной тренировки.</summary>
     public bool IsTraining { get; init; }
@@ -191,7 +195,8 @@ public sealed record MatchResultSummary
         FrameSnapshot finalSnapshot,
         string? playerOneName,
         string? playerTwoName,
-        bool isTraining = false)
+        bool isTraining = false,
+        bool isNetworked = false)
     {
         ArgumentNullException.ThrowIfNull(finalSnapshot);
 
@@ -251,8 +256,9 @@ public sealed record MatchResultSummary
         {
             Outcome = resultOutcome,
             Reason = reason,
+            IsNetworked = isNetworked,
             IsTraining = isTraining,
-            Eyebrow = isTraining ? TrainingEyebrow : LocalMatchEyebrow,
+            Eyebrow = isNetworked ? LanMatchEyebrow : isTraining ? TrainingEyebrow : LocalMatchEyebrow,
             OutcomeTitle = outcomeTitle,
             OutcomeLine = outcomeLine,
             ReasonText = reasonText,

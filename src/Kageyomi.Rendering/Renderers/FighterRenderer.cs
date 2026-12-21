@@ -8,12 +8,78 @@ namespace Kageyomi.Rendering.Renderers;
 
 public sealed class FighterRenderer
 {
-    private double _cachedScale = double.NaN;
-    private Pen? _player1Pen;
-    private Pen? _player2Pen;
+    // Два близких нейтральных оттенка почти чёрной туши. При перекрытии контуры не
+    // превращаются в одну заливку; дополнительных обводок нет.
+    private static readonly IBrush PlayerOneInk = new SolidColorBrush(InkColor(true));
+    private static readonly IBrush PlayerTwoInk = new SolidColorBrush(InkColor(false));
+    private static readonly IBrush PlayerOneHeadband = new SolidColorBrush(HeadbandColor(true));
+    private static readonly IBrush PlayerTwoHeadband = new SolidColorBrush(HeadbandColor(false));
 
-    private const double HeadRadius = 0.2;
-    private const double BoneThickness = 0.09;
+    internal static Color InkColor(bool isPlayerOne) =>
+        Color.Parse(isPlayerOne ? "#111111" : "#191919");
+
+    // Цветная ткань соответствует маркерам игроков и читается на силуэтах.
+    internal static Color HeadbandColor(bool isPlayerOne) =>
+        Color.Parse(isPlayerOne ? "#64B2E5" : "#E56A5F");
+    // Один мягкий градиент на игрока: узкий горизонтальный световой след,
+    // без контура, горба, кольца и многослойной геометрии.
+    private static readonly IBrush PlayerOneMarker = CreateMarkerBrush(Color.Parse("#69B7FF"));
+    private static readonly IBrush PlayerTwoMarker = CreateMarkerBrush(Color.Parse("#FF7070"));
+
+    internal const double MarkerFloorOffset = 0.045;
+    internal const double MarkerHalfWidth = 0.68;
+    internal const double MarkerHalfHeight = 0.034;
+
+    internal static RadialGradientBrush CreateMarkerBrush(Color color) => new()
+    {
+        Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+        GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+        RadiusX = new RelativeScalar(0.5, RelativeUnit.Relative),
+        RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
+        GradientStops = new GradientStops
+        {
+            new(Color.FromArgb(186, color.R, color.G, color.B), 0),
+            new(Color.FromArgb(144, color.R, color.G, color.B), 0.22),
+            new(Color.FromArgb(72, color.R, color.G, color.B), 0.48),
+            new(Color.FromArgb(22, color.R, color.G, color.B), 0.72),
+            new(Color.FromArgb(4, color.R, color.G, color.B), 0.90),
+            new(Color.FromArgb(0, color.R, color.G, color.B), 1)
+        }
+    };
+
+    internal readonly record struct GroundMarkerLayout(Point Center, double HalfWidth, double HalfHeight);
+
+    internal static GroundMarkerLayout GetGroundMarkerLayout(in CoordinateTransform transform,
+        double x, double y)
+    {
+        double scale = transform.Scale;
+        // В воздухе след остаётся на полу и немного расширяется по горизонтали.
+        double height = Math.Max(0, y - transform.WorldFloorY);
+        double spread = 1 + 0.25 * Math.Clamp(height / 3.0, 0, 1);
+        Point center = transform.ToScreen(x, transform.WorldFloorY - MarkerFloorOffset);
+        return new GroundMarkerLayout(center, MarkerHalfWidth * scale * spread, MarkerHalfHeight * scale);
+    }
+
+    public void DrawGroundMarker(DrawingContext context, in CoordinateTransform transform,
+        double x, double y, bool isPlayerOne)
+    {
+        if (!transform.IsValid)
+            return;
+
+        var marker = GetGroundMarkerLayout(in transform, x, y);
+        IBrush brush = isPlayerOne ? PlayerOneMarker : PlayerTwoMarker;
+        // Градиент на единичном круге, сплюснутом матрицей: все кромки
+        // прозрачны, а высота и ширина следа независимы от масштаба камеры.
+        using (context.PushTransform(new Matrix(marker.HalfWidth, 0, 0, marker.HalfHeight,
+                   marker.Center.X, marker.Center.Y)))
+        {
+            context.DrawEllipse(brush, null, new Point(0, 0), 1, 1);
+        }
+    }
+
+    // Не накапливаем историю: не более одной геометрии последней позы на игрока.
+    private readonly PoseCache _playerOne = new();
+    private readonly PoseCache _playerTwo = new();
 
     public void Draw(
         DrawingContext context,
@@ -29,58 +95,49 @@ public sealed class FighterRenderer
         bool isPlayerOne,
         StepPose? stepPose = null)
     {
+        var fighter = new RenderFighter(x, y, facing, poseKind, fromPose, poseBlend,
+            walkFrame, animationProgress) { StepPose = stepPose };
+        Draw(context, in transform, in fighter, isPlayerOne);
+    }
+
+    internal void Draw(DrawingContext context, in CoordinateTransform transform,
+        in RenderFighter fighter, bool isPlayerOne)
+    {
         if (!transform.IsValid)
             return;
 
-        facing = facing < 0 ? -1 : 1;
-        IBrush brush = isPlayerOne ? ArenaPalette.PlayerOne : ArenaPalette.PlayerTwo;
-        Pen pen = GetPen(transform.Scale, isPlayerOne);
-        Point origin = transform.ToScreen(x, y);
+        SkeletonPose pose = FighterAnimationResolver.ResolvePose(in fighter);
+        var geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose, fighter.Headband);
+        Point origin = transform.ToScreen(fighter.X, fighter.Y);
         double scale = transform.Scale;
+        int facing = fighter.Facing < 0 ? -1 : 1;
 
-        SkeletonPose pose = stepPose is { } step
-            ? StepAnimation.ToSkeleton(in step)
-            : FighterPoses.Get(fromPose, poseKind, poseBlend, walkFrame, animationProgress);
-
-        // Голова.
-        context.DrawEllipse(brush, null, TransformJoint(pose.Head, origin, scale, facing),
-            HeadRadius * scale, HeadRadius * scale);
-
-        DrawBone(context, pen, pose.Hip, pose.Shoulder, origin, scale, facing);
-        DrawBone(context, pen, pose.Shoulder, pose.Neck, origin, scale, facing);
-        DrawBone(context, pen, pose.Hip, pose.FrontKnee, origin, scale, facing);
-        DrawBone(context, pen, pose.FrontKnee, pose.FrontFoot, origin, scale, facing);
-        DrawBone(context, pen, pose.Hip, pose.RearKnee, origin, scale, facing);
-        DrawBone(context, pen, pose.RearKnee, pose.RearFoot, origin, scale, facing);
-        DrawBone(context, pen, pose.Shoulder, pose.FrontElbow, origin, scale, facing);
-        DrawBone(context, pen, pose.FrontElbow, pose.FrontHand, origin, scale, facing);
-        DrawBone(context, pen, pose.Shoulder, pose.RearElbow, origin, scale, facing);
-        DrawBone(context, pen, pose.RearElbow, pose.RearHand, origin, scale, facing);
-    }
-
-    private static Point TransformJoint(Point joint, Point origin, double scale, int facing) =>
-        new(origin.X + joint.X * scale * facing, origin.Y - joint.Y * scale);
-
-    private static void DrawBone(DrawingContext context, Pen pen, Point start, Point end,
-        Point origin, double scale, int facing)
-    {
-        context.DrawLine(pen, TransformJoint(start, origin, scale, facing),
-            TransformJoint(end, origin, scale, facing));
-    }
-
-    private Pen GetPen(double scale, bool isPlayerOne)
-    {
-        // Сбрасываем кэш только при изменении масштаба.
-        if (_cachedScale != scale)
+        // Локальная геометрия одинакова для обеих ориентаций и масштабов.
+        using (context.PushTransform(new Matrix(scale * facing, 0, 0, -scale, origin.X, origin.Y)))
         {
-            _cachedScale = scale;
-            _player1Pen = null;
-            _player2Pen = null;
+            // Цельный силуэт без обводки; единственный локальный цвет —
+            // тканевая повязка, не контур лица или суставов.
+            context.DrawGeometry(isPlayerOne ? PlayerOneInk : PlayerTwoInk, null, geometry.Body);
+            context.DrawGeometry(isPlayerOne ? PlayerOneHeadband : PlayerTwoHeadband, null, geometry.Headband);
         }
+    }
 
-        double thickness = BoneThickness * scale;
-        if (isPlayerOne)
-            return _player1Pen ??= new Pen(ArenaPalette.PlayerOne, thickness);
-        return _player2Pen ??= new Pen(ArenaPalette.PlayerTwo, thickness);
+    private sealed class PoseCache
+    {
+        private SkeletonPose _pose;
+        private HeadbandMotion _motion;
+        private (StreamGeometry Body, StreamGeometry Headband)? _geometry;
+
+        public (StreamGeometry Body, StreamGeometry Headband) Get(in SkeletonPose pose, HeadbandMotion motion)
+        {
+            if (_geometry is null || _pose != pose || _motion != motion)
+            {
+                _geometry = (FighterSilhouette.CreateGeometry(in pose, motion),
+                    FighterSilhouette.CreateHeadbandGeometry(in pose, motion));
+                _pose = pose;
+                _motion = motion;
+            }
+            return _geometry.Value;
+        }
     }
 }

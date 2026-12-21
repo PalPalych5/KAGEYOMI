@@ -24,6 +24,8 @@ public partial class App : Application
             var isDiagnostics = Diagnostics.BattlePerformanceBenchmark.CurrentOptions is not null
                 || Diagnostics.MainMenuCapture.IsActive
                 || Diagnostics.GameScreensCapture.IsActive
+                || Diagnostics.UiAnimationsCapture.IsActive
+                || Diagnostics.LanScreensCapture.IsActive
                 || Diagnostics.SettingsCapture.IsActive
                 || Diagnostics.SetupMemoryBenchmark.IsActive
                 || Diagnostics.SetupLiveDiagnostics.IsActive;
@@ -51,6 +53,8 @@ public partial class App : Application
                 Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
             Diagnostics.MainMenuCapture.Attach(window, model);
             Diagnostics.GameScreensCapture.Attach(window, model);
+            Diagnostics.UiAnimationsCapture.Attach(window, model);
+            Diagnostics.LanScreensCapture.Attach(window, model);
             Diagnostics.SettingsCapture.Attach(window, model);
             Diagnostics.SetupMemoryBenchmark.Attach(window, model);
             Diagnostics.SetupLiveDiagnostics.Attach(window, model);

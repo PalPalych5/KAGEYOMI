@@ -17,7 +17,9 @@ public readonly struct CoordinateTransform
     private const double DefaultVisibleHeight = 8.75;
     public const double StartZoom = 1.25;
     private const double ArenaFraction = .96;
-    public const double MaxZoom = 1.7;
+    // Крупный план в ближнем бою; автоматическая камера дополнительно
+    // ограничивает масштаб по видимости обоих бойцов.
+    public const double MaxZoom = 2.4;
 
     // Мировые параметры арены.
     public double WorldLeft { get; }

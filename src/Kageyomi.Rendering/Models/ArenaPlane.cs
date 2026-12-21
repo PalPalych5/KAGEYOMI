@@ -54,6 +54,9 @@ public readonly record struct PlaneLayout(
             nominal = Math.Max(nominal, coverHeight * aspect / Response(minimum));
         }
         width = Math.Max(nominal, width) * response;
+        // Автокамера может выходить за старый диапазон обзора (высокий прыжок,
+        // запас у стены). Не оставляем пустую область по краям параллаксного слоя.
+        width = Math.Max(width, Math.Max(x / Anchor.X, (scene.Width - x) / (1 - Anchor.X)));
         var height = width / aspect;
         // Опускаем пейзаж на невысоких окнах, останавливаясь до исчезновения береговой линии.
         var anchorY = MinimumAnchorY is double minY

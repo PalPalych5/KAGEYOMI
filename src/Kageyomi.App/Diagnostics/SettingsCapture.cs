@@ -57,6 +57,7 @@ internal static class SettingsCapture
             }
             finally
             {
+                Views.Ui.UiMotion.InstantMode = false;
                 window.Close();
             }
         };
@@ -64,6 +65,7 @@ internal static class SettingsCapture
 
     private static async Task RunAsync(MainWindow window, MainViewModel model, string dir)
     {
+        Views.Ui.UiMotion.InstantMode = true;
         Directory.CreateDirectory(dir);
         var report = new StringBuilder();
 

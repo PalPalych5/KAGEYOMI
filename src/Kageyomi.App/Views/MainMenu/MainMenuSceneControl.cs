@@ -51,6 +51,7 @@ public sealed class MainMenuSceneControl : Control
     private long _loopGeneration;
     private bool _isAttached;
     private bool _isWindowMinimized;
+    private bool _isSuspended;
     private bool _deterministicMode;
     private long _lastTimestamp;
 
@@ -175,10 +176,19 @@ public sealed class MainMenuSceneControl : Control
             SyncAnimationLoop();
     }
 
+    internal void SetSuspended(bool suspended)
+    {
+        if (_isSuspended == suspended)
+            return;
+        _isSuspended = suspended;
+        SyncAnimationLoop();
+    }
+
     private bool ShouldAnimate =>
         _isAttached
         && !_disposed
         && !_deterministicMode
+        && !_isSuspended
         && Config.AnimationsEnabled
         && IsEffectivelyVisible
         && !_isWindowMinimized

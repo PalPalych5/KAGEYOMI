@@ -307,7 +307,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("Bold", style["FontWeight"]);
         Assert.Equal("#FFFFFF", style["Foreground"]);
         Assert.Equal("#FFFFFF", style["CaretBrush"]);
-        Assert.Equal("#5918110D", style["SelectionBrush"]);
+        AssertSelectionBrush(doc, "TextBox.brush-field-input", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}", "0.52");
         Assert.Equal("#FFFFFF", style["SelectionForegroundBrush"]);
         Assert.Equal("#D9FFFFFF", style["PlaceholderForeground"]);
         Assert.Equal("Transparent", style["Background"]);
@@ -323,6 +325,14 @@ public sealed class MatchSetupPresentationTests
         // TextBlock с началом строки и многоточием в конце; фокус возвращает TextBox.
         Assert.Equal("0", StyleSetters(doc, "TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter")["Opacity"]);
         Assert.Equal("1", StyleSetters(doc, "TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter")["Opacity"]);
+        // В Avalonia 12 placeholder называется PART_Placeholder (не PART_Watermark);
+        // Stretch предотвращает обрезание правых выносов Caveat Bold по границе текста.
+        Assert.DoesNotContain("PART_Watermark", File.ReadAllText(Path.Combine(
+            Root, "src", "Kageyomi.App", "Views", "Screens", "MatchSetupView.axaml")));
+        var placeholder = StyleSetters(doc, "TextBox.brush-field-input /template/ TextBlock#PART_Placeholder");
+        Assert.Equal("Stretch", placeholder["HorizontalAlignment"]);
+        Assert.Equal("0,4", placeholder["Padding"]);
+        Assert.Equal("False", placeholder["ClipToBounds"]);
         var display = StyleSetters(doc, "TextBlock.brush-field-display");
         Assert.Equal("{DynamicResource DisplayFont}", display["FontFamily"]);
         Assert.Equal("42", display["FontSize"]);
@@ -554,7 +564,8 @@ public sealed class MatchSetupPresentationTests
 
         var xaml = File.ReadAllText(ViewPath);
         var code = File.ReadAllText(CodePath);
-        Assert.DoesNotContain("Transition", xaml, StringComparison.Ordinal);
+        // Issue #43 permits restrained Avalonia property Transitions on brush controls,
+        // while still forbidding heavy keyframe animations, shaders, parallax, or timers.
         Assert.DoesNotContain("Animation", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("KeyFrame", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Shader", xaml, StringComparison.Ordinal);
@@ -709,7 +720,9 @@ public sealed class MatchSetupPresentationTests
         Assert.Equal("#FFFFFF", fieldBase["Foreground"]);
         Assert.Equal("#FFFFFF", fieldBase["CaretBrush"]);
         Assert.Equal("#D9FFFFFF", fieldBase["PlaceholderForeground"]);
-        Assert.Equal("#5918110D", fieldBase["SelectionBrush"]);
+        AssertSelectionBrush(doc, "TextBox.brush-field-input", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-one", "{x:Static screens:MatchSetupAssets.SelectionPlayerOne}", "0.52");
+        AssertSelectionBrush(doc, "TextBox.brush-field-input.player-two", "{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}", "0.52");
         Assert.Equal("#FFFFFF", fieldBase["SelectionForegroundBrush"]);
 
         // Фокус не меняет мазок/текст: он лишь скрывает слой отображения имени
@@ -854,14 +867,16 @@ public sealed class MatchSetupPresentationTests
         Assert.Contains("DecodeCount++;", assets);
         Assert.Contains("internal static void Dispose()", assets);
         Assert.Contains("_background?.Dispose();", assets);
+        Assert.Contains("_selectionPlayerOne?.Dispose();", assets);
+        Assert.Contains("_selectionPlayerTwo?.Dispose();", assets);
         Assert.Contains("DecodeCount = 0;", assets);
         Assert.Contains("MatchSetupAssets.Dispose();", window);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(assets, @"new Bitmap\(stream\)"));
 
-        foreach (var property in new[] { "Background", "ButtonBack", "ButtonStart", "InputPlayerOne", "InputPlayerTwo" })
+        foreach (var property in new[] { "Background", "ButtonBack", "ButtonStart", "InputPlayerOne", "InputPlayerTwo", "SelectionPlayerOne", "SelectionPlayerTwo" })
             Assert.Contains($"public static Bitmap {property} => Get(", assets);
 
-        // В приложении только пять файлов: фон и четыре независимых мазка.
+        // В приложении семь файлов: фон, четыре независимых мазка и две текстуры выделения.
         var files = Directory.GetFiles(AssetDir).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(
             new[]
@@ -870,7 +885,9 @@ public sealed class MatchSetupPresentationTests
                 "brush_button_start.png",
                 "brush_input_player1.png",
                 "brush_input_player2.png",
-                "local_setup_background.jpg"
+                "local_setup_background.jpg",
+                "selection_player1.png",
+                "selection_player2.png"
             },
             files);
     }
@@ -894,6 +911,18 @@ public sealed class MatchSetupPresentationTests
 
     private static XElement Named(XDocument doc, string name) =>
         doc.Descendants().Single(e => Attribute(e, Xaml + "Name") == name);
+
+    private static void AssertSelectionBrush(XDocument doc, string selector, string expectedSource, string expectedOpacity)
+    {
+        var style = doc.Descendants().Single(e =>
+            e.Name.LocalName == "Style" && Attribute(e, "Selector") == selector);
+        var setter = style.Elements().Single(e =>
+            e.Name.LocalName == "Setter" && Attribute(e, "Property") == "SelectionBrush");
+        var brush = setter.Elements().Single(e => e.Name.LocalName == "ImageBrush");
+        Assert.Equal(expectedSource, Attribute(brush, "Source"));
+        Assert.Equal("Fill", Attribute(brush, "Stretch"));
+        Assert.Equal(expectedOpacity, Attribute(brush, "Opacity"));
+    }
 
     private static Dictionary<string, string> StyleSetters(XDocument doc, string selector)
     {

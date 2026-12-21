@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reactive;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using ReactiveUI;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
@@ -15,14 +16,23 @@ namespace Kageyomi.App.ViewModels;
 
 public sealed class BattleViewModel : ViewModelBase
 {
-    private readonly Func<LocalMatchSession> _createSession;
+    private readonly Func<IBattleSession> _createSession;
     private readonly Func<FramePlaybackController> _createPlayback;
-    private LocalMatchSession _session;
+    private IBattleSession _session;
     private FramePlaybackController _playback;
     private CancellationTokenSource? _turnCancellation;
+    private readonly Queue<ResolvedMatchTurn> _pendingNetworkTurns = new();
+    private ResolvedMatchTurn? _activeNetworkTurn;
+    private bool _isPlayingNetworkTurns;
+    private bool _isSubmitting;
     private bool _isPaused;
     private bool _stopped;
+    private int _choiceRejectionVersion;
     private string? _turnError;
+    private bool _turnErrorFromDisconnect;
+    private string? _networkDisconnectReason;
+    private string? _networkDisconnectTitle;
+    private string? _networkDisconnectDetail;
     private FrameSnapshot _snapshot;
     private BattleHudState _hud;
     private ActionOption? _inspectedAction;
@@ -54,6 +64,33 @@ public sealed class BattleViewModel : ViewModelBase
         string? playerOneName = null,
         string? playerTwoName = null,
         bool isTraining = false)
+        : this(
+            () => new LocalBattleSessionAdapter(createSession()),
+            createPlayback,
+            playerOneName,
+            playerTwoName,
+            isTraining)
+    {
+    }
+
+    internal BattleViewModel(IBattleSession session,
+        Func<FramePlaybackController> createPlayback,
+        string? playerOneName = null,
+        string? playerTwoName = null)
+        : this(
+            () => session,
+            createPlayback,
+            playerOneName,
+            playerTwoName,
+            session.IsTraining)
+    {
+    }
+
+    internal BattleViewModel(Func<IBattleSession> createSession,
+        Func<FramePlaybackController> createPlayback,
+        string? playerOneName = null,
+        string? playerTwoName = null,
+        bool isTraining = false)
     {
         _createSession = createSession;
         _createPlayback = createPlayback;
@@ -63,22 +100,118 @@ public sealed class BattleViewModel : ViewModelBase
         _session = _createSession();
         _playback = _createPlayback();
         _snapshot = _session.Snapshot;
+        if (_session.IsDisconnected)
+            ApplyDisconnectStatus(_session.DisconnectReason, setTurnError: _snapshot.MatchStatus != MatchStatus.Finished);
         _hud = BattleHudState.FromSnapshot(_snapshot, _playerOneName, _playerTwoName);
         _movementPositions = GetMovementPositions();
         _jumpOptions = GetJumpOptions();
         _directionPositions = GetDirectionPositions();
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
+        SubscribeToSession(_session);
 
         LockInCommand = ReactiveCommand.CreateFromTask(
             LockInAsync,
             this.WhenAnyValue(vm => vm.CanLockIn));
         SelectActionCommand = ReactiveCommand.Create<ActionOption>(SelectAction);
+        SelectActionTileCommand = new ActionTileSelectionCommand(SelectAction);
         AcceptHandoffCommand = ReactiveCommand.Create(
             AcceptHandoff,
             this.WhenAnyValue(vm => vm.CanAcceptHandoff));
         RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
     }
+
+    public event Action? MatchReset;
+    public event Action<string>? Disconnected;
+    public event Action? NetworkStateChanged;
+
+    public bool IsNetworked => _session.IsNetworked;
+    public bool CanRestartInMatch => !_stopped && _session.CanRestartInMatch;
+    public PlayerId? LocalPlayerId => _session.LocalPlayerId;
+    public bool IsWaitingForOpponent => !_stopped && !IsTurnRunning && TurnError is null && _session.IsWaitingForOpponent;
+    public bool IsOpponentReady => !_stopped && _session.IsOpponentReady;
+    public bool LocalRematchRequested => _session.LocalRematchRequested;
+    public bool OpponentRematchRequested => _session.OpponentRematchRequested;
+    public bool IsDisconnected => _session.IsDisconnected;
+    public string? NetworkDisconnectReason => _networkDisconnectReason;
+    public bool CanReturnToMenuFromTerminal => IsNetworked && IsDisconnected && ShowTerminalStatus;
+
+    public string ResolutionStatusTitle
+    {
+        get
+        {
+            if (IsWaitingForOpponent)
+            {
+                return _session.HasSubmittedLocalChoice
+                    ? "Выбор подтверждён"
+                    : "Ход соперника";
+            }
+
+            return "Выборы собраны";
+        }
+    }
+
+    public string ResolutionStatusDetail =>
+        IsWaitingForOpponent
+            ? "Ожидание решения соперника…"
+            : string.Empty;
+
+    public bool HasResolutionStatusDetail => !string.IsNullOrWhiteSpace(ResolutionStatusDetail);
+
+    public string ResolutionStatusText
+    {
+        get
+        {
+            if (IsWaitingForOpponent)
+            {
+                return _session.HasSubmittedLocalChoice
+                    ? "Выбор подтверждён. Ожидание соперника…"
+                    : "Ожидание решения соперника…";
+            }
+
+            return "Выборы собраны.";
+        }
+    }
+
+    public string TerminalStatusTitle
+    {
+        get
+        {
+            if (IsNetworked && IsDisconnected && !string.IsNullOrWhiteSpace(_networkDisconnectTitle))
+                return _networkDisconnectTitle;
+            if (TurnError is not null)
+                return "Ошибка боя";
+            if (IsMatchFinished)
+                return FormatOutcome(Snapshot.Outcome);
+            return string.Empty;
+        }
+    }
+
+    public string TerminalStatusDetail
+    {
+        get
+        {
+            if (IsNetworked && IsDisconnected)
+                return _networkDisconnectDetail ?? "Сетевое соединение завершено.";
+            if (TurnError is not null)
+                return TurnError;
+            return TerminalHintText;
+        }
+    }
+
+    public string TerminalHintText => IsNetworked
+        ? "Через меню можно вернуться в главное меню или выйти."
+        : "Через меню можно начать новый матч или выйти.";
+
+    public GameState? GetPublicStateCopy() => _session.GetPublicStateCopy();
+
+    public MatchRecord? GetMatchRecordCopy() => _session.GetMatchRecordCopy();
+
+    public Task RequestRematchAsync(CancellationToken cancellationToken = default) =>
+        _session.RequestRematchAsync(cancellationToken);
+
+    public Task DeclineRematchAsync(CancellationToken cancellationToken = default) =>
+        _session.DeclineRematchAsync(cancellationToken);
 
     public FrameSnapshot Snapshot => _snapshot;
 
@@ -223,10 +356,16 @@ public sealed class BattleViewModel : ViewModelBase
             ? _session.CurrentWindow?.GetPrompt(player)
             : null;
 
-    private FighterSnapshot ActiveFighter =>
-        _session.ActivePlayer == PlayerId.Player2
-            ? Snapshot.Player2
-            : Snapshot.Player1;
+    private FighterSnapshot ActiveFighter
+    {
+        get
+        {
+            var fighterId = _session.ActivePlayer ?? _session.LocalPlayerId ?? PlayerId.Player1;
+            return fighterId == PlayerId.Player2
+                ? Snapshot.Player2
+                : Snapshot.Player1;
+        }
+    }
 
     private string GetPlayerName(PlayerId player) =>
         player == PlayerId.Player1
@@ -284,6 +423,12 @@ public sealed class BattleViewModel : ViewModelBase
     public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;
 
     public ReactiveCommand<ActionOption, Unit> SelectActionCommand { get; }
+    /// <summary>
+    /// Команда выбора для плиток действий: не сбрасывает CanExecute во время синхронного выполнения,
+    /// чтобы ReactiveCommand.IsExecuting не вызывал коллективное мигание :disabled на всех доступных плитках.
+    /// Доступность плиток контролируется исключительно через IsEnabled (IsAvailable / CanEdit).
+    /// </summary>
+    public ICommand SelectActionTileCommand { get; }
     public ReactiveCommand<Unit, Unit> LockInCommand { get; }
     public ReactiveCommand<Unit, Unit> AcceptHandoffCommand { get; }
     public ReactiveCommand<Unit, Unit> RestartMatchCommand { get; }
@@ -392,7 +537,7 @@ public sealed class BattleViewModel : ViewModelBase
         }
     }
 
-    public bool IsTurnRunning => _turnCancellation is not null;
+    public bool IsTurnRunning => _turnCancellation is not null || _isPlayingNetworkTurns;
     public bool IsMatchFinished => !_stopped && !IsTurnRunning &&
         Snapshot.MatchStatus == MatchStatus.Finished;
     public string? TurnError => _turnError;
@@ -400,7 +545,7 @@ public sealed class BattleViewModel : ViewModelBase
     public bool ShowTerminalStatus => !_stopped &&
         (IsMatchFinished || TurnError is not null);
     public bool ShowResolutionStatus => !_stopped && !ShowTerminalStatus &&
-        (IsTurnRunning || _session.CanResolve);
+        (IsTurnRunning || _session.CanResolve || IsWaitingForOpponent);
     public bool IsConfirmed => ShowResolutionStatus || ShowTerminalStatus;
 
     public string TerminalStatus => TurnError ?? (IsMatchFinished
@@ -431,7 +576,7 @@ public sealed class BattleViewModel : ViewModelBase
         return $"{reason}. Победил {GetPlayerName(winner)}.";
     }
 
-    private bool HasDecisionInput => !_stopped && !IsTurnRunning &&
+    private bool HasDecisionInput => !_stopped && !_isSubmitting && !IsTurnRunning &&
         TurnError is null && _session.CanSubmit;
     public bool CanEdit => !_isPaused && HasDecisionInput;
 
@@ -601,6 +746,8 @@ public sealed class BattleViewModel : ViewModelBase
                 return TerminalStatus;
             if (IsTurnRunning)
                 return "Расчёт и воспроизведение хода.";
+            if (IsWaitingForOpponent)
+                return ResolutionStatusText;
             if (IsConfirmed)
                 return "Выборы собраны.";
 
@@ -673,9 +820,10 @@ public sealed class BattleViewModel : ViewModelBase
         RefreshDecisionPreview();
     }
 
-    private void RefreshDecisionPreview()
+    private void RefreshDecisionPreview(bool clearSubmissionError = true)
     {
-        _submissionError = null;
+        if (clearSubmissionError)
+            _submissionError = null;
         this.RaisePropertyChanged(nameof(CanLockIn));
         this.RaisePropertyChanged(nameof(ConfirmationHelp));
         this.RaisePropertyChanged(nameof(DecisionSummary));
@@ -702,23 +850,61 @@ public sealed class BattleViewModel : ViewModelBase
             return;
         }
 
-        var result = _session.SubmitChoice(
-            window.TurnIndex,
-            window.FrameIndex,
-            player,
-            choice);
-
-        if (!result.IsValid)
+        var session = _session;
+        var rejectionVersion = _choiceRejectionVersion;
+        bool submittedSuccessfully = false;
+        _isSubmitting = true;
+        try
         {
-            _submissionError = result.ErrorMessage;
-            this.RaisePropertyChanged(nameof(ConfirmationHelp));
-            return;
+            // Новый осмысленный запуск отправки снимает прошлую ошибку.
+            _submissionError = null;
+            RefreshWindow();
+            var result = await session.SubmitChoiceAsync(
+                window.TurnIndex,
+                window.FrameIndex,
+                player,
+                choice);
+
+            if (_stopped || !ReferenceEquals(_session, session))
+                return;
+
+            bool rejectedDuringSubmission = _choiceRejectionVersion != rejectionVersion;
+
+            if (!result.IsValid)
+            {
+                if (!rejectedDuringSubmission)
+                {
+                    _submissionError = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? "Команда отклонена."
+                        : result.ErrorMessage;
+                }
+                return;
+            }
+
+            // Успешная запись в сокет не означает, что хост принял команду.
+            // Если отклонение пришло во время отправки, сохраняем его сообщение
+            // и выбранное действие, чтобы игрок мог повторить попытку.
+            if (rejectedDuringSubmission)
+                return;
+
+            _submissionError = null;
+            submittedSuccessfully = true;
+            SelectAction(null);
+        }
+        finally
+        {
+            _isSubmitting = false;
+            if (!_stopped && (!submittedSuccessfully || !ReferenceEquals(_session, session)))
+            {
+                LoadPlayerOptions();
+                RefreshWindow();
+            }
         }
 
-        _submissionError = null;
-        SelectAction(null);
+        if (_stopped || !ReferenceEquals(_session, session))
+            return;
 
-        if (_session.CanResolve)
+        if (!_session.IsNetworked && _session.CanResolve)
         {
             await ResolveTurnAsync();
         }
@@ -742,6 +928,7 @@ public sealed class BattleViewModel : ViewModelBase
         Task<ResolvedMatchTurn>? resolution = null;
         try
         {
+            _submissionError = null;
             RefreshWindow();
             resolution = session.ResolveAsync(token);
             // Core пока не принимает CancellationToken. При завершении
@@ -758,6 +945,10 @@ public sealed class BattleViewModel : ViewModelBase
                         PublishSnapshot(frame);
                     }
                 }, token);
+
+            if (!ReferenceEquals(_turnCancellation, cancellation) || token.IsCancellationRequested)
+                return;
+
             RecordCombatEvents(turn.CombatEvents);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -776,6 +967,7 @@ public sealed class BattleViewModel : ViewModelBase
                 // Не позволяем играть из состояния, которое могло разойтись
                 // с последним показанным кадром. Требуется перезапуск матча.
                 _turnError = "Ошибка расчёта или воспроизведения. Перезапустите матч.";
+                _turnErrorFromDisconnect = false;
             }
         }
         finally
@@ -821,16 +1013,29 @@ public sealed class BattleViewModel : ViewModelBase
     {
         if (_stopped) return;
         _stopped = true;
+        _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
+        _isPlayingNetworkTurns = false;
+        UnsubscribeFromSession(_session);
         CancelTurn();
         SelectAction(null);
+        if (_session.IsNetworked)
+            _ = ObserveAbandonedResolutionAsync(_session.DisposeAsync().AsTask());
         LoadPlayerOptions();
         RefreshWindow();
+    }
+
+    internal async Task DisposeSessionAsync()
+    {
+        Stop();
+        await _session.DisposeAsync().ConfigureAwait(false);
     }
 
     internal void AcceptHandoff()
     {
         if (CanAcceptHandoff && _session.AcceptHandoff())
         {
+            _submissionError = null;
             LoadPlayerOptions();
             RefreshWindow();
         }
@@ -838,14 +1043,20 @@ public sealed class BattleViewModel : ViewModelBase
 
     internal void RestartMatch()
     {
-        if (_stopped) return;
+        if (_stopped || !_session.CanRestartInMatch) return;
 
         CancelTurn();
         SelectAction(null);
+        _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
+        _isPlayingNetworkTurns = false;
+        UnsubscribeFromSession(_session);
         _session = _createSession();
+        SubscribeToSession(_session);
         _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
         _turnError = null;
+        _turnErrorFromDisconnect = false;
         ClearBattleHistory();
 
         PublishSnapshot(_session.Snapshot);
@@ -853,6 +1064,253 @@ public sealed class BattleViewModel : ViewModelBase
         _submissionError = null;
         LoadPlayerOptions();
         RefreshWindow();
+    }
+
+    private void SubscribeToSession(IBattleSession session)
+    {
+        session.StateChanged += OnSessionStateChanged;
+        session.TurnResolved += OnSessionTurnResolved;
+        session.ChoiceRejected += OnSessionChoiceRejected;
+        session.MatchReset += OnSessionMatchReset;
+        session.Disconnected += OnSessionDisconnected;
+    }
+
+    private void UnsubscribeFromSession(IBattleSession session)
+    {
+        session.StateChanged -= OnSessionStateChanged;
+        session.TurnResolved -= OnSessionTurnResolved;
+        session.ChoiceRejected -= OnSessionChoiceRejected;
+        session.MatchReset -= OnSessionMatchReset;
+        session.Disconnected -= OnSessionDisconnected;
+    }
+
+    private void OnSessionStateChanged()
+    {
+        if (_stopped)
+            return;
+
+        if (_session.IsDisconnected && _networkDisconnectReason is null)
+            ApplyDisconnectStatus(_session.DisconnectReason, setTurnError: !IsSessionAuthoritativelyFinished());
+        ClearStaleDisconnectTurnError();
+
+        LoadPlayerOptions();
+        RefreshWindow();
+        NetworkStateChanged?.Invoke();
+    }
+
+    private void OnSessionTurnResolved(ResolvedMatchTurn turn)
+    {
+        if (_stopped)
+            return;
+
+        _pendingNetworkTurns.Enqueue(turn);
+        bool clearedStaleError = ClearStaleDisconnectTurnError();
+        if (!_isPlayingNetworkTurns)
+            _ = DrainNetworkTurnsAsync();
+        else if (clearedStaleError)
+            RefreshWindow();
+    }
+
+    private async Task DrainNetworkTurnsAsync()
+    {
+        if (_isPlayingNetworkTurns || _stopped)
+            return;
+
+        _isPlayingNetworkTurns = true;
+        var session = _session;
+        var playback = _playback;
+        var cancellation = new CancellationTokenSource();
+        _turnCancellation = cancellation;
+        var token = cancellation.Token;
+
+        try
+        {
+            _submissionError = null;
+            RefreshWindow();
+            while (!_stopped &&
+                   ReferenceEquals(_session, session) &&
+                   ReferenceEquals(_turnCancellation, cancellation) &&
+                   _pendingNetworkTurns.TryDequeue(out var turn))
+            {
+                _activeNetworkTurn = turn;
+                await playback.PlayAsync(
+                    turn.FrameSnapshots,
+                    frame =>
+                    {
+                        if (ReferenceEquals(_turnCancellation, cancellation) &&
+                            !token.IsCancellationRequested)
+                        {
+                            PublishSnapshot(frame);
+                        }
+                    },
+                    token);
+
+                if (_stopped ||
+                    !ReferenceEquals(_session, session) ||
+                    !ReferenceEquals(_turnCancellation, cancellation) ||
+                    token.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                if (turn.FrameSnapshots.Count > 0)
+                    PublishSnapshot(turn.FinalSnapshot);
+
+                RecordCombatEvents(turn.CombatEvents);
+                _activeNetworkTurn = null;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Ошибка воспроизведения сетевого хода: {0}", error);
+            if (ReferenceEquals(_turnCancellation, cancellation))
+            {
+                _turnError = "Ошибка воспроизведения хода.";
+                _turnErrorFromDisconnect = false;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_turnCancellation, cancellation))
+            {
+                _activeNetworkTurn = null;
+                _isPlayingNetworkTurns = false;
+                _turnCancellation = null;
+                LoadPlayerOptions();
+                RefreshWindow();
+            }
+
+            cancellation.Dispose();
+        }
+    }
+
+    private void OnSessionChoiceRejected(string reason)
+    {
+        if (_stopped)
+            return;
+
+        _choiceRejectionVersion++;
+        _submissionError = string.IsNullOrWhiteSpace(reason) ? "Команда отклонена хостом." : reason;
+        LoadPlayerOptions();
+        RefreshWindow();
+    }
+
+    private void OnSessionMatchReset()
+    {
+        if (_stopped)
+            return;
+
+        _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
+        _isPlayingNetworkTurns = false;
+        CancelTurn();
+        SelectAction(null);
+        _playback = _createPlayback();
+        _playback.SetPaused(_isPaused);
+        _turnError = null;
+        _turnErrorFromDisconnect = false;
+        _networkDisconnectReason = null;
+        _networkDisconnectTitle = null;
+        _networkDisconnectDetail = null;
+        _submissionError = null;
+        ClearBattleHistory();
+        PublishSnapshot(_session.Snapshot);
+        LoadPlayerOptions();
+        RefreshWindow();
+        MatchReset?.Invoke();
+        NetworkStateChanged?.Invoke();
+    }
+
+    private void OnSessionDisconnected(string reason)
+    {
+        if (_stopped)
+            return;
+
+        bool isFinished = IsSessionAuthoritativelyFinished();
+        if (isFinished)
+        {
+            if (_activeNetworkTurn is { } activeTurn)
+                RecordCombatEvents(activeTurn.CombatEvents);
+            foreach (var pendingTurn in _pendingNetworkTurns)
+                RecordCombatEvents(pendingTurn.CombatEvents);
+
+            if (_snapshot.MatchStatus != MatchStatus.Finished)
+            {
+                var finishedSnapshot = GetAuthoritativeFinishedSnapshot();
+                if (finishedSnapshot is not null)
+                    PublishSnapshot(finishedSnapshot);
+            }
+        }
+
+        _pendingNetworkTurns.Clear();
+        _activeNetworkTurn = null;
+        _isPlayingNetworkTurns = false;
+        CancelTurn();
+        SelectAction(null);
+        // Если матч уже завершён (в том числе по авторитетному состоянию сессии
+        // во время анимации последнего хода), не выставляем TurnError, чтобы экран
+        // результатов всё равно открылся и корректно заблокировал сетевой реванш.
+        ApplyDisconnectStatus(reason, setTurnError: !isFinished);
+        LoadPlayerOptions();
+        RefreshWindow();
+        Disconnected?.Invoke(_networkDisconnectReason ?? "Соединение завершено.");
+        NetworkStateChanged?.Invoke();
+    }
+
+    private bool IsSessionAuthoritativelyFinished() =>
+        _snapshot.MatchStatus == MatchStatus.Finished ||
+        _session.IsFinished ||
+        _session.Snapshot.MatchStatus == MatchStatus.Finished ||
+        _activeNetworkTurn?.FinalSnapshot.MatchStatus == MatchStatus.Finished ||
+        _pendingNetworkTurns.Any(turn => turn.FinalSnapshot.MatchStatus == MatchStatus.Finished);
+
+    private FrameSnapshot? GetAuthoritativeFinishedSnapshot()
+    {
+        if (_session.Snapshot.MatchStatus == MatchStatus.Finished)
+            return _session.Snapshot;
+
+        for (var i = _pendingNetworkTurns.Count - 1; i >= 0; i--)
+        {
+            var candidate = _pendingNetworkTurns.ElementAt(i).FinalSnapshot;
+            if (candidate.MatchStatus == MatchStatus.Finished)
+                return candidate;
+        }
+
+        if (_activeNetworkTurn?.FinalSnapshot is { MatchStatus: MatchStatus.Finished } activeFinal)
+            return activeFinal;
+
+        return null;
+    }
+
+    private void ApplyDisconnectStatus(string? rawReason, bool setTurnError)
+    {
+        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(rawReason);
+        _networkDisconnectTitle = title;
+        _networkDisconnectDetail = detail;
+        _networkDisconnectReason = string.IsNullOrWhiteSpace(detail) ? title : $"{title}. {detail}";
+        if (setTurnError)
+        {
+            _turnError = _networkDisconnectReason;
+            _turnErrorFromDisconnect = true;
+        }
+        else if (_turnErrorFromDisconnect)
+        {
+            _turnError = null;
+            _turnErrorFromDisconnect = false;
+        }
+    }
+
+    private bool ClearStaleDisconnectTurnError()
+    {
+        if (!_turnErrorFromDisconnect || !IsSessionAuthoritativelyFinished())
+            return false;
+
+        _turnError = null;
+        _turnErrorFromDisconnect = false;
+        return true;
     }
 
     private IReadOnlyList<MovementPosition> GetMovementPositions()
@@ -884,6 +1342,8 @@ public sealed class BattleViewModel : ViewModelBase
         _actionGroups = BattleActionCatalog.CreateLocalGroups(ActivePrompt);
         _contextActions = BattleActionCatalog.CreateContextActions(ActivePrompt);
 
+        ReconcileInspectedAction();
+
         this.RaisePropertyChanged(nameof(ActionGroups));
         this.RaisePropertyChanged(nameof(ContextActions));
         this.RaisePropertyChanged(nameof(Di));
@@ -898,6 +1358,9 @@ public sealed class BattleViewModel : ViewModelBase
             GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions,
             GetDirectionPositions(), nameof(DirectionPositions));
+
+        ValidateSelectedParameters();
+
         this.RaisePropertyChanged(nameof(DecisionCardTitle));
         this.RaisePropertyChanged(nameof(DecisionCardExplanation));
         this.RaisePropertyChanged(nameof(DecisionCardCost));
@@ -907,10 +1370,100 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
     }
 
+    private void ReconcileInspectedAction()
+    {
+        if (_inspectedAction is not { } previous)
+            return;
+
+        var matched = _actionGroups
+            .SelectMany(group => group.Options)
+            .Concat(_contextActions)
+            .FirstOrDefault(option => string.Equals(option.Key, previous.Key, StringComparison.Ordinal));
+
+        if (matched is { IsAvailable: true })
+        {
+            if (!ReferenceEquals(previous, matched))
+            {
+                previous.IsSelected = false;
+                matched.IsSelected = true;
+                this.RaiseAndSetIfChanged(ref _inspectedAction, matched, nameof(InspectedAction));
+                this.RaisePropertyChanged(nameof(SelectedAction));
+            }
+            else
+            {
+                matched.IsSelected = true;
+            }
+            return;
+        }
+
+        if (_isSubmitting)
+            return;
+
+        previous.IsSelected = false;
+        this.RaiseAndSetIfChanged(ref _inspectedAction, null, nameof(InspectedAction));
+        this.RaisePropertyChanged(nameof(SelectedAction));
+        this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
+        this.RaisePropertyChanged(nameof(SelectedDirection));
+        this.RaisePropertyChanged(nameof(SelectedIntensity));
+        this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
+        this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
+        this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+        this.RaisePropertyChanged(nameof(HasSelectedAction));
+        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+        this.RaisePropertyChanged(nameof(ShowParameters));
+        this.RaisePropertyChanged(nameof(ShowJump));
+        this.RaisePropertyChanged(nameof(ShowDirection));
+        this.RaisePropertyChanged(nameof(ShowDi));
+        this.RaisePropertyChanged(nameof(CanArmCancel));
+        this.RaisePropertyChanged(nameof(HasParameters));
+        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+    }
+
+    private void ValidateSelectedParameters()
+    {
+        if (_inspectedAction is not { } action)
+            return;
+
+        if (_selectedPosition is not null && !_movementPositions.Contains(_selectedPosition))
+        {
+            this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
+            this.RaisePropertyChanged(nameof(SelectedDirection));
+            this.RaisePropertyChanged(nameof(SelectedIntensity));
+        }
+
+        if (_spatialSelection is not null)
+        {
+            var validSpatial = ShowDi ? DiOptions.Contains(_spatialSelection) : ShowJump && JumpOptions.Contains(_spatialSelection);
+            if (!validSpatial)
+                this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
+        }
+
+        if (_selectedDirectionPosition is not null && !_directionPositions.Contains(_selectedDirectionPosition))
+            this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
+
+        if (_armCancel && !action.CanArmCancel)
+            this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+    }
+
     private void RefreshWindow()
     {
         this.RaisePropertyChanged(nameof(IsTurnRunning));
         this.RaisePropertyChanged(nameof(IsMatchFinished));
+        this.RaisePropertyChanged(nameof(CanRestartInMatch));
+        this.RaisePropertyChanged(nameof(IsWaitingForOpponent));
+        this.RaisePropertyChanged(nameof(IsOpponentReady));
+        this.RaisePropertyChanged(nameof(LocalRematchRequested));
+        this.RaisePropertyChanged(nameof(OpponentRematchRequested));
+        this.RaisePropertyChanged(nameof(IsDisconnected));
+        this.RaisePropertyChanged(nameof(NetworkDisconnectReason));
+        this.RaisePropertyChanged(nameof(CanReturnToMenuFromTerminal));
+        this.RaisePropertyChanged(nameof(ResolutionStatusTitle));
+        this.RaisePropertyChanged(nameof(ResolutionStatusDetail));
+        this.RaisePropertyChanged(nameof(HasResolutionStatusDetail));
+        this.RaisePropertyChanged(nameof(ResolutionStatusText));
+        this.RaisePropertyChanged(nameof(TerminalStatusTitle));
+        this.RaisePropertyChanged(nameof(TerminalStatusDetail));
+        this.RaisePropertyChanged(nameof(TerminalHintText));
         this.RaisePropertyChanged(nameof(TurnError));
         this.RaisePropertyChanged(nameof(ShowTerminalStatus));
         this.RaisePropertyChanged(nameof(ShowResolutionStatus));
@@ -936,7 +1489,19 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
         this.RaisePropertyChanged(nameof(HasDecisionCardCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
-        RefreshDecisionPreview();
+        RefreshDecisionPreview(clearSubmissionError: false);
+    }
+    private sealed class ActionTileSelectionCommand(Action<ActionOption?> execute) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter)
+        {
+            if (parameter is ActionOption option)
+                execute(option);
+            else if (parameter is null)
+                execute(null);
+        }
     }
 }
 

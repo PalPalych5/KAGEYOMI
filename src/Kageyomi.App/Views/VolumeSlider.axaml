@@ -42,7 +42,11 @@
         </Style>
         <Style Selector="Border.kb-focus-mark">
             <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions" Value="{x:Null}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Border.kb-focus-mark.kb-active">
             <Setter Property="Opacity" Value="0.62" />
@@ -50,10 +54,22 @@
         <Style Selector="Border.ink-track-fill">
             <Setter Property="Background" Value="{DynamicResource WashiInk}" />
             <Setter Property="Opacity" Value="0.88" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Border.ink-track-thumb">
             <Setter Property="Background" Value="{DynamicResource WashiInk}" />
             <Setter Property="BorderBrush" Value="#F3E7CE" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Border#TrackHitArea.hover Border.ink-track-fill,
                          Border#TrackHitArea.kb-active Border.ink-track-fill">

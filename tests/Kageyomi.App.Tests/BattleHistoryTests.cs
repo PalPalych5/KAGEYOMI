@@ -313,6 +313,55 @@ public sealed class BattleHistoryTests
         Assert.True(entries[^1].IsLatest);
     }
 
+    [Fact]
+    public void CollapsesBurstHitWithinActivationWindowIntoSingleEntry()
+    {
+        var events = new[]
+        {
+            Event(10, CombatEventType.Burst, PlayerId.Player1, null, "burst", 0, "Активирован Burst."),
+            Event(14, CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, "burst", 0, "Попадание: Burst (0 урона).")
+        };
+
+        var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн", limit: 10);
+
+        var entry = Assert.Single(entries);
+        AssertEntry(entry, "Ая", BattleHistoryTone.PlayerOne, "Всплеск", null, null);
+    }
+
+    [Fact]
+    public void KeepsTwoDistinctBurstActivationsAsSeparateEntries()
+    {
+        var events = new[]
+        {
+            Event(10, CombatEventType.Burst, PlayerId.Player1, null, "burst", 0, "Активирован Burst."),
+            Event(14, CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, "burst", 0),
+            Event(120, CombatEventType.Burst, PlayerId.Player1, null, "burst", 0, "Активирован Burst."),
+            Event(124, CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, "burst", 0)
+        };
+
+        var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн", limit: 10);
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(new[] { 10, 120 }, entries.Select(e => e.FrameIndex).ToArray());
+        Assert.All(entries, e => Assert.Equal("Всплеск", e.EventText));
+    }
+
+    [Fact]
+    public void KeepsBurstActivationAndOpponentBlockOrParry()
+    {
+        var events = new[]
+        {
+            Event(10, CombatEventType.Burst, PlayerId.Player1, null, "burst", 0),
+            Event(14, CombatEventType.Block, PlayerId.Player2, PlayerId.Player1, "burst", 0)
+        };
+
+        var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн", limit: 10);
+
+        Assert.Equal(2, entries.Count);
+        AssertEntry(entries[0], "Ая", BattleHistoryTone.PlayerOne, "Всплеск", null, null);
+        AssertEntry(entries[1], "Рэн", BattleHistoryTone.PlayerTwo, "Блок", null, null);
+    }
+
     private static void AssertEntry(
         BattleHistoryEntry entry,
         string actorName,

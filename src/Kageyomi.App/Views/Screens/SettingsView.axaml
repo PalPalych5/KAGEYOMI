@@ -29,7 +29,13 @@
                                 <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
                                     <Thumb.Template>
                                         <ControlTemplate>
-                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
+                                            <Border Classes="settings-thumb" Background="#734F4237" CornerRadius="3" Margin="1,0">
+                                                <Border.Transitions>
+                                                    <Transitions>
+                                                        <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                                    </Transitions>
+                                                </Border.Transitions>
+                                            </Border>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -38,6 +44,12 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="ScrollBar.settings-thin Thumb:pointerover /template/ Border.settings-thumb">
+            <Setter Property="Background" Value="#A83A2C22" />
+        </Style>
+        <Style Selector="ScrollBar.settings-thin Thumb:pressed /template/ Border.settings-thumb">
+            <Setter Property="Background" Value="#CC18110D" />
         </Style>
 
         <Style Selector="TextBlock.settings-title">

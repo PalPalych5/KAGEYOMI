@@ -67,6 +67,11 @@
         <!-- Покой: кистевой подложки нет, текст — чёрная тушь. -->
         <Style Selector="Button.brush-button Image.brush-surface">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
 
         <!-- Fluent подкрашивает ContentPresenter в интерактивных состояниях;
@@ -117,6 +122,11 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
             <Setter Property="Foreground" Value="#F3E2C2" />
@@ -163,7 +173,9 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="CaretBrush" Value="#FFFFFF" />
-            <Setter Property="SelectionBrush" Value="#5918110D" />
+            <Setter Property="SelectionBrush">
+                <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
+            </Setter>
             <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
             <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
             <Setter Property="AcceptsReturn" Value="False" />
@@ -177,6 +189,16 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Cursor" Value="IBeam" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input.player-one">
+            <Setter Property="SelectionBrush">
+                <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
+            </Setter>
+        </Style>
+        <Style Selector="TextBox.brush-field-input.player-two">
+            <Setter Property="SelectionBrush">
+                <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}" Stretch="Fill" Opacity="0.52" />
+            </Setter>
         </Style>
         <Style Selector="TextBox.brush-field-input /template/ Border#PART_BorderElement">
             <Setter Property="Background" Value="Transparent" />
@@ -199,9 +221,19 @@
              горизонтальной прокруткой за кареткой. -->
         <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Placeholder">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="TextBlock.brush-field-display">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
@@ -221,7 +253,7 @@
         </Style>
 
         <!-- Наведение и фокус не меняют мазок; белый текст, белая каретка и
-             светлый placeholder заданы постоянно; выделение — 35% туши. -->
+             светлый placeholder заданы постоянно; выделение — деликатная полупрозрачная подсветка в тоне игрока. -->
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
@@ -244,7 +276,7 @@
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <TextBox x:Name="PlayerOneInput"
-                                 Classes="brush-field-input"
+                                 Classes="brush-field-input player-one"
                                  Text="{Binding PlayerOneName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  PlaceholderText="Игрок 1"
                                  AutomationProperties.Name="Имя первого бойца" />
@@ -260,7 +292,7 @@
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <TextBox x:Name="PlayerTwoInput"
-                                 Classes="brush-field-input"
+                                 Classes="brush-field-input player-two"
                                  Text="{Binding PlayerTwoName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  PlaceholderText="Игрок 2"
                                  AutomationProperties.Name="Имя второго бойца" />
@@ -334,7 +366,7 @@
                                AutomationProperties.HeadingLevel="1" />
                     <Border x:Name="TitleUnderline"
                             Classes="washi-underline"
-                            Width="360" Height="5" Opacity="0.62"
+                            Width="360" Height="5" Opacity="0.52"
                             HorizontalAlignment="Center" Margin="0,-18,0,0" />
                 </StackPanel>
             </Grid>

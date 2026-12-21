@@ -11,6 +11,7 @@ using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Screens;
 using Kageyomi.App.Views.Ui;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Views;
 
@@ -23,12 +24,22 @@ public partial class MainWindow : Window
     private readonly Button[] _confirmButtons;
     private readonly ExclusiveHighlightGroup _pauseHighlight;
     private readonly ExclusiveHighlightGroup _confirmHighlight;
+    private readonly WashiSheetAnimator _pauseAnimator;
+    private readonly WashiSheetAnimator _confirmAnimator;
+    private readonly WashiSheetAnimator _settingsAnimator;
+    private readonly UiMotion.TransitionTokenSource _loadingPulseTokens = new();
+    private CancellationTokenSource? _idlePrewarmCts;
+    private Task? _idlePrewarmTask;
+    private AppScreen _lastRenderedScreen = AppScreen.MainMenu;
+    private bool _hasRenderedScreen;
     private Action? _pendingNavigation;
     private Control? _resumeFocus;
     private MainViewModel? _model;
     private BattleView? _battleView;
     private BattleViewModel? _observedBattle;
-    private bool _settingsAssetsLoaded;
+    private LanSetupViewModel? _observedLanHost;
+    private LanSetupViewModel? _observedLanJoin;
+    private bool _overlayBackdropLoaded;
     private bool _pauseAssetsLoaded;
     private bool _confirmAssetsLoaded;
     private bool _confirmReturnsToPause;
@@ -79,6 +90,11 @@ public partial class MainWindow : Window
         _pauseHighlight = new ExclusiveHighlightGroup(PauseItems, _pauseMenuButtons);
         _confirmHighlight = new ExclusiveHighlightGroup(ConfirmNavigation, _confirmButtons);
 
+        // Общие аниматоры раскрытия и закрытия бумаги васи для паузы, подтверждений и настроек.
+        _pauseAnimator = new WashiSheetAnimator(PauseItems, PauseScrim, WashiUnfurlDirection.Vertical, "Pause");
+        _confirmAnimator = new WashiSheetAnimator(ConfirmNavigation, PauseScrim, WashiUnfurlDirection.Horizontal, "Confirm");
+        _settingsAnimator = new WashiSheetAnimator(SettingsScreen, SettingsBackdropLayer, WashiUnfurlDirection.Horizontal, "Settings");
+
         SettingsScreen.DisplayModeStepRequested += ChangeDisplayMode;
         DataContextChanged += (_, _) => AttachModel();
         Opened += (_, _) =>
@@ -98,10 +114,32 @@ public partial class MainWindow : Window
             };
 
             Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
+            ScheduleIdlePrewarm();
         };
         Closed += (_, _) =>
         {
             _isClosed = true;
+            var prewarmCts = _idlePrewarmCts;
+            var prewarmTask = _idlePrewarmTask;
+            _idlePrewarmCts = null;
+            _idlePrewarmTask = null;
+            prewarmCts?.Cancel();
+            if (prewarmTask is not null)
+            {
+                try
+                {
+                    prewarmTask.Wait(TimeSpan.FromMilliseconds(500));
+                }
+                catch (AggregateException)
+                {
+                }
+            }
+            prewarmCts?.Dispose();
+            _loadingPulseTokens.Dispose();
+            ScreenTransition.Dispose();
+            _pauseAnimator.Dispose();
+            _confirmAnimator.Dispose();
+            _settingsAnimator.Dispose();
             var model = _model;
             model?.FlushPendingSettingsSave();
             DetachModel();
@@ -110,6 +148,7 @@ public partial class MainWindow : Window
             if (_battleView is not null)
             {
                 _battleView.MenuRequested -= OnBattleMenu;
+                _battleView.ReturnToMenuRequested -= OnBattleTerminalReturnToMenu;
                 _battleView.ReleaseArenaLayers();
                 _battleView = null;
             }
@@ -124,12 +163,46 @@ public partial class MainWindow : Window
 
     internal BattleView? BattleScreen => BattleHost.Content as BattleView;
 
+    private void ScheduleIdlePrewarm()
+    {
+        if (UiMotion.InstantMode ||
+            Diagnostics.SetupMemoryBenchmark.IsActive ||
+            Diagnostics.GameScreensCapture.IsActive ||
+            Diagnostics.SettingsCapture.IsActive ||
+            Diagnostics.SetupLiveDiagnostics.IsActive ||
+            Diagnostics.LanScreensCapture.IsActive)
+            return;
+
+        _idlePrewarmCts?.Cancel();
+        _idlePrewarmCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _idlePrewarmCts = cts;
+        var token = cts.Token;
+        _idlePrewarmTask = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(450, token).ConfigureAwait(false);
+                WashiUiAssets.Preload(token);
+                MatchSetupAssets.Preload(token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Idle asset prewarm skipped: {error.Message}");
+            }
+        }, token);
+    }
+
     private void DetachModel()
     {
         CancelPreparation();
         ClearContentScreen();
         if (_model is not null)
         {
+            UnsubscribeLanSetup();
             _model.StopCurrentMatch();
             _model.PropertyChanged -= OnModelPropertyChanged;
             _model = null;
@@ -145,6 +218,8 @@ public partial class MainWindow : Window
             return;
 
         _model = model;
+        _lastRenderedScreen = model.CurrentScreen;
+        _hasRenderedScreen = true;
         model.PropertyChanged += OnModelPropertyChanged;
         ApplyDisplayMode(model.DisplayMode);
         SyncBattleContent();
@@ -160,14 +235,74 @@ public partial class MainWindow : Window
         }
         else if (e.PropertyName == nameof(MainViewModel.CurrentScreen))
         {
+            var nextScreen = _model?.CurrentScreen ?? AppScreen.MainMenu;
+            var previousScreen = _hasRenderedScreen ? _lastRenderedScreen : nextScreen;
+            _lastRenderedScreen = nextScreen;
+            _hasRenderedScreen = true;
+
             SyncContentScreen();
             UpdateWindowTitle();
+            TriggerScreenTransition(previousScreen, nextScreen);
             Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
         }
         else if (e.PropertyName == nameof(MainViewModel.Results))
         {
             SyncContentScreen();
         }
+        else if (e.PropertyName == nameof(MainViewModel.IsSettingsOpen) && _model is not null)
+        {
+            if (!_model.IsSettingsOpen && SettingsOverlay.IsVisible && SettingsOverlay.IsHitTestVisible)
+                HideSettingsAnimated();
+        }
+        else if (e.PropertyName == nameof(MainViewModel.IsPauseOverlayVisible) && _model is not null)
+        {
+            if (!_model.IsPauseOverlayVisible && PauseOverlay.IsVisible && PauseOverlay.IsHitTestVisible)
+                HidePauseOverlayAnimated();
+        }
+    }
+
+    private void HideSettingsAnimated()
+    {
+        MainMenu.SceneControl.SetSuspended(false);
+        SettingsOverlay.IsHitTestVisible = false;
+        _ = _settingsAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
+        {
+            if (_model is { IsSettingsOpen: false })
+                SettingsOverlay.IsVisible = false;
+        });
+    }
+
+    private void HidePauseOverlayAnimated()
+    {
+        PauseOverlay.IsHitTestVisible = false;
+        var closeTarget = ConfirmNavigation.IsVisible ? _confirmAnimator : _pauseAnimator;
+        _ = closeTarget.PlayCloseAsync(animateScrim: true, onCompleted: () =>
+        {
+            if (_model is { IsPauseOverlayVisible: false })
+            {
+                PauseOverlay.IsVisible = false;
+                PauseItems.IsVisible = false;
+                ConfirmNavigation.IsVisible = false;
+            }
+        });
+    }
+
+    private void TriggerScreenTransition(AppScreen from, AppScreen to)
+    {
+        if (_isClosed)
+            return;
+
+        var kind = UiMotion.ResolveScreenTransition(from, to);
+        if (kind == ScreenTransitionKind.None)
+            return;
+
+        Control? incoming = to switch
+        {
+            AppScreen.MainMenu => MainMenu,
+            AppScreen.Battle => BattleScreen,
+            _ => ScreenHost
+        };
+        _ = ScreenTransition.PlayAsync(kind, incoming);
     }
 
     private void SyncBattleContent()
@@ -176,10 +311,20 @@ public partial class MainWindow : Window
         if (!ReferenceEquals(_observedBattle, battle))
         {
             if (_observedBattle is not null)
+            {
                 _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
+                _observedBattle.MatchReset -= OnBattleMatchReset;
+                _observedBattle.Disconnected -= OnBattleDisconnected;
+                _observedBattle.NetworkStateChanged -= OnBattleNetworkStateChanged;
+            }
             _observedBattle = battle;
             if (_observedBattle is not null)
+            {
                 _observedBattle.PropertyChanged += OnBattlePropertyChanged;
+                _observedBattle.MatchReset += OnBattleMatchReset;
+                _observedBattle.Disconnected += OnBattleDisconnected;
+                _observedBattle.NetworkStateChanged += OnBattleNetworkStateChanged;
+            }
         }
 
         if (battle is null)
@@ -223,8 +368,42 @@ public partial class MainWindow : Window
             battle.PlayerOneName,
             battle.PlayerTwoName,
             battle.IsTraining,
-            canReplay: CanReplayFromResults());
+            canReplay: CanReplayFromResults(),
+            isNetworked: battle.IsNetworked);
+        if (battle.IsNetworked)
+        {
+            results.UpdateNetworkRematchState(
+                battle.LocalRematchRequested,
+                battle.OpponentRematchRequested,
+                battle.IsDisconnected,
+                battle.NetworkDisconnectReason ?? battle.TurnError);
+        }
         model.ShowResults(results);
+    }
+
+    private void OnBattleNetworkStateChanged() => SyncResultsNetworkState();
+
+    private void OnBattleDisconnected(string reason) => SyncResultsNetworkState();
+
+    private void SyncResultsNetworkState()
+    {
+        if (_model is { Results: { IsNetworked: true } results, Battle: { IsNetworked: true } battle })
+        {
+            results.UpdateNetworkRematchState(
+                battle.LocalRematchRequested,
+                battle.OpponentRematchRequested,
+                battle.IsDisconnected,
+                battle.NetworkDisconnectReason ?? battle.TurnError);
+        }
+    }
+
+    private void OnBattleMatchReset()
+    {
+        if (_model is not { CurrentScreen: AppScreen.Results, Battle: not null } model)
+            return;
+
+        model.DismissResults();
+        Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -276,6 +455,7 @@ public partial class MainWindow : Window
             var setup = _model.CurrentScreen == AppScreen.LanHost
                 ? _model.LanHostSetup
                 : _model.LanJoinSetup;
+            SubscribeLanSetup(setup);
             if (ScreenHost.Content is LanSetupView existing)
             {
                 existing.DataContext = setup;
@@ -472,24 +652,85 @@ public partial class MainWindow : Window
         FocusMainMenuItem(_contentMenuFocus);
     }
 
-    private void OnResultsRematch(object? sender, RoutedEventArgs e)
+    private void SubscribeLanSetup(LanSetupViewModel setup)
+    {
+        if (setup.IsHost)
+        {
+            if (ReferenceEquals(_observedLanHost, setup))
+                return;
+            if (_observedLanHost is not null)
+                _observedLanHost.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanHost = setup;
+            _observedLanHost.ConnectionSucceeded += OnLanConnectionSucceeded;
+        }
+        else
+        {
+            if (ReferenceEquals(_observedLanJoin, setup))
+                return;
+            if (_observedLanJoin is not null)
+                _observedLanJoin.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanJoin = setup;
+            _observedLanJoin.ConnectionSucceeded += OnLanConnectionSucceeded;
+        }
+    }
+
+    private void UnsubscribeLanSetup()
+    {
+        if (_observedLanHost is not null)
+        {
+            _observedLanHost.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanHost = null;
+        }
+        if (_observedLanJoin is not null)
+        {
+            _observedLanJoin.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanJoin = null;
+        }
+    }
+
+    private async void OnLanConnectionSucceeded(object? sender, LanEndpointSettings settings)
+    {
+        if (_isClosed || _model is not { HasBattle: false } model)
+            return;
+
+        if (!model.TryTakeEstablishedLanSession(out var session) || session is null)
+            return;
+
+        await StartLanAsync(session);
+    }
+
+    private async void OnResultsRematch(object? sender, RoutedEventArgs e)
     {
         if (_model is not { CurrentScreen: AppScreen.Results, Battle: { } battle } model)
             return;
+
+        if (battle.IsNetworked)
+        {
+            await battle.RequestRematchAsync();
+            SyncResultsNetworkState();
+            return;
+        }
 
         battle.RestartMatchCommand.Execute().Subscribe(_ => { });
         model.DismissResults();
         Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
     }
 
-    private void OnResultsMainMenu(object? sender, RoutedEventArgs e)
+    private async void OnResultsMainMenu(object? sender, RoutedEventArgs e)
     {
         if (_model is not { CurrentScreen: AppScreen.Results } model)
             return;
 
-        _contentMenuFocus = MenuFocusTarget.Local;
+        var battle = model.Battle;
+        if (battle is { IsNetworked: true, IsDisconnected: false })
+        {
+            try { await battle.DeclineRematchAsync(); }
+            catch { }
+        }
+
+        _contentMenuFocus = battle?.IsNetworked == true ? MenuFocusTarget.Host : MenuFocusTarget.Local;
         model.ReturnToMenu();
-        MainMenu.FocusLocalMatch();
+        FocusMainMenuItem(_contentMenuFocus);
     }
 
     /// <summary>
@@ -511,44 +752,93 @@ public partial class MainWindow : Window
 
         configuration ??= MatchConfiguration.LocalDefault;
 
-        if (_battleView is null)
-        {
-            using var request = new CancellationTokenSource();
-            _preparation = request;
-            BattleLoadingText.Text = configuration.IsTraining ? "Подготовка тренировки…" : "Подготовка боя…";
-            BattleLoadingOverlay.IsVisible = true;
-            MainMenu.IsEnabled = false;
-            ScreenHost.IsEnabled = false;
-            BattleLoadingOverlay.Focus();
-            try
-            {
-                var token = request.Token;
-                await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() => InkMeter.Preload(token), token));
-                if (token.IsCancellationRequested)
-                    return;
-
-                _battleView = new BattleView();
-                _battleView.MenuRequested += OnBattleMenu;
-            }
-            catch (Exception error)
-            {
-                if (!request.IsCancellationRequested)
-                {
-                    System.Diagnostics.Trace.TraceError($"Battle preparation failed: {error}");
-                    BattleLoadingText.Text = "Ошибка загрузки боя. Esc — в меню";
-                }
-                return;
-            }
-            finally
-            {
-                if (ReferenceEquals(_preparation, request))
-                    _preparation = null;
-            }
-        }
+        if (!await EnsureBattleViewPreparedAsync(configuration.IsTraining ? "Подготовка тренировки…" : "Подготовка боя…"))
+            return;
 
         model.StartPreparedLocal(configuration, timeLimitFrames);
         HidePreparation();
         Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
+    }
+
+    private async Task StartLanAsync(INetworkMatchSession session)
+    {
+        if (_isClosed || BattleLoadingOverlay.IsVisible || DataContext is not MainViewModel model || model.HasBattle)
+        {
+            await DisposeLanSessionSafelyAsync(session);
+            return;
+        }
+
+        if (!await EnsureBattleViewPreparedAsync("Подготовка боя…"))
+        {
+            await DisposeLanSessionSafelyAsync(session);
+            return;
+        }
+
+        model.StartPreparedLan(session);
+        HidePreparation();
+        Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
+    }
+
+    private async Task<bool> EnsureBattleViewPreparedAsync(string loadingMessage)
+    {
+        if (_battleView is not null)
+            return true;
+
+        EnsureOverlayBackdrop();
+        using var request = new CancellationTokenSource();
+        _preparation = request;
+        BattleLoadingText.Text = loadingMessage;
+        BattleLoadingOverlay.IsVisible = true;
+        BeginLoadingPulse();
+        MainMenu.IsEnabled = false;
+        ScreenHost.IsEnabled = false;
+        BattleLoadingOverlay.Focus();
+        try
+        {
+            var token = request.Token;
+            await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() => InkMeter.Preload(token), token));
+            if (token.IsCancellationRequested)
+                return false;
+
+            _battleView = new BattleView();
+            _battleView.MenuRequested += OnBattleMenu;
+            _battleView.ReturnToMenuRequested += OnBattleTerminalReturnToMenu;
+            return true;
+        }
+        catch (Exception error)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                StopLoadingPulse();
+                System.Diagnostics.Trace.TraceError($"Battle preparation failed: {error}");
+                BattleLoadingText.Text = "Ошибка загрузки боя. Esc — в меню";
+            }
+            return false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_preparation, request))
+                _preparation = null;
+        }
+    }
+
+    private static async Task DisposeLanSessionSafelyAsync(INetworkMatchSession session)
+    {
+        try
+        {
+            await session.DisconnectAsync("Отменено до начала боя.").ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+        }
     }
 
     internal void CancelPreparation()
@@ -565,6 +855,7 @@ public partial class MainWindow : Window
 
     private void HidePreparation()
     {
+        StopLoadingPulse();
         BattleLoadingOverlay.IsVisible = false;
         MainMenu.IsEnabled = true;
         ScreenHost.IsEnabled = true;
@@ -574,11 +865,33 @@ public partial class MainWindow : Window
             (ScreenHost.Content as MatchSetupView)?.FocusInitial();
     }
 
+    private void BeginLoadingPulse()
+    {
+        var (_, token) = _loadingPulseTokens.Begin();
+        _ = UiMotion.RunPulseAsync(BattleLoadingText, 0.56, 1.0, UiMotion.LoadingPulsePeriod, token);
+    }
+
+    private void StopLoadingPulse()
+    {
+        _loadingPulseTokens.Cancel();
+        BattleLoadingText.Opacity = 1.0;
+    }
+
     private void OnSettings(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel model) return;
         EnsureSettingsAssets();
+        _pauseAnimator.CancelAndReset();
         model.IsSettingsOpen = true;
+        SettingsOverlay.IsVisible = true;
+        SettingsOverlay.IsHitTestVisible = true;
+        // Из главного меню фон суми-э показывается сразу (исключает чёрную вспышку,
+        // поскольку MainMenu скрывается одновременно с IsSettingsOpen=true).
+        _ = _settingsAnimator.PlayOpenAsync(animateScrim: model.HasBattle, onCompleted: () =>
+        {
+            if (_model is { IsSettingsOpen: true, HasBattle: false })
+                MainMenu.SceneControl.SetSuspended(true);
+        });
         SettingsScreen.FocusInitial();
     }
 
@@ -586,10 +899,26 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel model) return;
         model.FlushPendingSettingsSave();
+        MainMenu.SceneControl.SetSuspended(false);
+        SettingsOverlay.IsHitTestVisible = false;
         model.IsSettingsOpen = false;
         SettingsScreen.ResetHighlight();
-        if (model.IsBattleMenuOpen) _pauseHighlight.FocusSilently(ContinueBattle);
-        else MainMenu.FocusSettings();
+        _ = _settingsAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
+        {
+            if (_model is { IsSettingsOpen: false })
+                SettingsOverlay.IsVisible = false;
+        });
+        if (model.IsBattleMenuOpen)
+        {
+            PauseOverlay.IsVisible = true;
+            PauseOverlay.IsHitTestVisible = true;
+            _ = _pauseAnimator.PlayOpenAsync(animateScrim: true);
+            _pauseHighlight.FocusSilently(ContinueBattle);
+        }
+        else
+        {
+            MainMenu.FocusSettings();
+        }
     }
 
     private void OnResetSettingsRequested(object? sender, RoutedEventArgs e)
@@ -616,6 +945,19 @@ public partial class MainWindow : Window
             bodyText: "Приложение будет закрыто.");
     }
 
+    private void OnBattleTerminalReturnToMenu(object? sender, RoutedEventArgs e)
+    {
+        if (_model is not { HasBattle: true } model)
+            return;
+
+        _resumeFocus = null;
+        _contentMenuFocus = model.Battle?.IsNetworked == true ? MenuFocusTarget.Host : MenuFocusTarget.Local;
+        model.ReturnToMenu();
+        _pauseHighlight.Reset();
+        _confirmHighlight.Reset();
+        FocusMainMenuItem(_contentMenuFocus);
+    }
+
     private void OnBattleMenu(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel { CurrentScreen: AppScreen.Battle, HasBattle: true } model)
@@ -623,10 +965,14 @@ public partial class MainWindow : Window
 
         EnsurePauseAssets();
         _resumeFocus = FocusManager?.GetFocusedElement() as Control;
+        _confirmAnimator.CancelAndReset();
+        PauseOverlay.IsVisible = true;
+        PauseOverlay.IsHitTestVisible = true;
         PauseItems.IsVisible = true;
         ConfirmNavigation.IsVisible = false;
         _confirmHighlight.Reset();
         model.IsBattleMenuOpen = true;
+        _ = _pauseAnimator.PlayOpenAsync(animateScrim: true);
         _pauseHighlight.FocusSilently(ContinueBattle);
     }
 
@@ -634,11 +980,22 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainViewModel model)
         {
-            model.IsBattleMenuOpen = false;
-            PauseItems.IsVisible = true;
+            PauseOverlay.IsHitTestVisible = false;
+            var wasConfirmVisible = ConfirmNavigation.IsVisible;
+            if (wasConfirmVisible)
+                _confirmAnimator.CancelAndReset();
             ConfirmNavigation.IsVisible = false;
+            model.IsBattleMenuOpen = false;
             _pauseHighlight.Reset();
             _confirmHighlight.Reset();
+            _ = _pauseAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
+            {
+                if (_model is { IsPauseOverlayVisible: false })
+                {
+                    PauseOverlay.IsVisible = false;
+                    PauseItems.IsVisible = true;
+                }
+            });
             if (model.Battle?.IsHandoff == true)
                 BattleScreen?.FindControl<Button>("HandoffButton")?.Focus();
             else if (_resumeFocus is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } target || !target.Focus())
@@ -649,7 +1006,7 @@ public partial class MainWindow : Window
 
     private void OnRestart(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel { Battle: { } battle }) return;
+        if (DataContext is not MainViewModel { Battle: { CanRestartInMatch: true } battle }) return;
         Confirm(
             "Начать заново?",
             "Начать заново",
@@ -696,15 +1053,28 @@ public partial class MainWindow : Window
         _pendingNavigation = action;
         _confirmReturnsToPause = fromPause && model.IsPauseVisible;
         _confirmReturnsToSettings = fromSettings && model.IsSettingsOpen;
+        var animateScrim = !(fromPause && PauseOverlay.IsVisible);
         model.IsConfirmVisible = true;
-        PauseItems.IsVisible = false;
+        PauseOverlay.IsVisible = true;
+        PauseOverlay.IsHitTestVisible = true;
         _pauseHighlight.Reset();
         ConfirmationHeading.Text = headingText;
         AutomationProperties.SetName(ConfirmationHeading, headingText);
         ConfirmationBody.Text = bodyText ?? "Текущий матч будет завершён.";
         AcceptNavigationLabel.Text = actionText;
         AutomationProperties.SetName(AcceptNavigation, actionText);
-        ConfirmNavigation.IsVisible = true;
+        if (!animateScrim)
+        {
+            _pauseAnimator.CancelAndReset();
+            PauseItems.IsVisible = false;
+            _ = _confirmAnimator.PlayOpenAsync(animateScrim: false);
+        }
+        else
+        {
+            _pauseAnimator.CancelAndReset();
+            PauseItems.IsVisible = false;
+            _ = _confirmAnimator.PlayOpenAsync(animateScrim: true);
+        }
         // Внутренний безопасный фокус остаётся на «Отмена», но без визуального выделения при открытии.
         _confirmHighlight.FocusSilently(CancelNavigation);
     }
@@ -712,42 +1082,66 @@ public partial class MainWindow : Window
     private void OnCancelNavigation(object? sender, RoutedEventArgs e)
     {
         _pendingNavigation = null;
-        ConfirmNavigation.IsVisible = false;
         _confirmHighlight.Reset();
+        var returnsToSettings = _confirmReturnsToSettings;
+        var returnsToPause = _confirmReturnsToPause;
+        _confirmReturnsToPause = false;
+        _confirmReturnsToSettings = false;
+
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
 
-        if (_confirmReturnsToSettings && DataContext is MainViewModel { IsSettingsOpen: true })
+        if (returnsToSettings && DataContext is MainViewModel { IsSettingsOpen: true })
         {
-            PauseItems.IsVisible = false;
+            PauseOverlay.IsHitTestVisible = false;
+            _ = _confirmAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
+            {
+                if (_model is { IsPauseOverlayVisible: false })
+                {
+                    PauseOverlay.IsVisible = false;
+                    PauseItems.IsVisible = false;
+                }
+            });
             SettingsScreen.FocusInitial();
         }
-        else if (_confirmReturnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
+        else if (returnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
         {
-            PauseItems.IsVisible = true;
+            PauseOverlay.IsVisible = true;
+            PauseOverlay.IsHitTestVisible = true;
+            _confirmAnimator.CancelAndReset();
+            ConfirmNavigation.IsVisible = false;
+            _ = _pauseAnimator.PlayOpenAsync(animateScrim: false);
             _pauseHighlight.FocusSilently(ContinueBattle);
         }
         else
         {
-            PauseItems.IsVisible = false;
+            PauseOverlay.IsHitTestVisible = false;
+            _ = _confirmAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
+            {
+                if (_model is { IsPauseOverlayVisible: false })
+                {
+                    PauseOverlay.IsVisible = false;
+                    PauseItems.IsVisible = false;
+                }
+            });
             FocusCurrentScreen();
         }
-
-        _confirmReturnsToPause = false;
-        _confirmReturnsToSettings = false;
     }
 
     /// <summary>
     /// Тяжёлые растры листов васи загружаются при первом открытии экрана, а не при старте приложения.
     /// После загрузки ресурсы остаются в словаре на весь сеанс — повторного декодирования нет.
     /// </summary>
+    internal void EnsureOverlayBackdrop()
+    {
+        if (_overlayBackdropLoaded) return;
+        Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
+        _overlayBackdropLoaded = true;
+    }
+
     private void EnsureSettingsAssets()
     {
-        if (!_settingsAssetsLoaded)
-        {
-            Resources["OverlayBackdrop"] = WashiUiAssets.SumieBackdrop;
-            _settingsAssetsLoaded = true;
-        }
+        EnsureOverlayBackdrop();
         SettingsScreen.EnsureAssets();
     }
 
@@ -769,6 +1163,10 @@ public partial class MainWindow : Window
     {
         var action = _pendingNavigation;
         _pendingNavigation = null;
+        _confirmAnimator.CancelAndReset();
+        _pauseAnimator.CancelAndReset();
+        PauseOverlay.IsHitTestVisible = false;
+        PauseOverlay.IsVisible = false;
         ConfirmNavigation.IsVisible = false;
         _confirmHighlight.Reset();
         PauseItems.IsVisible = false;
