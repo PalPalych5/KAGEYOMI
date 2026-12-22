@@ -12,7 +12,7 @@ namespace Kageyomi.Core
    public static class SimulationConstants
    {
       public const int FramesPerSecond = 60;
-      public const int DefaultMatchTimeLimitFrames = 45 * FramesPerSecond;
+      public const int DefaultMatchTimeLimitFrames = 20 * FramesPerSecond;
       public const int UnitsPerWorldUnit = 1000;
 
       public const int DefaultArenaFloorY = 0;
@@ -36,12 +36,13 @@ namespace Kageyomi.Core
       public const int DashLowSpeedPerFrame = 200;
       public const int DashHighSpeedPerFrame = 300;
       public const int JumpLowVerticalVelocity = 350;
-      public const int JumpHighVerticalVelocity = 475;
+      public const int JumpHighVerticalVelocity = 425;
       public const int JumpLowHorizontalSpeed = 120;
-      public const int JumpHighHorizontalSpeed = 160;
+      public const int JumpHighHorizontalSpeed = 120;
       public const int AirDashSpeedPerFrame = 240;
       public const int GravityPerFrame = 25;
       public const int MaxFallSpeedPerFrame = -600;
+
       public const int ParryWindowFrames = 2;
       public const int DefaultKnockdownFrames = 12;
       public const int DodgeSpeedPerFrame = 160;
@@ -50,6 +51,7 @@ namespace Kageyomi.Core
       public const int BlockPushbackVelocityX = 180;
       public const int ClashPushbackVelocityX = 240;
       public const int ClashRecoveryFrames = 6;
+
       public const int MinComboDamageScalingMilli = 250;
       public const int ComboProrationStepMilli = 150;
       public const int ComboHitstunDecayPerHit = 2;
@@ -65,16 +67,17 @@ namespace Kageyomi.Core
       public const int BurstStartupFrames = 4;
       public const int BurstActiveFrames = 3;
       public const int BurstRecoveryFrames = 14;
-      public const int BurstKnockbackX = 320;
-      public const int BurstKnockbackY = 220;
+      public const int BurstKnockbackX = 180;
+      public const int BurstKnockbackY = 120;
       public const int BurstHitstunFrames = 14;
       public const int BurstBlockstunFrames = 8;
 
-      public const int DIInitialImpulse = 60;
-      public const int DIPerFrameHorizontal = 6;
-      public const int DIPerFrameVertical = 5;
+      public const int DIInitialImpulse = 40;
+      public const int DIPerFrameHorizontal = 2;
+      public const int DIPerFrameVertical = 4;
+      public const int DIMaxHorizontalCumulative = 60;
 
-      public const int EnergyWaveSpeedPerFrame = 320;
+      public const int EnergyWaveSpeedPerFrame = 360;
       public const int EnergyWaveLifetimeFrames = 120;
    }
 
