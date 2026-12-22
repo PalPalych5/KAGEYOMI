@@ -13,6 +13,9 @@
         "author": "音ノ庵 (OTO NO IORI) / Mahoroba Stock",
         "pageUrl": "https://stock.st-mahoroba.com/en/cedar-morning-mist/",
         "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=919",
+        "fallbackUrls": [
+          "https://stock.st-mahoroba.com/wp-content/uploads/2026/11/%E6%9D%89%E3%81%AE%E6%9C%9D%E9%9C%A7.mp3"
+        ],
         "fileName": "mahoroba_morning_mist.mp3",
         "format": "mp3",
         "bytes": 4918334,
@@ -44,6 +47,9 @@
         "author": "音ノ庵 (OTO NO IORI) / Mahoroba Stock",
         "pageUrl": "https://stock.st-mahoroba.com/en/inyo-taiji/",
         "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=494",
+        "fallbackUrls": [
+          "https://stock.st-mahoroba.com/wp-content/uploads/2026/11/%E9%99%B0%E9%99%BD%E5%AF%BE%E5%B3%99.mp3"
+        ],
         "fileName": "mahoroba_yinyang_confrontation.mp3",
         "format": "mp3",
         "bytes": 6339604,

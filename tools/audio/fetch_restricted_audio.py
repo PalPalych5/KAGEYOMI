@@ -102,6 +102,9 @@ SPECS: list[dict[str, Any]] = [
             "author": "音ノ庵 (OTO NO IORI) / Mahoroba Stock",
             "pageUrl": "https://stock.st-mahoroba.com/en/cedar-morning-mist/",
             "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=919",
+            "fallbackUrls": [
+                "https://stock.st-mahoroba.com/wp-content/uploads/2026/11/%E6%9D%89%E3%81%AE%E6%9C%9D%E9%9C%A7.mp3"
+            ],
             "fileName": "mahoroba_morning_mist.mp3",
             "format": "mp3",
             "bytes": 4918334,
@@ -134,6 +137,9 @@ SPECS: list[dict[str, Any]] = [
             "author": "音ノ庵 (OTO NO IORI) / Mahoroba Stock",
             "pageUrl": "https://stock.st-mahoroba.com/en/inyo-taiji/",
             "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=494",
+            "fallbackUrls": [
+                "https://stock.st-mahoroba.com/wp-content/uploads/2026/11/%E9%99%B0%E9%99%BD%E5%AF%BE%E5%B3%99.mp3"
+            ],
             "fileName": "mahoroba_yinyang_confrontation.mp3",
             "format": "mp3",
             "bytes": 6339604,
@@ -224,6 +230,7 @@ class FetchDiagnostics:
     archive_member: str | None = None
     archive_member_size: int | None = None
     archive_member_sha256: str | None = None
+    content_summary: str | None = None
 
 
 class FetchFailure(RuntimeError):
@@ -265,6 +272,10 @@ class FetchFailure(RuntimeError):
             details.append(f"member_size={diagnostics.archive_member_size}")
         if diagnostics.archive_member_sha256:
             details.append(f"member_sha256={diagnostics.archive_member_sha256}")
+        if diagnostics.content_summary:
+            details.append(
+                f"summary={_sanitize_log_value(diagnostics.content_summary)}"
+            )
         suffix = f"; {', '.join(details)}" if details else ""
         return f"{self.reason}{suffix}"
 
@@ -309,6 +320,35 @@ def _redact_url(url: str) -> str:
         ):
             query = "<redacted>"
     return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, query, ""))
+
+
+def _summarize_html_file(path: Path, *, limit: int = 180) -> str | None:
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(64 * 1024)
+    except OSError:
+        return None
+    if not data:
+        return None
+    head = data[:1024].lstrip().lower()
+    if b"<html" not in head and not head.startswith(b"<!doctype html"):
+        return None
+    text = data.decode("utf-8", "replace")
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+    title = (
+        _sanitize_log_value(re.sub(r"<[^>]+>", " ", title_match.group(1)))
+        if title_match
+        else ""
+    )
+    body = re.sub(
+        r"<(script|style|noscript)\b[^>]*>.*?</\1>",
+        " ",
+        text,
+        flags=re.I | re.S,
+    )
+    body = _sanitize_log_value(re.sub(r"<[^>]+>", " ", body))
+    summary = f"title={title}; text={body}" if title else f"text={body}"
+    return _sanitize_log_value(summary, limit=limit) or None
 
 
 def _parse_content_length(headers: Any) -> int | None:
@@ -419,10 +459,12 @@ def _download_url_to_file(
                     bytes_read += len(chunk)
                 out.flush()
                 os.fsync(out.fileno())
+            summary = _summarize_html_file(destination)
             diagnostics = replace(
                 diagnostics,
                 size=bytes_read,
                 sha256=digest.hexdigest(),
+                content_summary=summary,
             )
             return diagnostics
     except FetchFailure:
@@ -568,39 +610,70 @@ def ensure_http_source(
             "redownloading.",
             file=sys.stderr,
         )
+    primary_url = source["downloadUrl"]
+    fallback_urls: list[str] = []
+    for candidate in source.get("fallbackUrls", []) or []:
+        if (
+            isinstance(candidate, str)
+            and candidate
+            and candidate != primary_url
+            and candidate not in fallback_urls
+        ):
+            fallback_urls.append(candidate)
+    source_urls = [primary_url, *fallback_urls]
     print(
         f"Downloading {source['title']} from "
-        f"{_redact_url(source['downloadUrl'])} ..."
+        f"{_redact_url(primary_url)} ..."
     )
     operation = str(entry.get("output") or source["fileName"])
 
-    def attempt(attempt_number: int) -> Path:
-        temp_path = _new_temp_path(destination)
-        try:
-            diagnostics = _download_url_to_file(
-                source["downloadUrl"],
-                temp_path,
-                timeout=timeout,
-                attempt=attempt_number,
+    for source_index, source_url in enumerate(source_urls):
+        if source_index > 0:
+            print(
+                f"Primary source failed for {operation}; trying fallback source "
+                f"{source_index}/{len(fallback_urls)}: "
+                f"{_redact_url(source_url)} ...",
+                file=sys.stderr,
             )
-            _validate_response_metadata(
-                diagnostics,
-                expected_bytes=expected_bytes,
-            )
-            _validate_source_format(temp_path, diagnostics, source)
-            if diagnostics.sha256 != expected:
-                raise FetchFailure(
-                    "SHA-256 mismatch",
-                    replace(diagnostics, expected_sha256=expected),
-                )
-            return temp_path
-        except BaseException:
-            temp_path.unlink(missing_ok=True)
-            raise
 
-    temp_path = _run_with_retries(operation, attempt)
-    _publish_temp_file(temp_path, destination)
-    return destination
+        def attempt(attempt_number: int, url: str = source_url) -> Path:
+            temp_path = _new_temp_path(destination)
+            try:
+                diagnostics = _download_url_to_file(
+                    url,
+                    temp_path,
+                    timeout=timeout,
+                    attempt=attempt_number,
+                )
+                _validate_response_metadata(
+                    diagnostics,
+                    expected_bytes=expected_bytes,
+                )
+                _validate_source_format(temp_path, diagnostics, source)
+                if diagnostics.sha256 != expected:
+                    raise FetchFailure(
+                        "SHA-256 mismatch",
+                        replace(diagnostics, expected_sha256=expected),
+                    )
+                return temp_path
+            except BaseException:
+                temp_path.unlink(missing_ok=True)
+                raise
+
+        try:
+            temp_path = _run_with_retries(operation, attempt)
+            _publish_temp_file(temp_path, destination)
+            if source_index > 0:
+                print(
+                    f"Fallback source succeeded for {operation}: "
+                    f"final_url={_redact_url(source_url)}",
+                    file=sys.stderr,
+                )
+            return destination
+        except RuntimeError:
+            if source_index >= len(source_urls) - 1:
+                raise
+    raise AssertionError("Unreachable")
 
 
 def _open_itch_session(pack_url: str) -> tuple[urllib.request.OpenerDirector, str, str]:

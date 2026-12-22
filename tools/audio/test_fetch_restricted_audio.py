@@ -219,12 +219,45 @@ class FetchRestrictedAudioTests(unittest.TestCase):
         self.assertIn(f"size={len(html)}", logs)
         self.assertIn(f"sha256={hashlib.sha256(html).hexdigest()}", logs)
         self.assertIn("final_url=http://127.0.0.1:", logs)
-        self.assertNotIn("not audio", logs)
+        self.assertIn("summary=", logs)
         self.assertFalse(
             (self.source_dir / "test_source.mp3").exists(),
             "Rejected payload must not be published to cache.",
         )
         self.assertEqual([], list(self.source_dir.iterdir()))
+
+    def test_fallback_url_is_used_after_primary_html_failure(self) -> None:
+        primary_html = HttpResponse(
+            status=200,
+            body=b"<!DOCTYPE html><html><title>Download blocked</title>"
+            b"<body>Access denied</body></html>",
+            headers={"Content-Type": "text/html; charset=UTF-8"},
+        )
+        fallback_mp3 = HttpResponse(
+            status=200,
+            body=VALID_MP3,
+            headers={"Content-Type": "audio/mpeg"},
+        )
+        with LocalHttpServer([primary_html]) as primary, LocalHttpServer(
+            [fallback_mp3]
+        ) as fallback:
+            entry = make_entry(primary.url("/wordpress-download?id=11"))
+            entry["source"]["fallbackUrls"] = [fallback.url("/direct.mp3")]
+            result = fetch.ensure_http_source(entry, self.source_dir)
+
+        destination = self.source_dir / "test_source.mp3"
+        self.assertEqual(destination, result)
+        self.assertEqual(VALID_MP3, destination.read_bytes())
+        self.assertEqual(3, len(primary.requests))
+        self.assertEqual(["/direct.mp3"], fallback.requests)
+        self.assertEqual([1.0, 2.0], self._delays())
+        logs = self._logs()
+        self.assertIn("Primary source failed for Music/test_theme.wav", logs)
+        self.assertIn("trying fallback source 1/1", logs)
+        self.assertIn(f"final_url={fallback.url('/direct.mp3')}", logs)
+        self.assertIn("Fallback source succeeded for Music/test_theme.wav", logs)
+        self.assertIn("summary=", logs)
+        self.assertEqual([destination], list(self.source_dir.iterdir()))
 
     def test_diagnostics_redact_query_parameters(self) -> None:
         response = HttpResponse(
