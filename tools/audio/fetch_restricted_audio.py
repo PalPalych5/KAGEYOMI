@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import http.cookiejar
 import io
 import json
@@ -37,11 +38,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 import imageio_ffmpeg
 import numpy as np
@@ -54,6 +58,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "src" / "Kageyomi.App" / "Assets" / "Audio"
 DEFAULT_SOURCE_DIR = REPO_ROOT / "design-workspace" / "audio" / "restricted-source"
 DEFAULT_MANIFEST = REPO_ROOT / "tools" / "audio" / "restricted-audio.manifest.json"
+
+DOWNLOAD_MAX_ATTEMPTS = 3
+DOWNLOAD_RETRY_BASE_DELAY_SECONDS = 1.0
+DOWNLOAD_TIMEOUT_SECONDS = 180
+ITCH_DOWNLOAD_TIMEOUT_SECONDS = 300
+DOWNLOAD_CHUNK_SIZE = 1024 * 128
+HTTP_USER_AGENT = "KAGEYOMI-audio-fetch/1.0 (+https://github.com/PalPalych5/KAGEYOMI)"
 
 MAHOROBA_CREDIT = "音楽：音ノ庵（OTO NO IORI）　https://stock.st-mahoroba.com/"
 MAHOROBA_LICENSE = "Mahoroba Stock Free License (credit required; no standalone redistribution)"
@@ -92,6 +103,8 @@ SPECS: list[dict[str, Any]] = [
             "pageUrl": "https://stock.st-mahoroba.com/en/cedar-morning-mist/",
             "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=919",
             "fileName": "mahoroba_morning_mist.mp3",
+            "format": "mp3",
+            "bytes": 4918334,
             "sha256": "b50b883252dcb1fa798bb7eb40f814563958e7a5d228a479af481778d3e6945d",
             "license": MAHOROBA_LICENSE,
             "licenseUrl": MAHOROBA_TERMS_URL,
@@ -122,6 +135,8 @@ SPECS: list[dict[str, Any]] = [
             "pageUrl": "https://stock.st-mahoroba.com/en/inyo-taiji/",
             "downloadUrl": "https://stock.st-mahoroba.com/en/?sdm_process_download=1&download_id=494",
             "fileName": "mahoroba_yinyang_confrontation.mp3",
+            "format": "mp3",
+            "bytes": 6339604,
             "sha256": "205242b475510421fd1eea2fd5fc58ea763d4a37bdb483f3dfa5031115bf7720",
             "license": MAHOROBA_LICENSE,
             "licenseUrl": MAHOROBA_TERMS_URL,
@@ -154,7 +169,9 @@ SPECS: list[dict[str, Any]] = [
             "downloadUrl": WAFU_LICENSE_URL,
             "packUrl": "https://wafusoundworks.itch.io/wafu-vol63-japanese-idle-desktop-pet-music-pack",
             "fileName": "wafu_vol63_ogg.zip",
+            "archiveBytes": 116201572,
             "archiveMember": "OGG/Stingers/Cue_Otsukare_01.ogg",
+            "archiveMemberBytes": 81609,
             "sha256": "ac4eb7231b33784d9db5b72c901d56496b816f630b29c02b193b2cd4e5d37175",
             "license": WAFU_LICENSE,
             "licenseUrl": WAFU_LICENSE_URL,
@@ -194,43 +211,395 @@ def download_bytes(url: str, *, timeout: int = 120) -> bytes:
         return response.read()
 
 
-def download_to_file(url: str, destination: Path, *, timeout: int = 180) -> None:
+@dataclass(frozen=True)
+class FetchDiagnostics:
+    attempt: int
+    status: int | None = None
+    final_url: str | None = None
+    content_type: str | None = None
+    content_length: int | None = None
+    size: int | None = None
+    sha256: str | None = None
+    expected_sha256: str | None = None
+    archive_member: str | None = None
+    archive_member_size: int | None = None
+    archive_member_sha256: str | None = None
+
+
+class FetchFailure(RuntimeError):
+    def __init__(
+        self,
+        reason: str,
+        diagnostics: FetchDiagnostics,
+        *,
+        retryable: bool = True,
+    ) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.diagnostics = diagnostics
+        self.retryable = retryable
+
+    def describe(self) -> str:
+        details: list[str] = []
+        diagnostics = self.diagnostics
+        if diagnostics.status is not None:
+            details.append(f"status={diagnostics.status}")
+        if diagnostics.final_url:
+            details.append(f"final_url={_redact_url(diagnostics.final_url)}")
+        if diagnostics.content_type is not None:
+            content_type = _sanitize_log_value(diagnostics.content_type)
+            details.append(f"content_type={content_type or '<empty>'}")
+        if diagnostics.content_length is not None:
+            details.append(f"content_length={diagnostics.content_length}")
+        if diagnostics.size is not None:
+            details.append(f"size={diagnostics.size}")
+        if diagnostics.sha256:
+            details.append(f"sha256={diagnostics.sha256}")
+        if diagnostics.expected_sha256:
+            details.append(f"expected_sha256={diagnostics.expected_sha256}")
+        if diagnostics.archive_member:
+            details.append(
+                f"member={_sanitize_log_value(diagnostics.archive_member)}"
+            )
+        if diagnostics.archive_member_size is not None:
+            details.append(f"member_size={diagnostics.archive_member_size}")
+        if diagnostics.archive_member_sha256:
+            details.append(f"member_sha256={diagnostics.archive_member_sha256}")
+        suffix = f"; {', '.join(details)}" if details else ""
+        return f"{self.reason}{suffix}"
+
+
+AttemptResult = TypeVar("AttemptResult")
+
+
+def _sanitize_log_value(value: str, *, limit: int = 240) -> str:
+    sanitized = re.sub(r"[\x00-\x1f\x7f]+", " ", value).strip()
+    if len(sanitized) > limit:
+        return sanitized[: limit - 3] + "..."
+    return sanitized
+
+
+def _redact_url(url: str) -> str:
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return _sanitize_log_value(url)
+    netloc = parts.netloc.rsplit("@", 1)[-1]
+    query = parts.query
+    if query:
+        try:
+            pairs = urllib.parse.parse_qsl(query, keep_blank_values=True)
+        except ValueError:
+            pairs = [("", "")]
+        sensitive_markers = (
+            "token",
+            "secret",
+            "signature",
+            "credential",
+            "password",
+            "session",
+            "auth",
+            "key",
+        )
+        if any(
+            name.lower().startswith("x-amz-")
+            or any(marker in name.lower() for marker in sensitive_markers)
+            or len(value) > 80
+            for name, value in pairs
+        ):
+            query = "<redacted>"
+    return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, query, ""))
+
+
+def _parse_content_length(headers: Any) -> int | None:
+    if headers is None:
+        return None
+    value = headers.get("Content-Length")
+    if value is None:
+        return None
+    try:
+        length = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return length if length >= 0 else None
+
+
+def _status_is_retryable(status: int) -> bool:
+    return status in {408, 425, 429} or 500 <= status <= 599
+
+
+def _new_temp_path(destination: Path) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(
+        prefix=f".{destination.name}.",
+        suffix=".part",
+        dir=destination.parent,
+    )
+    os.close(fd)
+    return Path(name)
+
+
+def _publish_temp_file(temp_path: Path, destination: Path) -> None:
+    try:
+        os.replace(temp_path, destination)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
+def _run_with_retries(
+    operation: str,
+    attempt_fn: Callable[[int], AttemptResult],
+) -> AttemptResult:
+    last_failure: FetchFailure | None = None
+    attempts_made = 0
+    for attempt in range(1, DOWNLOAD_MAX_ATTEMPTS + 1):
+        attempts_made = attempt
+        try:
+            result = attempt_fn(attempt)
+            if attempt > 1:
+                print(
+                    f"Attempt {attempt}/{DOWNLOAD_MAX_ATTEMPTS} succeeded for {operation}.",
+                    file=sys.stderr,
+                )
+            return result
+        except FetchFailure as failure:
+            last_failure = failure
+            print(
+                f"Attempt {attempt}/{DOWNLOAD_MAX_ATTEMPTS} failed for {operation}: "
+                f"{failure.describe()}",
+                file=sys.stderr,
+            )
+            if not failure.retryable or attempt >= DOWNLOAD_MAX_ATTEMPTS:
+                break
+            delay = DOWNLOAD_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
+            print(f"Retrying {operation} in {delay:.1f}s ...", file=sys.stderr)
+            time.sleep(delay)
+    assert last_failure is not None
+    raise RuntimeError(
+        f"Failed to fetch {operation} after {attempts_made} attempt(s): "
+        f"{last_failure.describe()}"
+    ) from last_failure
+
+
+def _download_url_to_file(
+    url: str,
+    destination: Path,
+    *,
+    timeout: float,
+    attempt: int,
+) -> FetchDiagnostics:
+    diagnostics = FetchDiagnostics(attempt=attempt, final_url=url)
+    digest = hashlib.sha256()
+    bytes_read = 0
     request = urllib.request.Request(
         url,
-        headers={
-            "User-Agent": "KAGEYOMI-audio-fetch/1.0 (+https://github.com/PalPalych5/KAGEYOMI)",
-        },
+        headers={"User-Agent": HTTP_USER_AGENT},
     )
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    part = destination.with_name(destination.name + ".part")
-    with urllib.request.urlopen(request, timeout=timeout) as response, part.open("wb") as out:
-        while True:
-            chunk = response.read(1024 * 128)
-            if not chunk:
-                break
-            out.write(chunk)
-    os.replace(part, destination)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = getattr(response, "status", None)
+            if status is None:
+                status = response.getcode()
+            diagnostics = replace(
+                diagnostics,
+                status=status,
+                final_url=response.geturl(),
+                content_type=response.headers.get("Content-Type"),
+                content_length=_parse_content_length(response.headers),
+            )
+            if status != 200:
+                raise FetchFailure(f"unexpected HTTP status {status}", diagnostics)
+            with destination.open("wb") as out:
+                while True:
+                    chunk = response.read(DOWNLOAD_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    digest.update(chunk)
+                    bytes_read += len(chunk)
+                out.flush()
+                os.fsync(out.fileno())
+            diagnostics = replace(
+                diagnostics,
+                size=bytes_read,
+                sha256=digest.hexdigest(),
+            )
+            return diagnostics
+    except FetchFailure:
+        raise
+    except urllib.error.HTTPError as error:
+        headers = error.headers
+        diagnostics = replace(
+            diagnostics,
+            status=error.code,
+            final_url=error.geturl(),
+            content_type=headers.get("Content-Type") if headers is not None else None,
+            content_length=_parse_content_length(headers),
+            size=bytes_read if bytes_read else None,
+            sha256=digest.hexdigest() if bytes_read else None,
+        )
+        try:
+            error.close()
+        except Exception:
+            pass
+        raise FetchFailure(
+            f"HTTP status {error.code}: {_sanitize_log_value(str(error.reason))}",
+            diagnostics,
+            retryable=_status_is_retryable(error.code),
+        ) from error
+    except urllib.error.URLError as error:
+        reason = getattr(error, "reason", error)
+        diagnostics = replace(
+            diagnostics,
+            final_url=getattr(error, "url", None) or url,
+            size=bytes_read if bytes_read else None,
+            sha256=digest.hexdigest() if bytes_read else None,
+        )
+        raise FetchFailure(
+            f"network error: "
+            f"{_sanitize_log_value(f'{type(reason).__name__}: {reason}')}",
+            diagnostics,
+            retryable=True,
+        ) from error
+    except (http.client.HTTPException, TimeoutError, ConnectionError) as error:
+        diagnostics = replace(
+            diagnostics,
+            size=bytes_read if bytes_read else None,
+            sha256=digest.hexdigest() if bytes_read else None,
+        )
+        raise FetchFailure(
+            f"network error: "
+            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            diagnostics,
+            retryable=True,
+        ) from error
 
 
-def ensure_http_source(entry: dict[str, Any], source_dir: Path) -> Path:
+def _validate_response_metadata(
+    diagnostics: FetchDiagnostics,
+    *,
+    expected_bytes: int | None = None,
+) -> None:
+    if (
+        diagnostics.content_length is not None
+        and diagnostics.size is not None
+        and diagnostics.size != diagnostics.content_length
+    ):
+        raise FetchFailure(
+            f"Content-Length mismatch: declared {diagnostics.content_length}, "
+            f"received {diagnostics.size}",
+            diagnostics,
+        )
+    if expected_bytes is not None and diagnostics.size != expected_bytes:
+        raise FetchFailure(
+            f"unexpected size: expected {expected_bytes}, got {diagnostics.size}",
+            diagnostics,
+        )
+
+
+def _validate_mp3_file(path: Path, diagnostics: FetchDiagnostics) -> None:
+    try:
+        info = sf.info(str(path))
+    except Exception as error:
+        raise FetchFailure(
+            f"downloaded resource is not a valid MP3: "
+            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            diagnostics,
+        ) from error
+    if (
+        "MP3" not in str(info.format).upper()
+        or info.channels <= 0
+        or info.samplerate <= 0
+        or info.frames <= 0
+    ):
+        raise FetchFailure(
+            "downloaded resource has unexpected audio format: "
+            f"format={info.format}, channels={info.channels}, "
+            f"sample_rate={info.samplerate}",
+            diagnostics,
+        )
+
+
+def _validate_source_format(
+    path: Path,
+    diagnostics: FetchDiagnostics,
+    source: dict[str, Any],
+) -> None:
+    source_format = str(
+        source.get("format")
+        or Path(str(source.get("fileName", ""))).suffix.lstrip(".")
+    ).lower()
+    if source_format == "mp3":
+        _validate_mp3_file(path, diagnostics)
+        return
+    raise ValueError(f"Unsupported source format: {source_format!r}")
+
+
+def _cached_http_source_status(
+    path: Path,
+    source: dict[str, Any],
+) -> tuple[bool, str]:
+    actual_sha = sha256_file(path)
+    actual_size = path.stat().st_size
+    expected_bytes = source.get("bytes")
+    if actual_sha != source["sha256"]:
+        return False, f"size={actual_size}, sha256={actual_sha}"
+    if expected_bytes is not None and actual_size != expected_bytes:
+        return False, f"size={actual_size}, expected_size={expected_bytes}"
+    return True, ""
+
+
+def ensure_http_source(
+    entry: dict[str, Any],
+    source_dir: Path,
+    *,
+    timeout: float = DOWNLOAD_TIMEOUT_SECONDS,
+) -> Path:
     source = entry["source"]
     destination = source_dir / source["fileName"]
     expected = source["sha256"]
+    expected_bytes = source.get("bytes")
     if destination.is_file():
-        actual = sha256_file(destination)
-        if actual == expected:
+        cached_ok, cached_details = _cached_http_source_status(destination, source)
+        if cached_ok:
             return destination
         print(
-            f"Cached source {destination} has SHA-256 {actual}, expected {expected}; redownloading.",
+            f"Cached source {destination.name} is invalid ({cached_details}); "
+            "redownloading.",
             file=sys.stderr,
         )
-    print(f"Downloading {source['title']} from {source['downloadUrl']} ...")
-    download_to_file(source["downloadUrl"], destination)
-    actual = sha256_file(destination)
-    if actual != expected:
-        raise RuntimeError(
-            f"SHA-256 mismatch for {source['downloadUrl']}: expected {expected}, got {actual}"
-        )
+    print(
+        f"Downloading {source['title']} from "
+        f"{_redact_url(source['downloadUrl'])} ..."
+    )
+    operation = str(entry.get("output") or source["fileName"])
+
+    def attempt(attempt_number: int) -> Path:
+        temp_path = _new_temp_path(destination)
+        try:
+            diagnostics = _download_url_to_file(
+                source["downloadUrl"],
+                temp_path,
+                timeout=timeout,
+                attempt=attempt_number,
+            )
+            _validate_response_metadata(
+                diagnostics,
+                expected_bytes=expected_bytes,
+            )
+            _validate_source_format(temp_path, diagnostics, source)
+            if diagnostics.sha256 != expected:
+                raise FetchFailure(
+                    "SHA-256 mismatch",
+                    replace(diagnostics, expected_sha256=expected),
+                )
+            return temp_path
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
+
+    temp_path = _run_with_retries(operation, attempt)
+    _publish_temp_file(temp_path, destination)
     return destination
 
 
@@ -276,7 +645,13 @@ def _itch_post_json(
         return json.loads(response.read().decode("utf-8"))
 
 
-def download_itch_pack(entry: dict[str, Any], destination: Path) -> None:
+def download_itch_pack(
+    entry: dict[str, Any],
+    destination: Path,
+    *,
+    attempt: int = 1,
+    timeout: float = ITCH_DOWNLOAD_TIMEOUT_SECONDS,
+) -> FetchDiagnostics:
     source = entry["source"]
     pack_url = source["packUrl"].rstrip("/")
     opener, purchase_url, csrf_token = _open_itch_session(pack_url)
@@ -318,47 +693,208 @@ def download_itch_pack(entry: dict[str, Any], destination: Path) -> None:
         referer=download_page_url,
     )
     signed_url = file_response["url"]
-    print(f"Downloading {source['fileName']} from itch.io ...")
-    download_to_file(signed_url, destination, timeout=300)
+    return _download_url_to_file(
+        signed_url,
+        destination,
+        timeout=timeout,
+        attempt=attempt,
+    )
 
 
-def ensure_itch_source(entry: dict[str, Any], source_dir: Path) -> Path:
+def _itch_failure_from_exception(
+    error: Exception,
+    attempt: int,
+) -> FetchFailure:
+    if isinstance(error, FetchFailure):
+        return error
+    if isinstance(error, urllib.error.HTTPError):
+        headers = error.headers
+        diagnostics = FetchDiagnostics(
+            attempt=attempt,
+            status=error.code,
+            final_url=error.geturl(),
+            content_type=headers.get("Content-Type") if headers is not None else None,
+            content_length=_parse_content_length(headers),
+        )
+        try:
+            error.close()
+        except Exception:
+            pass
+        return FetchFailure(
+            f"HTTP status {error.code}: {_sanitize_log_value(str(error.reason))}",
+            diagnostics,
+            retryable=_status_is_retryable(error.code),
+        )
+    if isinstance(error, urllib.error.URLError):
+        reason = getattr(error, "reason", error)
+        diagnostics = FetchDiagnostics(
+            attempt=attempt,
+            final_url=getattr(error, "url", None),
+        )
+        return FetchFailure(
+            f"network error: "
+            f"{_sanitize_log_value(f'{type(reason).__name__}: {reason}')}",
+            diagnostics,
+            retryable=True,
+        )
+    if isinstance(error, (http.client.HTTPException, TimeoutError, ConnectionError)):
+        return FetchFailure(
+            f"network error: "
+            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            FetchDiagnostics(attempt=attempt),
+            retryable=True,
+        )
+    if isinstance(
+        error,
+        (
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+            KeyError,
+            RuntimeError,
+            zipfile.BadZipFile,
+        ),
+    ):
+        return FetchFailure(
+            f"itch.io response error: "
+            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            FetchDiagnostics(attempt=attempt),
+            retryable=True,
+        )
+    raise error
+
+
+def _validate_itch_archive(
+    path: Path,
+    diagnostics: FetchDiagnostics,
+    source: dict[str, Any],
+) -> None:
+    expected_member = source["archiveMember"]
+    expected_sha = source["sha256"]
+    _validate_response_metadata(
+        diagnostics,
+        expected_bytes=source.get("archiveBytes"),
+    )
+    try:
+        with zipfile.ZipFile(path) as archive:
+            member_bytes = archive.read(expected_member)
+    except (zipfile.BadZipFile, KeyError, RuntimeError, OSError) as error:
+        raise FetchFailure(
+            f"downloaded resource is not a valid ZIP archive with member "
+            f"{expected_member!r}: "
+            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            replace(diagnostics, archive_member=expected_member),
+        ) from error
+
+    member_size = len(member_bytes)
+    member_sha = sha256_bytes(member_bytes)
+    diagnostics = replace(
+        diagnostics,
+        archive_member=expected_member,
+        archive_member_size=member_size,
+        archive_member_sha256=member_sha,
+        expected_sha256=expected_sha,
+    )
+    expected_member_bytes = source.get("archiveMemberBytes")
+    if expected_member_bytes is not None and member_size != expected_member_bytes:
+        raise FetchFailure(
+            f"unexpected archive member size: expected {expected_member_bytes}, "
+            f"got {member_size}",
+            diagnostics,
+        )
+    if not member_bytes.startswith(b"OggS"):
+        raise FetchFailure(
+            "downloaded archive member is not an OGG stream",
+            diagnostics,
+        )
+    try:
+        info = sf.info(io.BytesIO(member_bytes))
+    except Exception as error:
+        raise FetchFailure(
+            f"downloaded archive member is not a valid OGG resource: "
+            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            diagnostics,
+        ) from error
+    if (
+        "OGG" not in str(info.format).upper()
+        or info.channels <= 0
+        or info.samplerate <= 0
+        or info.frames <= 0
+    ):
+        raise FetchFailure(
+            "downloaded archive member has unexpected audio format: "
+            f"format={info.format}, channels={info.channels}, "
+            f"sample_rate={info.samplerate}",
+            diagnostics,
+        )
+    if member_sha != expected_sha:
+        raise FetchFailure("SHA-256 mismatch for archive member", diagnostics)
+
+
+def _cached_itch_source_status(
+    path: Path,
+    source: dict[str, Any],
+) -> tuple[bool, str]:
+    expected_archive_bytes = source.get("archiveBytes")
+    actual_size = path.stat().st_size
+    if expected_archive_bytes is not None and actual_size != expected_archive_bytes:
+        return False, f"size={actual_size}, expected_size={expected_archive_bytes}"
+    member = source["archiveMember"]
+    try:
+        with zipfile.ZipFile(path) as archive:
+            member_bytes = archive.read(member)
+    except (zipfile.BadZipFile, KeyError, RuntimeError, OSError) as error:
+        return False, _sanitize_log_value(f"{type(error).__name__}: {error}")
+    member_size = len(member_bytes)
+    member_sha = sha256_bytes(member_bytes)
+    expected_member_bytes = source.get("archiveMemberBytes")
+    if expected_member_bytes is not None and member_size != expected_member_bytes:
+        return False, f"member_size={member_size}, expected_size={expected_member_bytes}"
+    if member_sha != source["sha256"]:
+        return False, f"member_size={member_size}, member_sha256={member_sha}"
+    return True, ""
+
+
+def ensure_itch_source(
+    entry: dict[str, Any],
+    source_dir: Path,
+    *,
+    timeout: float = ITCH_DOWNLOAD_TIMEOUT_SECONDS,
+) -> Path:
     source = entry["source"]
     destination = source_dir / source["fileName"]
-    expected = source["sha256"]
-    member = source["archiveMember"]
-
-    def member_hash(path: Path) -> str:
-        with zipfile.ZipFile(path) as archive:
-            return sha256_bytes(archive.read(member))
-
     if destination.is_file():
-        try:
-            actual = member_hash(destination)
-        except (zipfile.BadZipFile, KeyError) as error:
-            actual = f"error: {error}"
-        if actual == expected:
+        cached_ok, cached_details = _cached_itch_source_status(destination, source)
+        if cached_ok:
             return destination
         print(
-            f"Cached archive {destination} does not contain expected {member} ({actual}); "
+            f"Cached archive {destination.name} is invalid ({cached_details}); "
             "redownloading.",
             file=sys.stderr,
         )
 
-    part = destination.with_name(destination.name + ".part")
-    download_itch_pack(entry, part)
-    try:
-        actual = member_hash(part)
-        if actual != expected:
-            raise RuntimeError(
-                f"SHA-256 mismatch for {member} inside {source['fileName']}: "
-                f"expected {expected}, got {actual}"
-            )
-        os.replace(part, destination)
-    except Exception:
-        if part.exists():
-            part.unlink()
-        raise
+    print(f"Downloading {source['fileName']} from itch.io ...")
+    operation = str(entry.get("output") or source["fileName"])
+
+    def attempt(attempt_number: int) -> Path:
+        temp_path = _new_temp_path(destination)
+        try:
+            try:
+                diagnostics = download_itch_pack(
+                    entry,
+                    temp_path,
+                    attempt=attempt_number,
+                    timeout=timeout,
+                )
+            except Exception as error:
+                raise _itch_failure_from_exception(error, attempt_number) from error
+            _validate_itch_archive(temp_path, diagnostics, source)
+            return temp_path
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
+
+    temp_path = _run_with_retries(operation, attempt)
+    _publish_temp_file(temp_path, destination)
     return destination
 
 
