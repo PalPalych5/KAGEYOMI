@@ -408,9 +408,6 @@
                                        ToolTip.Placement="Bottom"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
-                        <TextBlock Text="{Binding PredictionPanel.AdvantageText}" Foreground="{Binding PredictionPanel.AdvantageBrush}"
-                                   IsVisible="{Binding PredictionPanel.HasForecast}" FontSize="12" FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" ToolTip.Tip="{Binding PredictionPanel.Forecast.FrameAdvantageText}" />
                         <StackPanel x:Name="TurnMetaRow" Classes="turn-meta-row" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-5,0,0"
                                     TextElement.Foreground="#2A1F18">
                             <TextBlock Classes="turn-meta-text" Text="{Binding Turn, StringFormat={x:Static loc:BattleText.Turn}}" FontFeatures="tnum" />
@@ -427,6 +424,14 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            AutomationProperties.Name="{Binding ActivePlayerLabel}" />
                             </Border>
+                            <!-- Прогноз не участвует в измерении HUD: якорь внутри ленты фиксированной высоты. -->
+                            <Canvas Width="0" Height="0" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                    ClipToBounds="False" IsHitTestVisible="False">
+                                <TextBlock Canvas.Left="-90" Canvas.Top="2" Width="180" TextAlignment="Center"
+                                           Text="{Binding PredictionPanel.AdvantageText}" Foreground="{Binding PredictionPanel.AdvantageBrush}"
+                                           IsVisible="{Binding PredictionPanel.HasForecast}" FontSize="12" FontWeight="SemiBold"
+                                           ToolTip.Tip="{Binding PredictionPanel.Forecast.FrameAdvantageText}" />
+                            </Canvas>
                         </Panel>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Top" Spacing="3">
