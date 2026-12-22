@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
@@ -1011,6 +1012,47 @@ public sealed class PredictionPresentationTests
             Assert.DoesNotContain("PredictionPanel", text);
             Assert.DoesNotContain("PredictionPresentation", text);
         }
+    }
+
+    [Fact]
+    public void FrameAdvantageTooltip_IsOutsideHudLayoutAndHasAnInteractiveTarget()
+    {
+        string path = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App", "Views", "BattleView.axaml");
+        var xaml = XDocument.Load(path);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var hud = Assert.Single(xaml.Descendants(), e => (string?)e.Attribute(x + "Name") == "HudBar");
+        var overlay = Assert.Single(xaml.Descendants(), e => (string?)e.Attribute(x + "Name") == "FrameAdvantageOverlay");
+        Assert.Same(hud.Parent, overlay.Parent);
+        Assert.Equal("Canvas", overlay.Name.LocalName);
+        // Пустая область слоя не должна перекрывать ввод на арене.
+        Assert.Equal("{x:Null}", (string?)overlay.Attribute("Background"));
+        var tooltip = Assert.Single(overlay.Descendants(), e =>
+            (string?)e.Attribute("ToolTip.Tip") == "{Binding PredictionPanel.Forecast.FrameAdvantageText}");
+        Assert.Equal("Transparent", (string?)tooltip.Attribute("Background"));
+        Assert.DoesNotContain(tooltip.AncestorsAndSelf(), e =>
+            (string?)e.Attribute("IsHitTestVisible") == "False");
+        Assert.DoesNotContain(hud.Descendants(), e =>
+            (string?)e.Attribute("Text") == "{Binding PredictionPanel.AdvantageText}");
+    }
+
+    [Fact]
+    public void Escape_ClosesEitherForecastPickerBeforeCancelingSelectionOrPausing()
+    {
+        string views = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App", "Views");
+        string source = File.ReadAllText(Path.Combine(views, "BattleView.axaml.cs"));
+        int handlerStart = source.IndexOf("private void OnCancelKey(", StringComparison.Ordinal);
+        int handlerEnd = source.IndexOf("protected override void OnKeyDown(", handlerStart, StringComparison.Ordinal);
+        string handler = source[handlerStart..handlerEnd];
+        int close = handler.IndexOf("BlueForecastPicker.TryClosePopup() || RedForecastPicker.TryClosePopup()", StringComparison.Ordinal);
+        int cancel = handler.IndexOf("battle.CancelCurrentSelection()", StringComparison.Ordinal);
+        int pause = handler.IndexOf("MenuRequested?.Invoke", StringComparison.Ordinal);
+        Assert.True(close >= 0 && cancel > close && pause > cancel);
+        Assert.Contains("e.Handled = true;", handler[close..cancel]);
+        Assert.Contains("return;", handler[close..cancel]);
+
+        string picker = File.ReadAllText(Path.Combine(views, "Ui", "OpponentForecastPicker.axaml.cs"));
+        Assert.Contains("OptionsScroll.AddHandler(KeyDownEvent, OnPopupKeyDown", picker);
+        Assert.Contains("e.Key == Key.Escape && TryClosePopup()", picker);
     }
 
     [Fact]

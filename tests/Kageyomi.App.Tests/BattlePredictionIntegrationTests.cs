@@ -102,6 +102,76 @@ public sealed class BattlePredictionIntegrationTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PauseAndResumeKeepOpponentHypothesisInTheSameDecisionWindow(bool keepOwnAction)
+    {
+        var battle = CreateBattle();
+        try
+        {
+            var initial = battle.Snapshot;
+            var own = Action(battle, "wait");
+            battle.SelectAction(own);
+            var hypothesis = battle.PredictionPanel.OpponentOptions.Single(option =>
+                option.DecisionChoice == DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium));
+            battle.PredictionPanel.SelectedOpponent = hypothesis;
+            Assert.True(battle.PredictionPanel.HasForecast);
+
+            // Esc может сначала отменить собственное действие, а потом открыть паузу.
+            if (!keepOwnAction)
+                Assert.True(battle.CancelCurrentSelection());
+
+            battle.SetPlaybackPaused(true);
+            Assert.False(battle.CanEdit);
+            Assert.Same(hypothesis, battle.PredictionPanel.SelectedOpponent);
+            Assert.Contains(hypothesis, battle.PredictionPanel.OpponentOptions);
+            Assert.False(battle.PredictionPanel.HasForecast);
+            Assert.Empty(battle.PredictionPanel.ForecastFrames);
+            Assert.Same(initial, battle.Snapshot);
+
+            battle.SetPlaybackPaused(false);
+            Assert.True(battle.CanEdit);
+            Assert.Same(hypothesis, battle.PredictionPanel.SelectedOpponent);
+            Assert.Equal(keepOwnAction, battle.PredictionPanel.HasForecast);
+            if (!keepOwnAction)
+                battle.SelectAction(own);
+
+            Assert.True(battle.PredictionPanel.HasForecast);
+            Assert.Equal(hypothesis.Name, battle.PredictionPanel.Forecast.OpponentActionName);
+            Assert.NotEqual(initial.Player2.Position, battle.PredictionPanel.ForecastFrames[^1].Player2.Position);
+            Assert.Same(initial, battle.Snapshot);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
+    [Fact]
+    public void RestartWhilePausedDiscardsHypothesisFromPreviousMatch()
+    {
+        var battle = CreateBattle();
+        try
+        {
+            battle.PredictionPanel.SelectedOpponent = battle.PredictionPanel.OpponentOptions.Single(option =>
+                option.DecisionChoice == DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium));
+            battle.SetPlaybackPaused(true);
+            battle.RestartMatch();
+            Assert.Null(battle.PredictionPanel.SelectedOpponent);
+            Assert.Empty(battle.PredictionPanel.OpponentOptions);
+            Assert.Empty(battle.PredictionPanel.ForecastFrames);
+
+            battle.SetPlaybackPaused(false);
+            Assert.Equal(DecisionChoice.StartMove("wait"), battle.PredictionPanel.SelectedOpponent?.DecisionChoice);
+            Assert.False(battle.PredictionPanel.HasForecast);
+        }
+        finally
+        {
+            battle.Stop();
+        }
+    }
+
     [Fact]
     public async Task HandoffClearsPreviousForecastAndUsesSecondPlayerPerspective()
     {

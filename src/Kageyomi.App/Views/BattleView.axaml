@@ -395,7 +395,7 @@
                                           ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.BlueForecastHud}"
                                           Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
                         <Panel IsVisible="{Binding CanEdit}">
-                            <ui:OpponentForecastPicker DataContext="{Binding PredictionPanel}"
+                            <ui:OpponentForecastPicker x:Name="BlueForecastPicker" DataContext="{Binding PredictionPanel}"
                                 IsVisible="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
                         </Panel>
                     </StackPanel>
@@ -424,14 +424,6 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            AutomationProperties.Name="{Binding ActivePlayerLabel}" />
                             </Border>
-                            <!-- Прогноз не участвует в измерении HUD: якорь внутри ленты фиксированной высоты. -->
-                            <Canvas Width="0" Height="0" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                    ClipToBounds="False" IsHitTestVisible="False">
-                                <TextBlock Canvas.Left="-90" Canvas.Top="2" Width="180" TextAlignment="Center"
-                                           Text="{Binding PredictionPanel.AdvantageText}" Foreground="{Binding PredictionPanel.AdvantageBrush}"
-                                           IsVisible="{Binding PredictionPanel.HasForecast}" FontSize="12" FontWeight="SemiBold"
-                                           ToolTip.Tip="{Binding PredictionPanel.Forecast.FrameAdvantageText}" />
-                            </Canvas>
                         </Panel>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Top" Spacing="3">
@@ -439,7 +431,7 @@
                                           ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.RedForecastHud}"
                                           Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
                         <Panel IsVisible="{Binding CanEdit}">
-                            <ui:OpponentForecastPicker DataContext="{Binding PredictionPanel}"
+                            <ui:OpponentForecastPicker x:Name="RedForecastPicker" DataContext="{Binding PredictionPanel}"
                                 IsVisible="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
                         </Panel>
                     </StackPanel>
@@ -459,6 +451,20 @@
                 </Button>
             </StackPanel>
         </Grid>
+        <!-- Независимый от размеров HUD интерактивный слой. Пустая область Canvas
+             не имеет фона; подсказку получает только видимый текст преимущества. -->
+        <Canvas x:Name="FrameAdvantageOverlay" Grid.RowSpan="2" ZIndex="2" Background="{x:Null}"
+                IsHitTestVisible="{Binding PredictionPanel.HasForecast}">
+            <Panel x:Name="FrameAdvantageSlot" Width="180" IsVisible="{Binding PredictionPanel.HasForecast}">
+                <Border HorizontalAlignment="Center" Background="Transparent"
+                        ToolTip.Tip="{Binding PredictionPanel.Forecast.FrameAdvantageText}"
+                        ToolTip.Placement="Bottom">
+                    <TextBlock Text="{Binding PredictionPanel.AdvantageText}"
+                               Foreground="{Binding PredictionPanel.AdvantageBrush}"
+                               FontSize="12" FontWeight="SemiBold" TextAlignment="Center" />
+                </Border>
+            </Panel>
+        </Canvas>
         <ContentControl Grid.Row="1" x:Name="BattleSceneHost"
                         PointerPressed="OnArenaPointerPressed"
                         Background="Transparent" ClipToBounds="True"

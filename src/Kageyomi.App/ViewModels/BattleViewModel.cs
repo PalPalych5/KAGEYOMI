@@ -644,6 +644,13 @@ public sealed class BattleViewModel : ViewModelBase
         PredictionPanel.OpponentRequiresChoice = true;
     }
 
+    private void ResetPredictionAndClose()
+    {
+        ResetPrediction();
+        if (_isPredictionOpen)
+            this.RaiseAndSetIfChanged(ref _isPredictionOpen, false, nameof(IsPredictionOpen));
+    }
+
     private void RefreshPrediction()
     {
         if (_refreshingPrediction)
@@ -652,20 +659,31 @@ public sealed class BattleViewModel : ViewModelBase
         _refreshingPrediction = true;
         try
         {
-            if (!CanEdit || _session.ActivePlayer is not { } player ||
+            // Пауза временно запрещает редактирование, но не завершает окно решений.
+            if (!HasDecisionInput || _session.ActivePlayer is not { } player ||
                 _session.CurrentWindow is not { } window ||
                 window.FrameIndex != Snapshot.FrameIndex || window.TurnIndex != Snapshot.TurnIndex)
             {
-                ResetPrediction();
-                if (_isPredictionOpen)
-                    this.RaiseAndSetIfChanged(ref _isPredictionOpen, false, nameof(IsPredictionOpen));
+                ResetPredictionAndClose();
+                return;
+            }
+
+            var context = (_session, player, window.TurnIndex, window.FrameIndex);
+            if (_isPaused)
+            {
+                // На паузе не проигрываем и не рассчитываем прогноз. Если окно
+                // то же, сохраняем список и выбранное предположение до возобновления.
+                // Смена игрока, кадра или сессии по-прежнему уничтожает старую гипотезу.
+                if (_predictionContext is { } pausedContext && pausedContext == context)
+                    PredictionPanel.ClearForecast(markStale: false);
+                else
+                    ResetPredictionAndClose();
                 return;
             }
 
             var opponent = player == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1;
             var opponentPrompt = window.GetPrompt(opponent);
             var opponentFighter = opponent == PlayerId.Player1 ? Snapshot.Player1 : Snapshot.Player2;
-            var context = (_session, player, window.TurnIndex, window.FrameIndex);
             if (_predictionContext is not { } previous || previous != context)
             {
                 ResetPrediction();
