@@ -1195,6 +1195,7 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Replay })
         {
+            PlayUi(AudioUiCue.Back);
             OnReplayClose(this, e);
             e.Handled = true;
         }

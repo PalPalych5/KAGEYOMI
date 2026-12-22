@@ -20,7 +20,7 @@ internal sealed class AudioMixer : IAudioSampleSource
     private readonly object _gate = new();
     private readonly List<Voice> _voices = new();
     private readonly Dictionary<string, Voice> _loopVoices = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, long> _lastStartMs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LastStart> _lastStartMs = new(StringComparer.Ordinal);
     private readonly Func<long> _clockMs;
     private readonly int _outputRate;
 
@@ -93,7 +93,16 @@ internal sealed class AudioMixer : IAudioSampleSource
         AudioBus bus,
         float gain,
         int maxVoices,
-        int minIntervalMs)
+        int minIntervalMs) =>
+        PlayOneShot(clip, bus, gain, maxVoices, minIntervalMs, ownership: null);
+
+    internal bool PlayOneShot(
+        PcmClip clip,
+        AudioBus bus,
+        float gain,
+        int maxVoices,
+        int minIntervalMs,
+        AudioCueOwnership? ownership)
     {
         if (clip is null)
             return false;
@@ -109,8 +118,9 @@ internal sealed class AudioMixer : IAudioSampleSource
             long now = _clockMs();
             if (minIntervalMs > 0 &&
                 _lastStartMs.TryGetValue(clip.Id, out var lastStart) &&
-                now >= lastStart &&
-                now - lastStart < minIntervalMs)
+                SharesCooldownScope(lastStart.Ownership, ownership) &&
+                now >= lastStart.TimeMs &&
+                now - lastStart.TimeMs < minIntervalMs)
             {
                 Interlocked.Increment(ref _rejectedOneShots);
                 return false;
@@ -131,10 +141,36 @@ internal sealed class AudioMixer : IAudioSampleSource
                 return false;
             }
 
-            _voices.Add(new Voice(clip, bus, gain, _outputRate, loop: false, fadeInFrames: 0));
-            _lastStartMs[clip.Id] = now;
+            _voices.Add(new Voice(clip, bus, gain, _outputRate, loop: false, fadeInFrames: 0, ownership: ownership));
+            _lastStartMs[clip.Id] = new LastStart(now, ownership);
             Interlocked.Increment(ref _startedOneShots);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Плавно завершает одноразовые боевые эффекты и стингеры, чей контекст запуска
+    /// больше не актуален для текущего состояния. Музыка, атмосфера и UI не затрагиваются.
+    /// </summary>
+    internal int RetireStaleOneShots(AudioCueContext current, int fadeMs)
+    {
+        lock (_gate)
+        {
+            int fadeFrames = Math.Max(1, fadeMs * _outputRate / 1000);
+            int retired = 0;
+            foreach (var voice in _voices)
+            {
+                if (voice.Loop || voice.Retiring || voice.Ownership is not { } ownership)
+                    continue;
+                if (ownership.Category == AudioCueCategory.Ui)
+                    continue;
+                if (AudioCuePolicy.IsStillRelevant(ownership.Category, ownership.Context, current))
+                    continue;
+                voice.Retire(fadeFrames);
+                retired++;
+            }
+
+            return retired;
         }
     }
 
@@ -170,7 +206,7 @@ internal sealed class AudioMixer : IAudioSampleSource
             if (clip is null)
                 return;
 
-            var voice = new Voice(clip, bus, gain, _outputRate, loop: true, fadeInFrames: crossfadeFrames);
+            var voice = new Voice(clip, bus, gain, _outputRate, loop: true, fadeInFrames: crossfadeFrames, ownership: null);
             _voices.Add(voice);
             _loopVoices[slot] = voice;
         }
@@ -379,6 +415,29 @@ internal sealed class AudioMixer : IAudioSampleSource
         return (short)Math.Clamp(sample, short.MinValue, short.MaxValue);
     }
 
+    private readonly record struct LastStart(long TimeMs, AudioCueOwnership? Ownership);
+
+    private static bool SharesCooldownScope(AudioCueOwnership? left, AudioCueOwnership? right)
+    {
+        if (left is null || right is null)
+            return left is null && right is null;
+        if (left.Value.Category != right.Value.Category)
+            return false;
+
+        var first = left.Value.Context;
+        var second = right.Value.Context;
+        return left.Value.Category switch
+        {
+            AudioCueCategory.Ui =>
+                first.NavigationGeneration == second.NavigationGeneration &&
+                first.MatchGeneration == second.MatchGeneration,
+            AudioCueCategory.Stinger =>
+                first.MatchGeneration == second.MatchGeneration &&
+                first.IsReplay == second.IsReplay,
+            _ => first == second
+        };
+    }
+
     private sealed class Voice
     {
         public Voice(
@@ -387,12 +446,14 @@ internal sealed class AudioMixer : IAudioSampleSource
             float gain,
             int outputSampleRate,
             bool loop,
-            int fadeInFrames)
+            int fadeInFrames,
+            AudioCueOwnership? ownership)
         {
             Clip = clip;
             Bus = bus;
             Gain = gain;
             Loop = loop;
+            Ownership = ownership;
             Step = clip.SampleRate / (double)outputSampleRate;
             FadeGain = fadeInFrames > 0 ? 0f : 1f;
             FadeDelta = fadeInFrames > 0 ? 1f / fadeInFrames : 0f;
@@ -401,6 +462,7 @@ internal sealed class AudioMixer : IAudioSampleSource
         public PcmClip Clip { get; }
         public AudioBus Bus { get; }
         public bool Loop { get; }
+        public AudioCueOwnership? Ownership { get; }
         public double Step { get; }
         public double PositionFrames;
         public float Gain;

@@ -361,6 +361,15 @@ public sealed class ReplayAudioIntegrationTests
                 replay.Restart();
                 Assert.True(audio.PlaybackContexts[^1].ReplayGeneration > beforeRestart);
 
+                // Естественное достижение последнего кадра не меняет поколение повтора:
+                // звуки последнего кадра не должны отбрасываться как устаревшие.
+                replay.TogglePlayback();
+                long atNaturalEnd = audio.PlaybackContexts[^1].ReplayGeneration;
+                replay.Advance(TimeSpan.FromSeconds(10));
+                Assert.False(replay.IsPlaying);
+                Assert.False(replay.CanPlay);
+                Assert.Equal(atNaturalEnd, audio.PlaybackContexts[^1].ReplayGeneration);
+
                 Assert.True(model.CloseReplay());
                 Assert.Null(model.Replay);
                 Assert.Equal(AudioMusicTrack.Menu, audio.Music[^1]);
@@ -391,7 +400,7 @@ public sealed class ReplayAudioIntegrationTests
     }
 
     [Fact]
-    public async Task FastReplayRespectsMixerCooldownAndPolyphony()
+    public void FastReplayRespectsMixerCooldownAndPolyphony() => UiTestThread.Run(async () =>
     {
         var record = await ReplayTestMatch.RecordContactAsync(120);
         var baseFrame = record.FrameSnapshots[0];
@@ -439,7 +448,7 @@ public sealed class ReplayAudioIntegrationTests
         Assert.False(replay.IsPlaying);
         Assert.Equal(1, director.Mixer.StartedOneShotCount);
         Assert.True(director.Mixer.ActiveVoiceCount <= AudioMixer.MaxVoices);
-    }
+    });
 
     private static void PlayToEnd(ReplayViewModel replay)
     {

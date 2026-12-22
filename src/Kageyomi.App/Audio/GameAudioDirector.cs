@@ -72,27 +72,10 @@ internal sealed class NullGameAudio : IGameAudio
 /// </summary>
 internal sealed class GameAudioDirector : IGameAudio
 {
-    private enum CueCategory
-    {
-        Ui,
-        Combat,
-        Stinger
-    }
-
-    private readonly record struct CueRequestToken(
-        long NavigationGeneration,
-        long MatchGeneration,
-        long PauseGeneration,
-        bool IsBattleScreen,
-        AudioMatchPhase MatchPhase,
-        bool Paused,
-        bool IsReplay,
-        long ReplayGeneration);
-
     private readonly record struct DeferredStinger(
         AudioCueSpec Spec,
         PcmClip Clip,
-        long MatchGeneration);
+        AudioCueContext Context);
 
     private readonly object _controlGate = new();
     private readonly object _pendingGate = new();
@@ -328,6 +311,8 @@ internal sealed class GameAudioDirector : IGameAudio
             _lifecycle = context;
             if (matchChanged)
                 _deferredStingers.Clear();
+            var current = CaptureRequestTokenLocked();
+            _mixer.RetireStaleOneShots(current, AudioCatalog.ContextRetireFadeMs);
         }
     }
 
@@ -577,23 +562,23 @@ internal sealed class GameAudioDirector : IGameAudio
         try
         {
             AudioCueSpec spec;
-            CueRequestToken token;
+            AudioCueContext token;
             lock (_controlGate)
             {
                 if (!IsPlayableLocked)
                     return;
                 spec = AudioCatalog.GetUi(cue);
                 token = CaptureRequestTokenLocked();
-                if (!IsRequestRelevantLocked(CueCategory.Ui, token))
+                if (!IsRequestRelevantLocked(AudioCueCategory.Ui, token))
                     return;
                 if (_clips.TryGetCached(spec.RelativePath, out var clip) && clip is not null)
                 {
-                    PlayOneShotLocked(CueCategory.Ui, spec, clip, token);
+                    PlayOneShotLocked(AudioCueCategory.Ui, spec, clip, token);
                     return;
                 }
             }
 
-            Track(LoadAndPlayCueAsync(spec, CueCategory.Ui, token));
+            Track(LoadAndPlayCueAsync(spec, AudioCueCategory.Ui, token));
         }
         catch (Exception error)
         {
@@ -606,8 +591,8 @@ internal sealed class GameAudioDirector : IGameAudio
         try
         {
             AudioCueSpec spec;
-            CueRequestToken token;
-            var category = IsStinger(cue) ? CueCategory.Stinger : CueCategory.Combat;
+            AudioCueContext token;
+            var category = IsStinger(cue) ? AudioCueCategory.Stinger : AudioCueCategory.Combat;
             lock (_controlGate)
             {
                 if (!IsPlayableLocked)
@@ -637,78 +622,53 @@ internal sealed class GameAudioDirector : IGameAudio
             or AudioCombatCue.MatchDefeat
             or AudioCombatCue.MatchDraw;
 
-    private CueRequestToken CaptureRequestTokenLocked() =>
+    private AudioCueContext CaptureRequestTokenLocked() =>
         new(
-            _lifecycle.NavigationGeneration,
-            _lifecycle.MatchGeneration,
-            _pauseGeneration,
-            _lifecycle.IsBattleScreen,
-            _lifecycle.MatchPhase,
-            _paused,
-            _lifecycle.IsReplay,
-            _lifecycle.ReplayGeneration);
+            NavigationGeneration: _lifecycle.NavigationGeneration,
+            MatchGeneration: _lifecycle.MatchGeneration,
+            IsBattleScreen: _lifecycle.IsBattleScreen,
+            MatchPhase: _lifecycle.MatchPhase,
+            IsReplay: _lifecycle.IsReplay,
+            ReplayGeneration: _lifecycle.ReplayGeneration,
+            PauseGeneration: _pauseGeneration,
+            Paused: _paused);
 
-    private static bool IsRequestRelevantLocked(CueCategory category, CueRequestToken token) =>
-        category switch
-        {
-            CueCategory.Ui => true,
-            CueCategory.Stinger => !token.IsReplay && token.MatchPhase != AudioMatchPhase.None,
-            _ => !token.Paused &&
-                 (token.IsReplay
-                     ? token.MatchPhase != AudioMatchPhase.None
-                     : token.IsBattleScreen && token.MatchPhase == AudioMatchPhase.InProgress)
-        };
+    private static bool IsRequestRelevantLocked(AudioCueCategory category, AudioCueContext token) =>
+        AudioCuePolicy.IsRequestRelevant(category, token);
 
-    private bool IsCueStillRelevantLocked(CueCategory category, CueRequestToken token)
+    private bool IsCueStillRelevantLocked(AudioCueCategory category, AudioCueContext token)
     {
         if (!IsPlayableLocked)
             return false;
 
-        return category switch
-        {
-            CueCategory.Ui =>
-                token.NavigationGeneration == _lifecycle.NavigationGeneration &&
-                token.MatchGeneration == _lifecycle.MatchGeneration,
-            CueCategory.Stinger =>
-                token.MatchGeneration == _lifecycle.MatchGeneration &&
-                token.IsReplay == _lifecycle.IsReplay &&
-                _lifecycle.MatchPhase != AudioMatchPhase.None,
-            _ =>
-                token.NavigationGeneration == _lifecycle.NavigationGeneration &&
-                token.MatchGeneration == _lifecycle.MatchGeneration &&
-                token.IsReplay == _lifecycle.IsReplay &&
-                token.ReplayGeneration == _lifecycle.ReplayGeneration &&
-                token.PauseGeneration == _pauseGeneration &&
-                !token.Paused &&
-                !_paused &&
-                (token.IsReplay
-                    ? _lifecycle.MatchPhase != AudioMatchPhase.None
-                    : token.IsBattleScreen &&
-                      _lifecycle.IsBattleScreen &&
-                      token.MatchPhase == AudioMatchPhase.InProgress &&
-                      _lifecycle.MatchPhase == AudioMatchPhase.InProgress)
-        };
+        return AudioCuePolicy.IsStillRelevant(category, token, CaptureRequestTokenLocked());
     }
 
     private void PlayOneShotLocked(
-        CueCategory category,
+        AudioCueCategory category,
         AudioCueSpec spec,
         PcmClip clip,
-        CueRequestToken token)
+        AudioCueContext token)
     {
-        if (category == CueCategory.Stinger && _paused)
+        if (category == AudioCueCategory.Stinger && _paused)
         {
-            _deferredStingers.Add(new DeferredStinger(spec, clip, token.MatchGeneration));
+            _deferredStingers.Add(new DeferredStinger(spec, clip, token));
             return;
         }
 
-        _mixer.PlayOneShot(clip, spec.Bus, spec.Gain, spec.MaxVoices, spec.MinIntervalMs);
+        _mixer.PlayOneShot(
+            clip,
+            spec.Bus,
+            spec.Gain,
+            spec.MaxVoices,
+            spec.MinIntervalMs,
+            new AudioCueOwnership(category, token));
     }
 
     private async Task LoadAndPlayCueAsync(
         AudioCueSpec spec,
-        CueCategory category,
-        CueRequestToken token)
+        AudioCueCategory category,
+        AudioCueContext token)
     {
         try
         {
@@ -720,7 +680,8 @@ internal sealed class GameAudioDirector : IGameAudio
             {
                 if (!IsCueStillRelevantLocked(category, token))
                     return;
-                PlayOneShotLocked(category, spec, clip, token);
+                var playToken = CaptureRequestTokenLocked();
+                PlayOneShotLocked(category, spec, clip, playToken);
             }
         }
         catch (Exception error)
@@ -751,20 +712,18 @@ internal sealed class GameAudioDirector : IGameAudio
                     if (!IsPlayableLocked)
                         return;
 
+                    var current = CaptureRequestTokenLocked();
                     foreach (var pending in deferred)
                     {
-                        if (pending.MatchGeneration != _lifecycle.MatchGeneration ||
-                            _lifecycle.MatchPhase == AudioMatchPhase.None)
+                        if (!AudioCuePolicy.IsStillRelevant(
+                                AudioCueCategory.Stinger,
+                                pending.Context,
+                                current))
                         {
                             continue;
                         }
 
-                        _mixer.PlayOneShot(
-                            pending.Clip,
-                            pending.Spec.Bus,
-                            pending.Spec.Gain,
-                            pending.Spec.MaxVoices,
-                            pending.Spec.MinIntervalMs);
+                        PlayOneShotLocked(AudioCueCategory.Stinger, pending.Spec, pending.Clip, current);
                     }
                 }
             }

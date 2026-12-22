@@ -121,6 +121,83 @@ internal readonly record struct AudioPlaybackContext(
         new(0, 0, IsBattleScreen: true, AudioMatchPhase.InProgress);
 }
 
+/// <summary>Категория одноразового сигнала с точки зрения времени жизни.</summary>
+internal enum AudioCueCategory
+{
+    Ui,
+    Combat,
+    Stinger
+}
+
+/// <summary>
+/// Снимок контекста, к которому относится конкретный запрос или уже звучащий голос.
+/// Поколения паузы входят в снимок, чтобы пауза/возобновление не оставляли
+/// активными устаревшие боевые эффекты.
+/// </summary>
+internal readonly record struct AudioCueContext(
+    long NavigationGeneration,
+    long MatchGeneration,
+    bool IsBattleScreen,
+    AudioMatchPhase MatchPhase,
+    bool IsReplay,
+    long ReplayGeneration,
+    long PauseGeneration,
+    bool Paused);
+
+/// <summary>Владелец одноразового голоса: категория и контекст его запуска.</summary>
+internal readonly record struct AudioCueOwnership(
+    AudioCueCategory Category,
+    AudioCueContext Context);
+
+/// <summary>
+/// Единые правила актуальности запросов и уже воспроизводимых голосов.
+/// UI-сигналы не прерываются паузой/сменой матча и проверяются только по навигации;
+/// стингеры переживают переход на результаты, но прекращаются в новом матче или повторе;
+/// обычные боевые эффекты привязаны к точному матчевому/реплейному контексту.
+/// </summary>
+internal static class AudioCuePolicy
+{
+    public static bool IsRequestRelevant(AudioCueCategory category, AudioCueContext request) =>
+        category switch
+        {
+            AudioCueCategory.Ui => true,
+            AudioCueCategory.Stinger => !request.IsReplay && request.MatchPhase != AudioMatchPhase.None,
+            _ => !request.Paused &&
+                 (request.IsReplay
+                     ? request.MatchPhase != AudioMatchPhase.None
+                     : request.IsBattleScreen && request.MatchPhase == AudioMatchPhase.InProgress)
+        };
+
+    public static bool IsStillRelevant(
+        AudioCueCategory category,
+        AudioCueContext request,
+        AudioCueContext current) =>
+        category switch
+        {
+            AudioCueCategory.Ui =>
+                request.NavigationGeneration == current.NavigationGeneration &&
+                request.MatchGeneration == current.MatchGeneration,
+            AudioCueCategory.Stinger =>
+                request.MatchGeneration == current.MatchGeneration &&
+                request.IsReplay == current.IsReplay &&
+                current.MatchPhase != AudioMatchPhase.None,
+            _ =>
+                request.NavigationGeneration == current.NavigationGeneration &&
+                request.MatchGeneration == current.MatchGeneration &&
+                request.IsReplay == current.IsReplay &&
+                request.ReplayGeneration == current.ReplayGeneration &&
+                request.PauseGeneration == current.PauseGeneration &&
+                !request.Paused &&
+                !current.Paused &&
+                (request.IsReplay
+                    ? current.MatchPhase != AudioMatchPhase.None
+                    : request.IsBattleScreen &&
+                      current.IsBattleScreen &&
+                      request.MatchPhase == AudioMatchPhase.InProgress &&
+                      current.MatchPhase == AudioMatchPhase.InProgress)
+        };
+}
+
 /// <summary>Описание ресурса и правил его воспроизведения.</summary>
 internal sealed record AudioCueSpec(
     string RelativePath,

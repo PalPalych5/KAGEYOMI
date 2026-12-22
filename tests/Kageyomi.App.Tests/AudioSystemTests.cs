@@ -427,6 +427,7 @@ public sealed class AudioSystemTests
     {
         Assert.Equal(AudioUiCue.Back, UiAudioCueResolver.Resolve("BackFromSettings"));
         Assert.Equal(AudioUiCue.Back, UiAudioCueResolver.Resolve("BackFromSetup"));
+        Assert.Equal(AudioUiCue.Back, UiAudioCueResolver.Resolve("BackButton"));
         Assert.Equal(AudioUiCue.Back, UiAudioCueResolver.Resolve("CancelNavigation"));
         Assert.Equal(AudioUiCue.Confirm, UiAudioCueResolver.Resolve("AcceptNavigation"));
         Assert.Equal(AudioUiCue.Confirm, UiAudioCueResolver.Resolve("StartMatchButton"));

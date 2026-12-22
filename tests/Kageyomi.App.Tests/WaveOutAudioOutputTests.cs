@@ -472,6 +472,306 @@ public sealed class WaveOutAudioOutputTests
         Assert.Equal(1, api.CloseCalls);
     }
 
+    [Fact]
+    public async Task DisposeReturnsWithinTimeoutWhileOpenIsBlockedAndCleansUpAfterRelease()
+    {
+        var api = new FakeWaveOutNativeApi();
+        using var blockedOpen = api.BlockCall("open");
+        var output = CreateOutput(api, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            var startTask = Task.Run(() => output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(blockedOpen.WaitUntilEntered(TimeSpan.FromSeconds(2)));
+            Assert.Equal(1, api.OpenCalls);
+
+            var extraStarts = Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => output.TryStart(new ZeroAudioSource(), Format)))
+                .ToArray();
+            await Task.WhenAll(extraStarts).WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.All(extraStarts, task => Assert.False(task.Result));
+            Assert.Equal(1, api.OpenCalls);
+
+            var watch = Stopwatch.StartNew();
+            output.Dispose();
+            watch.Stop();
+
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(0, api.ResetCalls);
+            Assert.Equal(0, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedOpen.Release();
+            Assert.False(await startTask.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after waveOutOpen returned.");
+            Assert.Equal(1, api.OpenCalls);
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(1, api.CloseCalls);
+            Assert.False(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.Equal(1, api.OpenCalls);
+            output.Dispose();
+            Assert.Equal(1, api.CloseCalls);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            blockedOpen.Release();
+            output.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeReturnsWithinTimeoutWhilePrepareHeaderIsBlockedAndCleansUpAfterRelease()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        using var blockedPrepare = api.BlockCall("prepare");
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(blockedPrepare.WaitUntilEntered(TimeSpan.FromSeconds(2)));
+
+            var watch = Stopwatch.StartNew();
+            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            watch.Stop();
+
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(1, api.PrepareCalls);
+            Assert.Equal(0, api.ResetCalls);
+            Assert.Equal(0, api.UnprepareCalls);
+            Assert.Equal(0, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedPrepare.Release();
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after waveOutPrepareHeader returned.");
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(1, api.UnprepareCalls);
+            Assert.Equal(1, api.CloseCalls);
+            Assert.Equal(0, api.WriteCalls);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            blockedPrepare.Release();
+            output.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeReturnsWithinTimeoutWhileWriteIsBlockedAndCleansUpAfterRelease()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        using var blockedWrite = api.BlockCall("write");
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(blockedWrite.WaitUntilEntered(TimeSpan.FromSeconds(2)));
+
+            var watch = Stopwatch.StartNew();
+            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            watch.Stop();
+
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(1, api.PrepareCalls);
+            Assert.Equal(0, api.ResetCalls);
+            Assert.Equal(0, api.UnprepareCalls);
+            Assert.Equal(0, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedWrite.Release();
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after waveOutWrite returned.");
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(1, api.UnprepareCalls);
+            Assert.Equal(1, api.CloseCalls);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            blockedWrite.Release();
+            output.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeReturnsWithinTimeoutWhileUnprepareHeaderIsBlockedAndCleansUpAfterRelease()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+
+            using var blockedUnprepare = api.BlockCall("unprepare");
+            var watch = Stopwatch.StartNew();
+            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            watch.Stop();
+
+            Assert.True(blockedUnprepare.WaitUntilEntered(TimeSpan.FromSeconds(1)));
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(1, api.UnprepareCalls);
+            Assert.Equal(0, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedUnprepare.Release();
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after waveOutUnprepareHeader returned.");
+            Assert.Equal(2, api.UnprepareCalls);
+            Assert.Equal(1, api.CloseCalls);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            output.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeReturnsWithinTimeoutWhileResetIsBlockedAndCleansUpAfterRelease()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+
+            using var blockedReset = api.BlockCall("reset");
+            var watch = Stopwatch.StartNew();
+            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            watch.Stop();
+
+            Assert.True(blockedReset.WaitUntilEntered(TimeSpan.FromSeconds(1)));
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(0, api.UnprepareCalls);
+            Assert.Equal(0, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedReset.Release();
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after waveOutReset returned.");
+            Assert.Equal(2, api.UnprepareCalls);
+            Assert.Equal(1, api.CloseCalls);
+            var calls = api.CallsSnapshot();
+            int reset = Array.IndexOf(calls, "reset");
+            int close = Array.IndexOf(calls, "close");
+            Assert.True(reset >= 0 && close > reset);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            output.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeReturnsWithinTimeoutWhileCloseIsBlockedAndReleasesResourcesAfterRelease()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(SpinWait.SpinUntil(() => api.WriteCalls == 2, TimeSpan.FromSeconds(2)));
+
+            using var blockedClose = api.BlockCall("close");
+            var watch = Stopwatch.StartNew();
+            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            watch.Stop();
+
+            Assert.True(blockedClose.WaitUntilEntered(TimeSpan.FromSeconds(1)));
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(2, api.UnprepareCalls);
+            Assert.Equal(1, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedClose.Release();
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after waveOutClose returned.");
+            output.Dispose();
+            output.Dispose();
+            Assert.Equal(1, api.CloseCalls);
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(2, api.UnprepareCalls);
+            Assert.False(output.HasRetainedResources);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            output.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentDisposeCallsReturnBoundedAndPerformSingleDeferredCleanup()
+    {
+        var api = new FakeWaveOutNativeApi { MarkDoneOnWrite = false };
+        using var blockedWrite = api.BlockCall("write");
+        var output = CreateOutput(api, bufferCount: 2, shutdownTimeoutMilliseconds: 60);
+
+        try
+        {
+            Assert.True(output.TryStart(new ZeroAudioSource(), Format));
+            Assert.True(blockedWrite.WaitUntilEntered(TimeSpan.FromSeconds(2)));
+
+            var watch = Stopwatch.StartNew();
+            var disposals = Enumerable.Range(0, 4)
+                .Select(_ => Task.Run(output.Dispose))
+                .ToArray();
+            await Task.WhenAll(disposals).WaitAsync(TimeSpan.FromSeconds(2));
+            watch.Stop();
+
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"Concurrent Dispose blocked for {watch.ElapsedMilliseconds} ms.");
+            Assert.False(output.IsRunning);
+            Assert.Equal(0, api.ResetCalls);
+            Assert.Equal(0, api.CloseCalls);
+            Assert.False(output.ResourcesReleased);
+
+            blockedWrite.Release();
+            Assert.True(
+                SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
+                "Deferred cleanup did not finish after blocking call returned.");
+            for (int i = 0; i < 3; i++)
+                output.Dispose();
+
+            Assert.Equal(1, api.OpenCalls);
+            Assert.Equal(1, api.ResetCalls);
+            Assert.Equal(1, api.UnprepareCalls);
+            Assert.Equal(1, api.CloseCalls);
+            Assert.False(output.HasRetainedResources);
+            Assert.Empty(api.Violations);
+        }
+        finally
+        {
+            blockedWrite.Release();
+            output.Dispose();
+        }
+    }
+
     private sealed class ZeroAudioSource : IAudioSampleSource
     {
         public void Render(Span<short> destination) => destination.Clear();

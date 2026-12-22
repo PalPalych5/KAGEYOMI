@@ -8,13 +8,49 @@ namespace Kageyomi.App.Tests;
 
 /// <summary>
 /// Управляемая подмена WinMM waveOut: записывает порядок вызовов, проверяет
-/// состояние WAVEHDR, поддерживает управляемое асинхронное завершение буферов
-/// и позволяет воспроизводить ошибки без реального устройства.
+/// состояние WAVEHDR, поддерживает управляемое асинхронное завершение буферов,
+/// блокирование отдельных нативных вызовов и позволяет воспроизводить ошибки
+/// без реального устройства.
 /// </summary>
+internal sealed class BlockingNativeCall : IDisposable
+{
+    private readonly ManualResetEventSlim _entered = new(false);
+    private readonly ManualResetEventSlim _released = new(false);
+
+    public BlockingNativeCall(string operation) => Operation = operation;
+
+    public string Operation { get; }
+    public bool HasEntered => _entered.IsSet;
+    public bool WaitUntilEntered(TimeSpan timeout) => _entered.Wait(timeout);
+    public void Release() => _released.Set();
+
+    internal void Enter()
+    {
+        try
+        {
+            _entered.Set();
+            _released.Wait(TimeSpan.FromSeconds(30));
+        }
+        catch (ObjectDisposedException)
+        {
+            // Тест уже завершился и освободил управляющую синхронизацию.
+        }
+    }
+
+    public void Dispose()
+    {
+        _released.Set();
+        _entered.Dispose();
+        _released.Dispose();
+    }
+}
+
 internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 {
     private readonly object _gate = new();
     private readonly List<string> _calls = new();
+    private readonly Dictionary<string, int> _callCounts = new(StringComparer.Ordinal);
+    private readonly List<BlockedCallRegistration> _blockers = new();
     private readonly List<IntPtr> _headers = new();
     private readonly HashSet<IntPtr> _prepared = new();
     private readonly List<IntPtr> _queue = new();
@@ -109,6 +145,37 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
         }
     }
 
+    public BlockingNativeCall BlockCall(string operation, int occurrence = 1)
+    {
+        var blocker = new BlockingNativeCall(operation);
+        lock (_gate)
+            _blockers.Add(new BlockedCallRegistration(operation, occurrence, blocker));
+        return blocker;
+    }
+
+    private void EnterNativeCall(string operation)
+    {
+        BlockingNativeCall? blocker = null;
+        lock (_gate)
+        {
+            _calls.Add(operation);
+            int occurrence = (_callCounts.TryGetValue(operation, out var count) ? count : 0) + 1;
+            _callCounts[operation] = occurrence;
+            for (int i = 0; i < _blockers.Count; i++)
+            {
+                var registration = _blockers[i];
+                if (registration.Operation == operation && registration.Occurrence == occurrence)
+                {
+                    blocker = registration.Call;
+                    _blockers.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+
+        blocker?.Enter();
+    }
+
     public uint WaveOutOpen(
         out IntPtr device,
         uint deviceId,
@@ -117,9 +184,9 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
         IntPtr instance,
         uint flags)
     {
+        EnterNativeCall("open");
         lock (_gate)
         {
-            _calls.Add("open");
             if (ThrowOnOpen)
                 throw new DllNotFoundException("Simulated missing winmm.dll.");
             LastFormat = format;
@@ -137,9 +204,9 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 
     public uint WaveOutClose(IntPtr device)
     {
+        EnterNativeCall("close");
         lock (_gate)
         {
-            _calls.Add("close");
             if (ThrowOnClose)
                 throw new InvalidOperationException("Simulated close failure.");
             if (CloseResult != 0)
@@ -152,9 +219,9 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 
     public uint WaveOutPrepareHeader(IntPtr device, IntPtr header, uint size)
     {
+        EnterNativeCall("prepare");
         lock (_gate)
         {
-            _calls.Add("prepare");
             if (!_headers.Contains(header))
                 _headers.Add(header);
             if (PrepareResult != 0)
@@ -172,9 +239,9 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 
     public uint WaveOutUnprepareHeader(IntPtr device, IntPtr header, uint size)
     {
+        EnterNativeCall("unprepare");
         lock (_gate)
         {
-            _calls.Add("unprepare");
             if (UnprepareStillPlayingRemaining > 0)
             {
                 UnprepareStillPlayingRemaining--;
@@ -202,9 +269,9 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 
     public uint WaveOutWrite(IntPtr device, IntPtr header, uint size)
     {
+        EnterNativeCall("write");
         lock (_gate)
         {
-            _calls.Add("write");
             if (WriteResult != 0)
                 return WriteResult;
             if (!_prepared.Contains(header))
@@ -232,10 +299,10 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 
     public uint WaveOutReset(IntPtr device)
     {
+        EnterNativeCall("reset");
+        OnReset?.Invoke();
         lock (_gate)
         {
-            _calls.Add("reset");
-            OnReset?.Invoke();
             if (ThrowOnReset)
                 throw new InvalidOperationException("Simulated reset failure.");
             if (ResetResult != 0)
@@ -253,6 +320,11 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
             return 0;
         }
     }
+
+    private readonly record struct BlockedCallRegistration(
+        string Operation,
+        int Occurrence,
+        BlockingNativeCall Call);
 
     private int Count(string operation)
     {

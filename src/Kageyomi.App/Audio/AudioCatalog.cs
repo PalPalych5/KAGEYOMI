@@ -16,6 +16,7 @@ internal static class AudioCatalog
 
     public const int LoopCrossfadeMs = 750;
     public const int PauseCombatFadeMs = 80;
+    public const int ContextRetireFadeMs = 60;
 
     private static readonly IReadOnlyDictionary<AudioUiCue, AudioCueSpec> UiCues =
         new Dictionary<AudioUiCue, AudioCueSpec>
