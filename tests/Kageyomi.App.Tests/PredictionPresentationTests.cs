@@ -994,8 +994,8 @@ public sealed class PredictionPresentationTests
         var expected = ownFiles.Concat(new[] { battleView, battleViewModel, opponentPicker })
             .Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        Assert.Contains("<ui:OpponentForecastPicker", File.ReadAllText(battleView));
-        Assert.Contains("DataContext=\"{Binding PredictionPanel}\"", File.ReadAllText(battleView));
+        Assert.Contains("x:Name=\"DeckModeSwitch\"", File.ReadAllText(battleView));
+        Assert.Contains("IsChecked=\"{Binding IsEditingOpponentHypothesis", File.ReadAllText(battleView));
 
         Assert.Equal(
             expected.OrderBy(path => path, StringComparer.OrdinalIgnoreCase),
@@ -1027,8 +1027,7 @@ public sealed class PredictionPresentationTests
         // Пустая область слоя не должна перекрывать ввод на арене.
         Assert.Equal("{x:Null}", (string?)overlay.Attribute("Background"));
         var tooltip = Assert.Single(overlay.Descendants(), e =>
-            (string?)e.Attribute("ToolTip.Tip") == "{Binding PredictionPanel.Forecast.FrameAdvantageText}");
-        Assert.Equal("Transparent", (string?)tooltip.Attribute("Background"));
+            (string?)e.Attribute("Text") == "{Binding PredictionPanel.Forecast.FrameAdvantageText}");
         Assert.DoesNotContain(tooltip.AncestorsAndSelf(), e =>
             (string?)e.Attribute("IsHitTestVisible") == "False");
         Assert.DoesNotContain(hud.Descendants(), e =>
@@ -1043,16 +1042,11 @@ public sealed class PredictionPresentationTests
         int handlerStart = source.IndexOf("private void OnCancelKey(", StringComparison.Ordinal);
         int handlerEnd = source.IndexOf("protected override void OnKeyDown(", handlerStart, StringComparison.Ordinal);
         string handler = source[handlerStart..handlerEnd];
-        int close = handler.IndexOf("BlueForecastPicker.TryClosePopup() || RedForecastPicker.TryClosePopup()", StringComparison.Ordinal);
-        int cancel = handler.IndexOf("battle.CancelCurrentSelection()", StringComparison.Ordinal);
+        int cancel = handler.IndexOf("CancelCurrentSelection()", StringComparison.Ordinal);
         int pause = handler.IndexOf("MenuRequested?.Invoke", StringComparison.Ordinal);
-        Assert.True(close >= 0 && cancel > close && pause > cancel);
-        Assert.Contains("e.Handled = true;", handler[close..cancel]);
-        Assert.Contains("return;", handler[close..cancel]);
-
-        string picker = File.ReadAllText(Path.Combine(views, "Ui", "OpponentForecastPicker.axaml.cs"));
-        Assert.Contains("OptionsScroll.AddHandler(KeyDownEvent, OnPopupKeyDown", picker);
-        Assert.Contains("e.Key == Key.Escape && TryClosePopup()", picker);
+        Assert.True(cancel >= 0 && pause > cancel);
+        Assert.Contains("e.Handled = true;", handler[cancel..pause]);
+        Assert.Contains("return;", handler[cancel..pause]);
     }
 
     [Fact]
