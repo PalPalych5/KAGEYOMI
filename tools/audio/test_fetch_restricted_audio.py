@@ -4,11 +4,15 @@ import base64
 import contextlib
 import hashlib
 import io
+import json
 import socket
 import sys
 import tempfile
 import threading
 import unittest
+import urllib.request
+import zipfile
+import zlib
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,6 +45,51 @@ VALID_MP3 = base64.b64decode(
 )
 VALID_SHA = hashlib.sha256(VALID_MP3).hexdigest()
 VALID_SIZE = len(VALID_MP3)
+
+
+# Минимальный валидный OGG Vorbis для тестов архива itch.io.
+VALID_OGG = base64.b64decode(
+    "T2dnUwACAAAAAAAAAAAcLD11AAAAAKdDhfUBHgF2b3JiaXMAAAAAAUAfAAAAAAAAcGIAAAAAAACZAU9nZ1MAAAAAAAAAAAAA"
+    "HCw9dQEAAACf59BWC1r///////////+1A3ZvcmJpczQAAABYaXBoLk9yZyBsaWJWb3JiaXMgSSAyMDIwMDcwNCAoUmVkdWNp"
+    "bmcgRW52aXJvbm1lbnQpAQAAABIAAABFTkNPREVSPWxpYnNuZGZpbGUBBXZvcmJpcxJCQ1YBAAABAAxSFCElGVNKYwiVUlIp"
+    "BR1jUFtHHWPUOUYhZBBTiEkZpXtPKpVYSsgRUlgpRR1TTFNJlVKWKUUdYxRTSCFT1jFloXMUS4ZJCSVsTa50FkvomWOWMUYd"
+    "Y85aSp1j1jFFHWNSUkmhcxg6ZiVkFDpGxehifDA6laJCKL7H3lLpLYWKW4q91xpT6y2EGEtpwQhhc+211dxKasUYY4wxxsXi"
+    "UyiC0JBVAAABAABABAFCQ1YBAAoAAMJQDEVRgNCQVQBABgCAABRFcRTHcRxHkiTLAkJDVgEAQAAAAgAAKI7hKJIjSZJkWZZl"
+    "WZameZaouaov+64u667t6roOhIasBADIAAAYhiGH3knMkFOQSSYpVcw5CKH1DjnlFGTSUsaYYoxRzpBTDDEFMYbQKYUQ1E45"
+    "pQwiCENInWTOIEs96OBi5zgQGrIiAIgCAACMQYwhxpBzDEoGIXKOScggRM45KZ2UTEoorbSWSQktldYi55yUTkompbQWUsuk"
+    "lNZCKwUAAAQ4AAAEWAiFhqwIAKIAABCDkFJIKcSUYk4xh5RSjinHkFLMOcWYcowx6CBUzDHIHIRIKcUYc0455iBkDCrmHIQM"
+    "MgEAAAEOAAABFkKhISsCgDgBAIMkaZqlaaJoaZooeqaoqqIoqqrleabpmaaqeqKpqqaquq6pqq5seZ5peqaoqp4pqqqpqq5r"
+    "qqrriqpqy6ar2rbpqrbsyrJuu7Ks256qyrapurJuqq5tu7Js664s27rkearqmabreqbpuqrr2rLqurLtmabriqor26bryrLr"
+    "yratyrKua6bpuqKr2q6purLtyq5tu7Ks+6br6rbqyrquyrLu27au+7KtC7vourauyq6uq7Ks67It67Zs20LJ81TVM03X9UzT"
+    "dVXXtW3VdW1bM03XNV1XlkXVdWXVlXVddWVb90zTdU1XlWXTVWVZlWXddmVXl0XXtW1Vln1ddWVfl23d92VZ133TdXVblWXb"
+    "V2VZ92Vd94VZt33dU1VbN11X103X1X1b131htm3fF11X11XZ1oVVlnXf1n1lmHWdMLqurqu27OuqLOu+ruvGMOu6MKy6bfyu"
+    "rQvDq+vGseu+rty+j2rbvvDqtjG8um4cu7Abv+37xrGpqm2brqvrpivrumzrvm/runGMrqvrqiz7uurKvm/ruvDrvi8Mo+vq"
+    "uirLurDasq/Lui4Mu64bw2rbwu7aunDMsi4Mt+8rx68LQ9W2heHVdaOr28ZvC8PSN3a+AACAAQcAgAATykChISsCgDgBAAYh"
+    "CBVjECrGIIQQUgohpFQxBiFjDkrGHJQQSkkhlNIqxiBkjknIHJMQSmiplNBKKKWlUEpLoZTWUmotptRaDKG0FEpprZTSWmop"
+    "ttRSbBVjEDLnpGSOSSiltFZKaSlzTErGoKQOQiqlpNJKSa1lzknJoKPSOUippNJSSam1UEproZTWSkqxpdJKba3FGkppLaTS"
+    "WkmptdRSba21WiPGIGSMQcmck1JKSamU0lrmnJQOOiqZg5JKKamVklKsmJPSQSglg4xKSaW1kkoroZTWSkqxhVJaa63VmFJL"
+    "NZSSWkmpxVBKa621GlMrNYVQUgultBZKaa21VmtqLbZQQmuhpBZLKjG1FmNtrcUYSmmtpBJbKanFFluNrbVYU0s1lpJibK3V"
+    "2EotOdZaa0ot1tJSjK21mFtMucVYaw0ltBZKaa2U0lpKrcXWWq2hlNZKKrGVklpsrdXYWow1lNJiKSm1kEpsrbVYW2w1ppZi"
+    "bLHVWFKLMcZYc0u11ZRai621WEsrNcYYa2415VIAAMCAAwBAgAlloNCQlQBAFAAAYAxjjEFoFHLMOSmNUs45JyVzDkIIKWXO"
+    "QQghpc45CKW01DkHoZSUQikppRRbKCWl1losAACgwAEAIMAGTYnFAQoNWQkARAEAIMYoxRiExiClGIPQGKMUYxAqpRhzDkKl"
+    "FGPOQcgYc85BKRljzkEnJYQQQimlhBBCKKWUAgAAChwAAAJs0JRYHKDQkBUBQBQAAGAMYgwxhiB0UjopEYRMSielkRJaCyll"
+    "lkqKJcbMWomtxNhICa2F1jJrJcbSYkatxFhiKgAA7MABAOzAQig0ZCUAkAcAQBijFGPOOWcQYsw5CCE0CDHmHIQQKsaccw5C"
+    "CBVjzjkHIYTOOecghBBC55xzEEIIoYMQQgillNJBCCGEUkrpIIQQQimldBBCCKGUUgoAACpwAAAIsFFkc4KRoEJDVgIAeQAA"
+    "gDFKOSclpUYpxiCkFFujFGMQUmqtYgxCSq3FWDEGIaXWYuwgpNRajLV2EFJqLcZaQ0qtxVhrziGl1mKsNdfUWoy15tx7ai3G"
+    "WnPOuQAA3AUHALADG0U2JxgJKjRkJQCQBwBAIKQUY4w5h5RijDHnnENKMcaYc84pxhhzzjnnFGOMOeecc4wx55xzzjnGmHPO"
+    "Oeecc84556CDkDnnnHPQQeicc845CCF0zjnnHIQQCgAAKnAAAAiwUWRzgpGgQkNWAgDhAACAMZRSSimllFJKqKOUUkoppZRS"
+    "AiGllFJKKaWUUkoppZRSSimllFJKKaWUUkoppZRSSimllFJKKaWUUkoppZRSSimllFJKKaWUUkoppZRSSimllFJKKaWUUkop"
+    "pZRSSimllFJKKaWUUkoppZRSSimllFJKKaWUUkoppZRSSimVUkoppZRSSimllFJKKaUAIN8KBwD/BxtnWEk6KxwNLjRkJQAQ"
+    "DgAAGMMYhIw5JyWlhjEIpXROSkklNYxBKKVzElJKKYPQWmqlpNJSShmElGILIZWUWgqltFZrKam1lFIoKcUaS0qppdYy5ySk"
+    "klpLrbaYOQelpNZaaq3FEEJKsbXWUmuxdVJSSa211lptLaSUWmstxtZibCWlllprqcXWWkyptRZbSy3G1mJLrcXYYosxxhoL"
+    "AOBucACASLBxhpWks8LR4EJDVgIAIQEABDJKOeecgxBCCCFSijHnoIMQQgghREox5pyDEEIIIYSMMecghBBCCKGUkDHmHIQQ"
+    "QgghhFI65yCEUEoJpZRSSucchBBCCKWUUkoJIYQQQiillFJKKSGEEEoppZRSSiklhBBCKKWUUkoppYQQQiillFJKKaWUEEIo"
+    "pZRSSimllBJCCKGUUkoppZRSQgillFJKKaWUUkooIYRSSimllFJKCSWUUkoppZRSSikhlFJKKaWUUkoppQAAgAMHAIAAI+gk"
+    "o8oibDThwgMQAAAAAgACTACBAYKCUQgChBEIAAAAAAAIAPgAAEgKgIiIaOYMDhASFBYYGhweICIkAAAAAAAAAAAAAAAABE9n"
+    "Z1MABIACAAAAAAAAHCw9dQIAAADzR4ZmBBcVFSqCkplZ4RUA/NNkAAAgpEh4pdydXk89EYqTmXM3XgHAd1UAAACAkMK5yB7S"
+    "AIaTmfXGKwBQFQAAAKZZzBrNljZDB3LIUGPBKwDMe/cBCAYAQtToaHXMK3t8MwG7x5iNx+NxZmZm5qOf5EmeBA=="
+)
+ITCH_MEMBER = "OGG/Stingers/Cue_Otsukare_01.ogg"
 
 
 @dataclass
@@ -164,6 +213,144 @@ def make_entry(
     }
 
 
+def make_itch_archive(member_bytes: bytes = VALID_OGG) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(ITCH_MEMBER, member_bytes)
+    return buffer.getvalue()
+
+
+VALID_ITCH_ZIP = make_itch_archive()
+
+
+def corrupt_deflate_archive(archive_bytes: bytes) -> bytes:
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        info = archive.getinfo(ITCH_MEMBER)
+    offset = info.header_offset
+    local_header = archive_bytes[offset : offset + 30]
+    assert local_header[:4] == b"PK\x03\x04"
+    name_length = int.from_bytes(local_header[26:28], "little")
+    extra_length = int.from_bytes(local_header[28:30], "little")
+    data_start = offset + 30 + name_length + extra_length
+    data_end = data_start + info.compress_size
+    corrupted = bytearray(archive_bytes)
+    for index in range(data_start, data_end):
+        corrupted[index] ^= 0xFF
+    return bytes(corrupted)
+
+
+CORRUPT_ITCH_ZIP = corrupt_deflate_archive(VALID_ITCH_ZIP)
+
+
+def make_itch_entry(file_name: str = "test_pack.zip") -> dict[str, object]:
+    return {
+        "output": "Stingers/match_victory.wav",
+        "kind": "sfx",
+        "distribution": "local-build-only",
+        "source": {
+            "kind": "itch_free_pack",
+            "title": "Test pack",
+            "pageUrl": "https://wafusoundworks.itch.io/test-pack",
+            "downloadUrl": "https://wafusoundworks.itch.io/test-pack",
+            "packUrl": "https://wafusoundworks.itch.io/test-pack",
+            "fileName": file_name,
+            "archiveBytes": len(VALID_ITCH_ZIP),
+            "archiveMember": ITCH_MEMBER,
+            "archiveMemberBytes": len(VALID_OGG),
+            "sha256": hashlib.sha256(VALID_OGG).hexdigest(),
+        },
+        "prep": {},
+    }
+
+
+ITCH_DOWNLOAD_PAGE = (
+    b'<div class="upload"><div class="upload_inner">'
+    b'WAFU_Vol63_OGG.zip<a data-upload_id="12345">Download</a>'
+    b"</div></div>"
+)
+VALID_ITCH_DOWNLOAD_PAGE_JSON = json.dumps(
+    {"url": "https://wafusoundworks.itch.io/download/test-pack"}
+).encode("utf-8")
+VALID_ITCH_SIGNED_URL = (
+    "https://itchio-mirror.cb031a832f44726753d6267436f3b414."
+    "r2.cloudflarestorage.com/upload2/game/5353860/20506758"
+    "?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+    "&X-Amz-Signature=top-secret-signature"
+)
+VALID_ITCH_FILE_JSON = json.dumps({"url": VALID_ITCH_SIGNED_URL}).encode("utf-8")
+
+
+class FakeItchResponse:
+    def __init__(self, payload: bytes) -> None:
+        self._payload = payload
+
+    def __enter__(self) -> FakeItchResponse:
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        pass
+
+    def read(self, amount: int = -1) -> bytes:
+        if amount is None or amount < 0:
+            return self._payload
+        return self._payload[:amount]
+
+
+class ScriptedItchPlan:
+    def __init__(
+        self,
+        *,
+        first_responses: list[bytes],
+        second_responses: list[bytes] | None = None,
+        archive_responses: list[bytes] | None = None,
+    ) -> None:
+        self.first_responses = list(first_responses)
+        self.second_responses = list(second_responses or [VALID_ITCH_FILE_JSON])
+        self.archive_responses = list(archive_responses or [VALID_ITCH_ZIP])
+        self.first_requests = 0
+        self.second_requests = 0
+        self.download_page_requests = 0
+        self.archive_urls: list[str] = []
+
+    @staticmethod
+    def _next(items: list[bytes], name: str) -> bytes:
+        if not items:
+            raise AssertionError(f"No scripted itch.io response left for {name}")
+        if len(items) == 1:
+            return items[0]
+        return items.pop(0)
+
+    def next_first(self) -> bytes:
+        self.first_requests += 1
+        return self._next(self.first_responses, "first JSON")
+
+    def next_second(self) -> bytes:
+        self.second_requests += 1
+        return self._next(self.second_responses, "second JSON")
+
+    def next_archive(self) -> bytes:
+        return self._next(self.archive_responses, "archive download")
+
+
+class ScriptedItchOpener:
+    def __init__(self, plan: ScriptedItchPlan) -> None:
+        self.plan = plan
+
+    def open(self, request: object, timeout: float = 60) -> FakeItchResponse:
+        if isinstance(request, urllib.request.Request):
+            url = request.full_url
+            method = request.get_method()
+        else:
+            url = str(request)
+            method = "GET"
+        if method == "POST" and url.endswith("/download_url"):
+            return FakeItchResponse(self.plan.next_first())
+        if method == "POST" and "/file/" in url:
+            return FakeItchResponse(self.plan.next_second())
+        self.plan.download_page_requests += 1
+        return FakeItchResponse(ITCH_DOWNLOAD_PAGE)
+
+
 class FetchRestrictedAudioTests(unittest.TestCase):
     def setUp(self) -> None:
         self._temp_dir = tempfile.TemporaryDirectory()
@@ -188,6 +375,52 @@ class FetchRestrictedAudioTests(unittest.TestCase):
 
     def _logs(self) -> str:
         return self.stdout.getvalue() + "\n" + self.stderr.getvalue()
+
+    def _reset_capture(self) -> None:
+        self.stdout.seek(0)
+        self.stdout.truncate()
+        self.stderr.seek(0)
+        self.stderr.truncate()
+        self.sleep.reset_mock()
+
+    @contextlib.contextmanager
+    def _itch_environment(self, plan: ScriptedItchPlan):
+        opener = ScriptedItchOpener(plan)
+
+        def fake_download(
+            url: str,
+            destination: Path,
+            *,
+            timeout: float,
+            attempt: int,
+        ) -> fetch.FetchDiagnostics:
+            plan.archive_urls.append(url)
+            data = plan.next_archive()
+            destination.write_bytes(data)
+            return fetch.FetchDiagnostics(
+                attempt=attempt,
+                status=200,
+                final_url=url,
+                content_type="application/zip",
+                content_length=len(data),
+                size=len(data),
+                sha256=hashlib.sha256(data).hexdigest(),
+            )
+
+        with mock.patch.object(
+            fetch,
+            "_open_itch_session",
+            return_value=(
+                opener,
+                "https://wafusoundworks.itch.io/test-pack/purchase",
+                "csrf-token",
+            ),
+        ), mock.patch.object(
+            fetch,
+            "_download_url_to_file",
+            side_effect=fake_download,
+        ):
+            yield plan
 
     def test_html_payload_is_rejected_as_invalid_format_and_attempts_are_exhausted(
         self,
@@ -514,6 +747,186 @@ class FetchRestrictedAudioTests(unittest.TestCase):
         self.assertEqual(previous, destination.read_bytes())
         self.assertEqual([destination], list(self.source_dir.iterdir()))
         self.assertIn("Cached source test_source.mp3 is invalid", self._logs())
+
+    def test_itch_json_validation_rejects_invalid_responses_and_retries(self) -> None:
+        cases = [
+            ("not-object", b"[]", "is not a JSON object"),
+            ("missing-url", b"{}", "is missing 'url'"),
+            ("empty-url", b'{"url": ""}', "empty or non-string 'url'"),
+            ("whitespace-url", b'{"url": "   "}', "empty or non-string 'url'"),
+            ("non-string-url", b'{"url": 123}', "empty or non-string 'url'"),
+            ("null-url", b'{"url": null}', "empty or non-string 'url'"),
+            (
+                "invalid-json",
+                b"not a json document",
+                "JSONDecodeError",
+            ),
+            (
+                "invalid-scheme",
+                b'{"url": "ftp://wafusoundworks.itch.io/file"}',
+                "invalid or untrusted 'url'",
+            ),
+            (
+                "malformed-url",
+                b'{"url": "https://[broken"}',
+                "invalid 'url'",
+            ),
+            (
+                "untrusted-host",
+                b'{"url": "https://evil.example/file?token=super-secret-token"}',
+                "invalid or untrusted 'url'",
+            ),
+        ]
+        for stage in ("download_url", "file"):
+            for name, payload, expected_reason in cases:
+                with self.subTest(stage=stage, case=name):
+                    self._reset_capture()
+                    if self.source_dir.exists():
+                        for child in self.source_dir.iterdir():
+                            if child.is_file():
+                                child.unlink()
+                    if stage == "download_url":
+                        plan = ScriptedItchPlan(first_responses=[payload])
+                    else:
+                        plan = ScriptedItchPlan(
+                            first_responses=[VALID_ITCH_DOWNLOAD_PAGE_JSON],
+                            second_responses=[payload],
+                        )
+                    entry = make_itch_entry()
+                    with self._itch_environment(plan):
+                        with self.assertRaises(RuntimeError) as caught:
+                            fetch.ensure_itch_source(entry, self.source_dir)
+
+                    self.assertIn("after 3 attempt(s)", str(caught.exception))
+                    if stage == "download_url":
+                        self.assertEqual(3, plan.first_requests)
+                        self.assertEqual(0, plan.second_requests)
+                    else:
+                        self.assertEqual(3, plan.first_requests)
+                        self.assertEqual(3, plan.second_requests)
+                    self.assertEqual([1.0, 2.0], self._delays())
+                    logs = self._logs()
+                    if expected_reason == "JSONDecodeError":
+                        self.assertIn("JSONDecodeError", logs)
+                    else:
+                        self.assertIn(expected_reason, logs)
+                        self.assertIn(f"itch.io {stage} response", logs)
+                    self.assertIn("Attempt 1/3 failed", logs)
+                    self.assertIn("Attempt 3/3 failed", logs)
+                    self.assertNotIn("super-secret-token", logs)
+                    self.assertNotIn("evil.example", logs)
+                    self.assertFalse((self.source_dir / "test_pack.zip").exists())
+                    self.assertEqual([], list(self.source_dir.iterdir()))
+
+    def test_itch_url_validator_allows_official_and_cdn_hosts(self) -> None:
+        urls = [
+            "https://wafusoundworks.itch.io/download/test-pack",
+            "https://itch.io/download/test-pack",
+            "https://file.itch.zone/download/test-pack",
+            "https://itchio-mirror.cb031a832f44726753d6267436f3b414."
+            "r2.cloudflarestorage.com/upload2/game/5353860/20506758",
+            "http://wafusoundworks.itch.io/download/test-pack",
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(
+                    url,
+                    fetch._extract_itch_url(
+                        {"url": url},
+                        stage="file",
+                        attempt=1,
+                    ),
+                )
+
+    def test_itch_retries_after_invalid_json_and_publishes_valid_archive(self) -> None:
+        plan = ScriptedItchPlan(
+            first_responses=[
+                b'{"url": ""}',
+                VALID_ITCH_DOWNLOAD_PAGE_JSON,
+            ]
+        )
+        entry = make_itch_entry()
+        with self._itch_environment(plan):
+            result = fetch.ensure_itch_source(entry, self.source_dir)
+
+        destination = self.source_dir / "test_pack.zip"
+        self.assertEqual(destination, result)
+        self.assertEqual(VALID_ITCH_ZIP, destination.read_bytes())
+        self.assertEqual(2, plan.first_requests)
+        self.assertEqual(1, plan.second_requests)
+        self.assertEqual(1, plan.download_page_requests)
+        self.assertEqual([VALID_ITCH_SIGNED_URL], plan.archive_urls)
+        self.assertEqual([1.0], self._delays())
+        logs = self._logs()
+        self.assertIn("Attempt 1/3 failed", logs)
+        self.assertIn("Attempt 2/3 succeeded", logs)
+        self.assertNotIn("top-secret-signature", logs)
+        self.assertEqual([destination], list(self.source_dir.iterdir()))
+
+    def test_itch_corrupt_zip_decompression_error_retries_then_succeeds(self) -> None:
+        self.assertEqual(len(VALID_ITCH_ZIP), len(CORRUPT_ITCH_ZIP))
+        with self.assertRaises(zlib.error):
+            with zipfile.ZipFile(io.BytesIO(CORRUPT_ITCH_ZIP)) as archive:
+                archive.read(ITCH_MEMBER)
+
+        plan = ScriptedItchPlan(
+            first_responses=[VALID_ITCH_DOWNLOAD_PAGE_JSON],
+            archive_responses=[CORRUPT_ITCH_ZIP, VALID_ITCH_ZIP],
+        )
+        entry = make_itch_entry()
+        with self._itch_environment(plan):
+            result = fetch.ensure_itch_source(entry, self.source_dir)
+
+        destination = self.source_dir / "test_pack.zip"
+        self.assertEqual(destination, result)
+        self.assertEqual(VALID_ITCH_ZIP, destination.read_bytes())
+        self.assertEqual(2, len(plan.archive_urls))
+        self.assertEqual([1.0], self._delays())
+        logs = self._logs()
+        self.assertIn("zlib.error", logs)
+        self.assertIn("Attempt 1/3 failed", logs)
+        self.assertIn("Attempt 2/3 succeeded", logs)
+        self.assertNotIn("top-secret-signature", logs)
+        self.assertEqual([destination], list(self.source_dir.iterdir()))
+
+    def test_itch_corrupt_cached_archive_is_redownloaded_and_repaired(self) -> None:
+        self.source_dir.mkdir(parents=True)
+        destination = self.source_dir / "test_pack.zip"
+        destination.write_bytes(CORRUPT_ITCH_ZIP)
+        plan = ScriptedItchPlan(first_responses=[VALID_ITCH_DOWNLOAD_PAGE_JSON])
+        entry = make_itch_entry()
+        with self._itch_environment(plan):
+            result = fetch.ensure_itch_source(entry, self.source_dir)
+
+        self.assertEqual(destination, result)
+        self.assertEqual(VALID_ITCH_ZIP, destination.read_bytes())
+        self.assertEqual(1, len(plan.archive_urls))
+        self.assertEqual([], self._delays())
+        logs = self._logs()
+        self.assertIn("Cached archive test_pack.zip is invalid", logs)
+        self.assertIn("zlib.error", logs)
+        self.assertEqual([destination], list(self.source_dir.iterdir()))
+
+    def test_itch_exhausted_corrupt_archive_attempts_do_not_publish_file(self) -> None:
+        plan = ScriptedItchPlan(
+            first_responses=[VALID_ITCH_DOWNLOAD_PAGE_JSON],
+            archive_responses=[CORRUPT_ITCH_ZIP],
+        )
+        entry = make_itch_entry()
+        with self._itch_environment(plan):
+            with self.assertRaises(RuntimeError) as caught:
+                fetch.ensure_itch_source(entry, self.source_dir)
+
+        self.assertIn("after 3 attempt(s)", str(caught.exception))
+        self.assertEqual(3, len(plan.archive_urls))
+        self.assertEqual([1.0, 2.0], self._delays())
+        logs = self._logs()
+        self.assertIn("zlib.error", logs)
+        for attempt in (1, 2, 3):
+            self.assertIn(f"Attempt {attempt}/3 failed", logs)
+        self.assertNotIn("top-secret-signature", logs)
+        self.assertFalse((self.source_dir / "test_pack.zip").exists())
+        self.assertEqual([], list(self.source_dir.iterdir()))
 
 
 if __name__ == "__main__":

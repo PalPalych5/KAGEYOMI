@@ -43,6 +43,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, TypeVar
@@ -676,6 +677,77 @@ def ensure_http_source(
     raise AssertionError("Unreachable")
 
 
+class ItchResponseError(RuntimeError):
+    """Ожидаемая ошибка структуры ответа itch.io, допускающая повтор загрузки."""
+
+
+_ITCH_MIRROR_HOST = re.compile(
+    r"^itchio-mirror\.[a-z0-9]+\.r2\.cloudflarestorage\.com$"
+)
+
+
+def _is_allowed_itch_host(hostname: str) -> bool:
+    host = hostname.rstrip(".").lower()
+    if host == "itch.io" or host.endswith(".itch.io"):
+        return True
+    if host == "itch.zone" or host.endswith(".itch.zone"):
+        return True
+    return _ITCH_MIRROR_HOST.fullmatch(host) is not None
+
+
+def _extract_itch_url(response: Any, *, stage: str, attempt: int) -> str:
+    diagnostics = FetchDiagnostics(attempt=attempt)
+    if not isinstance(response, dict):
+        raise FetchFailure(
+            f"itch.io {stage} response is not a JSON object",
+            diagnostics,
+            retryable=True,
+        )
+    if "url" not in response:
+        raise FetchFailure(
+            f"itch.io {stage} response is missing 'url'",
+            diagnostics,
+            retryable=True,
+        )
+    value = response["url"]
+    if not isinstance(value, str) or not value.strip():
+        raise FetchFailure(
+            f"itch.io {stage} response has empty or non-string 'url'",
+            diagnostics,
+            retryable=True,
+        )
+    url = value.strip()
+    if any(character.isspace() or ord(character) < 0x20 or ord(character) == 0x7F for character in url):
+        raise FetchFailure(
+            f"itch.io {stage} response has invalid 'url'",
+            diagnostics,
+            retryable=True,
+        )
+    try:
+        parts = urllib.parse.urlsplit(url)
+        _ = parts.port
+    except ValueError:
+        raise FetchFailure(
+            f"itch.io {stage} response has invalid 'url'",
+            diagnostics,
+            retryable=True,
+        ) from None
+    host = (parts.hostname or "").rstrip(".").lower()
+    if (
+        parts.scheme.lower() not in {"http", "https"}
+        or not host
+        or parts.username is not None
+        or parts.password is not None
+        or not _is_allowed_itch_host(host)
+    ):
+        raise FetchFailure(
+            f"itch.io {stage} response has invalid or untrusted 'url'",
+            diagnostics,
+            retryable=True,
+        )
+    return url
+
+
 def _open_itch_session(pack_url: str) -> tuple[urllib.request.OpenerDirector, str, str]:
     cookie_jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
@@ -692,7 +764,7 @@ def _open_itch_session(pack_url: str) -> tuple[urllib.request.OpenerDirector, st
     if csrf_match is None:
         csrf_match = re.search(r'value="([^"]+)"[^>]*name="csrf_token"', purchase_html)
     if csrf_match is None:
-        raise RuntimeError(f"itch.io CSRF token not found on {purchase_url}")
+        raise ItchResponseError("itch.io CSRF token not found")
     return opener, purchase_url, csrf_match.group(1)
 
 
@@ -702,7 +774,7 @@ def _itch_post_json(
     csrf_token: str,
     *,
     referer: str,
-) -> dict[str, Any]:
+) -> Any:
     data = urllib.parse.urlencode({"csrf_token": csrf_token}).encode("ascii")
     request = urllib.request.Request(
         url,
@@ -735,7 +807,11 @@ def download_itch_pack(
         csrf_token,
         referer=purchase_url,
     )
-    download_page_url = download_url_response["url"]
+    download_page_url = _extract_itch_url(
+        download_url_response,
+        stage="download_url",
+        attempt=attempt,
+    )
     with opener.open(download_page_url, timeout=60) as response:
         download_html = response.read().decode("utf-8", "replace")
 
@@ -757,7 +833,9 @@ def download_itch_pack(
         if match:
             upload_id = match.group(1)
     if upload_id is None:
-        raise RuntimeError("WAFU_Vol63_OGG.zip upload not found on itch.io download page")
+        raise ItchResponseError(
+            "WAFU_Vol63_OGG.zip upload not found on itch.io download page"
+        )
 
     file_response = _itch_post_json(
         opener,
@@ -765,7 +843,11 @@ def download_itch_pack(
         csrf_token,
         referer=download_page_url,
     )
-    signed_url = file_response["url"]
+    signed_url = _extract_itch_url(
+        file_response,
+        stage="file",
+        attempt=attempt,
+    )
     return _download_url_to_file(
         signed_url,
         destination,
@@ -822,9 +904,7 @@ def _itch_failure_from_exception(
         (
             json.JSONDecodeError,
             UnicodeDecodeError,
-            KeyError,
-            RuntimeError,
-            zipfile.BadZipFile,
+            ItchResponseError,
         ),
     ):
         return FetchFailure(
@@ -834,6 +914,11 @@ def _itch_failure_from_exception(
             retryable=True,
         )
     raise error
+
+
+def _describe_archive_error(error: Exception) -> str:
+    name = "zlib.error" if isinstance(error, zlib.error) else type(error).__name__
+    return _sanitize_log_value(f"{name}: {error}")
 
 
 def _validate_itch_archive(
@@ -850,11 +935,10 @@ def _validate_itch_archive(
     try:
         with zipfile.ZipFile(path) as archive:
             member_bytes = archive.read(expected_member)
-    except (zipfile.BadZipFile, KeyError, RuntimeError, OSError) as error:
+    except (zipfile.BadZipFile, zlib.error, KeyError, RuntimeError, OSError) as error:
         raise FetchFailure(
             f"downloaded resource is not a valid ZIP archive with member "
-            f"{expected_member!r}: "
-            f"{_sanitize_log_value(f'{type(error).__name__}: {error}')}",
+            f"{expected_member!r}: {_describe_archive_error(error)}",
             replace(diagnostics, archive_member=expected_member),
         ) from error
 
@@ -915,8 +999,8 @@ def _cached_itch_source_status(
     try:
         with zipfile.ZipFile(path) as archive:
             member_bytes = archive.read(member)
-    except (zipfile.BadZipFile, KeyError, RuntimeError, OSError) as error:
-        return False, _sanitize_log_value(f"{type(error).__name__}: {error}")
+    except (zipfile.BadZipFile, zlib.error, KeyError, RuntimeError, OSError) as error:
+        return False, _describe_archive_error(error)
     member_size = len(member_bytes)
     member_sha = sha256_bytes(member_bytes)
     expected_member_bytes = source.get("archiveMemberBytes")
@@ -958,7 +1042,18 @@ def ensure_itch_source(
                     attempt=attempt_number,
                     timeout=timeout,
                 )
-            except Exception as error:
+            except FetchFailure:
+                raise
+            except (
+                ItchResponseError,
+                urllib.error.HTTPError,
+                urllib.error.URLError,
+                http.client.HTTPException,
+                TimeoutError,
+                ConnectionError,
+                json.JSONDecodeError,
+                UnicodeDecodeError,
+            ) as error:
                 raise _itch_failure_from_exception(error, attempt_number) from error
             _validate_itch_archive(temp_path, diagnostics, source)
             return temp_path
