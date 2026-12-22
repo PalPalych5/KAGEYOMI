@@ -502,34 +502,38 @@
                         </Grid>
                     </Button>
 
-                    <!-- Необязательный просмотр повтора (скрыт до интеграции записи повтора). -->
-                    <Button x:Name="ReplayButton"
-                            Classes="brush-button"
-                            Canvas.Left="780" Canvas.Top="942"
-                            Width="360" Height="88"
-                            IsVisible="{Binding CanReplay}"
-                            Click="OnReplay"
-                            AutomationProperties.Name="Смотреть повтор">
-                        <Grid Width="360" Height="88"
-                              HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
-                            <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
-                                   Classes="brush-surface" Stretch="Fill"
-                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-                            <TextBlock Classes="typo-display brush-button-label"
-                                       Text="Смотреть повтор" />
-                        </Grid>
-                    </Button>
+                    <!-- Необязательный просмотр повтора: ширина мазка адаптируется к тексту с симметричными отступами. -->
+                    <Grid Canvas.Left="660" Canvas.Top="936" Width="600" Height="100"
+                          IsVisible="{Binding CanReplay}">
+                        <Button x:Name="ReplayButton"
+                                Classes="brush-button"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding CanReplay}"
+                                Click="OnReplay"
+                                AutomationProperties.Name="Смотреть повтор">
+                            <Grid MinWidth="460" Height="100"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse Classes="button-paper-wash"
+                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,4">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
+                                                             RadiusX="50%" RadiusY="50%">
+                                            <GradientStop Color="#F2F3E8D6" Offset="0" />
+                                            <GradientStop Color="#E6F3E8D6" Offset="0.65" />
+                                            <GradientStop Color="#00F3E8D6" Offset="1" />
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
+                                       Classes="brush-surface" Stretch="Fill"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <TextBlock Classes="typo-display brush-button-label"
+                                           Margin="76,0,80,2"
+                                           Text="Смотреть повтор" />
+                            </Grid>
+                        </Button>
+                    </Grid>
                 </Canvas>
             </Grid>
         </Viewbox>

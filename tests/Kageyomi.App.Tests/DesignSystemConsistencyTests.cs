@@ -509,7 +509,7 @@ public sealed class DesignSystemConsistencyTests
         Assert.DoesNotContain("DecisionReasonText", xaml);
         Assert.DoesNotContain("Текущий приём", xaml);
         var selectedCard = doc.Descendants().Single(element => element.Attribute(xamlName)?.Value == "SelectedCard");
-        Assert.Equal("Auto,*,Auto", selectedCard.Attribute("RowDefinitions")?.Value);
+        Assert.Equal("Auto,Auto,Auto", selectedCard.Attribute("RowDefinitions")?.Value);
         Assert.Equal(1, selectedCard.Descendants().Count(element => element.Name.LocalName == "ToggleButton"));
         var armCancelToggle = selectedCard.Descendants().Single(element => element.Attribute(xamlName)?.Value == "ArmCancelToggle");
         Assert.Equal("2", armCancelToggle.Attribute("Grid.Row")?.Value);
@@ -706,7 +706,7 @@ public sealed class DesignSystemConsistencyTests
         Assert.Contains("fighter-name.long-name", hud);
 
         var battleView = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "BattleView.axaml"));
-        Assert.Contains("ActiveRibbonText", battleView);
+        Assert.Contains("ActiveRibbonDisplayText", battleView);
         Assert.Contains("HasLongActivePlayerName", battleView);
         Assert.Contains("active-ribbon-text.long-name", battleView);
 

@@ -8,17 +8,16 @@
              x:CompileBindings="True"
              RenderOptions.BitmapInterpolationMode="HighQuality">
     <UserControl.Styles>
-        <Style Selector="TextBlock.forecast-delta">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#355B6D" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="FlowDirection" Value="LeftToRight" />
+        <!-- Единый стиль текстовых подсказок на бумаге васи -->
+        <Style Selector="ToolTip.washi-tip">
+            <Setter Property="Background" Value="#F5EBD9" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="BorderBrush" Value="#B39B74" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="9,6" />
         </Style>
-        <Style Selector="views|FighterHud.player-two TextBlock.forecast-delta">
-            <Setter Property="Foreground" Value="#923526" />
-        </Style>
+
         <Style Selector="views|InkMeter">
             <Setter Property="Template"><ControlTemplate><Panel><Border x:Name="PART_Indicator" /></Panel></ControlTemplate></Setter>
             <Setter Property="ForecastHud" Value="{ReflectionBinding $parent[UserControl].ForecastHud}" />
@@ -45,8 +44,7 @@
             <Setter Property="Margin" Value="0,0,0,-1" />
         </Style>
 
-        <!-- Единая типографика Washi: Caveat Bold для динамических имён (с запасом под выносы глифов),
-             Lora SemiBold (tnum) для HP и Lora Medium для подписей -->
+        <!-- Единая типографика Washi -->
         <Style Selector="TextBlock.fighter-name">
             <Setter Property="FontSize" Value="32" />
             <Setter Property="Padding" Value="4,1,9,4" />
@@ -69,10 +67,10 @@
         <Style Selector="Grid.resources-row-2x2">
             <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm Grid.resources-row-4">
+        <Style Selector="views|BattleView.hud-sm Grid.resources-row-4, views|ReplayView.hud-sm Grid.resources-row-4">
             <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm Grid.resources-row-2x2">
+        <Style Selector="views|BattleView.hud-sm Grid.resources-row-2x2, views|ReplayView.hud-sm Grid.resources-row-2x2">
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
@@ -84,96 +82,94 @@
             <Setter Property="ColumnSpacing" Value="14" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name">
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name, views|ReplayView.hud-lg TextBlock.fighter-name">
             <Setter Property="FontSize" Value="30" />
             <Setter Property="Padding" Value="4,1,8,4" />
             <Setter Property="Margin" Value="0,0,0,-3" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-hp">
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-hp, views|ReplayView.hud-lg TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="17" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg Grid.health-row">
+        <Style Selector="views|BattleView.hud-lg Grid.health-row, views|ReplayView.hud-lg Grid.health-row">
             <Setter Property="Height" Value="26" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg Grid.resources-row-4">
+        <Style Selector="views|BattleView.hud-lg Grid.resources-row-4, views|ReplayView.hud-lg Grid.resources-row-4">
             <Setter Property="ColumnSpacing" Value="3" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock">
+        <Style Selector="views|BattleView.hud-lg StackPanel.stat TextBlock, views|ReplayView.hud-lg StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg views|InkMeter.burst-meter">
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.burst-meter, views|ReplayView.hud-lg views|InkMeter.burst-meter">
             <Setter Property="Width" Value="76" />
             <Setter Property="Height" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg views|InkMeter.super-meter">
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.super-meter, views|ReplayView.hud-lg views|InkMeter.super-meter">
             <Setter Property="Width" Value="76" />
             <Setter Property="Height" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg views|InkMeter.cancel-meter">
+        <Style Selector="views|BattleView.hud-lg views|InkMeter.cancel-meter, views|ReplayView.hud-lg views|InkMeter.cancel-meter">
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="13" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name">
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name, views|ReplayView.hud-md TextBlock.fighter-name">
             <Setter Property="FontSize" Value="27" />
             <Setter Property="Padding" Value="3,1,8,3" />
             <Setter Property="Margin" Value="0,0,0,-2" />
         </Style>
-        <Style Selector="views|BattleView.hud-md TextBlock.fighter-hp">
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-hp, views|ReplayView.hud-md TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="15.5" />
         </Style>
-        <Style Selector="views|BattleView.hud-md Grid.health-row">
+        <Style Selector="views|BattleView.hud-md Grid.health-row, views|ReplayView.hud-md Grid.health-row">
             <Setter Property="Height" Value="24" />
         </Style>
-        <Style Selector="views|BattleView.hud-md Grid.resources-row-4">
+        <Style Selector="views|BattleView.hud-md Grid.resources-row-4, views|ReplayView.hud-md Grid.resources-row-4">
             <Setter Property="ColumnSpacing" Value="6" />
         </Style>
-        <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock">
+        <Style Selector="views|BattleView.hud-md StackPanel.stat TextBlock, views|ReplayView.hud-md StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="11.5" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.burst-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.burst-meter, views|ReplayView.hud-md views|InkMeter.burst-meter">
             <Setter Property="Width" Value="62" />
             <Setter Property="Height" Value="11" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.super-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.super-meter, views|ReplayView.hud-md views|InkMeter.super-meter">
             <Setter Property="Width" Value="62" />
             <Setter Property="Height" Value="11" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.cancel-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.cancel-meter, views|ReplayView.hud-md views|InkMeter.cancel-meter">
             <Setter Property="Width" Value="28" />
             <Setter Property="Height" Value="12" />
         </Style>
-        <Style Selector="views|BattleView.hud-md views|InkMeter.air-meter">
+        <Style Selector="views|BattleView.hud-md views|InkMeter.air-meter, views|ReplayView.hud-md views|InkMeter.air-meter">
             <Setter Property="Width" Value="15" />
             <Setter Property="Height" Value="15" />
         </Style>
 
-        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name">
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name, views|ReplayView.hud-sm TextBlock.fighter-name">
             <Setter Property="FontSize" Value="24" />
             <Setter Property="Padding" Value="3,1,7,3" />
             <Setter Property="Margin" Value="0,0,0,-2" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-hp">
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-hp, views|ReplayView.hud-sm TextBlock.fighter-hp">
             <Setter Property="FontSize" Value="14.5" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm Grid.health-row">
+        <Style Selector="views|BattleView.hud-sm Grid.health-row, views|ReplayView.hud-sm Grid.health-row">
             <Setter Property="Height" Value="22" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm StackPanel.stat TextBlock">
+        <Style Selector="views|BattleView.hud-sm StackPanel.stat TextBlock, views|ReplayView.hud-sm StackPanel.stat TextBlock">
             <Setter Property="FontSize" Value="11" />
         </Style>
-        <!-- Длинные имена: сохраняем читаемость и показываем максимум символов,
-             не меняя ширину HUD и не наезжая на здоровье/ресурсы. -->
         <Style Selector="TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="28" />
         </Style>
-        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name.long-name">
+        <Style Selector="views|BattleView.hud-lg TextBlock.fighter-name.long-name, views|ReplayView.hud-lg TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="26" />
         </Style>
-        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name.long-name">
+        <Style Selector="views|BattleView.hud-md TextBlock.fighter-name.long-name, views|ReplayView.hud-md TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="23" />
         </Style>
-        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name.long-name">
+        <Style Selector="views|BattleView.hud-sm TextBlock.fighter-name.long-name, views|ReplayView.hud-sm TextBlock.fighter-name.long-name">
             <Setter Property="FontSize" Value="19" />
         </Style>
     </UserControl.Styles>
@@ -189,10 +185,7 @@
                        HorizontalAlignment="Stretch"
                        VerticalAlignment="Bottom"
                        AutomationProperties.Name="{Binding Name}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom">
-                <TextBlock Classes="forecast-delta" FontSize="12" VerticalAlignment="Center" Text="{ReflectionBinding #HealthForecastMeter.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #HealthForecastMeter.HasForecastDelta}" />
-                <TextBlock x:Name="FighterHpText"
+            <TextBlock Grid.Column="1" x:Name="FighterHpText"
                        Classes="fighter-hp"
                        HorizontalAlignment="Right"
                        VerticalAlignment="Bottom"
@@ -200,137 +193,101 @@
                        Padding="0,0,2,0"
                        Text="{Binding HealthText}"
                        Foreground="#18120E" />
-            </StackPanel>
         </Grid>
-        <Grid Grid.Row="1" Classes="mirror health-row" HorizontalAlignment="Stretch" ToolTip.ShowDelay="400">
+        <Grid Grid.Row="1" Classes="mirror health-row" HorizontalAlignment="Stretch" ToolTip.ShowDelay="350">
             <ToolTip.Tip>
-                <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                    <Border Background="#30251D" Padding="9,6">
-                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #HealthForecastMeter.ForecastTooltip}" />
-                    </Border>
+                <ToolTip Classes="washi-tip">
+                    <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #HealthForecastMeter.ForecastTooltip}" />
                 </ToolTip>
             </ToolTip.Tip>
             <views:InkMeter x:Name="HealthForecastMeter" Gauge="Health" Value="{Binding Health, Mode=OneWay}" Maximum="{Binding MaxHealth, Mode=OneWay}"
                             AutomationProperties.Name="{Binding Name, StringFormat={x:Static loc:BattleText.HealthName}}" />
         </Grid>
-        <!-- 4-колоночный ряд ресурсов (>=880 логических px). Колонки рассчитаны на «Всплеск 100%»
-             и «Супер 100%» (Lora Medium с tnum); небольшой зазор — запас под округление вёрстки. -->
+        <!-- 4-колоночный ряд ресурсов (>=880 логических px) -->
         <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.38*,1.19*,0.75*,0.68*" Margin="0,4,0,0">
-            <StackPanel Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="400">
+            <StackPanel Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #BurstForecastMeter1.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #BurstForecastMeter1.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />
+                <TextBlock x:Name="BurstLabel1" Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />
                 <views:InkMeter x:Name="BurstForecastMeter1" Classes="burst-meter" Gauge="Burst" Width="82" Height="12" Margin="0,2,0,0" Maximum="100" Value="{Binding BurstPercent, Mode=OneWay}"
                                 AutomationProperties.Name="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstName}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #BurstForecastMeter1.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #BurstForecastMeter1.HasForecastDelta}" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Classes="stat" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Column="1" Classes="stat" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #SuperForecastMeter1.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #SuperForecastMeter1.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
+                <TextBlock x:Name="SuperLabel1" Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
                 <views:InkMeter x:Name="SuperForecastMeter1" Classes="super-meter" Gauge="Super" Width="82" Height="12" Margin="0,2,0,0" Maximum="100" Value="{Binding SuperPercent, Mode=OneWay}"
                                 AutomationProperties.Name="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #SuperForecastMeter1.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #SuperForecastMeter1.HasForecastDelta}" />
             </StackPanel>
-            <StackPanel Grid.Column="2" Classes="stat" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Column="2" Classes="stat" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #CancelForecastMeter1.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #CancelForecastMeter1.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="Отмена" />
+                <TextBlock x:Name="CancelLabel1" Text="Отмена" />
                 <views:InkMeter x:Name="CancelForecastMeter1" Classes="cancel-meter" Gauge="Cancel" Width="36" Height="13" Margin="0,1.5,0,0" Maximum="{x:Static views:InkMeter.CancelLimit}"
                                 Value="{Binding FreeCancels, Mode=OneWay}" AutomationProperties.Name="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.Cancel}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #CancelForecastMeter1.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #CancelForecastMeter1.HasForecastDelta}" />
             </StackPanel>
-            <StackPanel Grid.Column="3" Classes="stat" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Column="3" Classes="stat" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #AirForecastMeter1.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #AirForecastMeter1.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="Воздух" />
+                <TextBlock x:Name="AirLabel1" Text="Воздух" />
                 <views:InkMeter x:Name="AirForecastMeter1" Classes="air-meter" Gauge="Air" Width="16" Height="16" Maximum="{x:Static views:InkMeter.AirLimit}"
                                 Value="{Binding AirOptions, Mode=OneWay}" AutomationProperties.Name="{Binding AirOptions, StringFormat={x:Static loc:BattleText.Air}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #AirForecastMeter1.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #AirForecastMeter1.HasForecastDelta}" />
             </StackPanel>
         </Grid>
         <!-- Сетка ресурсов 2x2 для узких окон (<880 логических px) -->
         <Grid Grid.Row="2" Classes="mirror resources-row-2x2" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
               ColumnSpacing="14" RowSpacing="4" Margin="4,4,4,0">
-            <StackPanel Grid.Row="0" Grid.Column="0" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Row="0" Grid.Column="0" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #BurstForecastMeter2.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #BurstForecastMeter2.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />
+                <TextBlock x:Name="BurstLabel2" Text="{Binding BurstPercent, StringFormat='Всплеск {0}%'}" />
                 <views:InkMeter x:Name="BurstForecastMeter2" Gauge="Burst" Width="68" Height="11" Margin="0,2,0,0" Maximum="100" Value="{Binding BurstPercent, Mode=OneWay}"
                                 AutomationProperties.Name="{Binding BurstPercent, StringFormat={x:Static loc:BattleText.BurstName}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #BurstForecastMeter2.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #BurstForecastMeter2.HasForecastDelta}" />
             </StackPanel>
-            <StackPanel Grid.Row="0" Grid.Column="1" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Row="0" Grid.Column="1" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #SuperForecastMeter2.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #SuperForecastMeter2.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
+                <TextBlock x:Name="SuperLabel2" Text="{Binding SuperPercent, StringFormat='Супер {0}%'}" />
                 <views:InkMeter x:Name="SuperForecastMeter2" Gauge="Super" Width="68" Height="11" Margin="0,2,0,0" Maximum="100" Value="{Binding SuperPercent, Mode=OneWay}"
                                 AutomationProperties.Name="{Binding SuperPercent, StringFormat={x:Static loc:BattleText.SuperValue}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #SuperForecastMeter2.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #SuperForecastMeter2.HasForecastDelta}" />
             </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="0" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Row="1" Grid.Column="0" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #CancelForecastMeter2.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #CancelForecastMeter2.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="Отмена" />
+                <TextBlock x:Name="CancelLabel2" Text="Отмена" />
                 <views:InkMeter x:Name="CancelForecastMeter2" Gauge="Cancel" Width="30" Height="12" Margin="0,1.5,0,0" Maximum="{x:Static views:InkMeter.CancelLimit}"
                                 Value="{Binding FreeCancels, Mode=OneWay}" AutomationProperties.Name="{Binding FreeCancels, StringFormat={x:Static loc:BattleText.Cancel}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #CancelForecastMeter2.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #CancelForecastMeter2.HasForecastDelta}" />
             </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="1" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="400">
+            <StackPanel Grid.Row="1" Grid.Column="1" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
-                    <ToolTip Background="#30251D" Foreground="#F3E2C2" BorderBrush="#655A4F" BorderThickness="1" Padding="0">
-                        <Border Background="#30251D" Padding="9,6">
-                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#F3E2C2" Text="{ReflectionBinding #AirForecastMeter2.ForecastTooltip}" />
-                        </Border>
+                    <ToolTip Classes="washi-tip">
+                        <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D" Text="{ReflectionBinding #AirForecastMeter2.ForecastTooltip}" />
                     </ToolTip>
                 </ToolTip.Tip>
-                <TextBlock Text="Воздух" />
+                <TextBlock x:Name="AirLabel2" Text="Воздух" />
                 <views:InkMeter x:Name="AirForecastMeter2" Gauge="Air" Width="15" Height="15" Maximum="{x:Static views:InkMeter.AirLimit}"
                                 Value="{Binding AirOptions, Mode=OneWay}" AutomationProperties.Name="{Binding AirOptions, StringFormat={x:Static loc:BattleText.Air}}" />
-                <TextBlock Classes="forecast-delta" Text="{ReflectionBinding #AirForecastMeter2.ForecastDeltaText}"
-                           IsVisible="{ReflectionBinding #AirForecastMeter2.HasForecastDelta}" />
             </StackPanel>
         </Grid>
     </Grid>

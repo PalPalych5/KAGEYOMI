@@ -70,15 +70,52 @@ public sealed class InkMeter : ProgressBar
         AvaloniaProperty.RegisterDirect<InkMeter, string>(nameof(ForecastDeltaText), x => x.ForecastDeltaText);
     public static readonly DirectProperty<InkMeter, bool> HasForecastDeltaProperty =
         AvaloniaProperty.RegisterDirect<InkMeter, bool>(nameof(HasForecastDelta), x => x.HasForecastDelta);
+    public static readonly DirectProperty<InkMeter, string> ForecastArrowTextProperty =
+        AvaloniaProperty.RegisterDirect<InkMeter, string>(nameof(ForecastArrowText), x => x.ForecastArrowText);
     public static readonly DirectProperty<InkMeter, string> ForecastTooltipProperty =
         AvaloniaProperty.RegisterDirect<InkMeter, string>(nameof(ForecastTooltip), x => x.ForecastTooltip);
+    public static readonly DirectProperty<InkMeter, bool> IsAnimatingForecastProperty =
+        AvaloniaProperty.RegisterDirect<InkMeter, bool>(nameof(IsAnimatingForecast), x => x.IsAnimatingForecast);
 
     private string _forecastDeltaText = string.Empty;
+    private string _forecastArrowText = string.Empty;
     private bool _hasForecastDelta;
     private string _forecastTooltip = string.Empty;
+    private bool _subscribedToPulse;
+    private double _forecastPhase;
     public string ForecastDeltaText => _forecastDeltaText;
+    public string ForecastArrowText => _forecastArrowText;
     public bool HasForecastDelta => _hasForecastDelta;
     public string ForecastTooltip => _forecastTooltip;
+    public bool IsAnimatingForecast => _hasForecastDelta && _forecastPhase >= 0.5;
+
+    private void SyncPulseSubscription()
+    {
+        bool shouldRun = _hasForecastDelta && this.IsAttachedToVisualTree();
+        if (shouldRun && !_subscribedToPulse)
+        {
+            _subscribedToPulse = true;
+            _forecastPhase = ForecastPulse.Phase;
+            ForecastPulse.Subscribe(OnForecastPulse);
+        }
+        else if (!shouldRun && _subscribedToPulse)
+        {
+            _subscribedToPulse = false;
+            ForecastPulse.Unsubscribe(OnForecastPulse);
+            _forecastPhase = 0.0;
+            RaisePropertyChanged(IsAnimatingForecastProperty, true, false);
+        }
+    }
+
+    private void OnForecastPulse(double phase)
+    {
+        bool wasShowing = _forecastPhase >= 0.5;
+        _forecastPhase = phase;
+        bool nowShowing = _forecastPhase >= 0.5;
+        if (wasShowing != nowShowing)
+            RaisePropertyChanged(IsAnimatingForecastProperty, wasShowing, nowShowing);
+        InvalidateVisual();
+    }
 
     private void UpdateForecastText()
     {
@@ -93,34 +130,42 @@ public sealed class InkMeter : ProgressBar
         };
         bool percent = Gauge is InkGauge.Burst or InkGauge.Super;
         string unit = percent ? "%" : string.Empty;
-        string deltaUnit = percent ? " п.п." : string.Empty;
         double current = Value;
         double? future = ForecastValue;
         double delta = future.GetValueOrDefault(current) - current;
         string signed = delta.ToString("+0;-0;0").Replace('-', '−');
         bool changed = future.HasValue && Math.Abs(delta) >= 0.5;
+        string arrowText = changed && future is double predVal ? $"→ {predVal:0}{unit}" : string.Empty;
         string tip = $"{name}\nСейчас: {current:0}{unit} / {Maximum:0}{unit}";
         if (future is double predicted)
-            tip += $"\nПосле хода: {predicted:0}{unit}\nИзменение: {signed}{deltaUnit}";
-        SetAndRaise(ForecastDeltaTextProperty, ref _forecastDeltaText, changed ? signed + deltaUnit : string.Empty);
+            tip += $"\nПосле хода: {predicted:0}{unit} ({signed}{unit})";
+        SetAndRaise(ForecastDeltaTextProperty, ref _forecastDeltaText, changed ? signed + unit : string.Empty);
+        SetAndRaise(ForecastArrowTextProperty, ref _forecastArrowText, arrowText);
         SetAndRaise(HasForecastDeltaProperty, ref _hasForecastDelta, changed);
         SetAndRaise(ForecastTooltipProperty, ref _forecastTooltip, tip);
+        SyncPulseSubscription();
     }
 
     static InkMeter() => AffectsRender<InkMeter>(GaugeProperty, RedProperty, StyleSetProperty, ValueProperty, MaximumProperty, ForecastHudProperty);
 
-    private void DrawForecast(DrawingContext context, Bitmap fill, Bitmap empty, Rect outer, double start, double span)
-    {
-        if (ForecastValue is not double predicted || Maximum <= 0) return;
-        double current = Math.Clamp(Value / Maximum, 0, 1);
-        double future = Math.Clamp(predicted / Maximum, 0, 1);
-        if (Math.Abs(current - future) < 0.0001) return;
-        var area = new Rect(outer.X + outer.Width * (start + span * Math.Min(current, future)),
-            outer.Y, outer.Width * span * Math.Abs(current - future), outer.Height);
-        using (context.PushClip(area))
-        using (context.PushOpacity(0.55))
-            context.DrawImage(future > current ? fill : empty, outer);
-    }
+    /// <summary>
+    /// Единое правило синхронизации цифр, непрерывных шкал и дискретных индикаторов:
+    /// фаза &lt; 0.5 показывает факт, фаза &gt;= 0.5 — прогноз (без наложения пустого и полного растров).
+    /// </summary>
+    public static double ResolveDisplayedValue(double actual, double? forecast, double phase, bool hasDelta)
+        => hasDelta && forecast is double predicted && phase >= 0.5 ? predicted : actual;
+
+    /// <summary>Единое правило для дискретных зарядов (Отмена / Воздух): всегда целые значки без частичной обрезки.</summary>
+    public static int ResolveDisplayedDiscreteCount(double actual, double? forecast, double phase, bool hasDelta, int maxCount)
+        => (int)Math.Clamp(Math.Round(ResolveDisplayedValue(actual, forecast, phase, hasDelta)), 0, maxCount);
+
+    private double ActiveRenderRatio => Maximum > 0
+        ? Math.Clamp(ResolveDisplayedValue(DisplayValue, ForecastValue, _forecastPhase, _hasForecastDelta) / Maximum, 0, 1)
+        : 0;
+
+    private double ActiveForecastOpacity => _hasForecastDelta
+        ? Math.Clamp(0.55 + 0.45 * Math.Abs(_forecastPhase * 2.0 - 1.0), 0.55, 1.0)
+        : 1.0;
 
     private DispatcherTimer? _interpTimer;
     private double _displayValue;
@@ -160,11 +205,18 @@ public sealed class InkMeter : ProgressBar
         base.OnAttachedToVisualTree(e);
         SnapDisplayValue(Value);
         UpdateForecastText();
+        SyncPulseSubscription();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         StopInterpolation();
+        if (_subscribedToPulse)
+        {
+            _subscribedToPulse = false;
+            ForecastPulse.Unsubscribe(OnForecastPulse);
+            _forecastPhase = 0.0;
+        }
         _displayValue = Value;
         _hasDisplayValue = true;
         base.OnDetachedFromVisualTree(e);
@@ -309,16 +361,16 @@ public sealed class InkMeter : ProgressBar
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
             context.DrawImage(empty, outer);
 
-            double ratio = Maximum > 0 ? Math.Clamp(DisplayValue / Maximum, 0, 1) : 0;
+            double ratio = ActiveRenderRatio;
             if (ratio > 0)
             {
                 var startX = outer.X + outer.Width * HealthFillStart;
                 var spanW = outer.Width * (HealthFillEnd - HealthFillStart) * ratio;
                 using (context.PushClip(new Rect(startX, outer.Y, spanW, outer.Height)))
+                using (context.PushOpacity(ActiveForecastOpacity))
                     context.DrawImage(fill, outer);
             }
 
-            DrawForecast(context, fill, empty, outer, HealthFillStart, HealthFillEnd - HealthFillStart);
             context.DrawImage(outline, outer);
             return;
         }
@@ -332,16 +384,16 @@ public sealed class InkMeter : ProgressBar
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
             context.DrawImage(empty, outer);
 
-            double ratio = Maximum > 0 ? Math.Clamp(DisplayValue / Maximum, 0, 1) : 0;
+            double ratio = ActiveRenderRatio;
             if (ratio > 0)
             {
                 var startX = outer.X + outer.Width * 0.04;
                 var spanW = outer.Width * 0.92 * ratio;
                 using (context.PushClip(new Rect(startX, outer.Y, spanW, outer.Height)))
+                using (context.PushOpacity(ActiveForecastOpacity))
                     context.DrawImage(fill, outer);
             }
 
-            DrawForecast(context, fill, empty, outer, 0.04, 0.92);
             context.DrawImage(empty, outer);
             return;
         }
@@ -353,33 +405,26 @@ public sealed class InkMeter : ProgressBar
             _ => throw new ArgumentOutOfRangeException(nameof(Gauge))
         };
 
-        double filled = Maximum > 0 ? Math.Clamp(Value / Maximum, 0, 1) * count : 0;
+        int actualCount = (int)Math.Clamp(Math.Round(Value), 0, count);
+        int shownCount = ResolveDisplayedDiscreteCount(Value, ForecastValue, _forecastPhase, _hasForecastDelta, count);
         double gap = 4;
         double step = (Bounds.Width + gap) / count;
         for (int i = 0; i < count; i++)
         {
             var slot = new Rect((Red ? count - 1 - i : i) * step, 0, Math.Max(1, step - gap), Bounds.Height);
-            var amount = Math.Clamp(filled - i, 0, 1);
-            if (amount < 1) context.DrawImage(emptyCell, Fit(emptyCell, slot));
-            var target = Fit(full, slot);
-            if (amount > 0)
+            bool isFilled = i < shownCount;
+            bool isChangingSlot = _hasForecastDelta && ((i < actualCount) != (i < shownCount) ||
+                (ForecastValue is double predCount && (i < actualCount) != (i < (int)Math.Clamp(Math.Round(predCount), 0, count))));
+            var image = isFilled ? full : emptyCell;
+            var target = Fit(image, slot);
+            if (isChangingSlot)
             {
-                var width = target.Width * amount;
-                using (context.PushClip(new Rect(Red ? target.Right - width : target.X, target.Y, width, target.Height)))
-                    context.DrawImage(full, target);
+                using (context.PushOpacity(ActiveForecastOpacity))
+                    context.DrawImage(image, target);
             }
-            if (ForecastValue is double predicted && Maximum > 0)
+            else
             {
-                double future = Math.Clamp(Math.Clamp(predicted / Maximum, 0, 1) * count - i, 0, 1);
-                double low = Math.Min(amount, future), high = Math.Max(amount, future);
-                if (high > low)
-                {
-                    var area = new Rect(target.X + target.Width * (Red ? 1 - high : low), target.Y,
-                        target.Width * (high - low), target.Height);
-                    using (context.PushClip(area))
-                    using (context.PushOpacity(0.55))
-                        context.DrawImage(future > amount ? full : emptyCell, target);
-                }
+                context.DrawImage(image, target);
             }
         }
     }

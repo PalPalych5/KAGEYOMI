@@ -92,6 +92,8 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     public IReadOnlyList<PredictionHypothesis> OpponentOptions => _opponentOptions;
 
     public bool HasOpponentOptions => _opponentOptions.Count > 0;
+    public bool ShowPicker => HasOpponentOptions && OpponentRequiresChoice;
+    public bool HasNonZeroAdvantage => HasForecast && Forecast.FrameAdvantage is int value && value != 0;
 
     /// <summary>
     /// Выбранная гипотеза. Двусторонняя привязка для списка; смена выбора снимает показанный
@@ -118,11 +120,38 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     public FighterHudDisplay? BlueForecastHud => ForecastHud?.BlueFighter;
     public FighterHudDisplay? RedForecastHud => ForecastHud?.RedFighter;
     public string AdvantageText => Forecast.FrameAdvantage is int value
-        ? $"{value:+0;-0;0} кадр." : "—";
+        ? FormatSignedFrames(value) : "—";
+    public string AdvantageCompactText => Forecast.FrameAdvantage is int value && value != 0
+        ? $"{(value > 0 ? "+" : "−")}{Math.Abs(value)} к."
+        : string.Empty;
+    public bool IsAdvantageBlue => Forecast.FrameAdvantageP1 is > 0;
+    public bool IsAdvantageRed => Forecast.FrameAdvantageP1 is < 0;
+
+    private static string FormatSignedFrames(int value)
+    {
+        int abs = Math.Abs(value);
+        string word = (abs % 100) switch
+        {
+            >= 11 and <= 14 => "кадров",
+            _ => (abs % 10) switch
+            {
+                1 => "кадр",
+                2 or 3 or 4 => "кадра",
+                _ => "кадров"
+            }
+        };
+        string sign = value > 0 ? "+" : value < 0 ? "−" : "";
+        return $"{sign}{abs} {word}";
+    }
     public Avalonia.Media.IBrush AdvantageBrush => new Avalonia.Media.SolidColorBrush(
         Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
         {
-            > 0 => "#355B6D", < 0 => "#923526", _ => "#655A4F"
+            > 0 => "#1D5677", < 0 => "#962B1D", _ => "#3A2C22"
+        }));
+    public Avalonia.Media.IBrush AdvantageBorderBrush => new Avalonia.Media.SolidColorBrush(
+        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
+        {
+            > 0 => "#66539EC9", < 0 => "#66CD4634", _ => "#55C5A16D"
         }));
 
     private void NotifyHudForecast()
@@ -130,7 +159,12 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(BlueForecastHud));
         this.RaisePropertyChanged(nameof(RedForecastHud));
         this.RaisePropertyChanged(nameof(AdvantageText));
+        this.RaisePropertyChanged(nameof(AdvantageCompactText));
+        this.RaisePropertyChanged(nameof(IsAdvantageBlue));
+        this.RaisePropertyChanged(nameof(IsAdvantageRed));
         this.RaisePropertyChanged(nameof(AdvantageBrush));
+        this.RaisePropertyChanged(nameof(AdvantageBorderBrush));
+        this.RaisePropertyChanged(nameof(HasNonZeroAdvantage));
     }
 
     /// <summary>Боевой экран размещает компактный выбор гипотезы рядом с ареной.</summary>
@@ -172,6 +206,7 @@ public sealed class PredictionPanelViewModel : ViewModelBase
                 return;
             this.RaiseAndSetIfChanged(ref _opponentRequiresChoice, value);
             this.RaisePropertyChanged(nameof(NoOpponentOptionsText));
+            this.RaisePropertyChanged(nameof(ShowPicker));
         }
     }
 

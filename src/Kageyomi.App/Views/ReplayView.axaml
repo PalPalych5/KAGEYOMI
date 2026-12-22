@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Kageyomi.App.Localization"
              xmlns:vm="using:Kageyomi.App.ViewModels"
              xmlns:views="using:Kageyomi.App.Views"
              xmlns:rendering="using:Kageyomi.Rendering.Controls"
@@ -10,71 +11,416 @@
              FontFamily="{DynamicResource UiFont}"
              Foreground="{DynamicResource BattleText}">
     <UserControl.Styles>
-        <Style Selector="Button.replay-button">
-            <Setter Property="Theme" Value="{StaticResource DeckConfirm}" />
-            <Setter Property="MinHeight" Value="38" />
-            <Setter Property="MinWidth" Value="108" />
-            <Setter Property="Foreground" Value="#221914" />
+        <!-- HUD, инсет камеры и круглые кнопки инструментов — те же значения, что на боевом экране. -->
+        <StyleInclude Source="ReplayHudStyles.axaml" />
+
+        <!-- «Повтор» занимает место ленты активного игрока из боевого HUD, поэтому остров не меняет высоту. -->
+        <Style Selector="Panel.replay-ribbon">
+            <Setter Property="Width" Value="248" />
+            <Setter Property="Height" Value="42" />
+        </Style>
+        <Style Selector="views|ReplayView.hud-lg Panel.replay-ribbon">
+            <Setter Property="Width" Value="236" />
+            <Setter Property="Height" Value="40" />
+        </Style>
+        <Style Selector="views|ReplayView.hud-md Panel.replay-ribbon">
+            <Setter Property="Width" Value="216" />
+            <Setter Property="Height" Value="37" />
+        </Style>
+        <Style Selector="views|ReplayView.hud-sm Panel.replay-ribbon">
+            <Setter Property="Width" Value="188" />
+            <Setter Property="Height" Value="34" />
+        </Style>
+        <Style Selector="TextBlock.replay-mode">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="Padding" Value="0,0,0,3" />
+        </Style>
+        <Style Selector="views|ReplayView.hud-md TextBlock.replay-mode">
+            <Setter Property="FontSize" Value="23" />
+        </Style>
+        <Style Selector="views|ReplayView.hud-sm TextBlock.replay-mode">
+            <Setter Property="FontSize" Value="21" />
+        </Style>
+        <Style Selector="Border.replay-mode-line">
+            <Setter Property="Height" Value="1.5" />
+            <Setter Property="CornerRadius" Value="1" />
+            <Setter Property="Background" Value="#3A2C22" />
+            <Setter Property="Opacity" Value="0.55" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Нижняя панель: чистый бесшовный переход из силуэтного пола арены в глубокую тушь. -->
+        <Style Selector="Border.replay-deck">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Offset="0" Color="#080706" />
+                    <GradientStop Offset="0.38" Color="#100C09" />
+                    <GradientStop Offset="1" Color="#090706" />
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
+
+        <!-- Шкала перемотки: тонкая спокойная линия с равномерной толщиной.
+             Заполненная часть рисуется на всю ширину трека и отсекается по ширине DecreaseButton,
+             поэтому толщина и фактура не зависят от процента заполнения. -->
+        <Style Selector="Slider.replay-timeline">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Padding="14,0" RenderOptions.BitmapInterpolationMode="HighQuality">
+                        <Grid Name="TimelineTrackHost" VerticalAlignment="Center" Height="32">
+                            <!-- Деликатная нижняя метка клавиатурного фокуса (без двойных рамок) -->
+                            <Border Name="TimelineFocusMark" Height="1.5" VerticalAlignment="Bottom"
+                                    Margin="0,0,0,3" Background="#D8BC8E" Opacity="0" IsHitTestVisible="False">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+
+                            <!-- Непройденная линия: матовая тёпло-серая тушь, тонкая и спокойная -->
+                            <Border Height="6" VerticalAlignment="Center" Background="#5A4B3E" Opacity="0.72"
+                                    IsHitTestVisible="False">
+                                <Border.OpacityMask>
+                                    <ImageBrush Source="/Assets/ShadowInk/Replay/timeline_stroke.png" Stretch="Fill" />
+                                </Border.OpacityMask>
+                            </Border>
+
+                            <Track Name="PART_Track"
+                                   Minimum="{TemplateBinding Minimum}"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                                   IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                                   Orientation="Horizontal">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_DecreaseButton" Focusable="False" Background="Transparent" BorderThickness="0"
+                                                  Margin="0,0,-6,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate>
+                                                <Border Background="Transparent" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                                                        ClipToBounds="True">
+                                                    <!-- Полноразмерный мазок матовой охры, отсекаемый по текущей позиции -->
+                                                    <Border Height="6" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                            Width="{Binding #TimelineTrackHost.Bounds.Width}"
+                                                            Background="#C9AE82">
+                                                        <Border.OpacityMask>
+                                                            <ImageBrush Source="/Assets/ShadowInk/Replay/timeline_stroke.png" Stretch="Fill" />
+                                                        </Border.OpacityMask>
+                                                    </Border>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_IncreaseButton" Focusable="False" Background="Transparent" BorderThickness="0">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate>
+                                                <Border Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseButton>
+                                <Thumb Name="thumb" Width="26" Height="26" Cursor="Hand">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <Panel Background="Transparent">
+                                                <!-- Небольшой светлый диск с аккуратным тушевым контуром, без центральной точки -->
+                                                <Ellipse Name="ThumbDisc" Width="16" Height="16"
+                                                         Fill="#EFE0C2" Stroke="#1C140E" StrokeThickness="2"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Ellipse.Transitions>
+                                                        <Transitions>
+                                                            <BrushTransition Property="Fill" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                                        </Transitions>
+                                                    </Ellipse.Transitions>
+                                                </Ellipse>
+                                            </Panel>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Slider.replay-timeline:pointerover /template/ Ellipse#ThumbDisc">
+            <Setter Property="Fill" Value="#FAF0D8" />
+        </Style>
+        <Style Selector="Slider.replay-timeline:focus-visible /template/ Border#TimelineFocusMark">
+            <Setter Property="Opacity" Value="0.72" />
+        </Style>
+        <Style Selector="Slider.replay-timeline:disabled">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+
+        <!-- Круглые кнопки управления: единый контур энсо (enso_classic.png 196×196) поверх матового диска васи.
+             Нет дополнительных концентрических колец; клавиатурный фокус показан короткой меткой снизу. -->
+        <Style Selector="Button.replay-control">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent" ClipToBounds="False" RenderOptions.BitmapInterpolationMode="HighQuality">
+                        <Ellipse Name="Disc" Margin="2" Fill="#EFE0C2">
+                            <Ellipse.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Fill" Duration="0:0:0.09" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Ellipse.Transitions>
+                        </Ellipse>
+                        <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" Stretch="Uniform" />
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <Border Name="FocusMark" Height="2" Width="26" Margin="0,0,0,-4"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                Background="#D8BC8E" Opacity="0" IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.replay-control:pointerover:not(:disabled) /template/ Ellipse#Disc">
+            <Setter Property="Fill" Value="#FAF0D8" />
+        </Style>
+        <Style Selector="Button.replay-control:pressed /template/ Ellipse#Disc">
+            <Setter Property="Fill" Value="#D7C4A0" />
+        </Style>
+        <Style Selector="Button.replay-control:focus-visible /template/ Border#FocusMark">
+            <Setter Property="Opacity" Value="0.88" />
+        </Style>
+        <Style Selector="Button.replay-control:disabled">
+            <Setter Property="Opacity" Value="0.62" />
+        </Style>
+        <Style Selector="Button.replay-control:disabled /template/ Ellipse#Disc">
+            <Setter Property="Fill" Value="#A89A84" />
+        </Style>
+        <Style Selector="Button.hud-button:focus-visible">
+            <Setter Property="Foreground" Value="#393632" />
+        </Style>
+
+        <!-- Переключатель скорости без рамки (в языке навигации «Как играть»):
+             каллиграфия Caveat Bold и тонкий матовый кистевой мазок под выбранным значением. -->
+        <Style Selector="RadioButton.speed-option">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="7,0,7,4" />
+            <Setter Property="Foreground" Value="#9A8871" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent" RenderOptions.BitmapInterpolationMode="HighQuality">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          Padding="{TemplateBinding Padding}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="26"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <Border Name="PART_Stroke" Height="4.5" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                                Margin="3,0,3,2" Background="#D8BC8E" Opacity="0" IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <ImageBrush Source="/Assets/ShadowInk/Replay/speed_underline.png" Stretch="Fill" />
+                            </Border.OpacityMask>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.speed-option:pointerover:not(:checked)">
+            <Setter Property="Foreground" Value="#D6C3A5" />
+        </Style>
+        <Style Selector="RadioButton.speed-option:pointerover:not(:checked) /template/ Border#PART_Stroke">
+            <Setter Property="Opacity" Value="0.32" />
+        </Style>
+        <Style Selector="RadioButton.speed-option:focus-visible:not(:checked) /template/ Border#PART_Stroke">
+            <Setter Property="Opacity" Value="0.62" />
+        </Style>
+        <Style Selector="RadioButton.speed-option:checked">
+            <Setter Property="Foreground" Value="#F3E2C2" />
+        </Style>
+        <Style Selector="RadioButton.speed-option:checked /template/ Border#PART_Stroke">
+            <Setter Property="Opacity" Value="0.95" />
+        </Style>
+        <Style Selector="RadioButton.speed-option:pressed">
+            <Setter Property="Foreground" Value="#DCC39A" />
+        </Style>
+
+        <!-- Хроника боя: строки лежат прямо на туши без рамок и разделителей, разделённые ровным интервалом. -->
+        <Style Selector="Panel.replay-chronicle">
+            <Setter Property="MinHeight" Value="54" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.replay-chronicle-empty">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#8A7A68" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Компактная подстройка для окон шириной < 1000 px -->
+        <Style Selector="views|ReplayView.compact Button.replay-control.play-pause">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+        </Style>
+        <Style Selector="views|ReplayView.compact Button.replay-control.restart">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style Selector="views|ReplayView.compact RadioButton.speed-option">
+            <Setter Property="MinWidth" Value="36" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="4,0,4,3" />
         </Style>
     </UserControl.Styles>
+
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
-        <Border Padding="26,8,26,22">
-            <Border.Background>
-                <ImageBrush Source="/Assets/ShadowInk/Hud/Washi/washi_center_final.png" Stretch="Fill" />
-            </Border.Background>
-            <Grid ColumnDefinitions="*,120,*" ColumnSpacing="10">
-                <views:FighterHud Classes="player-one" DataContext="{Binding BlueFighter}" />
-                <StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Center"
-                            VerticalAlignment="Center" TextElement.Foreground="#221914">
-                    <TextBlock Text="Повтор" Classes="typo-display" FontSize="26" HorizontalAlignment="Center"/>
-                    <Grid Width="70" Height="70">
-                        <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" />
-                        <TextBlock Text="{Binding Timer}" FontSize="20" FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock Text="{Binding Turn, StringFormat='Ход {0}'}" HorizontalAlignment="Center" />
-                </StackPanel>
-                <views:FighterHud Grid.Column="2" Classes="player-two" DataContext="{Binding RedFighter}" />
-            </Grid>
-        </Border>
+        <!-- Пейзаж непрерывно проходит под HUD; камера работает только в строке 1. -->
+        <Decorator x:Name="EnvironmentHost" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False" />
+        <Border Classes="viewport-inset" IsHitTestVisible="False" />
 
         <rendering:BattleSceneControl Grid.Row="1" x:Name="ReplayScene" ClipToBounds="True" Background="Transparent"
                                       ShowGrid="{DynamicResource BattleShowArenaGrid}" />
 
-        <Border Grid.Row="2" Background="#0B0B09" Padding="18,12,18,16">
-            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                    <TextBlock Text="{Binding FrameLabel}" VerticalAlignment="Center" />
-                    <Slider Grid.Column="1" x:Name="Timeline"
-                            Minimum="0" Maximum="{Binding LastPosition}"
-                            Value="{Binding SeekPosition, Mode=TwoWay}"
-                            IsEnabled="{Binding CanSeek}"
-                            TickFrequency="1" IsSnapToTickEnabled="True"
-                            AutomationProperties.Name="Перемотка по кадрам" />
-                </Grid>
-                <TextBlock Grid.Row="1" Text="{Binding EventText}" ToolTip.Tip="{Binding EventText}"
-                           MinHeight="20" TextTrimming="CharacterEllipsis" Foreground="#E8C994" />
-                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <Button Classes="replay-button" Click="OnRestart">
-                        <TextBlock Text="С начала" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Button>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                        <Button x:Name="PlayPauseButton" Classes="replay-button" MinWidth="155" IsEnabled="{Binding CanPlay}" Click="OnPlayPause">
-                            <TextBlock Text="{Binding PlayPauseLabel}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Button>
-                        <ComboBox SelectedIndex="{Binding SpeedIndex, Mode=TwoWay}" MinWidth="82"
-                                  VerticalAlignment="Center" AutomationProperties.Name="Скорость повтора">
-                            <ComboBoxItem Content="0,5×" />
-                            <ComboBoxItem Content="1×" />
-                            <ComboBoxItem Content="2×" />
-                        </ComboBox>
-                        <Button Classes="replay-button" MinWidth="136" Click="OnResetCamera" ToolTip.Tip="Сброс камеры. Перетаскивание и колесо мыши — управление камерой.">
-                            <TextBlock Text="Сброс камеры" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Button>
+        <Grid x:Name="HudBar" Grid.RowSpan="2" VerticalAlignment="Top" ZIndex="1"
+              RenderOptions.BitmapInterpolationMode="HighQuality">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="112" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="112" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="1" x:Name="HudIsland" Classes="hud-island" VerticalAlignment="Top">
+                <Grid Classes="hud-inner" ColumnDefinitions="*,Auto,*">
+                    <views:FighterHud Grid.Column="0" Classes="player-one" DataContext="{Binding BlueFighter}" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1" Classes="hud-center" Spacing="1" HorizontalAlignment="Center"
+                                VerticalAlignment="Top" IsHitTestVisible="False">
+                        <Grid Classes="center-enso" HorizontalAlignment="Center">
+                            <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <TextBlock Classes="timer-digits" Text="{Binding Timer}" Foreground="#18120E"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel Classes="turn-meta-row" Orientation="Horizontal" HorizontalAlignment="Center"
+                                    Margin="0,-5,0,0" TextElement.Foreground="#2A1F18">
+                            <TextBlock Classes="turn-meta-text" Text="{Binding Turn, StringFormat={x:Static loc:BattleText.Turn}}" FontFeatures="tnum" />
+                        </StackPanel>
+                        <Panel Classes="replay-ribbon" HorizontalAlignment="Center" Margin="0,-1,0,0">
+                            <Grid ColumnDefinitions="*,Auto,*" Margin="10,0">
+                                <Border Grid.Column="0" Classes="replay-mode-line" Margin="0,0,12,0" />
+                                <TextBlock Grid.Column="1" Classes="replay-mode" Text="Повтор"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Border Grid.Column="2" Classes="replay-mode-line" Margin="12,0,0,0" />
+                            </Grid>
+                        </Panel>
                     </StackPanel>
-                    <Button Grid.Column="2" Classes="replay-button" Click="OnClose">
-                        <TextBlock Text="Назад" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <views:FighterHud Grid.Column="2" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top" />
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="0" Classes="hud-tools" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Margin="12,9,0,0" ZIndex="2">
+                <Button x:Name="BackButton" Classes="hud-button" ToolTip.Placement="Right" Click="OnClose"
+                        AutomationProperties.Name="К результатам"
+                        ToolTip.Tip="К результатам · Esc">
+                    <PathIcon Width="18" Height="18" Data="M11,5 L4,12 L11,19 L12.4,17.6 L7.8,13 H20 V11 H7.8 L12.4,6.4 Z" />
+                </Button>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Classes="hud-tools" HorizontalAlignment="Right" VerticalAlignment="Top" ZIndex="2">
+                <Button Classes="hud-button" ToolTip.Placement="Left" Click="OnResetCamera"
+                        AutomationProperties.Name="Центрировать камеру"
+                        ToolTip.Tip="Камера: перетащите арену, колесо — масштаб. Сброс — эта кнопка.">
+                    <Image Classes="tool-icon" Source="/Assets/Deck/Ink/camera.png" Stretch="Uniform" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="2" Classes="replay-deck" RenderOptions.BitmapInterpolationMode="HighQuality">
+            <Grid x:Name="DeckLayout" RowDefinitions="Auto,Auto" Margin="24,6,24,14" RowSpacing="8">
+                <Slider Grid.Row="0" x:Name="Timeline" Classes="replay-timeline"
+                        Minimum="0" Maximum="{Binding LastPosition}"
+                        Value="{Binding SeekPosition, Mode=TwoWay}"
+                        IsEnabled="{Binding CanSeek}"
+                        TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="30"
+                        AutomationProperties.Name="Перемотка повтора"
+                        AutomationProperties.HelpText="{Binding Turn, StringFormat={x:Static loc:BattleText.Turn}}" />
+
+                <!-- Кнопка воспроизведения/паузы оптически отцентрирована строго под таймером (Grid.Column=1) -->
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" MinHeight="60">
+                    <Grid Grid.Column="0" ColumnDefinitions="*,Auto" Margin="0,0,16,0">
+                        <Panel Grid.Column="0" x:Name="ChroniclePanel" Classes="replay-chronicle"
+                               Margin="0,0,16,0"
+                               AutomationProperties.Name="Хроника боя">
+                            <TextBlock x:Name="ChronicleEmptyText" Classes="replay-chronicle-empty" Text="Пока нет событий" />
+                            <StackPanel x:Name="ChronicleEntries" VerticalAlignment="Center" Spacing="3" />
+                        </Panel>
+
+                        <Button Grid.Column="1" Classes="replay-control restart" Width="40" Height="40"
+                                VerticalAlignment="Center" HorizontalAlignment="Right"
+                                Click="OnRestart"
+                                AutomationProperties.Name="С начала" ToolTip.Tip="С начала">
+                            <Image Width="16" Height="16" Source="/Assets/ShadowInk/Replay/icon_restart.png"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Button>
+                    </Grid>
+
+                    <Button Grid.Column="1" x:Name="PlayPauseButton" Classes="replay-control play-pause" Width="56" Height="56"
+                            VerticalAlignment="Center" HorizontalAlignment="Center"
+                            IsEnabled="{Binding CanPlay}" Click="OnPlayPause"
+                            AutomationProperties.Name="{Binding PlayPauseLabel}"
+                            ToolTip.Tip="{Binding PlayPauseLabel}">
+                        <Panel>
+                            <Image Width="22" Height="22" Margin="2,0,0,0" IsVisible="{Binding !IsPlaying}"
+                                   Source="/Assets/ShadowInk/Replay/icon_play.png"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Image Width="20" Height="20" IsVisible="{Binding IsPlaying}"
+                                   Source="/Assets/ShadowInk/Replay/icon_pause.png"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Panel>
                     </Button>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                                VerticalAlignment="Center" HorizontalAlignment="Left" Margin="20,0,0,0"
+                                AutomationProperties.Name="Скорость повтора">
+                        <RadioButton x:Name="Speed0" Classes="speed-option" GroupName="ReplaySpeed" Tag="0" Content="0,5×"
+                                     AutomationProperties.Name="Скорость 0,5×" />
+                        <RadioButton x:Name="Speed1" Classes="speed-option" GroupName="ReplaySpeed" Tag="1" Content="1×"
+                                     AutomationProperties.Name="Скорость 1×" />
+                        <RadioButton x:Name="Speed2" Classes="speed-option" GroupName="ReplaySpeed" Tag="2" Content="2×"
+                                     AutomationProperties.Name="Скорость 2×" />
+                    </StackPanel>
                 </Grid>
             </Grid>
         </Border>

@@ -239,18 +239,21 @@ public partial class BattleView : UserControl
     private void UpdateFrameAdvantagePosition()
     {
         if (!FrameAdvantageSlot.IsVisible ||
-            ActiveRibbonSlot.TranslatePoint(new Point(ActiveRibbonSlot.Bounds.Width / 2,
-                ActiveRibbonSlot.Bounds.Height), FrameAdvantageOverlay) is not { } anchor)
+            ActiveRibbonSlot.TranslatePoint(new Point(0, 0), FrameAdvantageOverlay) is not { } anchor)
             return;
 
-        // Canvas не участвует в измерении HUD. Сохраняем исходную позицию
-        // под лентой и пересчитываем её при смене размеров/масштаба.
-        double left = anchor.X - FrameAdvantageSlot.Width / 2;
-        double top = anchor.Y + 2;
-        if (Canvas.GetLeft(FrameAdvantageSlot) != left)
-            Canvas.SetLeft(FrameAdvantageSlot, left);
-        if (Canvas.GetTop(FrameAdvantageSlot) != top)
-            Canvas.SetTop(FrameAdvantageSlot, top);
+        // Прозрачная область подсказки точно перекрывает ленту активного игрока
+        // без добавления второго мазка и без влияния на высоту HUD.
+        double width = Math.Max(1, ActiveRibbonSlot.Bounds.Width);
+        double height = Math.Max(1, ActiveRibbonSlot.Bounds.Height);
+        if (Math.Abs(FrameAdvantageSlot.Width - width) > 0.5)
+            FrameAdvantageSlot.Width = width;
+        if (Math.Abs(FrameAdvantageSlot.Height - height) > 0.5)
+            FrameAdvantageSlot.Height = height;
+        if (Canvas.GetLeft(FrameAdvantageSlot) != anchor.X)
+            Canvas.SetLeft(FrameAdvantageSlot, anchor.X);
+        if (Canvas.GetTop(FrameAdvantageSlot) != anchor.Y)
+            Canvas.SetTop(FrameAdvantageSlot, anchor.Y);
     }
 
     private void AttachBattleModel()
@@ -545,7 +548,7 @@ public partial class BattleView : UserControl
         _confirmOnSpaceRelease = false;
         // Туннельный обработчик получает Esc раньше списка. Открытый прогноз
         // закрывается первым, не отменяя выбранное действие и не вызывая паузу.
-        if (BlueForecastPicker.TryClosePopup() || RedForecastPicker.TryClosePopup())
+        if (_observedBattle?.CancelCurrentSelection() == true)
         {
             e.Handled = true;
             return;
