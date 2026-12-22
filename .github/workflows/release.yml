@@ -23,6 +23,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install audio preparation dependencies
+        run: python -m pip install numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0 imageio-ffmpeg==0.8.2
+
+      - name: Fetch restricted audio assets
+        run: python tools/audio/fetch_restricted_audio.py
+
       - name: Resolve version and validate tag
         id: version
         shell: pwsh

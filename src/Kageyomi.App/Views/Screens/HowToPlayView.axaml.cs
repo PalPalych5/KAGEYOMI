@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
@@ -82,6 +83,7 @@ public partial class HowToPlayView : UserControl
     {
         if (!e.Handled && e.Key == Key.Escape)
         {
+            UiAudio.Request(this, AudioUiCue.Back);
             e.Handled = true;
             RequestBack();
             return;
@@ -101,6 +103,7 @@ public partial class HowToPlayView : UserControl
                 var goPrevious = e.Key == Key.Left;
                 if (goPrevious ? model.CanGoPrevious : model.CanGoNext)
                 {
+                    UiAudio.Request(this, AudioUiCue.Click);
                     if (goPrevious) model.Previous();
                     else model.Next();
 
@@ -118,7 +121,10 @@ public partial class HowToPlayView : UserControl
                 var delta = e.Key == Key.Down ? 1 : -1;
                 var target = Math.Clamp(focusedSection + delta, 0, model.SectionCount - 1);
                 if (target != model.SelectedIndex)
+                {
+                    UiAudio.Request(this, AudioUiCue.Click);
                     model.SelectSection(target);
+                }
                 FocusSectionButton(target, NavigationMethod.Directional);
                 e.Handled = true;
                 return;

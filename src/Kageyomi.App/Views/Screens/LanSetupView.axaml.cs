@@ -15,6 +15,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
 
@@ -73,6 +74,7 @@ public partial class LanSetupView : UserControl
     {
         if (!e.Handled && e.Key == Key.Escape && DataContext is LanSetupViewModel escapeModel)
         {
+            UiAudio.Request(this, AudioUiCue.Back);
             e.Handled = true;
             if (escapeModel.IsBusy)
                 escapeModel.CancelConnection();
@@ -86,11 +88,13 @@ public partial class LanSetupView : UserControl
         {
             if (model.CanUsePrimaryAction)
             {
+                UiAudio.Request(this, AudioUiCue.Confirm);
                 e.Handled = true;
                 _ = SubmitFromKeyboardAsync(model);
                 return;
             }
 
+            UiAudio.Request(this, AudioUiCue.Denied);
             model.MarkAllFieldsTouched();
             e.Handled = true;
             return;

@@ -17,8 +17,16 @@ public sealed class ReplayViewModel : ViewModelBase
     private readonly CombatEvent[] _events;
     private readonly int[] _eventCountByPosition;
     private int _displayedEventCount = -1;
+    private bool _notifiedPlaying;
     private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
     private string _eventText = string.Empty;
+
+    /// <summary>Каждый реально продвинутый кадр повтора, строго по порядку (включая промежуточные при 2×).</summary>
+    internal event Action<ReplayPresentationFrame>? FrameAdvanced;
+    /// <summary>Перемотка или перезапуск: позиция изменена без воспроизведения пропущенных кадров.</summary>
+    internal event Action<ReplayPresentationFrame>? PositionReset;
+    /// <summary>Изменение состояния воспроизведения (старт/пауза/достижение конца).</summary>
+    internal event Action<bool>? PlaybackStateChanged;
 
     public ReplayViewModel(MatchRecord record, string? playerOneName = null, string? playerTwoName = null)
     {
@@ -38,6 +46,7 @@ public sealed class ReplayViewModel : ViewModelBase
     }
 
     public RenderFrame VisualFrame => _current.RenderFrame;
+    internal ReplayPresentationFrame CurrentPresentation => _current;
     public FighterHudDisplay BlueFighter => _current.Hud.BlueFighter;
     public FighterHudDisplay RedFighter => _current.Hud.RedFighter;
     public string Timer => _current.Hud.Timer;
@@ -65,6 +74,7 @@ public sealed class ReplayViewModel : ViewModelBase
             if (position == _replay.Position) return;
             var frame = _replay.Seek(position);
             Publish(frame);
+            PositionReset?.Invoke(frame);
             NotifyPlayback();
         }
     }
@@ -98,6 +108,7 @@ public sealed class ReplayViewModel : ViewModelBase
     {
         var frame = _replay.Restart();
         Publish(frame);
+        PositionReset?.Invoke(frame);
         NotifyPlayback();
     }
 
@@ -107,11 +118,14 @@ public sealed class ReplayViewModel : ViewModelBase
         var frames = _replay.Advance(elapsed);
         if (frames.Count > 0)
         {
-            // Автокамере нужны последовательные кадры даже при 2x или задержке UI.
-            // HUD и подпись событий публикуются один раз для последнего кадра.
-            if (presentFrame is not null)
-                foreach (var frame in frames)
-                    presentFrame(frame.RenderFrame);
+            // Автокамере нужны последовательные кадры даже при 2× или задержке UI.
+            // Аудио получает каждый кадр по порядку; HUD и подпись событий публикуются
+            // один раз для последнего кадра.
+            foreach (var frame in frames)
+            {
+                FrameAdvanced?.Invoke(frame);
+                presentFrame?.Invoke(frame.RenderFrame);
+            }
             Publish(frames[^1]);
         }
         if (wasPlaying != IsPlaying) NotifyPlayback();
@@ -142,6 +156,12 @@ public sealed class ReplayViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(IsPlaying));
         this.RaisePropertyChanged(nameof(CanPlay));
         this.RaisePropertyChanged(nameof(PlayPauseLabel));
+        bool playing = IsPlaying;
+        if (_notifiedPlaying != playing)
+        {
+            _notifiedPlaying = playing;
+            PlaybackStateChanged?.Invoke(playing);
+        }
     }
 
     private void UpdateChronicle()

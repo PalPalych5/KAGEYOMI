@@ -38,6 +38,9 @@
    - при необходимости актуализируйте `README.md` и `THIRD_PARTY_NOTICES.md`.
 3. Выполните локальную проверку сборки, тестов и single-file публикации:
    ```powershell
+   # 1. Получить локальные аудиоресурсы с ограниченной лицензией (не коммитятся)
+   uv run tools/audio/fetch_restricted_audio.py
+   # 2. Сборка, тесты и single-file публикация
    dotnet clean KAGEYOMI.slnx --configuration Release
    dotnet restore KAGEYOMI.slnx
    dotnet build KAGEYOMI.slnx --configuration Release --no-restore

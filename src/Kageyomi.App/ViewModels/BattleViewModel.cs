@@ -52,6 +52,7 @@ public sealed class BattleViewModel : ViewModelBase
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
     private bool _showActionNames = true;
+    private bool _matchFinishedSignaled;
     private bool _isPredictionOpen;
     private bool _refreshingPrediction;
     private (IBattleSession Session, PlayerId Player, int Turn, int Frame)? _predictionContext;
@@ -131,6 +132,17 @@ public sealed class BattleViewModel : ViewModelBase
     public event Action? MatchReset;
     public event Action<string>? Disconnected;
     public event Action? NetworkStateChanged;
+
+    /// <summary>Новый логический кадр показан на экране (не вызывается при простой перерисовке).</summary>
+    internal event Action<FrameSnapshot>? FrameDisplayed;
+    /// <summary>Новые боевые события, впервые попавшие в хронику текущего матча.</summary>
+    internal event Action<IReadOnlyList<CombatEvent>>? CombatEventsPublished;
+    /// <summary>Матч впервые достиг состояния Finished (ровно один раз на матч).</summary>
+    internal event Action<MatchOutcome>? MatchFinished;
+    /// <summary>Команда игрока отклонена проверкой или хостом.</summary>
+    internal event Action? InputRejected;
+    /// <summary>Локальный матч перезапущен (реванш) без пересоздания BattleViewModel.</summary>
+    internal event Action? MatchRestarted;
 
     public bool IsNetworked => _session.IsNetworked;
     public bool CanRestartInMatch => !_stopped && _session.CanRestartInMatch;
@@ -247,7 +259,7 @@ public sealed class BattleViewModel : ViewModelBase
             var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerOne);
             if (_playerOneName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
-            PublishSnapshot(_snapshot);
+            PublishSnapshot(_snapshot, emitAudio: false);
             RebuildBattleHistory();
             RefreshPrediction();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
@@ -267,7 +279,7 @@ public sealed class BattleViewModel : ViewModelBase
             var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerTwo);
             if (_playerTwoName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
-            PublishSnapshot(_snapshot);
+            PublishSnapshot(_snapshot, emitAudio: false);
             RebuildBattleHistory();
             RefreshPrediction();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
@@ -279,8 +291,12 @@ public sealed class BattleViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Публикует один и тот же кадр для сцены и HUD.</summary>
-    private void PublishSnapshot(FrameSnapshot snapshot)
+    /// <summary>
+    /// Публикует один и тот же кадр для сцены и HUD. emitAudio=false используется для
+    /// служебных/восстановительных публикаций, чтобы не порождать звук по кадру,
+    /// который не был реально показан как часть воспроизведения боя.
+    /// </summary>
+    private void PublishSnapshot(FrameSnapshot snapshot, bool emitAudio = true)
     {
         var previous = _hud;
         var next = BattleHudState.FromSnapshot(snapshot, _playerOneName, _playerTwoName);
@@ -308,26 +324,41 @@ public sealed class BattleViewModel : ViewModelBase
         if (previous.Turn != next.Turn) this.RaisePropertyChanged(nameof(Turn));
         if (previous.Frame != next.Frame) this.RaisePropertyChanged(nameof(Frame));
         if (blueChanged || redChanged) this.RaisePropertyChanged(nameof(CancelMarkHelp));
-        RecordCombatEvents(snapshot.Events);
+        RecordCombatEvents(snapshot.Events, emitFeedback: emitAudio);
+        if (snapshotChanged && emitAudio)
+            FrameDisplayed?.Invoke(snapshot);
+        if (_snapshot.MatchStatus == MatchStatus.Finished && !_matchFinishedSignaled)
+        {
+            _matchFinishedSignaled = true;
+            MatchFinished?.Invoke(_snapshot.Outcome);
+        }
     }
 
-    private void RecordCombatEvents(IReadOnlyList<CombatEvent>? events)
+    private void RecordCombatEvents(IReadOnlyList<CombatEvent>? events, bool emitFeedback = true)
     {
         if (events is null || events.Count == 0)
             return;
 
         bool added = false;
+        List<CombatEvent>? addedEvents = null;
         foreach (var combatEvent in events)
         {
             if (combatEvent is null || !_recordedCombatEvents.Add(combatEvent))
                 continue;
 
             _historyEvents.Add(combatEvent);
+            if (emitFeedback)
+            {
+                addedEvents ??= new List<CombatEvent>();
+                addedEvents.Add(combatEvent);
+            }
             added = true;
         }
 
         if (added)
             RebuildBattleHistory();
+        if (addedEvents is { Count: > 0 })
+            CombatEventsPublished?.Invoke(addedEvents);
     }
 
     private void RebuildBattleHistory()
@@ -1039,6 +1070,7 @@ public sealed class BattleViewModel : ViewModelBase
                     _submissionError = string.IsNullOrWhiteSpace(result.ErrorMessage)
                         ? "Команда отклонена."
                         : result.ErrorMessage;
+                    InputRejected?.Invoke();
                 }
                 return;
             }
@@ -1111,7 +1143,7 @@ public sealed class BattleViewModel : ViewModelBase
             if (!ReferenceEquals(_turnCancellation, cancellation) || token.IsCancellationRequested)
                 return;
 
-            RecordCombatEvents(turn.CombatEvents);
+            RecordCombatEvents(turn.CombatEvents, emitFeedback: false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -1221,13 +1253,15 @@ public sealed class BattleViewModel : ViewModelBase
         _playback.SetPaused(_isPaused);
         _turnError = null;
         _turnErrorFromDisconnect = false;
+        _matchFinishedSignaled = false;
         ClearBattleHistory();
 
-        PublishSnapshot(_session.Snapshot);
+        PublishSnapshot(_session.Snapshot, emitAudio: false);
 
         _submissionError = null;
         LoadPlayerOptions();
         RefreshWindow();
+        MatchRestarted?.Invoke();
     }
 
     private void SubscribeToSession(IBattleSession session)
@@ -1318,9 +1352,9 @@ public sealed class BattleViewModel : ViewModelBase
                 }
 
                 if (turn.FrameSnapshots.Count > 0)
-                    PublishSnapshot(turn.FinalSnapshot);
+                    PublishSnapshot(turn.FinalSnapshot, emitAudio: false);
 
-                RecordCombatEvents(turn.CombatEvents);
+                RecordCombatEvents(turn.CombatEvents, emitFeedback: false);
                 _activeNetworkTurn = null;
             }
         }
@@ -1358,6 +1392,7 @@ public sealed class BattleViewModel : ViewModelBase
 
         _choiceRejectionVersion++;
         _submissionError = string.IsNullOrWhiteSpace(reason) ? "Команда отклонена хостом." : reason;
+        InputRejected?.Invoke();
         LoadPlayerOptions();
         RefreshWindow();
     }
@@ -1382,8 +1417,9 @@ public sealed class BattleViewModel : ViewModelBase
         _networkDisconnectTitle = null;
         _networkDisconnectDetail = null;
         _submissionError = null;
+        _matchFinishedSignaled = false;
         ClearBattleHistory();
-        PublishSnapshot(_session.Snapshot);
+        PublishSnapshot(_session.Snapshot, emitAudio: false);
         LoadPlayerOptions();
         RefreshWindow();
         MatchReset?.Invoke();
@@ -1399,15 +1435,15 @@ public sealed class BattleViewModel : ViewModelBase
         if (isFinished)
         {
             if (_activeNetworkTurn is { } activeTurn)
-                RecordCombatEvents(activeTurn.CombatEvents);
+                RecordCombatEvents(activeTurn.CombatEvents, emitFeedback: false);
             foreach (var pendingTurn in _pendingNetworkTurns)
-                RecordCombatEvents(pendingTurn.CombatEvents);
+                RecordCombatEvents(pendingTurn.CombatEvents, emitFeedback: false);
 
             if (_snapshot.MatchStatus != MatchStatus.Finished)
             {
                 var finishedSnapshot = GetAuthoritativeFinishedSnapshot();
                 if (finishedSnapshot is not null)
-                    PublishSnapshot(finishedSnapshot);
+                    PublishSnapshot(finishedSnapshot, emitAudio: false);
             }
         }
 
