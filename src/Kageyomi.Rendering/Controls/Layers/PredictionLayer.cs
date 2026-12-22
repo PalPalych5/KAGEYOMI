@@ -23,7 +23,9 @@ internal sealed class PredictionLayer : Control
     // Половинная скорость: даже короткие удары читаются в цикле прогноза.
     private const int FramesPerTick = 1;
     private const int EndHoldTicks = 12;
+    private const double ForecastEffectOpacity = 0.55;
     private readonly FighterRenderer _renderer = new();
+    private readonly FrameEffectsRenderer _effects = new();
     private readonly DispatcherTimer _timer = new()
     {
         Interval = TimeSpan.FromSeconds(2.0 / SimulationConstants.FramesPerSecond)
@@ -151,6 +153,11 @@ internal sealed class PredictionLayer : Control
         var frame = timeline.GetFrame(timeline.FirstFrameIndex + _offset);
         _renderer.DrawGhost(context, in _camera, frame.Player1, true);
         _renderer.DrawGhost(context, in _camera, frame.Player2, false);
+
+        // Те же мазки, снаряды и эффекты контакта, что и в бою.
+        // Прозрачность отличает гипотезу от уже произошедших событий.
+        using (context.PushOpacity(ForecastEffectOpacity))
+            _effects.Draw(context, in _camera, in frame, _baseFrame.FrameIndex);
     }
 
     private static void DrawTrajectory(DrawingContext context, Trace? trace, IPen pen, IBrush brush)
