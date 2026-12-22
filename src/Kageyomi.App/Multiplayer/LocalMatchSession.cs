@@ -192,8 +192,10 @@ internal sealed class LocalMatchSession
             StopAtNextDecision = stopAtNextDecision
         };
 
-        return _simulator.Predict(request);
+        return Predict(request);
     }
+
+    internal PredictionResult Predict(PredictionRequest request) => _simulator.Predict(request);
 
     /// <summary>
     /// Возвращает изолированную копию публичного состояния матча без скрытых решений.

@@ -683,14 +683,14 @@ public sealed class DesignSystemConsistencyTests
     }
 
     [Fact]
-    public void FighterHudRootExposesStatusTooltipToPointerAndAccessibility()
+    public void FighterHudRootExposesStatusOnlyToAccessibility()
     {
         var hud = XDocument.Parse(File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "FighterHud.axaml")));
         var root = hud.Root!.Elements().Single(element =>
             element.Name.LocalName == "Grid" &&
             element.Attribute("RowDefinitions")?.Value == "Auto,Auto,Auto");
 
-        Assert.Equal("{Binding StatusTooltip}", root.Attribute("ToolTip.Tip")?.Value);
+        Assert.Null(root.Attribute("ToolTip.Tip"));
         Assert.Equal("{Binding StatusTooltip}", root.Attribute("AutomationProperties.HelpText")?.Value);
     }
 

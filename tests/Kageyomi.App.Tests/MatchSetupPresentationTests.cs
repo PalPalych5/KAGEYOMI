@@ -766,7 +766,15 @@ public sealed class MatchSetupPresentationTests
         // управления и навигационные пояснения.
         var hud = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "FighterHud.axaml"));
         Assert.Contains("ToolTip.Tip=\"{Binding Name}\"", hud);
-        Assert.Contains("ToolTip.Tip=\"{Binding HealthText, StringFormat={x:Static loc:BattleText.HealthHelp}}\"", hud);
+        // HUD #40: подсказка здоровья теперь содержит текущий и прогнозируемый ресурс.
+        var hudDoc = XDocument.Parse(hud);
+        var healthMeter = Named(hudDoc, "HealthForecastMeter");
+        var healthRow = healthMeter.Ancestors().First(e =>
+            e.Elements().Any(child => child.Name.LocalName == "ToolTip.Tip"));
+        var healthTip = healthRow.Elements().Single(e => e.Name.LocalName == "ToolTip.Tip");
+        Assert.Contains(healthTip.Descendants(), e =>
+            e.Name.LocalName == "TextBlock" &&
+            Attribute(e, "Text") == "{ReflectionBinding #HealthForecastMeter.ForecastTooltip}");
         var battle = File.ReadAllText(Path.Combine(Root, "src", "Kageyomi.App", "Views", "BattleView.axaml"));
         Assert.Contains("AutomationProperties.HelpText=\"{Binding ConfirmationHelp}\"", battle);
         Assert.Contains("<Setter Property=\"ToolTip.Tip\" Value=\"{Binding Name}\" />", battle);
