@@ -147,8 +147,8 @@
             <Setter Property="Margin" Value="1.5,2.5,0,0" />
         </Style>
         <Style Selector="Panel.active-ribbon">
-            <Setter Property="Width" Value="248" />
-            <Setter Property="Height" Value="42" />
+            <Setter Property="Width" Value="356" />
+            <Setter Property="Height" Value="45" />
             <Setter Property="Transitions">
                 <Transitions>
                     <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
@@ -162,7 +162,7 @@
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="22" />
-            <Setter Property="Padding" Value="5,1,8,3" />
+            <Setter Property="Padding" Value="10,1,12,3" />
             <Setter Property="Foreground" Value="#18110D" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
@@ -235,8 +235,8 @@
             <Setter Property="Margin" Value="1.5,2.5,0,0" />
         </Style>
         <Style Selector="views|BattleView.hud-lg Panel.active-ribbon">
-            <Setter Property="Width" Value="236" />
-            <Setter Property="Height" Value="40" />
+            <Setter Property="Width" Value="334" />
+            <Setter Property="Height" Value="43" />
         </Style>
         <Style Selector="views|BattleView.hud-lg TextBlock.active-ribbon-text">
             <Setter Property="FontSize" Value="21" />
@@ -256,8 +256,8 @@
             <Setter Property="Margin" Value="1,2,0,0" />
         </Style>
         <Style Selector="views|BattleView.hud-md Panel.active-ribbon">
-            <Setter Property="Width" Value="216" />
-            <Setter Property="Height" Value="37" />
+            <Setter Property="Width" Value="308" />
+            <Setter Property="Height" Value="40" />
         </Style>
         <Style Selector="views|BattleView.hud-md TextBlock.active-ribbon-text">
             <Setter Property="FontSize" Value="19" />
@@ -277,8 +277,8 @@
             <Setter Property="Margin" Value="1,2,0,0" />
         </Style>
         <Style Selector="views|BattleView.hud-sm Panel.active-ribbon">
-            <Setter Property="Width" Value="188" />
-            <Setter Property="Height" Value="34" />
+            <Setter Property="Width" Value="272" />
+            <Setter Property="Height" Value="36.5" />
         </Style>
         <Style Selector="views|BattleView.hud-sm TextBlock.active-ribbon-text">
             <Setter Property="FontSize" Value="17.5" />
@@ -374,6 +374,89 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
+        <!-- Каллиграфический переключатель «Своё / Соперник» под кнопкой «Подтвердить»
+             с текстурированным подчёркиванием в цвете редактируемого бойца (как скорость в ReplayView). -->
+        <Style Selector="RadioButton.deck-mode-tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#A8967B" />
+            <Setter Property="Padding" Value="6,1,6,4" />
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Margin="4,0,4,5"
+                                          HorizontalContentAlignment="Center"
+                                          VerticalContentAlignment="Center" />
+                        <Border Name="PART_Stroke"
+                                Height="5.5"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Bottom"
+                                Margin="3,0,3,0"
+                                Background="#539EC9"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <ImageBrush Source="/Assets/ShadowInk/Replay/speed_underline.png" Stretch="Fill" />
+                            </Border.OpacityMask>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Border Name="PART_Focus"
+                                Height="1.5"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Bottom"
+                                Background="#F3E2C2"
+                                Opacity="0"
+                                IsHitTestVisible="False" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.deck-mode-tab:pointerover">
+            <Setter Property="Foreground" Value="#F3E2C2" />
+        </Style>
+        <Style Selector="RadioButton.deck-mode-tab:focus-visible /template/ Border#PART_Focus">
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style Selector="RadioButton.deck-mode-tab:checked">
+            <Setter Property="Foreground" Value="#FFF6E2" />
+        </Style>
+        <Style Selector="RadioButton.deck-mode-tab:checked /template/ Border#PART_Stroke">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="RadioButton.deck-mode-tab.red-owner /template/ Border#PART_Stroke">
+            <Setter Property="Background" Value="#CD4634" />
+        </Style>
+        <Style Selector="RadioButton.deck-mode-tab:disabled">
+            <Setter Property="Opacity" Value="0.38" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <!-- Умеренно компактный мазок «Подтвердить» для размещения переключателя прямо под ним -->
+        <Style Selector="Button.player-confirm">
+            <Setter Property="Width" Value="168" />
+            <Setter Property="Height" Value="46" />
+        </Style>
+        <Style Selector="Button.player-confirm TextBlock.deck-confirm-text">
+            <Setter Property="FontSize" Value="25.5" />
+            <Setter Property="Margin" Value="8,0,18,2" />
+        </Style>
+        <Style Selector="ToolTip.washi-tip">
+            <Setter Property="Background" Value="#F5EBD9" />
+            <Setter Property="Foreground" Value="#18110D" />
+            <Setter Property="BorderBrush" Value="#B39B74" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="9,6" />
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
@@ -390,15 +473,9 @@
             </Grid.ColumnDefinitions>
             <Border Grid.Column="1" x:Name="HudIsland" Classes="hud-island" VerticalAlignment="Top">
                 <Grid Classes="hud-inner" ColumnDefinitions="*,Auto,*">
-                    <StackPanel Grid.Column="0" VerticalAlignment="Top" Spacing="3">
-                        <views:FighterHud x:Name="BlueHud" Classes="player-one" DataContext="{Binding BlueFighter}" VerticalAlignment="Top"
-                                          ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.BlueForecastHud}"
-                                          Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
-                        <Panel IsVisible="{Binding CanEdit}">
-                            <ui:OpponentForecastPicker x:Name="BlueForecastPicker" DataContext="{Binding PredictionPanel}"
-                                IsVisible="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
-                        </Panel>
-                    </StackPanel>
+                    <views:FighterHud Grid.Column="0" x:Name="BlueHud" Classes="player-one" DataContext="{Binding BlueFighter}" VerticalAlignment="Top"
+                                      ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.BlueForecastHud}"
+                                      Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
                     <StackPanel Grid.Column="1" x:Name="HudCenter" Classes="hud-center" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
                         <Grid x:Name="CenterEnso" Classes="center-enso" HorizontalAlignment="Center">
                             <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -416,25 +493,18 @@
                         <Panel x:Name="ActiveRibbonSlot" Classes="active-ribbon" HorizontalAlignment="Center" Margin="0,-1,0,0" Classes.ribbon-hidden="{Binding !CanEdit}">
                             <Image Source="/Assets/ShadowInk/Hud/Washi/ribbon_slim_blue.png" Stretch="Fill" IsVisible="{Binding IsBlueActive}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                             <Image Source="/Assets/ShadowInk/Hud/Washi/ribbon_slim_red.png" Stretch="Fill" IsVisible="{Binding IsRedActive}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                            <Border Padding="20,1,20,3">
+                            <Border Padding="18,1,18,3">
                                 <TextBlock Classes="active-ribbon-text"
                                            Classes.long-name="{Binding HasLongActivePlayerName}"
-                                           Text="{Binding ActiveRibbonText}"
-                                           ToolTip.Tip="{Binding ActivePlayerLabel}"
+                                           Text="{Binding ActiveRibbonDisplayText}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            AutomationProperties.Name="{Binding ActivePlayerLabel}" />
                             </Border>
                         </Panel>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Spacing="3">
-                        <views:FighterHud x:Name="RedHud" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top"
-                                          ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.RedForecastHud}"
-                                          Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
-                        <Panel IsVisible="{Binding CanEdit}">
-                            <ui:OpponentForecastPicker x:Name="RedForecastPicker" DataContext="{Binding PredictionPanel}"
-                                IsVisible="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
-                        </Panel>
-                    </StackPanel>
+                    <views:FighterHud Grid.Column="2" x:Name="RedHud" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top"
+                                      ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.RedForecastHud}"
+                                      Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
                 </Grid>
             </Border>
 
@@ -451,17 +521,17 @@
                 </Button>
             </StackPanel>
         </Grid>
-        <!-- Независимый от размеров HUD интерактивный слой. Пустая область Canvas
-             не имеет фона; подсказку получает только видимый текст преимущества. -->
-        <Canvas x:Name="FrameAdvantageOverlay" Grid.RowSpan="2" ZIndex="2" Background="{x:Null}"
-                IsHitTestVisible="{Binding PredictionPanel.HasForecast}">
-            <Panel x:Name="FrameAdvantageSlot" Width="180" IsVisible="{Binding PredictionPanel.HasForecast}">
-                <Border HorizontalAlignment="Center" Background="Transparent"
-                        ToolTip.Tip="{Binding PredictionPanel.Forecast.FrameAdvantageText}"
-                        ToolTip.Placement="Bottom">
-                    <TextBlock Text="{Binding PredictionPanel.AdvantageText}"
-                               Foreground="{Binding PredictionPanel.AdvantageBrush}"
-                               FontSize="12" FontWeight="SemiBold" TextAlignment="Center" />
+        <!-- Интерактивный слой подсказки кадрового преимущества (без второго мазка —
+             компактное значение встроено прямо в существующую ленту активного игрока). -->
+        <Canvas x:Name="FrameAdvantageOverlay" Grid.RowSpan="2" ZIndex="2" Background="{x:Null}">
+            <Panel x:Name="FrameAdvantageSlot" Width="210" Height="36" IsVisible="{Binding PredictionPanel.HasNonZeroAdvantage}">
+                <Border Background="Transparent" ToolTip.Placement="Bottom">
+                    <ToolTip.Tip>
+                        <ToolTip Classes="washi-tip">
+                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D"
+                                       Text="{Binding PredictionPanel.Forecast.FrameAdvantageText}" />
+                        </ToolTip>
+                    </ToolTip.Tip>
                 </Border>
             </Panel>
         </Canvas>
@@ -647,8 +717,9 @@
                                            IsVisible="{Binding HasDecisionCardCost}" />
                             </StackPanel>
                             <Grid x:Name="SelectedCard" IsVisible="{Binding HasSelectedAction}"
-                                  RowDefinitions="Auto,*,Auto" VerticalAlignment="Stretch">
+                                  RowDefinitions="Auto,Auto,Auto" RowSpacing="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="SelectedActionTitle" Grid.Row="0" Classes="decision-title"
+                                           Padding="6,0,6,1" FontSize="24"
                                            Text="{Binding DecisionCardTitle}"
                                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                            TextAlignment="Center" TextWrapping="Wrap"
@@ -785,14 +856,57 @@
                                                             AutomationProperties.Name="Влияние на отбрасывание"
                                                             ToolTip.Tip="Влияние на отбрасывание: выберите направление. Правая кнопка — нейтраль. Esc — сбросить выбор." />
                         </Grid>
-                        <Button Grid.Column="3" x:Name="ConfirmDecision" Theme="{StaticResource DeckConfirm}"
-                                Classes="player-confirm"
-                                AutomationProperties.Name="{x:Static loc:BattleText.LockIn}"
-                                AutomationProperties.HelpText="{Binding ConfirmationHelp}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                Click="OnDecisionTransition" Command="{Binding LockInCommand}">
-                            <TextBlock Classes="deck-confirm-text" Text="{x:Static loc:BattleText.LockIn}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Button>
+                        <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="3">
+                            <Button x:Name="ConfirmDecision" Theme="{StaticResource DeckConfirm}"
+                                    Classes="player-confirm"
+                                    AutomationProperties.Name="{x:Static loc:BattleText.LockIn}"
+                                    AutomationProperties.HelpText="{Binding ConfirmationHelp}"
+                                    HorizontalAlignment="Center"
+                                    Click="OnDecisionTransition" Command="{Binding LockInCommand}">
+                                <TextBlock Classes="deck-confirm-text" Text="{x:Static loc:BattleText.LockIn}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                            <!-- Компактный каллиграфический переключатель прямо под «Подтвердить»:
+                                 всегда виден в бою; при продолжении действия соперником вкладка недоступна с пояснением. -->
+                            <StackPanel x:Name="DeckModeSwitch"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        Spacing="10">
+                                <RadioButton x:Name="EditOwnActionTab"
+                                             Classes="deck-mode-tab"
+                                             Classes.red-owner="{Binding IsSecondPlayer}"
+                                             GroupName="DeckEditMode"
+                                             IsChecked="{Binding IsEditingOwnAction, Mode=TwoWay}"
+                                             AutomationProperties.Name="Редактировать моё действие">
+                                    <TextBlock Text="Своё"
+                                               FontFamily="{DynamicResource DisplayFont}"
+                                               FontWeight="Bold"
+                                               FontSize="22"
+                                               Padding="3,0,6,0" />
+                                </RadioButton>
+                                <RadioButton x:Name="EditOpponentTab"
+                                             Classes="deck-mode-tab"
+                                             Classes.red-owner="{Binding !IsSecondPlayer}"
+                                             GroupName="DeckEditMode"
+                                             IsEnabled="{Binding CanEditOpponentHypothesis}"
+                                             IsChecked="{Binding IsEditingOpponentHypothesis, Mode=TwoWay}"
+                                             ToolTip.Placement="Top"
+                                             ToolTip.ShowOnDisabled="True"
+                                             AutomationProperties.Name="Редактировать гипотезу соперника">
+                                    <ToolTip.Tip>
+                                        <ToolTip Classes="washi-tip">
+                                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="#18110D"
+                                                       Text="{Binding OpponentTabTooltip}" />
+                                        </ToolTip>
+                                    </ToolTip.Tip>
+                                    <TextBlock Text="Соперник"
+                                               FontFamily="{DynamicResource DisplayFont}"
+                                               FontWeight="Bold"
+                                               FontSize="22"
+                                               Padding="3,0,6,0" />
+                                </RadioButton>
+                            </StackPanel>
+                        </StackPanel>
                     </Grid>
                     </Grid>
                     <Image Grid.Row="0" Source="/Assets/Deck/horizontal.png" Height="2" Stretch="Fill" VerticalAlignment="Bottom"
