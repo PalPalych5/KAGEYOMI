@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
 using Avalonia.Controls;
@@ -550,6 +551,7 @@ public partial class BattleView : UserControl
             return;
         }
 
+        UiAudio.Request(this, AudioUiCue.Back);
         var closedTooltip = CloseTooltips();
         if (DataContext is BattleViewModel battle && battle.CancelCurrentSelection())
             Focus();
@@ -573,6 +575,7 @@ public partial class BattleView : UserControl
         }
         else if (e.Key == Key.B && DataContext is BattleViewModel { CanEdit: true } battle && battle.Burst.IsAvailable)
         {
+            UiAudio.Request(this, AudioUiCue.Click);
             battle.SelectActionCommand.Execute(battle.Burst).Subscribe(_ => { });
             e.Handled = true;
         }
@@ -587,6 +590,7 @@ public partial class BattleView : UserControl
         {
             if (_confirmOnSpaceRelease && IsFocused && ConfirmDecision.Command?.CanExecute(null) == true)
             {
+                UiAudio.Request(this, AudioUiCue.Confirm);
                 OnDecisionTransition(this, e);
                 ConfirmDecision.Command.Execute(null);
                 e.Handled = true;

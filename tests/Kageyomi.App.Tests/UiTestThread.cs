@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Kageyomi.App.Tests;
+
+/// <summary>
+/// Запускает тестовый сценарий на выделенном потоке с однопоточным
+/// SynchronizationContext, имитируя UI-поток Avalonia: продолжения await
+/// возвращаются на тот же поток, что позволяет проверять owner-thread контракты.
+/// </summary>
+internal static class UiTestThread
+{
+    public static void Run(Func<Task> action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            var context = new SingleThreadSynchronizationContext();
+            var previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(context);
+            try
+            {
+                var task = action();
+                context.PumpUntilCompleted(task);
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previous);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Kageyomi.Tests.UiThread"
+        };
+        thread.Start();
+        if (!thread.Join(TimeSpan.FromSeconds(30)))
+            throw new TimeoutException("UI-тест не завершился за 30 секунд.");
+        if (failure is not null)
+            ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    public static void Run(Action action) => Run(() =>
+    {
+        action();
+        return Task.CompletedTask;
+    });
+
+    private sealed class SingleThreadSynchronizationContext : SynchronizationContext
+    {
+        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = new();
+        private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
+        private volatile bool _completed;
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            ArgumentNullException.ThrowIfNull(d);
+            if (_completed)
+                return;
+            try
+            {
+                _queue.Add((d, state));
+            }
+            catch (InvalidOperationException)
+            {
+                // Очередь уже закрыта после завершения сценария.
+            }
+        }
+
+        public override void Send(SendOrPostCallback d, object? state)
+        {
+            ArgumentNullException.ThrowIfNull(d);
+            if (Environment.CurrentManagedThreadId == _ownerThreadId)
+            {
+                d(state);
+                return;
+            }
+
+            using var signal = new ManualResetEventSlim(false);
+            ExceptionDispatchInfo? error = null;
+            Post(_ =>
+            {
+                try
+                {
+                    d(state);
+                }
+                catch (Exception caught)
+                {
+                    error = ExceptionDispatchInfo.Capture(caught);
+                }
+                finally
+                {
+                    signal.Set();
+                }
+            }, null);
+            signal.Wait();
+            error?.Throw();
+        }
+
+        public void PumpUntilCompleted(Task task)
+        {
+            task.ContinueWith(
+                _ => _completed = true,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+
+            ExceptionDispatchInfo? callbackError = null;
+            while (!_completed || _queue.Count > 0)
+            {
+                if (!_queue.TryTake(out var work, 10))
+                {
+                    if (_completed)
+                        break;
+                    continue;
+                }
+
+                try
+                {
+                    work.Callback(work.State);
+                }
+                catch (Exception error)
+                {
+                    callbackError ??= ExceptionDispatchInfo.Capture(error);
+                }
+            }
+
+            task.GetAwaiter().GetResult();
+            callbackError?.Throw();
+            _completed = true;
+        }
+    }
+}

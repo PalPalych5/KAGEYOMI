@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Screens;
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UiAudioRouting.Attach(this, PlayUi);
         BattleLoadingOverlay.PointerPressed += (_, e) =>
         {
             if (_preparation is null)
@@ -162,6 +164,8 @@ public partial class MainWindow : Window
     }
 
     internal BattleView? BattleScreen => BattleHost.Content as BattleView;
+
+    private void PlayUi(AudioUiCue cue) => _model?.Audio?.PlayUi(cue);
 
     private void ScheduleIdlePrewarm()
     {
@@ -1173,26 +1177,31 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.Escape && _pendingNavigation is not null)
         {
+            PlayUi(AudioUiCue.Back);
             OnCancelNavigation(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsSettingsOpen: true })
         {
+            PlayUi(AudioUiCue.Back);
             OnCloseSettings(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsBattleMenuOpen: true })
         {
+            PlayUi(AudioUiCue.Back);
             OnResume(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Replay })
         {
+            PlayUi(AudioUiCue.Back);
             OnReplayClose(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Results })
         {
+            PlayUi(AudioUiCue.Back);
             OnResultsMainMenu(this, e);
             e.Handled = true;
         }
@@ -1203,6 +1212,7 @@ public partial class MainWindow : Window
                          or AppScreen.LanHost or AppScreen.LanJoin
                  })
         {
+            PlayUi(AudioUiCue.Back);
             OnContentBack(this, e);
             e.Handled = true;
         }
