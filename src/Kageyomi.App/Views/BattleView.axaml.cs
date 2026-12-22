@@ -93,6 +93,7 @@ public partial class BattleView : UserControl
             if (_movementPointer == e.Pointer) _movementPointer = null;
         };
         SizeChanged += (_, args) => UpdateLayoutForWidth(args.NewSize.Width);
+        LayoutUpdated += (_, _) => UpdateFrameAdvantagePosition();
         ActionLayout.PropertyChanged += (_, args) =>
         {
             if (args.Property != IsVisibleProperty)
@@ -233,6 +234,23 @@ public partial class BattleView : UserControl
         if (!EnableResizeGuard || _lastExpandedWidth != expanded) { _lastExpandedWidth = expanded; Resources["ExpandedWidth"] = expanded; }
         if (!EnableResizeGuard || _lastTileWidth != tile) { _lastTileWidth = tile; Resources["TileWidth"] = tile; }
         if (!EnableResizeGuard || _lastSuperWidth != superWidth) { _lastSuperWidth = superWidth; Resources["SuperWidth"] = superWidth; }
+    }
+
+    private void UpdateFrameAdvantagePosition()
+    {
+        if (!FrameAdvantageSlot.IsVisible ||
+            ActiveRibbonSlot.TranslatePoint(new Point(ActiveRibbonSlot.Bounds.Width / 2,
+                ActiveRibbonSlot.Bounds.Height), FrameAdvantageOverlay) is not { } anchor)
+            return;
+
+        // Canvas не участвует в измерении HUD. Сохраняем исходную позицию
+        // под лентой и пересчитываем её при смене размеров/масштаба.
+        double left = anchor.X - FrameAdvantageSlot.Width / 2;
+        double top = anchor.Y + 2;
+        if (Canvas.GetLeft(FrameAdvantageSlot) != left)
+            Canvas.SetLeft(FrameAdvantageSlot, left);
+        if (Canvas.GetTop(FrameAdvantageSlot) != top)
+            Canvas.SetTop(FrameAdvantageSlot, top);
     }
 
     private void AttachBattleModel()
@@ -525,6 +543,14 @@ public partial class BattleView : UserControl
             return;
 
         _confirmOnSpaceRelease = false;
+        // Туннельный обработчик получает Esc раньше списка. Открытый прогноз
+        // закрывается первым, не отменяя выбранное действие и не вызывая паузу.
+        if (BlueForecastPicker.TryClosePopup() || RedForecastPicker.TryClosePopup())
+        {
+            e.Handled = true;
+            return;
+        }
+
         UiAudio.Request(this, AudioUiCue.Back);
         var closedTooltip = CloseTooltips();
         if (DataContext is BattleViewModel battle && battle.CancelCurrentSelection())

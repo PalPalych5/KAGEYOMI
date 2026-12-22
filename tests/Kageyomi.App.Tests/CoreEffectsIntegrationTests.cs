@@ -36,13 +36,38 @@ public sealed class CoreEffectsIntegrationTests
         public bool Ready(PlayerId id) =>
             Last.ActiveDecisionWindow?.GetPrompt(id)?.Reasons.Contains(DecisionReason.Ready) == true;
 
+        private PlayerChoice[] Choices(DecisionChoice first, DecisionChoice second) =>
+            _state.PendingDecisionWindow!.Prompts.Select(p => new PlayerChoice(
+                p.PlayerId, p.PlayerId == PlayerId.Player1 ? first : second)).ToArray();
+
         public void Play(DecisionChoice first, DecisionChoice second)
         {
-            var choices = _state.PendingDecisionWindow!.Prompts.Select(p => new PlayerChoice(
-                p.PlayerId, p.PlayerId == PlayerId.Player1 ? first : second)).ToArray();
-            var result = _engine.ApplyChoicesAndSimulate(_state, choices);
+            var result = _engine.ApplyChoicesAndSimulate(_state, Choices(first, second));
             Frames.AddRange(result.FrameSnapshots);
             _state = result.State;
+        }
+
+        // Прогноз строится от реального накопленного визуального кадра, а не
+        // от искусственных снимков: иначе теряется история мазков и эффектов.
+        public RenderFrame[] PlayAndCheckForecast(DecisionChoice first, DecisionChoice second)
+        {
+            var baseFrame = RenderFrameTimeline.Build(Frames).GetFrame(Last.FrameIndex);
+            var prediction = _engine.Predict(new PredictionRequest
+            {
+                BaseState = _state,
+                HypotheticalChoices = Choices(first, second)
+            });
+            Assert.NotEmpty(prediction.FrameSnapshots);
+            Assert.False(prediction.Truncated);
+            var forecast = RenderFrameTimeline.Build(prediction.FrameSnapshots, baseFrame);
+            var predictedFrames = prediction.FrameSnapshots
+                .Select(s => forecast.GetFrame(s.FrameIndex)).ToArray();
+
+            Play(first, second);
+            var actual = RenderFrameTimeline.Build(Frames);
+            Assert.Equal(Last.FrameIndex, forecast.LastFrameIndex);
+            Assert.All(predictedFrames, frame => Assert.Equal(actual.GetFrame(frame.FrameIndex), frame));
+            return predictedFrames;
         }
 
         public void IdleTurn() => Play(Ready(PlayerId.Player1) ? Wait : Hold,
@@ -72,7 +97,9 @@ public sealed class CoreEffectsIntegrationTests
         var match = new Match();
         var attack = DecisionChoice.StartMove("quick_strike");
         var defense = DecisionChoice.StartMove(defenderAction);
-        match.Play(mirrored ? defense : attack, mirrored ? attack : defense);
+        int baseIndex = match.Last.FrameIndex;
+        var forecast = match.PlayAndCheckForecast(mirrored ? defense : attack, mirrored ? attack : defense);
+        AssertForecastEffect(forecast, expected, baseIndex);
         var effect = AssertEffectAndLifetime(match, expected);
         int direction = expected == CombatEventType.Clash ? 0 : mirrored ? -1 : 1;
         Assert.Equal(direction, effect.DirectionX);
@@ -95,7 +122,9 @@ public sealed class CoreEffectsIntegrationTests
         var match = new Match();
         // Wait заканчивается за один кадр до контакта апперкота.
         match.Play(DecisionChoice.StartMove("uppercut"), Wait);
-        match.Play(Hold, DecisionChoice.StartMove("high_block"));
+        int baseIndex = match.Last.FrameIndex;
+        var forecast = match.PlayAndCheckForecast(Hold, DecisionChoice.StartMove("high_block"));
+        AssertForecastEffect(forecast, CombatEventType.Parry, baseIndex);
         var effect = AssertEffectAndLifetime(match, CombatEventType.Parry);
         var camera = CoordinateTransform.ForViewport(new Size(1280, 620), -18, 18, 0, 6);
         var visual = ContactEffectRenderer.Sample(camera, effect)!.Value;
@@ -123,12 +152,40 @@ public sealed class CoreEffectsIntegrationTests
         var match = new Match();
         match.Play(DecisionChoice.StartMove("quick_strike"), Wait);
         Assert.True(match.Last.Player2.BurstAvailable);
-        match.Play(Hold, DecisionChoice.Burst());
+        int baseIndex = match.Last.FrameIndex;
+        var forecast = match.PlayAndCheckForecast(Hold, DecisionChoice.Burst());
+        AssertForecastEffect(forecast, CombatEventType.Burst, baseIndex);
+        // Старое попадание остаётся в проекции для правильной истории,
+        // но не рисуется второй раз поверх живой сцены.
+        var first = forecast[0];
+        var inherited = Assert.Single(first.CombatEffects!, e => e.Type == CombatEventType.Hit);
+        Assert.True(FrameEffectsRenderer.ShouldDrawCombatEffect(in inherited, first.FrameIndex, null));
+        Assert.False(FrameEffectsRenderer.ShouldDrawCombatEffect(in inherited, first.FrameIndex, baseIndex));
         var effect = AssertEffectAndLifetime(match, CombatEventType.Burst);
         var camera = CoordinateTransform.ForViewport(new Size(1280, 620), -18, 18, 0, 6);
         var visual = CombatEffectRenderer.Sample(camera, effect)!.Value;
         var ring = CombatEffectRenderer.CreateBurst(visual, camera.Scale);
         Assert.NotEqual(ring.Spine[0], ring.Spine[^1]);
+    }
+
+    private static void AssertForecastEffect(IEnumerable<RenderFrame> frames,
+        CombatEventType type, int baseIndex)
+    {
+        Assert.Contains(frames, frame => frame.CombatEffects?.Any(effect =>
+            effect.Type == type &&
+            FrameEffectsRenderer.ShouldDrawCombatEffect(in effect, frame.FrameIndex, baseIndex)) == true);
+    }
+
+    [Fact]
+    public void ForecastOfRealDodgeUsesDefensePoseAndActualMovement()
+    {
+        var match = new Match(approach: false);
+        double startX = match.Last.Player1.Position.X / Unit;
+        var frames = match.PlayAndCheckForecast(
+            DecisionChoice.StartMove("dodge", MoveDirection.Backward), Wait);
+
+        Assert.Contains(frames, frame => frame.Player1.X < startX &&
+            frame.Player1.Pose == FighterPoseKind.Block && frame.Player1.ResolvedPose is not null);
     }
 
     private static RenderCombatEffect AssertEffectAndLifetime(Match match, CombatEventType type)
@@ -161,7 +218,7 @@ public sealed class CoreEffectsIntegrationTests
     public void EarnedEnergyWaveFollowsCoreThroughFlightAndRemoval()
     {
         var match = new Match();
-        bool retreated = false, fired = false, observed = false;
+        bool retreated = false, fired = false, observed = false, forecastProjectile = false;
         while (!observed || match.Last.Projectiles.Count != 0)
         {
             var before = match.Last;
@@ -189,10 +246,19 @@ public sealed class CoreEffectsIntegrationTests
                 else
                     first = DecisionChoice.StartMove("quick_strike");
             }
-            match.Play(first, match.Ready(PlayerId.Player2) ? Wait : Hold);
+            var second = match.Ready(PlayerId.Player2) ? Wait : Hold;
+            if (fired)
+            {
+                var forecast = match.PlayAndCheckForecast(first, second);
+                forecastProjectile |= forecast.Any(frame => frame.Projectiles is { Count: > 0 });
+            }
+            else
+                match.Play(first, second);
+
             observed |= match.Frames.Skip(before.FrameIndex + 1).Any(f => f.Projectiles.Count > 0);
         }
 
+        Assert.True(forecastProjectile);
         var timeline = match.Project();
         var flight = match.Frames.Where(f => f.Projectiles.Count > 0).ToArray();
         Assert.True(flight.Length >= 2);

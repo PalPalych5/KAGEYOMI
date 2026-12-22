@@ -3,6 +3,8 @@
              xmlns:loc="using:Kageyomi.App.Localization"
              xmlns:vm="using:Kageyomi.App.ViewModels"
              xmlns:views="using:Kageyomi.App.Views"
+             xmlns:ui="using:Kageyomi.App.Views.Ui"
+             xmlns:models="using:Kageyomi.App.Models"
              xmlns:rendering="using:Kageyomi.Rendering.Controls"
              x:Class="Kageyomi.App.Views.BattleView"
              x:DataType="vm:BattleViewModel"
@@ -388,8 +390,15 @@
             </Grid.ColumnDefinitions>
             <Border Grid.Column="1" x:Name="HudIsland" Classes="hud-island" VerticalAlignment="Top">
                 <Grid Classes="hud-inner" ColumnDefinitions="*,Auto,*">
-                    <views:FighterHud Grid.Column="0" x:Name="BlueHud" Classes="player-one" DataContext="{Binding BlueFighter}" VerticalAlignment="Top"
-                                      Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
+                    <StackPanel Grid.Column="0" VerticalAlignment="Top" Spacing="3">
+                        <views:FighterHud x:Name="BlueHud" Classes="player-one" DataContext="{Binding BlueFighter}" VerticalAlignment="Top"
+                                          ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.BlueForecastHud}"
+                                          Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
+                        <Panel IsVisible="{Binding CanEdit}">
+                            <ui:OpponentForecastPicker x:Name="BlueForecastPicker" DataContext="{Binding PredictionPanel}"
+                                IsVisible="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
+                        </Panel>
+                    </StackPanel>
                     <StackPanel Grid.Column="1" x:Name="HudCenter" Classes="hud-center" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
                         <Grid x:Name="CenterEnso" Classes="center-enso" HorizontalAlignment="Center">
                             <Image Source="/Assets/ShadowInk/Hud/Washi/enso_classic.png" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -417,8 +426,15 @@
                             </Border>
                         </Panel>
                     </StackPanel>
-                    <views:FighterHud Grid.Column="2" x:Name="RedHud" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top"
-                                      Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Spacing="3">
+                        <views:FighterHud x:Name="RedHud" Classes="player-two" DataContext="{Binding RedFighter}" VerticalAlignment="Top"
+                                          ForecastHud="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).PredictionPanel.RedForecastHud}"
+                                          Classes.active="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsRedActive}" />
+                        <Panel IsVisible="{Binding CanEdit}">
+                            <ui:OpponentForecastPicker x:Name="RedForecastPicker" DataContext="{Binding PredictionPanel}"
+                                IsVisible="{Binding $parent[views:BattleView].((vm:BattleViewModel)DataContext).IsBlueActive}" />
+                        </Panel>
+                    </StackPanel>
                 </Grid>
             </Border>
 
@@ -435,12 +451,27 @@
                 </Button>
             </StackPanel>
         </Grid>
+        <!-- Независимый от размеров HUD интерактивный слой. Пустая область Canvas
+             не имеет фона; подсказку получает только видимый текст преимущества. -->
+        <Canvas x:Name="FrameAdvantageOverlay" Grid.RowSpan="2" ZIndex="2" Background="{x:Null}"
+                IsHitTestVisible="{Binding PredictionPanel.HasForecast}">
+            <Panel x:Name="FrameAdvantageSlot" Width="180" IsVisible="{Binding PredictionPanel.HasForecast}">
+                <Border HorizontalAlignment="Center" Background="Transparent"
+                        ToolTip.Tip="{Binding PredictionPanel.Forecast.FrameAdvantageText}"
+                        ToolTip.Placement="Bottom">
+                    <TextBlock Text="{Binding PredictionPanel.AdvantageText}"
+                               Foreground="{Binding PredictionPanel.AdvantageBrush}"
+                               FontSize="12" FontWeight="SemiBold" TextAlignment="Center" />
+                </Border>
+            </Panel>
+        </Canvas>
         <ContentControl Grid.Row="1" x:Name="BattleSceneHost"
                         PointerPressed="OnArenaPointerPressed"
                         Background="Transparent" ClipToBounds="True"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <rendering:BattleSceneControl x:Name="BattleScene"
                                           Snapshot="{Binding Snapshot}" IsHitTestVisible="False"
+                                          PredictionFrames="{Binding PredictionPanel.ForecastFrames}"
                                           ShowGrid="{DynamicResource BattleShowArenaGrid}" />
         </ContentControl>
         <Border Classes="deck" Grid.Row="2" Background="#0B0B09" RenderOptions.BitmapInterpolationMode="HighQuality">

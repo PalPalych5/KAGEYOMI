@@ -159,6 +159,11 @@ public sealed class PredictionPresentation
     public bool IsPlayerEarlier => FrameAdvantageKind == PredictionFrameAdvantageKind.PlayerEarlier;
     public bool IsOpponentEarlier => FrameAdvantageKind == PredictionFrameAdvantageKind.OpponentEarlier;
 
+    // Цветовые акценты привязаны к фактическому бойцу, а не к позиции в панели.
+    public bool IsPlayerOnePerspective => ActivePlayerId == PlayerId.Player1;
+    public bool IsPlayerOneEarlier => FrameAdvantageP1 is > 0;
+    public bool IsPlayerTwoEarlier => FrameAdvantageP1 is < 0;
+
     public IReadOnlyList<PredictionEventDisplay> Events { get; private init; } = EmptyEvents;
     public bool HasEvents => Events.Count > 0;
     public string EventsEmptyText => NoEventsText;

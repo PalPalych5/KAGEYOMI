@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kageyomi.App.ViewModels"
+             xmlns:models="using:Kageyomi.App.Models"
+             x:Class="Kageyomi.App.Views.Ui.OpponentForecastPicker"
+             x:DataType="vm:PredictionPanelViewModel" x:CompileBindings="False">
+    <UserControl.Styles>
+        <Style Selector="ToggleButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Path Data="M0,3 L96,0 100,4 98,24 2,26 0,20Z" Stretch="Fill" Fill="#33231A" />
+                        <ContentPresenter Content="{TemplateBinding Content}" Margin="8,4" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Path x:Name="InkMark" Data="M0,3 L96,0 100,4 98,24 2,26 0,20Z" Stretch="Fill" Fill="Transparent" />
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="8,4" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ Path#InkMark">
+            <Setter Property="Fill" Value="#665244" />
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ Path#InkMark">
+            <Setter Property="Fill" Value="#923526" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="2" MaxWidth="260" HorizontalAlignment="Stretch">
+        <TextBlock Text="Прогноз соперника" FontSize="11" Foreground="#3A2C22" />
+        <ToggleButton x:Name="PickerToggle" IsVisible="{Binding HasOpponentOptions}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch" Foreground="#F3E2C2" Background="#33231A" BorderThickness="0" CornerRadius="0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectedOpponent.Name}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                <TextBlock Grid.Column="1" Text="⌄" Margin="6,0,0,0" />
+            </Grid>
+        </ToggleButton>
+        <TextBlock Text="Соперник продолжает" FontSize="11" Foreground="#3A2C22" IsVisible="{Binding !OpponentRequiresChoice}" />
+        <Popup ShouldUseOverlayLayer="True" PlacementTarget="{Binding #PickerToggle}" Placement="Bottom"
+               IsOpen="{Binding #PickerToggle.IsChecked, Mode=TwoWay}"
+               IsLightDismissEnabled="True">
+            <ScrollViewer x:Name="OptionsScroll" Width="{Binding #PickerToggle.Bounds.Width}" MaxHeight="220"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ListBox x:Name="Options"
+                 Background="#F033231A" Foreground="#F3E2C2" BorderThickness="0" Padding="3"
+                 ItemsSource="{Binding OpponentOptions}" SelectedItem="{Binding SelectedOpponent, Mode=TwoWay}"
+                 ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectionChanged="OnSelectionChanged">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:PredictionHypothesis">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="12" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+            </ListBox>
+            </ScrollViewer>
+        </Popup>
+    </StackPanel>
+</UserControl>

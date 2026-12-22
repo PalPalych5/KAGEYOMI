@@ -12,6 +12,7 @@ public class BattleSceneControl : Grid
     private readonly EnvironmentLayer _environment = new();
     private readonly ArenaLayer _arenaLayer = new();
     private readonly FighterLayer _fighterLayer = new();
+    private readonly PredictionLayer _predictionLayer = new();
     private readonly EffectsLayer _effectsLayer = new();
 
     private double _horizontalPan;
@@ -21,6 +22,7 @@ public class BattleSceneControl : Grid
 
     internal bool IsAutomaticCamera => _automatic;
     internal CoordinateTransform Camera => _camera;
+    internal bool HasPrediction => _predictionLayer.HasPrediction;
 
     // Предыдущая проекция именно Core, не демонстрационный Frame.
     // Храним между окнами решений; сбрасываем при разрыве последовательности.
@@ -132,12 +134,23 @@ public class BattleSceneControl : Grid
         set => SetValue(FrameProperty, value);
     }
 
+    /// <summary>Снимки гипотетического будущего. Не заменяют авторитетный Frame или Snapshot.</summary>
+    public static readonly StyledProperty<IReadOnlyList<FrameSnapshot>?> PredictionFramesProperty =
+        AvaloniaProperty.Register<BattleSceneControl, IReadOnlyList<FrameSnapshot>?>(nameof(PredictionFrames));
+
+    public IReadOnlyList<FrameSnapshot>? PredictionFrames
+    {
+        get => GetValue(PredictionFramesProperty);
+        set => SetValue(PredictionFramesProperty, value);
+    }
+
     public BattleSceneControl()
     {
         // Порядок добавления определяет порядок наложения слоёв.
         Children.Add(_environment);
         Children.Add(_arenaLayer);
         Children.Add(_fighterLayer);
+        Children.Add(_predictionLayer);
         Children.Add(_effectsLayer);
 
         ClipToBounds = true;
@@ -160,11 +173,15 @@ public class BattleSceneControl : Grid
 
         if (change.Property == SnapshotProperty)
         {
+            _predictionLayer?.Clear();
             if (Snapshot is { } snapshot)
                 ApplySnapshot(snapshot);
             else
                 _lastSnapshotFrame = null;
         }
+
+        if (change.Property == PredictionFramesProperty && _predictionLayer is not null)
+            _predictionLayer.UpdatePrediction(Frame, PredictionFrames);
 
         if (change.Property == ShowGridProperty && _arenaLayer is not null)
             UpdateCamera(Frame, track: false);
@@ -174,6 +191,7 @@ public class BattleSceneControl : Grid
             _fighterLayer is not null &&
             _effectsLayer is not null)
         {
+            _predictionLayer?.Clear();
             UpdateLayers(change.GetOldValue<RenderFrame>(), Frame);
         }
     }
@@ -243,6 +261,7 @@ public class BattleSceneControl : Grid
         _environment.UpdateCamera(_camera, Bounds.Height, _zoom);
         _arenaLayer.UpdateCamera(_camera, ShowGrid);
         _fighterLayer.UpdateCamera(_camera);
+        _predictionLayer.UpdateCamera(_camera);
         _effectsLayer.UpdateCamera(_camera);
     }
 
