@@ -15,10 +15,7 @@ internal sealed class EffectsLayer : Control
 
     internal static bool SkipEmptyInvalidation { get; set; } = true;
 
-    private readonly CombatEffectRenderer _renderer =
-        new();
-
-    private readonly ProjectileRenderer _projectileRenderer = new();
+    private readonly FrameEffectsRenderer _renderer = new();
 
     private RenderFrame _frame;
     private CoordinateTransform _camera;
@@ -55,27 +52,6 @@ internal sealed class EffectsLayer : Control
     {
         base.Render(context);
 
-        if (!_camera.IsValid)
-            return;
-
-        // Ударный мазок рисуем поверх силуэтов, перед более яркими
-        // эффектами контакта. Иначе вытянутая ударная рука скрывает его.
-        AttackTrailRenderer.Draw(context, in _camera, _frame.Player1.AttackTrail, true);
-        AttackTrailRenderer.Draw(context, in _camera, _frame.Player2.AttackTrail, false);
-
-        // Снаряды рисуются до вспышек столкновений. Исчезают вместе с записью в снимке.
-        if (_frame.Projectiles is { } projectiles)
-            foreach (var projectile in projectiles)
-                _projectileRenderer.Draw(context, in _camera, in projectile);
-
-        // Старый низкоуровневый Impact остаётся для демонстрационного режима.
-        if (_frame.Impact is { IsVisible: true } impact)
-            _renderer.Draw(context, in _camera, in impact);
-
-        if (_frame.CombatEffects is not { } effects)
-            return;
-
-        foreach (var effect in effects)
-            _renderer.Draw(context, in _camera, in effect);
+        _renderer.Draw(context, in _camera, in _frame);
     }
 }

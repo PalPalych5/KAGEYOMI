@@ -95,9 +95,12 @@
                 <Setter Property="Template">
                     <ControlTemplate>
                         <Border Background="{TemplateBinding Background}">
-                            <ItemsPresenter Name="PART_ItemsPresenter"
-                                            ItemsPanel="{TemplateBinding ItemsPanel}"
-                                            KeyboardNavigation.TabNavigation="Once" />
+                            <ScrollViewer Name="PART_ScrollViewer" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter Name="PART_ItemsPresenter"
+                                                ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                KeyboardNavigation.TabNavigation="Once" />
+                            </ScrollViewer>
                         </Border>
                     </ControlTemplate>
                 </Setter>
@@ -255,12 +258,12 @@
 
                 <Border Height="1" Background="{StaticResource PredictionPanelBorder}" />
 
-                <!-- Гипотезы соперника передаются снаружи; панель лишь показывает выбор. -->
-                <StackPanel Spacing="4">
+                <!-- Публичные гипотезы соперника: список прокручивается независимо от результатов. -->
+                <StackPanel Spacing="4" IsVisible="{Binding !UsesExternalHypothesisPicker}">
                     <TextBlock Text="Предполагаемое действие соперника" Classes="prediction-caption" />
                     <TextBlock Text="{Binding NoOpponentOptionsText}" IsVisible="{Binding !HasOpponentOptions}"
                                FontSize="12" Foreground="{StaticResource PredictionPanelMuted}" TextWrapping="Wrap" />
-                    <ListBox ItemsSource="{Binding OpponentOptions}"
+                    <ListBox MaxHeight="132" ItemsSource="{Binding OpponentOptions}"
                              SelectedItem="{Binding SelectedOpponent, Mode=TwoWay}"
                              IsVisible="{Binding HasOpponentOptions}"
                              Theme="{StaticResource PredictionHypothesisList}"
@@ -317,8 +320,8 @@
                     </Border>
 
                     <Border Classes="prediction-card prediction-advantage"
-                            Classes.player-earlier="{Binding Forecast.IsPlayerEarlier}"
-                            Classes.opponent-earlier="{Binding Forecast.IsOpponentEarlier}"
+                            Classes.player-earlier="{Binding Forecast.IsPlayerOneEarlier}"
+                            Classes.opponent-earlier="{Binding Forecast.IsPlayerTwoEarlier}"
                             Classes.equal="{Binding Forecast.IsFrameAdvantageEqual}">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Кадровое преимущество" Classes="prediction-caption" />
@@ -334,7 +337,9 @@
                                    FontSize="12" Foreground="{StaticResource PredictionPanelMuted}" TextWrapping="Wrap" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
                               IsVisible="{Binding Forecast.HasResourceData}">
-                            <Border Grid.Column="0" Classes="prediction-delta-card one">
+                            <Border Grid.Column="0" Classes="prediction-delta-card"
+                                    Classes.one="{Binding Forecast.IsPlayerOnePerspective}"
+                                    Classes.two="{Binding !Forecast.IsPlayerOnePerspective}">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{Binding Forecast.PlayerName}" FontSize="12"
                                                FontWeight="SemiBold" Foreground="{DynamicResource BattleText}"
@@ -357,7 +362,9 @@
                                     </ItemsControl>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Classes="prediction-delta-card two">
+                            <Border Grid.Column="1" Classes="prediction-delta-card"
+                                    Classes.one="{Binding !Forecast.IsPlayerOnePerspective}"
+                                    Classes.two="{Binding Forecast.IsPlayerOnePerspective}">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{Binding Forecast.OpponentName}" FontSize="12"
                                                FontWeight="SemiBold" Foreground="{DynamicResource BattleText}"
@@ -411,6 +418,7 @@
 
                     <Button Theme="{StaticResource PredictionClearButton}"
                             Content="Очистить прогноз"
+                            IsVisible="{Binding !UsesExternalHypothesisPicker}"
                             Click="OnClearForecastClick"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Очистить прогноз" />

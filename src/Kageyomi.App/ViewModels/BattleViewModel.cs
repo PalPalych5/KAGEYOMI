@@ -52,6 +52,11 @@ public sealed class BattleViewModel : ViewModelBase
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
     private bool _showActionNames = true;
+    private bool _isPredictionOpen;
+    private bool _refreshingPrediction;
+    private (IBattleSession Session, PlayerId Player, int Turn, int Frame)? _predictionContext;
+    private DecisionChoice? _lastPredictedChoice;
+    private DecisionChoice? _lastPredictedHypothesis;
     private string _playerOneName;
     private string _playerTwoName;
     private readonly bool _isTraining;
@@ -119,6 +124,8 @@ public sealed class BattleViewModel : ViewModelBase
             AcceptHandoff,
             this.WhenAnyValue(vm => vm.CanAcceptHandoff));
         RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
+        PredictionPanel.OpponentChanged += (_, _) => RefreshPrediction();
+        RefreshPrediction();
     }
 
     public event Action? MatchReset;
@@ -242,6 +249,7 @@ public sealed class BattleViewModel : ViewModelBase
             this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
             PublishSnapshot(_snapshot);
             RebuildBattleHistory();
+            RefreshPrediction();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(ActiveRibbonText));
@@ -261,6 +269,7 @@ public sealed class BattleViewModel : ViewModelBase
             this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
             PublishSnapshot(_snapshot);
             RebuildBattleHistory();
+            RefreshPrediction();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(ActiveRibbonText));
@@ -590,6 +599,158 @@ public sealed class BattleViewModel : ViewModelBase
             directionPosition: SelectedDirectionPosition,
             diOption: DiSelection);
 
+    /// <summary>Прогноз использует ту же команду с параметрами, что и подтверждение хода.</summary>
+    internal bool TryPredict(
+        DecisionChoice? opponentHypothesis,
+        out PredictionResult? result,
+        out string? error)
+    {
+        if (!CanEdit || BuildDecision() is not { } choice)
+        {
+            result = null;
+            error = "Выберите доступное действие и его параметры.";
+            return false;
+        }
+
+        return BattlePrediction.TryCalculate(
+            _session, Snapshot, choice, opponentHypothesis, out result, out error);
+    }
+
+    public PredictionPanelViewModel PredictionPanel { get; } = new() { UsesExternalHypothesisPicker = true };
+
+    public bool IsPredictionOpen
+    {
+        get => _isPredictionOpen;
+        set
+        {
+            if (_isPredictionOpen == value || (value && !CanEdit))
+                return;
+
+            this.RaiseAndSetIfChanged(ref _isPredictionOpen, value);
+            RefreshPrediction();
+        }
+    }
+
+    private void ResetPrediction()
+    {
+        _predictionContext = null;
+        _lastPredictedChoice = null;
+        _lastPredictedHypothesis = null;
+        PredictionPanel.ClearForecast(markStale: false);
+        PredictionPanel.SelectedOpponent = null;
+        if (PredictionPanel.HasOpponentOptions)
+            PredictionPanel.SetOpponentOptions(null);
+        PredictionPanel.EmptyStateText = PredictionPanelViewModel.DefaultEmptyStateText;
+        PredictionPanel.OpponentRequiresChoice = true;
+    }
+
+    private void ResetPredictionAndClose()
+    {
+        ResetPrediction();
+        if (_isPredictionOpen)
+            this.RaiseAndSetIfChanged(ref _isPredictionOpen, false, nameof(IsPredictionOpen));
+    }
+
+    private void RefreshPrediction()
+    {
+        if (_refreshingPrediction)
+            return;
+
+        _refreshingPrediction = true;
+        try
+        {
+            // Пауза временно запрещает редактирование, но не завершает окно решений.
+            if (!HasDecisionInput || _session.ActivePlayer is not { } player ||
+                _session.CurrentWindow is not { } window ||
+                window.FrameIndex != Snapshot.FrameIndex || window.TurnIndex != Snapshot.TurnIndex)
+            {
+                ResetPredictionAndClose();
+                return;
+            }
+
+            var context = (_session, player, window.TurnIndex, window.FrameIndex);
+            if (_isPaused)
+            {
+                // На паузе не проигрываем и не рассчитываем прогноз. Если окно
+                // то же, сохраняем список и выбранное предположение до возобновления.
+                // Смена игрока, кадра или сессии по-прежнему уничтожает старую гипотезу.
+                if (_predictionContext is { } pausedContext && pausedContext == context)
+                    PredictionPanel.ClearForecast(markStale: false);
+                else
+                    ResetPredictionAndClose();
+                return;
+            }
+
+            var opponent = player == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1;
+            var opponentPrompt = window.GetPrompt(opponent);
+            var opponentFighter = opponent == PlayerId.Player1 ? Snapshot.Player1 : Snapshot.Player2;
+            if (_predictionContext is not { } previous || previous != context)
+            {
+                ResetPrediction();
+                _predictionContext = context;
+                PredictionPanel.ActivePlayerId = player;
+                PredictionPanel.OpponentRequiresChoice = opponentPrompt is not null;
+                PredictionPanel.SetOpponentOptions(PredictionHypotheses.Create(opponentPrompt, opponentFighter));
+                // Это предположение по публичному списку, а не скрытая команда второго игрока.
+                PredictionPanel.SelectedOpponent = PredictionPanel.OpponentOptions.FirstOrDefault(option =>
+                    option.DecisionChoice == DecisionChoice.StartMove("wait"))
+                    ?? PredictionPanel.OpponentOptions.FirstOrDefault(option => option.DecisionChoice is DecisionChoice.ContinueChoice)
+                    ?? PredictionPanel.OpponentOptions.FirstOrDefault();
+            }
+
+            PredictionPanel.PlayerName = GetPlayerName(player);
+            PredictionPanel.OpponentName = GetPlayerName(opponent);
+
+            var hypothesis = PredictionPanel.SelectedOpponent;
+            if (BuildDecision() is not { } choice)
+            {
+                PredictionPanel.ClearForecast(markStale: false);
+                PredictionPanel.EmptyStateText = "Выберите своё действие и его параметры.";
+                return;
+            }
+
+            if (opponentPrompt is not null &&
+                (hypothesis?.DecisionChoice is null || !PredictionPanel.OpponentOptions.Contains(hypothesis)))
+            {
+                PredictionPanel.ClearForecast(markStale: false);
+                PredictionPanel.EmptyStateText = "Выберите предполагаемое действие соперника.";
+                return;
+            }
+
+            var opponentChoice = opponentPrompt is null ? null : hypothesis?.DecisionChoice;
+            if (PredictionPanel.HasForecast && _lastPredictedChoice == choice &&
+                _lastPredictedHypothesis == opponentChoice)
+                return;
+
+            if (!TryPredict(opponentChoice, out var result, out var error) || result is null)
+            {
+                PredictionPanel.ClearForecast(markStale: false);
+                PredictionPanel.EmptyStateText = error ?? "Прогноз недоступен.";
+                return;
+            }
+
+            _lastPredictedChoice = choice;
+            _lastPredictedHypothesis = opponentChoice;
+            string opponentAction = opponentPrompt is null
+                ? DescribeOngoingAction(opponentFighter)
+                : hypothesis!.Name;
+            PredictionPanel.EmptyStateText = "Измените действие или гипотезу, чтобы пересчитать прогноз.";
+            PredictionPanel.ShowForecast(result, Snapshot, DecisionSummary, opponentAction, player);
+        }
+        finally
+        {
+            _refreshingPrediction = false;
+        }
+    }
+
+    private static string DescribeOngoingAction(FighterSnapshot fighter)
+    {
+        string action = BattleActionCatalog.GetActionDisplayName(fighter.CurrentActionId);
+        return string.IsNullOrWhiteSpace(action)
+            ? "Продолжает текущее состояние"
+            : $"Продолжает: {action}";
+    }
+
     public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
 
     public string ConfirmationHelp
@@ -838,6 +999,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasSelectedAction));
         this.RaisePropertyChanged(nameof(CurrentActionLabel));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
+        RefreshPrediction();
     }
 
     internal async Task LockInAsync()
@@ -1045,6 +1207,8 @@ public sealed class BattleViewModel : ViewModelBase
     {
         if (_stopped || !_session.CanRestartInMatch) return;
 
+        IsPredictionOpen = false;
+        _predictionContext = null;
         CancelTurn();
         SelectAction(null);
         _pendingNetworkTurns.Clear();
@@ -1207,6 +1371,8 @@ public sealed class BattleViewModel : ViewModelBase
         _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         CancelTurn();
+        IsPredictionOpen = false;
+        _predictionContext = null;
         SelectAction(null);
         _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
