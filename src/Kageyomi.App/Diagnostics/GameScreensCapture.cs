@@ -291,6 +291,21 @@ internal static class GameScreensCapture
             report.AppendLine($"LocalBattleStarted={model.CurrentScreen} P1={localBattle.PlayerOneName} P2={localBattle.PlayerTwoName} HUD={localBattle.BlueFighter.Name}/{localBattle.RedFighter.Name}");
             await SaveSizesAsync(window, dir, "battle_local");
 
+            // Интерактивный прогноз строится автоматически для выбранного действия и публичной гипотезы соперника.
+            var predictionAction = localBattle.ActionGroups.SelectMany(group => group.Options)
+                .Single(option => option.Key == "quick-strike");
+            localBattle.SelectAction(predictionAction);
+            await WaitFrames(4);
+            if (!localBattle.PredictionPanel.HasForecast)
+                throw new InvalidOperationException("Prediction did not build for a selected local action.");
+            report.AppendLine(
+                $"Prediction=OK Action={localBattle.PredictionPanel.Forecast.PlayerActionName} " +
+                $"Opponent={localBattle.PredictionPanel.Forecast.OpponentActionName} " +
+                $"Frames={localBattle.PredictionPanel.Forecast.FrameCount}");
+            await SaveSizesAsync(window, dir, "battle_prediction");
+            localBattle.SelectAction(null);
+            await WaitFrames(2);
+
             // Esc без выбранного действия открывает паузу; клавиатурный маршрут не должен
             // одновременно открывать и закрывать меню.
             var escapeArgs = new KeyEventArgs
@@ -380,10 +395,40 @@ internal static class GameScreensCapture
             report.AppendLine($"ResultsFocus={FocusedLabel()}");
             var replayButton = window.GetVisualDescendants().OfType<Button>()
                 .FirstOrDefault(button => button.Name == "ReplayButton");
-            if (replayButton is { IsVisible: true })
-                throw new InvalidOperationException("Replay must stay hidden until replay integration is available.");
-            report.AppendLine($"AutoResults={model.CurrentScreen} Draw={drawResults.IsDraw} Training={drawResults.IsTraining}");
+            if (replayButton is not { IsVisible: true } || !drawResults.CanReplay)
+                throw new InvalidOperationException("Replay must be available for a complete local match recording.");
+            report.AppendLine($"AutoResults={model.CurrentScreen} Draw={drawResults.IsDraw} Training={drawResults.IsTraining} CanReplay={drawResults.CanReplay}");
             await SaveSizesAsync(window, dir, "results_draw");
+
+            Click("ReplayButton");
+            await WaitFrames(4);
+            await WaitUntil(() => model.CurrentScreen == AppScreen.Replay && model.Replay is not null, "открытие экрана повтора");
+            if (model.Replay is not { } replay || replay.FrameCount <= 0)
+                throw new InvalidOperationException("Replay did not open a recorded match.");
+            report.AppendLine($"ReplayOpened=OK Frames={replay.FrameCount}");
+            await SaveSizesAsync(window, dir, "replay");
+            var playPause = window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(button => button.Name == "PlayPauseButton");
+            if (playPause is not { IsEffectivelyEnabled: true })
+                throw new InvalidOperationException("Replay play/pause button is unavailable.");
+            int replayStartFrame = replay.Frame;
+            playPause.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Task.Delay(40);
+            await WaitFrames(2);
+            if (replay.Frame == replayStartFrame && replay.CanPlay)
+                throw new InvalidOperationException("Replay did not start playing.");
+            if (replay.IsPlaying)
+            {
+                playPause.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitFrames(2);
+                if (replay.IsPlaying)
+                    throw new InvalidOperationException("Replay did not pause.");
+            }
+            report.AppendLine($"ReplayPlayback=OK Frame={replay.Frame} Frames={replay.FrameCount} Speed={replay.SpeedIndex}");
+            Click("BackButton");
+            await WaitFrames(4);
+            if (model.CurrentScreen != AppScreen.Results || model.Replay is not null)
+                throw new InvalidOperationException("Replay did not return to results.");
 
             Click("MainMenuButton");
             await WaitFrames(5);
@@ -391,14 +436,16 @@ internal static class GameScreensCapture
                 throw new InvalidOperationException("Results -> main menu failed.");
             Shot(window, Path.Combine(dir, "menu_after_results_1280x720.png"));
 
-            // Второй короткий матч нужен только для визуальной проверки победного экрана:
-            // на текущей develop атаки ещё не подключены, поэтому бой заканчивается по времени.
+            // Второй короткий матч нужен для визуальной проверки победного экрана:
+            // бой заканчивается по времени, после чего подставляется снимок победы нокаутом.
             await StartShortLocalAsync();
             await WaitUntil(() => model.CurrentScreen == AppScreen.Results, "результаты перед проверкой победы");
             await WaitFrames(4);
             var finalSnapshot = model.Battle!.Snapshot;
             var victorySnapshot = finalSnapshot with
             {
+                FrameIndex = 600,
+                TurnIndex = 14,
                 Outcome = MatchOutcome.Knockout(PlayerId.Player1),
                 Player1 = finalSnapshot.Player1 with { Health = 42 },
                 Player2 = finalSnapshot.Player2 with { Health = 0 }
