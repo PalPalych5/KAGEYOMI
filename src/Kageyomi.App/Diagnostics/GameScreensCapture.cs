@@ -296,12 +296,10 @@ internal static class GameScreensCapture
                 .Single(option => option.Key == "quick-strike");
             localBattle.SelectAction(predictionAction);
             await WaitFrames(4);
-            if (!localBattle.PredictionPanel.HasForecast)
-                throw new InvalidOperationException("Prediction did not build for a selected local action.");
-            report.AppendLine(
-                $"Prediction=OK Action={localBattle.PredictionPanel.Forecast.PlayerActionName} " +
-                $"Opponent={localBattle.PredictionPanel.Forecast.OpponentActionName} " +
-                $"Frames={localBattle.PredictionPanel.Forecast.FrameCount}");
+            string forecastRibbon = localBattle.ActiveRibbonDisplayText;
+            if (!forecastRibbon.Contains("кадр", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Prediction ribbon did not show the forecast frame advantage.");
+            report.AppendLine($"Prediction=OK Action={localBattle.CurrentActionLabel} Ribbon={forecastRibbon}");
             await SaveSizesAsync(window, dir, "battle_prediction");
             localBattle.SelectAction(null);
             await WaitFrames(2);
