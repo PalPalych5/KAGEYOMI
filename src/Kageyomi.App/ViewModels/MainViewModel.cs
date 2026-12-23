@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.IO;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
@@ -25,7 +26,8 @@ public enum AppScreen
     LanHost,
     LanJoin,
     Battle,
-    Results
+    Results,
+    Replay
 }
 
 public sealed class MainViewModel : ViewModelBase, IDisposable
@@ -36,6 +38,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     private BattleViewModel? _battle;
     private ResultsViewModel? _results;
+    private MatchRecord? _replayRecord;
+    private ReplayViewModel? _replay;
     private bool _isBattleMenuOpen;
     private bool _isConfirmVisible;
     private AppScreen _currentScreen = AppScreen.MainMenu;
@@ -46,7 +50,14 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private LanSetupViewModel? _lanJoinSetup;
 
     private readonly SettingsViewModel _settings;
+    private IGameAudio? _audio;
+    private AudioCoordinator? _audioCoordinator;
     private bool _isSettingsOpen;
+
+    internal event Action<AppScreen, AppScreen>? ScreenChanged;
+    internal event Action<BattleViewModel?>? BattleChanged;
+    internal event Action<bool>? BattlePauseChanged;
+    internal event Action<ReplayViewModel?>? ReplayChanged;
 
     public MainViewModel() : this(PrepareSettingsPath(
         Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
@@ -160,6 +171,25 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public void AttachAudioSettingsObserver(IAudioSettingsObserver observer) =>
         _settings.AttachAudioObserver(observer);
 
+    /// <summary>
+    /// Подключает полноценную звуковую подсистему: настройки громкости и обработку
+    /// событий навигации/матча/паузы. Владелец подсистемы передаётся MainViewModel.
+    /// </summary>
+    internal void AttachGameAudio(IGameAudio audio)
+    {
+        ArgumentNullException.ThrowIfNull(audio);
+        _audioCoordinator?.Dispose();
+        _audioCoordinator = null;
+        var previous = _audio;
+        _audio = audio;
+        if (previous is not null && !ReferenceEquals(previous, audio))
+            previous.Dispose();
+        _settings.AttachAudioObserver(audio);
+        _audioCoordinator = new AudioCoordinator(this, audio);
+    }
+
+    internal IGameAudio? Audio => _audio;
+
     public void ResetSettingsToDefaults() => _settings.ResetToDefaults();
 
     public void FlushPendingSettingsSave() => _settings.FlushPendingSave();
@@ -170,7 +200,13 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _lanJoinSetup?.CancelConnection();
         if (_lanConnector is LanMatchConnector connector)
             _ = connector.DiscardPendingSessionAsync();
+        ClearReplay();
         Battle?.Stop();
+        _audioCoordinator?.Dispose();
+        _audioCoordinator = null;
+        var audio = _audio;
+        _audio = null;
+        audio?.Dispose();
         _settings.Dispose();
     }
 
@@ -183,13 +219,22 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
             // При выходе или замене матча старая операция не должна
             // продолжать публиковать кадры после смены экрана.
-            _battle?.Stop();
-            value?.SetPlaybackPaused(IsBattleMenuOpen);
+            if (_battle is not null)
+            {
+                _battle.MatchReset -= OnBattleMatchReset;
+                _battle.Stop();
+            }
+            if (value is not null)
+            {
+                value.MatchReset += OnBattleMatchReset;
+                value.SetPlaybackPaused(IsBattleMenuOpen);
+            }
             this.RaiseAndSetIfChanged(ref _battle, value);
             this.RaisePropertyChanged(nameof(HasBattle));
             this.RaisePropertyChanged(nameof(CanRestartCurrentMatch));
             this.RaisePropertyChanged(nameof(IsMainMenuVisible));
             this.RaisePropertyChanged(nameof(IsBattleVisible));
+            BattleChanged?.Invoke(value);
         }
     }
 
@@ -197,6 +242,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public MatchSetupViewModel MatchSetup => _matchSetup;
     public HowToPlayViewModel HowToPlay => _howToPlay;
     public ResultsViewModel? Results => _results;
+    public ReplayViewModel? Replay => _replay;
     public LanSetupViewModel LanHostSetup => _lanHostSetup ??= new LanSetupViewModel(LanSetupMode.Host, _lanConnector);
     public LanSetupViewModel LanJoinSetup => _lanJoinSetup ??= new LanSetupViewModel(LanSetupMode.Join, _lanConnector);
 
@@ -210,7 +256,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     public bool IsContentScreenVisible => CurrentScreen is
         AppScreen.LocalSetup or AppScreen.TrainingSetup or AppScreen.HowToPlay
-        or AppScreen.LanHost or AppScreen.LanJoin or AppScreen.Results;
+        or AppScreen.LanHost or AppScreen.LanJoin or AppScreen.Results or AppScreen.Replay;
 
     public bool IsBattleMenuOpen
     {
@@ -222,6 +268,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             Battle?.SetPlaybackPaused(value);
             this.RaisePropertyChanged(nameof(IsPauseVisible));
             this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
+            BattlePauseChanged?.Invoke(value);
         }
     }
 
@@ -292,12 +339,16 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     /// Показывает экран результатов для завершённого матча. Боевой экран остаётся
     /// смонтированным, чтобы реванш мог перезапустить ту же сессию.
     /// </summary>
-    public void ShowResults(ResultsViewModel results)
+    public void ShowResults(ResultsViewModel results) => ShowResults(results, null);
+
+    private void ShowResults(ResultsViewModel results, MatchRecord? record)
     {
         ArgumentNullException.ThrowIfNull(results);
         if (Battle is null)
             return;
 
+        ClearReplay();
+        _replayRecord = record;
         _results = results;
         this.RaisePropertyChanged(nameof(Results));
         IsConfirmVisible = false;
@@ -306,12 +357,103 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         SetScreen(AppScreen.Results);
     }
 
+    /// <summary>Формирует результаты и сохраняет запись именно завершённого матча.</summary>
+    internal bool TryShowFinishedMatchResults()
+    {
+        if (CurrentScreen != AppScreen.Battle || Results is not null ||
+            Battle is not { IsMatchFinished: true } battle || battle.TurnError is not null ||
+            battle.Snapshot.MatchStatus != MatchStatus.Finished ||
+            battle.Snapshot.Outcome.Type == MatchOutcomeType.None)
+            return false;
+
+        var record = battle.GetMatchRecordCopy();
+        if (!IsCompleteRecord(record, battle.Snapshot))
+            record = null;
+
+        var results = new ResultsViewModel(battle.Snapshot, battle.PlayerOneName,
+            battle.PlayerTwoName, battle.IsTraining, canReplay: record is not null,
+            isNetworked: battle.IsNetworked);
+        if (battle.IsNetworked)
+        {
+            results.UpdateNetworkRematchState(battle.LocalRematchRequested,
+                battle.OpponentRematchRequested, battle.IsDisconnected,
+                battle.NetworkDisconnectReason ?? battle.TurnError);
+        }
+        ShowResults(results, record);
+        return true;
+    }
+
+    private static bool IsCompleteRecord(MatchRecord? record, FrameSnapshot final)
+    {
+        if (record is null || record.InitialState.FrameIndex != 0 ||
+            record.FrameSnapshots.Count == 0 ||
+            record.FrameSnapshots[^1].FrameIndex != final.FrameIndex ||
+            record.FrameSnapshots[^1].MatchStatus != MatchStatus.Finished ||
+            record.FrameSnapshots[^1].Outcome != final.Outcome ||
+            record.Outcome != final.Outcome)
+            return false;
+
+        for (int i = 0; i < record.FrameSnapshots.Count; i++)
+        {
+            if (record.FrameSnapshots[i].FrameIndex != i)
+                return false;
+        }
+        return true;
+    }
+
+    internal bool TryOpenReplay()
+    {
+        if (CurrentScreen != AppScreen.Results || Results is not { CanReplay: true } results ||
+            _replayRecord is not { } record)
+            return false;
+
+        _replay = new ReplayViewModel(record, results.PlayerOneName, results.PlayerTwoName);
+        this.RaisePropertyChanged(nameof(Replay));
+        ReplayChanged?.Invoke(_replay);
+        SetScreen(AppScreen.Replay);
+        return true;
+    }
+
+    internal bool CloseReplay()
+    {
+        if (CurrentScreen != AppScreen.Replay || Results is null)
+            return false;
+
+        ReleaseReplayViewModel();
+        SetScreen(AppScreen.Results);
+        return true;
+    }
+
+    private void ReleaseReplayViewModel()
+    {
+        if (_replay is null) return;
+        _replay.Pause();
+        _replay = null;
+        this.RaisePropertyChanged(nameof(Replay));
+        ReplayChanged?.Invoke(null);
+    }
+
+    private void ClearReplay()
+    {
+        ReleaseReplayViewModel();
+        _replayRecord = null;
+    }
+
+    private void OnBattleMatchReset()
+    {
+        // Если соперник принял ранее запрошенный реванш во время просмотра,
+        // возвращаемся к новому авторитетному матчу, а не к устаревшим результатам.
+        if (CurrentScreen is AppScreen.Results or AppScreen.Replay)
+            DismissResults();
+    }
+
     /// <summary>Скрывает результаты и возвращает боевой экран (используется для реванша).</summary>
     public void DismissResults()
     {
         if (_results is null)
             return;
 
+        ClearReplay();
         _results = null;
         this.RaisePropertyChanged(nameof(Results));
         if (Battle is not null)
@@ -333,6 +475,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     internal void StartPreparedLocal(MatchConfiguration? configuration = null, int? timeLimitFrames = null)
     {
         var config = configuration ?? MatchConfiguration.LocalDefault;
+        ClearReplay();
         _results = null;
         this.RaisePropertyChanged(nameof(Results));
         Battle = new BattleViewModel(
@@ -366,6 +509,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
         var uiDispatch = dispatch ?? (action => Dispatcher.UIThread.Post(action));
         var adapter = new NetworkBattleSessionAdapter(session, uiDispatch);
+        ClearReplay();
         _results = null;
         this.RaisePropertyChanged(nameof(Results));
         Battle = new BattleViewModel(
@@ -384,6 +528,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public void ReturnToMenu()
     {
         IsConfirmVisible = false;
+        ClearReplay();
         _results = null;
         this.RaisePropertyChanged(nameof(Results));
         if (_lanConnector is LanMatchConnector connector)
@@ -399,6 +544,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private void SetScreen(AppScreen screen)
     {
         if (_currentScreen == screen) return;
+        var previous = _currentScreen;
         _currentScreen = screen;
         this.RaisePropertyChanged(nameof(CurrentScreen));
         this.RaisePropertyChanged(nameof(IsMainMenuVisible));
@@ -406,5 +552,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         this.RaisePropertyChanged(nameof(IsContentScreenVisible));
         this.RaisePropertyChanged(nameof(IsPauseVisible));
         this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
+        ScreenChanged?.Invoke(previous, screen);
     }
 }

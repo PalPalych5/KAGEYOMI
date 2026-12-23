@@ -26,6 +26,7 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     private string? _opponentName;
     private string _emptyStateText = DefaultEmptyStateText;
     private bool _isStale;
+    private bool _opponentRequiresChoice = true;
     private PredictionResult? _forecastResult;
     private FrameSnapshot? _forecastBaseSnapshot;
     private string? _forecastPlayerActionName;
@@ -91,6 +92,8 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     public IReadOnlyList<PredictionHypothesis> OpponentOptions => _opponentOptions;
 
     public bool HasOpponentOptions => _opponentOptions.Count > 0;
+    public bool ShowPicker => HasOpponentOptions && OpponentRequiresChoice;
+    public bool HasNonZeroAdvantage => HasForecast && Forecast.FrameAdvantage is int value && value != 0;
 
     /// <summary>
     /// Выбранная гипотеза. Двусторонняя привязка для списка; смена выбора снимает показанный
@@ -108,6 +111,65 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     public PredictionPresentation Forecast => _forecast;
 
     public bool HasForecast => _forecast.HasForecast;
+
+    /// <summary>Только рассчитанные снимки; источник теней на арене.</summary>
+    public IReadOnlyList<FrameSnapshot> ForecastFrames =>
+        HasForecast && _forecastResult is { } result ? result.FrameSnapshots : Array.Empty<FrameSnapshot>();
+
+    private BattleHudState? ForecastHud => ForecastFrames.Count == 0 ? null : BattleHudState.FromSnapshot(ForecastFrames[^1]);
+    public FighterHudDisplay? BlueForecastHud => ForecastHud?.BlueFighter;
+    public FighterHudDisplay? RedForecastHud => ForecastHud?.RedFighter;
+    public string AdvantageText => Forecast.FrameAdvantage is int value
+        ? FormatSignedFrames(value) : "—";
+    public string AdvantageCompactText => Forecast.FrameAdvantage is int value && value != 0
+        ? $"{(value > 0 ? "+" : "−")}{Math.Abs(value)} к."
+        : string.Empty;
+    public bool IsAdvantageBlue => Forecast.FrameAdvantageP1 is > 0;
+    public bool IsAdvantageRed => Forecast.FrameAdvantageP1 is < 0;
+
+    private static string FormatSignedFrames(int value)
+    {
+        int abs = Math.Abs(value);
+        string word = (abs % 100) switch
+        {
+            >= 11 and <= 14 => "кадров",
+            _ => (abs % 10) switch
+            {
+                1 => "кадр",
+                2 or 3 or 4 => "кадра",
+                _ => "кадров"
+            }
+        };
+        string sign = value > 0 ? "+" : value < 0 ? "−" : "";
+        return $"{sign}{abs} {word}";
+    }
+    public Avalonia.Media.IBrush AdvantageBrush => new Avalonia.Media.SolidColorBrush(
+        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
+        {
+            > 0 => "#1D5677", < 0 => "#962B1D", _ => "#3A2C22"
+        }));
+    public Avalonia.Media.IBrush AdvantageBorderBrush => new Avalonia.Media.SolidColorBrush(
+        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
+        {
+            > 0 => "#66539EC9", < 0 => "#66CD4634", _ => "#55C5A16D"
+        }));
+
+    private void NotifyHudForecast()
+    {
+        this.RaisePropertyChanged(nameof(BlueForecastHud));
+        this.RaisePropertyChanged(nameof(RedForecastHud));
+        this.RaisePropertyChanged(nameof(AdvantageText));
+        this.RaisePropertyChanged(nameof(AdvantageCompactText));
+        this.RaisePropertyChanged(nameof(IsAdvantageBlue));
+        this.RaisePropertyChanged(nameof(IsAdvantageRed));
+        this.RaisePropertyChanged(nameof(AdvantageBrush));
+        this.RaisePropertyChanged(nameof(AdvantageBorderBrush));
+        this.RaisePropertyChanged(nameof(HasNonZeroAdvantage));
+    }
+
+    /// <summary>Боевой экран размещает компактный выбор гипотезы рядом с ареной.</summary>
+    public bool UsesExternalHypothesisPicker { get; init; }
+
 
     /// <summary>Текст пустого состояния; можно переопределить из хоста.</summary>
     public string EmptyStateText
@@ -131,7 +193,22 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     public string StaleText => StaleMessage;
 
     /// <summary>Подпись на случай пустого списка гипотез.</summary>
-    public string NoOpponentOptionsText => NoOpponentOptionsMessage;
+    public string NoOpponentOptionsText => OpponentRequiresChoice
+        ? NoOpponentOptionsMessage
+        : "Соперник продолжает текущее действие; гипотеза не требуется.";
+
+    public bool OpponentRequiresChoice
+    {
+        get => _opponentRequiresChoice;
+        set
+        {
+            if (_opponentRequiresChoice == value)
+                return;
+            this.RaiseAndSetIfChanged(ref _opponentRequiresChoice, value);
+            this.RaisePropertyChanged(nameof(NoOpponentOptionsText));
+            this.RaisePropertyChanged(nameof(ShowPicker));
+        }
+    }
 
     /// <summary>
     /// Задаёт гипотезы соперника. Текущий выбор сохраняется, если равная гипотеза осталась в списке;
@@ -259,6 +336,8 @@ public sealed class PredictionPanelViewModel : ViewModelBase
             _forecast = PredictionPresentation.None;
             this.RaisePropertyChanged(nameof(Forecast));
             this.RaisePropertyChanged(nameof(HasForecast));
+            this.RaisePropertyChanged(nameof(ForecastFrames));
+            NotifyHudForecast();
         }
 
         bool nextStale = markStale && (_isStale || hadForecast);
@@ -280,6 +359,8 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         _forecast = forecast;
         this.RaisePropertyChanged(nameof(Forecast));
         this.RaisePropertyChanged(nameof(HasForecast));
+        this.RaisePropertyChanged(nameof(ForecastFrames));
+        NotifyHudForecast();
 
         if (_isStale)
         {

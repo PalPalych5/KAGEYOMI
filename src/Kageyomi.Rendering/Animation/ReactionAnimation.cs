@@ -28,6 +28,26 @@ internal static class ReactionAnimation
     private static readonly JointAngles Win = Stance(88, 98, 56, 100, -115, 15, .73);
     private static readonly JointAngles Lose = Stance(67, 25, -81, -90, -110, -90, .64);
 
+    internal static int? GetKnockdownGroundedFrames(FighterSnapshot fighter, RenderFighter? previous)
+    {
+        if (fighter.AnimationState != FighterAnimationState.Knockdown)
+            return null;
+        if (!fighter.Grounded)
+            return 0;
+
+        // Точный возраст берём из предыдущего кадра, а не из длительности
+        // оглушения в Core. Подсечка и захват могут иметь разные таймеры.
+        if (fighter.StateFrame == 0)
+            return 1;
+        if (previous is { } preceding)
+            return Math.Min((preceding.KnockdownGroundedFrames ?? 0) + 1, FallFrames);
+
+        // При одиночной проекции без истории точный момент приземления
+        // неизвестен. Показываем ограниченный возраст реакции; полный
+        // таймлайн всегда восстанавливает точное состояние.
+        return Math.Min(Math.Max(fighter.StateFrame, 0), FallFrames - 1) + 1;
+    }
+
     public static bool TrySample(FighterSnapshot fighter, ActionAnimationTime? time,
         RenderFighter? previous, int frameIndex, bool lowGuard, out SkeletonPose pose,
         out MovementVisualContext? movement)
@@ -48,13 +68,9 @@ internal static class ReactionAnimation
                 pose = Create(Block(fighter, lowGuard));
                 return true;
             case FighterAnimationState.Knockdown:
-                // StateFrame включает полёт. Счётчик KnockdownFrames в Core
-                // уменьшается только на земле, начиная с кадра приземления.
-                int groundedFrames = Math.Clamp(SimulationConstants.DefaultKnockdownFrames -
-                    fighter.KnockdownFrames, 0, SimulationConstants.DefaultKnockdownFrames);
-                double elapsed = Math.Min(Math.Max(0, fighter.StateFrame) + 1.0, groundedFrames);
+                int elapsed = GetKnockdownGroundedFrames(fighter, previous) ?? 0;
                 pose = fighter.Grounded
-                    ? FloorPose(Blend(AirFall, Fallen, elapsed / FallFrames))
+                    ? FloorPose(Blend(AirFall, Fallen, elapsed / (double)FallFrames))
                     : FloorPose(AirFall);
                 return true;
             case FighterAnimationState.Getup when time is { } getup && getup.Definition.Id == "getup":

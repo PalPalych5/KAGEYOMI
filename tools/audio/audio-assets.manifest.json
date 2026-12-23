@@ -1,0 +1,486 @@
+{
+  "schema": 1,
+  "generator": "tools/audio/prepare_audio_assets.py",
+  "assets": [
+    {
+      "output": "Ambience/menu_garden.wav",
+      "kind": "ambience",
+      "transform": "Декодирование FLAC, ресемплинг к 22.05 кГц, моно, нормализация RMS −28 dBFS, 1.5-секундный кроссфейд цикла.",
+      "source": {
+        "path": "freesound/606960__magnesus__wind-in-a-forest.flac",
+        "title": "Wind in a forest",
+        "author": "Magnesus",
+        "pageUrl": "https://freesound.org/people/Magnesus/sounds/606960/",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "857a9f3951d79852f2f4ce8ad71b54e53d8765a8afc20bd9c99edcb85dc05083"
+      },
+      "runtime": {
+        "bytes": 1110494,
+        "sha256": "1d6531f609ebc5a4d1ee5b627a2f4310e14f932daea06f911ee817f77844194e",
+        "durationSeconds": 25.180272,
+        "sampleRate": 22050,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -28.0,
+        "peakDb": -5.47
+      }
+    },
+    {
+      "output": "Ambience/battle_waterfall.wav",
+      "kind": "ambience",
+      "transform": "Фрагмент 00:30–01:10 исходной записи, ресемплинг 48→22.05 кГц, моно, нормализация RMS −28 dBFS, 3-секундный кроссфейд цикла.",
+      "source": {
+        "path": "park_ambience_river.wav",
+        "title": "Park ambiences",
+        "author": "Thimras",
+        "pageUrl": "https://opengameart.org/content/park-ambiences",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf"
+      },
+      "runtime": {
+        "bytes": 1631744,
+        "sha256": "6f9ab979fa58255ebd2d667fa638c0aca4a4bf626ca06feadebd443a313f5d0c",
+        "durationSeconds": 37.0,
+        "sampleRate": 22050,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -28.0,
+        "peakDb": -12.78
+      }
+    },
+    {
+      "output": "Ui/ui_click.wav",
+      "kind": "sfx",
+      "transform": "Мягкий удар по woodblock; моно, peak −3 dBFS.",
+      "source": {
+        "path": "freesound/692828__hollandm__woodblock-soft.wav",
+        "title": "Woodblock-soft.wav",
+        "author": "hollandm",
+        "pageUrl": "https://freesound.org/people/hollandm/sounds/692828/",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "995620f09197c48feeb408684d8cd6f1362248ee2bc7672066b84f57303bdad0"
+      },
+      "runtime": {
+        "bytes": 17278,
+        "sha256": "de30ee9204075f4a49b30fbf799db6acbb20626b4334f70d72a65ae8159a9822",
+        "durationSeconds": 0.195397,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -26.31,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Ui/ui_confirm.wav",
+      "kind": "sfx",
+      "transform": "Тактильный деревянный щелчок подтверждения; моно, peak −3 dBFS.",
+      "source": {
+        "path": "freesound/822568__qubodup__user-interface-elegant-wooden-confirmation-sound.wav",
+        "title": "User Interface Elegant Wooden Confirmation Sound",
+        "author": "qubodup",
+        "pageUrl": "https://freesound.org/people/qubodup/sounds/822568/",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "b5769a33ddd219dfb8a88eafd3e3610360586e00490a1e86751e003fb461df66"
+      },
+      "runtime": {
+        "bytes": 22600,
+        "sha256": "a3dd216851eddd095854ccf06b2e9f884a92fba58a82dc052b8a24f50fd8b9e9",
+        "durationSeconds": 0.255737,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -25.38,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Ui/ui_back.wav",
+      "kind": "sfx",
+      "transform": "Мягкий шелест бумаги; моно, peak −3 dBFS.",
+      "source": {
+        "path": "paper/Paper Sound - 1.wav",
+        "title": "Various Paper Sound Effects",
+        "author": "Luckius",
+        "pageUrl": "https://opengameart.org/content/various-paper-sound-effects",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "d04ac578637259182dc4c9e03664217d9c80c0da90d5784563dbe43bd6a264cc"
+      },
+      "runtime": {
+        "bytes": 43052,
+        "sha256": "a0030604250e06232c1a630b85f76f6ab016e1de01188f55b95c385c2a1b654b",
+        "durationSeconds": 0.487619,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -26.08,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Ui/ui_denied.wav",
+      "kind": "sfx",
+      "transform": "Приглушённый низкий деревянный стук отказа; моно, peak −3 dBFS.",
+      "source": {
+        "path": "wood_metal/wood_hit_05.ogg",
+        "title": "100 CC0 metal and wood SFX",
+        "author": "rubberduck",
+        "pageUrl": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "a6e1a4cfb65c4fc46248b3db84666275d466c2434c283028c7f0ce70035e75de"
+      },
+      "runtime": {
+        "bytes": 12522,
+        "sha256": "ad162da25cb327f99f340e8b2a1e4c6628654797aefa4b58a8b17aae48efe0b7",
+        "durationSeconds": 0.141474,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -23.64,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/attack_light.wav",
+      "kind": "sfx",
+      "transform": "Лёгкий замах бамбуковой палкой; моно, peak −3 dBFS.",
+      "source": {
+        "path": "swoshes/swosh-01.flac",
+        "title": "Swish - bamboo stick weapon swhoshes",
+        "author": "qubodup",
+        "pageUrl": "https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "6bacb655b1b6e6669f5b1eb44e7eaea1219b185539486c08e11240193391ebd5"
+      },
+      "runtime": {
+        "bytes": 24460,
+        "sha256": "96f0ebfb4959de649b0a9b9428818a793e8242263ba6cf1e56f134706e4d248d",
+        "durationSeconds": 0.276825,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -19.99,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/attack_heavy.wav",
+      "kind": "sfx",
+      "transform": "Тяжёлый замах бамбуковой палкой; моно, peak −3 dBFS.",
+      "source": {
+        "path": "swoshes/swosh-13.flac",
+        "title": "Swish - bamboo stick weapon swhoshes",
+        "author": "qubodup",
+        "pageUrl": "https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "a22c0da4eff26f4b6171721c830f291a0ad9fe5383f23d5f4530020e995dc4de"
+      },
+      "runtime": {
+        "bytes": 46100,
+        "sha256": "6147bc06b4bfb8932b2ee27ad6ad877c42b1ba0f05db97279ed843ee5e2a7298",
+        "durationSeconds": 0.522177,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -20.67,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/attack_super.wav",
+      "kind": "sfx",
+      "transform": "Длинный замах для суперприёма; моно, peak −3 dBFS.",
+      "source": {
+        "path": "swoshes/swosh-31.flac",
+        "title": "Swish - bamboo stick weapon swhoshes",
+        "author": "qubodup",
+        "pageUrl": "https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "ccb30350d3310eb848a832e74cdeec5ef8ebbb731898921df29c62fdce3abc65"
+      },
+      "runtime": {
+        "bytes": 123244,
+        "sha256": "8f0b9e5b841cd0ee369d4f461dacc3c458ee685db7f5f24783295bd2a2bbc0ad",
+        "durationSeconds": 1.396825,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -23.01,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/hit_light.wav",
+      "kind": "sfx",
+      "transform": "Лёгкий удар; моно, peak −3 dBFS.",
+      "source": {
+        "path": "hits_punches/hits/hit09.mp3.flac",
+        "title": "37 hits/punches",
+        "author": "Independent.nu",
+        "pageUrl": "https://opengameart.org/content/37-hitspunches",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "97666669bdb698ee5a9061a8dbe78fa6cb873f3158899f3689d5e9efdde8cf0a"
+      },
+      "runtime": {
+        "bytes": 41964,
+        "sha256": "3484d3130116798af23afa2a3d5a12faba0187a47cd86104b18807b229d65b90",
+        "durationSeconds": 0.475283,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -15.31,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/hit_heavy.wav",
+      "kind": "sfx",
+      "transform": "Сильный удар; моно, peak −3 dBFS.",
+      "source": {
+        "path": "hits_punches/hits/hit37.mp3.flac",
+        "title": "37 hits/punches",
+        "author": "Independent.nu",
+        "pageUrl": "https://opengameart.org/content/37-hitspunches",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "c851594349aeca38b64a7520ba70841dae415a321e43da5e5a9b146c8814216d"
+      },
+      "runtime": {
+        "bytes": 59480,
+        "sha256": "285b692383e7d49617da1547f1ab076ca766675b6b55185f48f8b0f7797b57ba",
+        "durationSeconds": 0.673878,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -12.89,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/block.wav",
+      "kind": "sfx",
+      "transform": "Короткий глухой удар блока; моно, peak −3 dBFS.",
+      "source": {
+        "path": "impact_blocks/impact.8.ogg",
+        "title": "10 Impact/Shield Blocks",
+        "author": "StarNinjas",
+        "pageUrl": "https://opengameart.org/content/10-impactshield-blocks",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "ea0351509f3ecb6a1e01e508de5706b37b5cadcb1b285c4656a4cf6bbf4e2784"
+      },
+      "runtime": {
+        "bytes": 48228,
+        "sha256": "60560dbb0cd6e38cbc6f05dde0f06be87f4be3153b2da4dadb028ada71e54dab",
+        "durationSeconds": 0.546304,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -27.54,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/parry.wav",
+      "kind": "sfx",
+      "transform": "Более звонкий металлический резонанс парирования; моно, peak −3 dBFS.",
+      "source": {
+        "path": "sword_clash/sword_clash.3.ogg",
+        "title": "20 Sword Sound Effects (Attacks and Clashes)",
+        "author": "StarNinjas",
+        "pageUrl": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "6c588bc79b7e4fe202e3b65fa849954d684d2d2342f6ad04813540854c421663"
+      },
+      "runtime": {
+        "bytes": 81964,
+        "sha256": "4fdc69721df2779f0ffad09b268800bcd6a08f4e6f696c54ef15c341adadd11c",
+        "durationSeconds": 0.928798,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -24.64,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/clash.wav",
+      "kind": "sfx",
+      "transform": "Столкновение атак; моно, peak −3 dBFS.",
+      "source": {
+        "path": "sword_clash/sword_clash.1.ogg",
+        "title": "20 Sword Sound Effects (Attacks and Clashes)",
+        "author": "StarNinjas",
+        "pageUrl": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "5c5e78e466ba78fe2414f2b7a2a6eb674822ccfc8a8bc9fda32be22f5dde5e69"
+      },
+      "runtime": {
+        "bytes": 89426,
+        "sha256": "df24264ad924c41377172e0d35e0c41e6197c4f98995761a4fc0b0881ae9568a",
+        "durationSeconds": 1.013401,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -23.84,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/burst.wav",
+      "kind": "sfx",
+      "transform": "Длинный звенящий акцент специального действия; моно, peak −3 dBFS.",
+      "source": {
+        "path": "sword_clash/sword_clash.9.ogg",
+        "title": "20 Sword Sound Effects (Attacks and Clashes)",
+        "author": "StarNinjas",
+        "pageUrl": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "aabd55ad99a1d171b50d741923077488a1021460fab35adf4fb7f36def49adc0"
+      },
+      "runtime": {
+        "bytes": 96300,
+        "sha256": "9ab13126ffb003761471e6f00a7243448acc652814ea5ebd07aa0a7f7a9b8c09",
+        "durationSeconds": 1.091338,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -28.1,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/knockdown.wav",
+      "kind": "sfx",
+      "transform": "Падение/сбивание с ног; моно, peak −3 dBFS.",
+      "source": {
+        "path": "100_cc0_sfx/slam_03.ogg",
+        "title": "100 CC0 SFX",
+        "author": "rubberduck",
+        "pageUrl": "https://opengameart.org/content/100-cc0-sfx",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "55ffcee85bae3555425a51b828891b6621fe1cbe792bf41e61f66a39b97345f0"
+      },
+      "runtime": {
+        "bytes": 47508,
+        "sha256": "a955e1e944d2924af863398d141e074a806229c4be161f0067f55c23aa620aee",
+        "durationSeconds": 0.538141,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -18.17,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Combat/cancel.wav",
+      "kind": "sfx",
+      "transform": "Тихий свист отмены приёма; моно, peak −3 dBFS.",
+      "source": {
+        "path": "swishes/swishes/swish-9.wav",
+        "title": "Swishes Sound Pack",
+        "author": "artisticdude",
+        "pageUrl": "https://opengameart.org/content/swishes-sound-pack",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "123883f006ce55feecbff11eea5f87c4493df4399989983037144570a23723c1"
+      },
+      "runtime": {
+        "bytes": 14912,
+        "sha256": "0aa63ee8917fb4284a6084dafafea4c68418a5e8c6c9edb08dfcf57af5369f60",
+        "durationSeconds": 0.168571,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -17.32,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Stingers/match_start.wav",
+      "kind": "sfx",
+      "transform": "Мягкий малый гонг, начало матча; обрезка до 3.0 с с затуханием 0.8 с, моно, peak −3 dBFS.",
+      "source": {
+        "path": "freesound/369428__cabled_mess__small-gong_soft-hit_raw.wav",
+        "title": "Small Gong_Soft Hit_RAW",
+        "author": "cabled_mess",
+        "pageUrl": "https://freesound.org/people/cabled_mess/sounds/369428/",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "99d1478577d8012bff9438e9b380de6cbca7d00427ec3710480c1914ca3aa780"
+      },
+      "runtime": {
+        "bytes": 264644,
+        "sha256": "86a71309fbc368435ab27d33721b60904f8a05cff887d48b420d28ddf9350103",
+        "durationSeconds": 3.0,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -19.9,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Stingers/match_defeat.wav",
+      "kind": "sfx",
+      "transform": "Низкий мягкий гонг, поражение; обрезка до 5.0 с с затуханием 1.2 с, моно, peak −3 dBFS.",
+      "source": {
+        "path": "freesound/119545__vrodge__instrument_gong_soft.aiff",
+        "title": "Instrument_gong_soft.aif",
+        "author": "vrodge",
+        "pageUrl": "https://freesound.org/people/vrodge/sounds/119545/",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "987e9ae2977d28e5a1c1d5108c5329406d53f81e2f8ed6bd0c172177ce6cbbbd"
+      },
+      "runtime": {
+        "bytes": 441044,
+        "sha256": "b581ae1f9c9015e7f6be85bf63e466a52f5dc9d6a09d223317ac661c264cc260",
+        "durationSeconds": 5.0,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -22.6,
+        "peakDb": -3.0
+      }
+    },
+    {
+      "output": "Stingers/match_draw.wav",
+      "kind": "sfx",
+      "transform": "Японский храмовый колокол, ничья; обрезка до 6.0 с с затуханием 1.5 с, моно, peak −3 dBFS.",
+      "source": {
+        "path": "freesound/668647__tec_studio__temple_bell_002.wav",
+        "title": "temple_bell_002.wav",
+        "author": "tec_studio",
+        "pageUrl": "https://freesound.org/people/tec_studio/sounds/668647/",
+        "license": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sha256": "9e98568a304e710113290b2ac72d75d94e2b3822424dda27271adb4e47cf8dea"
+      },
+      "runtime": {
+        "bytes": 529244,
+        "sha256": "eff28d6c06ad3829d280850cfd3137b930b79bb9320d94b6472d4cac78d8b8b2",
+        "durationSeconds": 6.0,
+        "sampleRate": 44100,
+        "channels": 1,
+        "subtype": "PCM_16",
+        "rmsDb": -13.09,
+        "peakDb": -3.0
+      }
+    }
+  ]
+}

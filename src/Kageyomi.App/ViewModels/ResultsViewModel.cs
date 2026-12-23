@@ -108,7 +108,7 @@ public sealed class ResultsViewModel : ViewModelBase
     /// <summary>Полный итог матча; доступен, если экрану нужны дополнительные поля модели.</summary>
     public MatchResultSummary Summary { get; }
 
-    /// <summary>Можно ли предложить просмотр повтора. Интеграция с записью повтора появится отдельно.</summary>
+    /// <summary>Можно ли просмотреть полную запись завершённого матча.</summary>
     public bool CanReplay { get; }
 
     /// <summary>Надпись-контекст: «Локальный матч» или «Тренировка».</summary>

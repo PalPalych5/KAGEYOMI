@@ -430,3 +430,10 @@ FodyWeavers.xsd
 
 # Локальные исходники и резервные копии художественных ресурсов (не входят в поставку)
 /design-workspace/
+
+# Локально генерируемые аудиоресурсы с ограниченной лицензией.
+# Исходники и готовые WAV получает tools/audio/fetch_restricted_audio.py;
+# распространять эти файлы через публичный репозиторий запрещено.
+/src/Kageyomi.App/Assets/Audio/Music/menu_theme.wav
+/src/Kageyomi.App/Assets/Audio/Music/battle_theme.wav
+/src/Kageyomi.App/Assets/Audio/Stingers/match_victory.wav

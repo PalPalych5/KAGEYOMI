@@ -38,17 +38,19 @@ public sealed class BattleHistoryLine : Grid
         AvaloniaProperty.Register<BattleHistoryLine, bool>(nameof(ShowSeparator), defaultValue: true);
 
     private readonly bool _compact;
+    private readonly bool _inlineDamage;
     private readonly TextBlock _actor;
     private readonly TextBlock _actorColon;
     private readonly TextBlock _event;
     private readonly TextBlock _consequence;
     private readonly TextBlock _damage;
     private readonly InlineGroup _group;
-    private readonly Image _separator;
+    private readonly Image? _separator;
     private readonly TextBlock _compactActor;
     private readonly TextBlock _compactDetail;
     private readonly TextBlock _compactDamage;
-    private readonly Image _compactSeparator;
+    private readonly Image? _compactSeparator;
+    private readonly TextBlock _inlineText;
     private string _actorName = string.Empty;
     private bool? _actorTooltipShown;
     private readonly UiMotion.TransitionTokenSource _revealTokens = new();
@@ -57,10 +59,30 @@ public sealed class BattleHistoryLine : Grid
     {
     }
 
-    public BattleHistoryLine(bool compact)
+    public BattleHistoryLine(bool compact) : this(compact, inlineDamage: false)
+    {
+    }
+
+    /// <summary>
+    /// Вариант строки для экрана повтора (<paramref name="inlineDamage"/> = true):
+    /// значение урона следует непосредственно за названием действия с постоянным
+    /// небольшим отступом, а не прижимается к правому краю колонки.
+    /// </summary>
+    public BattleHistoryLine(bool compact, bool inlineDamage)
     {
         _compact = compact;
+        _inlineDamage = inlineDamage;
         Focusable = false;
+
+        _inlineText = new TextBlock
+        {
+            FontSize = compact ? 12 : 13.5,
+            LineHeight = compact ? 16 : 19,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            MinWidth = 0,
+            Focusable = false
+        };
 
         _actor = CreateCell();
         _actor.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -85,18 +107,6 @@ public sealed class BattleHistoryLine : Grid
 
         _group = new InlineGroup(_actor, _actorColon, _event, _consequence, SetActorTruncated);
 
-        _separator = new Image
-        {
-            Height = 1.5,
-            Source = SeparatorSourceValue.Value,
-            Stretch = Stretch.Fill,
-            Opacity = 0.30,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            UseLayoutRounding = false,
-            IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapInterpolationMode(_separator, BitmapInterpolationMode.HighQuality);
-
         _compactActor = CreateCompactCell();
         _compactActor.TextTrimming = TextTrimming.CharacterEllipsis;
         _compactActor.IsVisible = false;
@@ -109,6 +119,27 @@ public sealed class BattleHistoryLine : Grid
         _compactDetail = CreateCompactCell();
         _compactDetail.TextWrapping = TextWrapping.Wrap;
         _compactDetail.Foreground = NeutralBrush;
+
+        if (inlineDamage)
+        {
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            RowDefinitions = new RowDefinitions("Auto");
+            Children.Add(_inlineText);
+            SetRow(_inlineText, 0);
+            return;
+        }
+
+        _separator = new Image
+        {
+            Height = 1.5,
+            Source = SeparatorSourceValue.Value,
+            Stretch = Stretch.Fill,
+            Opacity = 0.30,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            UseLayoutRounding = false,
+            IsHitTestVisible = false
+        };
+        RenderOptions.SetBitmapInterpolationMode(_separator, BitmapInterpolationMode.HighQuality);
 
         _compactSeparator = new Image
         {
@@ -186,6 +217,7 @@ public sealed class BattleHistoryLine : Grid
         _compactActor.FontFamily = family;
         _compactDetail.FontFamily = family;
         _compactDamage.FontFamily = family;
+        _inlineText.FontFamily = family;
         _group.InvalidateMeasure();
     }
 
@@ -207,8 +239,8 @@ public sealed class BattleHistoryLine : Grid
         }
         else if (change.Property == ShowSeparatorProperty)
         {
-            _separator.IsVisible = ShowSeparator;
-            _compactSeparator.IsVisible = ShowSeparator;
+            if (_separator is not null) _separator.IsVisible = ShowSeparator;
+            if (_compactSeparator is not null) _compactSeparator.IsVisible = ShowSeparator;
         }
     }
 
@@ -269,6 +301,12 @@ public sealed class BattleHistoryLine : Grid
 
     private void Rebuild()
     {
+        if (_inlineDamage)
+        {
+            RebuildInline();
+            return;
+        }
+
         if (_compact)
         {
             RebuildCompact();
@@ -319,6 +357,64 @@ public sealed class BattleHistoryLine : Grid
         _damage.Text = entry.DamageText;
         Opacity = entry.IsLatest ? 1.0 : 0.86;
         _group.InvalidateMeasure();
+    }
+
+    private void RebuildInline()
+    {
+        _inlineText.Inlines?.Clear();
+        if (Entry is not { } entry)
+        {
+            _actorName = string.Empty;
+            ToolTip.SetTip(_inlineText, null);
+            Opacity = 1;
+            return;
+        }
+
+        _actorName = entry.ActorName;
+        ToolTip.SetTip(_inlineText, string.IsNullOrWhiteSpace(entry.ActorName) ? null : entry.PlainText);
+
+        var inlines = _inlineText.Inlines!;
+        bool hasActor = !string.IsNullOrWhiteSpace(entry.ActorName);
+        if (hasActor)
+        {
+            var actorBrush = BrushFor(entry.ActorTone);
+            var actorWeight = entry.ActorTone is BattleHistoryTone.PlayerOne or BattleHistoryTone.PlayerTwo
+                ? FontWeight.SemiBold
+                : FontWeight.Normal;
+            inlines.Add(new Avalonia.Controls.Documents.Run($"{entry.ActorName}:")
+            {
+                Foreground = actorBrush,
+                FontWeight = actorWeight
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.EventText))
+        {
+            inlines.Add(new Avalonia.Controls.Documents.Run(hasActor ? $" {entry.EventText}" : entry.EventText)
+            {
+                Foreground = NeutralBrush
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.Consequence))
+        {
+            inlines.Add(new Avalonia.Controls.Documents.Run($" {entry.ConsequenceLabel}")
+            {
+                Foreground = MutedBrush
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.DamageText))
+        {
+            // Постоянный небольшой отступ (два неразрывных пробела) удерживает урон рядом с действием.
+            inlines.Add(new Avalonia.Controls.Documents.Run($"\u00A0\u00A0{entry.DamageText}")
+            {
+                Foreground = DamageBrush,
+                FontWeight = FontWeight.SemiBold
+            });
+        }
+
+        Opacity = entry.IsLatest ? 1.0 : 0.86;
     }
 
     private void RebuildCompact()

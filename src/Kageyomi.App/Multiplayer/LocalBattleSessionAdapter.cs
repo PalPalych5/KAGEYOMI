@@ -76,8 +76,12 @@ internal sealed class LocalBattleSessionAdapter : IBattleSession
 
     public GameState? GetPublicStateCopy() => _session.GetPublicStateCopy();
 
-    /// <summary>Запись локального матча для повторов подключается отдельно (Issue #41).</summary>
-    public MatchRecord? GetMatchRecordCopy() => null;
+    public PredictionResult Predict(PredictionRequest request) => _session.Predict(request);
+
+    /// <summary>Отдельная копия начального GameState завершённого матча.
+    /// Коллекции снимков, решений и событий уже неизменяемы.</summary>
+    public MatchRecord? GetMatchRecordCopy() =>
+        _session.CompletedRecord is { } record ? record with { InitialState = record.InitialState } : null;
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

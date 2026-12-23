@@ -51,7 +51,25 @@ public sealed class BattleViewModel : ViewModelBase
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
+    private bool _isEditingOpponentHypothesis;
+    private bool _suppressDeckForecastUpdate;
+    private DeckSelectionSnapshot? _savedOwnSelection;
+    private DeckSelectionSnapshot? _savedOpponentSelection;
+
+    private sealed record DeckSelectionSnapshot(
+        string? ActionKey,
+        MovementPosition? Position,
+        SpatialOption? Spatial,
+        DirectionPosition? DirectionPosition,
+        bool ArmCancel,
+        DecisionChoice? BuiltDecision);
     private bool _showActionNames = true;
+    private bool _matchFinishedSignaled;
+    private bool _isPredictionOpen;
+    private bool _refreshingPrediction;
+    private (IBattleSession Session, PlayerId Player, int Turn, int Frame)? _predictionContext;
+    private DecisionChoice? _lastPredictedChoice;
+    private DecisionChoice? _lastPredictedHypothesis;
     private string _playerOneName;
     private string _playerTwoName;
     private readonly bool _isTraining;
@@ -119,11 +137,32 @@ public sealed class BattleViewModel : ViewModelBase
             AcceptHandoff,
             this.WhenAnyValue(vm => vm.CanAcceptHandoff));
         RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
+        PredictionPanel.OpponentChanged += (_, _) => RefreshPrediction();
+        PredictionPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PredictionPanelViewModel.AdvantageCompactText)
+                or nameof(PredictionPanelViewModel.HasNonZeroAdvantage))
+            {
+                this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
+            }
+        };
+        RefreshPrediction();
     }
 
     public event Action? MatchReset;
     public event Action<string>? Disconnected;
     public event Action? NetworkStateChanged;
+
+    /// <summary>Новый логический кадр показан на экране (не вызывается при простой перерисовке).</summary>
+    internal event Action<FrameSnapshot>? FrameDisplayed;
+    /// <summary>Новые боевые события, впервые попавшие в хронику текущего матча.</summary>
+    internal event Action<IReadOnlyList<CombatEvent>>? CombatEventsPublished;
+    /// <summary>Матч впервые достиг состояния Finished (ровно один раз на матч).</summary>
+    internal event Action<MatchOutcome>? MatchFinished;
+    /// <summary>Команда игрока отклонена проверкой или хостом.</summary>
+    internal event Action? InputRejected;
+    /// <summary>Локальный матч перезапущен (реванш) без пересоздания BattleViewModel.</summary>
+    internal event Action? MatchRestarted;
 
     public bool IsNetworked => _session.IsNetworked;
     public bool CanRestartInMatch => !_stopped && _session.CanRestartInMatch;
@@ -240,11 +279,13 @@ public sealed class BattleViewModel : ViewModelBase
             var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerOne);
             if (_playerOneName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
-            PublishSnapshot(_snapshot);
+            PublishSnapshot(_snapshot, emitAudio: false);
             RebuildBattleHistory();
+            RefreshPrediction();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(ActiveRibbonText));
+        this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
             this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
             this.RaisePropertyChanged(nameof(HandoffMessage));
             this.RaisePropertyChanged(nameof(TerminalStatus));
@@ -259,19 +300,25 @@ public sealed class BattleViewModel : ViewModelBase
             var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerTwo);
             if (_playerTwoName == normalized) return;
             this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
-            PublishSnapshot(_snapshot);
+            PublishSnapshot(_snapshot, emitAudio: false);
             RebuildBattleHistory();
+            RefreshPrediction();
             this.RaisePropertyChanged(nameof(CurrentPlayer));
             this.RaisePropertyChanged(nameof(ActivePlayerLabel));
             this.RaisePropertyChanged(nameof(ActiveRibbonText));
+        this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
             this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
             this.RaisePropertyChanged(nameof(HandoffMessage));
             this.RaisePropertyChanged(nameof(TerminalStatus));
         }
     }
 
-    /// <summary>Публикует один и тот же кадр для сцены и HUD.</summary>
-    private void PublishSnapshot(FrameSnapshot snapshot)
+    /// <summary>
+    /// Публикует один и тот же кадр для сцены и HUD. emitAudio=false используется для
+    /// служебных/восстановительных публикаций, чтобы не порождать звук по кадру,
+    /// который не был реально показан как часть воспроизведения боя.
+    /// </summary>
+    private void PublishSnapshot(FrameSnapshot snapshot, bool emitAudio = true)
     {
         var previous = _hud;
         var next = BattleHudState.FromSnapshot(snapshot, _playerOneName, _playerTwoName);
@@ -299,26 +346,41 @@ public sealed class BattleViewModel : ViewModelBase
         if (previous.Turn != next.Turn) this.RaisePropertyChanged(nameof(Turn));
         if (previous.Frame != next.Frame) this.RaisePropertyChanged(nameof(Frame));
         if (blueChanged || redChanged) this.RaisePropertyChanged(nameof(CancelMarkHelp));
-        RecordCombatEvents(snapshot.Events);
+        RecordCombatEvents(snapshot.Events, emitFeedback: emitAudio);
+        if (snapshotChanged && emitAudio)
+            FrameDisplayed?.Invoke(snapshot);
+        if (_snapshot.MatchStatus == MatchStatus.Finished && !_matchFinishedSignaled)
+        {
+            _matchFinishedSignaled = true;
+            MatchFinished?.Invoke(_snapshot.Outcome);
+        }
     }
 
-    private void RecordCombatEvents(IReadOnlyList<CombatEvent>? events)
+    private void RecordCombatEvents(IReadOnlyList<CombatEvent>? events, bool emitFeedback = true)
     {
         if (events is null || events.Count == 0)
             return;
 
         bool added = false;
+        List<CombatEvent>? addedEvents = null;
         foreach (var combatEvent in events)
         {
             if (combatEvent is null || !_recordedCombatEvents.Add(combatEvent))
                 continue;
 
             _historyEvents.Add(combatEvent);
+            if (emitFeedback)
+            {
+                addedEvents ??= new List<CombatEvent>();
+                addedEvents.Add(combatEvent);
+            }
             added = true;
         }
 
         if (added)
             RebuildBattleHistory();
+        if (addedEvents is { Count: > 0 })
+            CombatEventsPublished?.Invoke(addedEvents);
     }
 
     private void RebuildBattleHistory()
@@ -351,16 +413,26 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasBattleHistory));
     }
 
-    private PlayerDecisionPrompt? ActivePrompt =>
+    private PlayerDecisionPrompt? OwnPrompt =>
         HasDecisionInput && _session.ActivePlayer is { } player
             ? _session.CurrentWindow?.GetPrompt(player)
             : null;
+
+    private PlayerDecisionPrompt? OpponentPrompt =>
+        HasDecisionInput && _session.ActivePlayer is { } player
+            ? _session.CurrentWindow?.GetPrompt(player == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1)
+            : null;
+
+    private PlayerDecisionPrompt? ActivePrompt =>
+        _isEditingOpponentHypothesis ? OpponentPrompt : OwnPrompt;
 
     private FighterSnapshot ActiveFighter
     {
         get
         {
             var fighterId = _session.ActivePlayer ?? _session.LocalPlayerId ?? PlayerId.Player1;
+            if (_isEditingOpponentHypothesis)
+                fighterId = fighterId == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1;
             return fighterId == PlayerId.Player2
                 ? Snapshot.Player2
                 : Snapshot.Player1;
@@ -513,7 +585,7 @@ public sealed class BattleViewModel : ViewModelBase
 
     public string CancelMarkHelp =>
         $"Приём можно будет прервать в окне отмены. Заряд отмены тратится только при самой отмене; " +
-        $"отметка «Отмена приёма» и «Оставить приём» заряд не тратят. Заряды: {(IsSecondPlayer ? RedFighter : BlueFighter).FreeCancels}.";
+        $"отметка «Отмена приёма» и «Оставить приём» заряд не тратят. Заряды: {(IsDeckOpponentColor ? RedFighter : BlueFighter).FreeCancels}.";
 
     public SpatialOption? SpatialSelection
     {
@@ -590,7 +662,452 @@ public sealed class BattleViewModel : ViewModelBase
             directionPosition: SelectedDirectionPosition,
             diOption: DiSelection);
 
-    public bool CanLockIn => !_isPaused && CanEdit && BuildDecision() is not null;
+    public bool CanEditOpponentHypothesis =>
+        CanEdit && PredictionPanel.OpponentRequiresChoice && PredictionPanel.HasOpponentOptions;
+
+    public string OpponentTabTooltip => CanEditOpponentHypothesis
+        ? "Задайте предполагаемое действие соперника для расчёта прогноза. Ваше действие сохраняется."
+        : "Соперник продолжает текущее действие — выбор гипотезы не требуется.";
+
+    public string ActiveRibbonDisplayText =>
+        CanEdit && PredictionPanel.HasNonZeroAdvantage
+            ? $"{ActiveRibbonText}   {PredictionPanel.AdvantageText}"
+            : ActiveRibbonText;
+
+    public bool IsEditingOpponentHypothesis
+    {
+        get => _isEditingOpponentHypothesis;
+        set => SetEditingOpponentHypothesis(value);
+    }
+
+    public bool IsEditingOwnAction
+    {
+        get => !_isEditingOpponentHypothesis;
+        set
+        {
+            if (value) SetEditingOpponentHypothesis(false);
+        }
+    }
+
+    public bool IsDeckOpponentColor => _isEditingOpponentHypothesis ? !IsSecondPlayer : IsSecondPlayer;
+    public bool IsDeckBlueColor => !IsDeckOpponentColor;
+
+    public void SetEditingOpponentHypothesis(bool editOpponent)
+    {
+        if (editOpponent && !CanEditOpponentHypothesis)
+            return;
+        if (_isEditingOpponentHypothesis == editOpponent)
+            return;
+
+        _suppressDeckForecastUpdate = true;
+        try
+        {
+            if (editOpponent)
+            {
+                _savedOwnSelection = CaptureDeckSelection();
+                _isEditingOpponentHypothesis = true;
+                LoadPlayerOptions();
+                if (_savedOpponentSelection is { } saved)
+                    RestoreDeckSelection(saved);
+                else
+                    RestoreDeckFromHypothesis(PredictionPanel.SelectedOpponent);
+            }
+            else
+            {
+                _savedOpponentSelection = CaptureDeckSelection();
+                _isEditingOpponentHypothesis = false;
+                LoadPlayerOptions();
+                if (_savedOwnSelection is { } saved)
+                    RestoreDeckSelection(saved);
+                else
+                    SelectAction(null);
+            }
+        }
+        finally
+        {
+            _suppressDeckForecastUpdate = false;
+        }
+
+        NotifyDeckModeChanged();
+        RefreshDecisionPreview(clearSubmissionError: false);
+    }
+
+    private void NotifyDeckModeChanged()
+    {
+        this.RaisePropertyChanged(nameof(IsEditingOpponentHypothesis));
+        this.RaisePropertyChanged(nameof(IsEditingOwnAction));
+        this.RaisePropertyChanged(nameof(IsDeckOpponentColor));
+        this.RaisePropertyChanged(nameof(IsDeckBlueColor));
+        this.RaisePropertyChanged(nameof(CanEditOpponentHypothesis));
+        this.RaisePropertyChanged(nameof(OpponentTabTooltip));
+        this.RaisePropertyChanged(nameof(IsFacingLeft));
+        this.RaisePropertyChanged(nameof(CanLockIn));
+        this.RaisePropertyChanged(nameof(ConfirmationHelp));
+        this.RaisePropertyChanged(nameof(CancelMarkHelp));
+    }
+
+    private DeckSelectionSnapshot CaptureDeckSelection() => new(
+        InspectedAction?.Key,
+        SelectedPosition,
+        SpatialSelection,
+        SelectedDirectionPosition,
+        ArmCancel,
+        BuildDecision());
+
+    private void RestoreDeckSelection(DeckSelectionSnapshot saved)
+    {
+        var option = saved.ActionKey is null
+            ? null
+            : ActionGroups.SelectMany(g => g.Options)
+                .Concat(ContextActions)
+                .FirstOrDefault(o => o.Key == saved.ActionKey && o.IsAvailable);
+
+        if (InspectedAction is not null)
+            InspectedAction.IsSelected = false;
+
+        _inspectedAction = option;
+        if (option is not null)
+            option.IsSelected = true;
+
+        this.RaisePropertyChanged(nameof(InspectedAction));
+        this.RaisePropertyChanged(nameof(SelectedAction));
+
+        _movementPositions = GetMovementPositions();
+        _jumpOptions = GetJumpOptions();
+        _directionPositions = GetDirectionPositions();
+        this.RaisePropertyChanged(nameof(MovementPositions));
+        this.RaisePropertyChanged(nameof(JumpOptions));
+        this.RaisePropertyChanged(nameof(DirectionPositions));
+
+        _selectedPosition = saved.Position is { } pos && _movementPositions.Contains(pos) ? pos : null;
+        _spatialSelection = saved.Spatial is { } sp &&
+            (option?.Picker == PickerKind.Di
+                ? DiOptions.Contains(sp)
+                : option?.Picker == PickerKind.Jump && _jumpOptions.Contains(sp))
+            ? sp
+            : null;
+        _selectedDirectionPosition = saved.DirectionPosition is { } dp && _directionPositions.Contains(dp) ? dp : null;
+        _armCancel = saved.ArmCancel && option?.CanArmCancel == true;
+
+        this.RaisePropertyChanged(nameof(SelectedPosition));
+        this.RaisePropertyChanged(nameof(SelectedDirection));
+        this.RaisePropertyChanged(nameof(SelectedIntensity));
+        this.RaisePropertyChanged(nameof(SpatialSelection));
+        this.RaisePropertyChanged(nameof(DiSelection));
+        this.RaisePropertyChanged(nameof(SelectedDirectionPosition));
+        this.RaisePropertyChanged(nameof(ArmCancel));
+        this.RaisePropertyChanged(nameof(ShowParameters));
+        this.RaisePropertyChanged(nameof(ShowJump));
+        this.RaisePropertyChanged(nameof(ShowDirection));
+        this.RaisePropertyChanged(nameof(ShowDi));
+        this.RaisePropertyChanged(nameof(CanArmCancel));
+        this.RaisePropertyChanged(nameof(HasParameters));
+        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+        this.RaisePropertyChanged(nameof(DecisionCardTitle));
+        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(DecisionCardCost));
+        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
+        this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
+        this.RaisePropertyChanged(nameof(IsDiAvailable));
+    }
+
+    private void RestoreDeckFromHypothesis(PredictionHypothesis? hypothesis)
+    {
+        if (hypothesis?.DecisionChoice is not { } choice)
+        {
+            SelectAction(null);
+            return;
+        }
+
+        string? actionKey = choice switch
+        {
+            DecisionChoice.StartMoveChoice m => m.ActionId.Replace('_', '-'),
+            DecisionChoice.FreeCancelChoice c => c.NextActionId.Replace('_', '-'),
+            DecisionChoice.BurstChoice => BattleActionCatalog.Burst,
+            DecisionChoice.ContinueChoice => BattleActionCatalog.Hold,
+            DecisionChoice.ReactWithDIChoice => BattleActionCatalog.Di,
+            _ => null
+        };
+
+        var option = actionKey is null
+            ? null
+            : ActionGroups.SelectMany(g => g.Options)
+                .Concat(ContextActions)
+                .FirstOrDefault(o => o.Key == actionKey && o.IsAvailable);
+
+        if (option is null)
+        {
+            SelectAction(null);
+            return;
+        }
+
+        if (InspectedAction is not null)
+            InspectedAction.IsSelected = false;
+
+        _inspectedAction = option;
+        option.IsSelected = true;
+        this.RaisePropertyChanged(nameof(InspectedAction));
+        this.RaisePropertyChanged(nameof(SelectedAction));
+
+        _movementPositions = GetMovementPositions();
+        _jumpOptions = GetJumpOptions();
+        _directionPositions = GetDirectionPositions();
+        this.RaisePropertyChanged(nameof(MovementPositions));
+        this.RaisePropertyChanged(nameof(JumpOptions));
+        this.RaisePropertyChanged(nameof(DirectionPositions));
+
+        _selectedPosition = null;
+        _spatialSelection = null;
+        _selectedDirectionPosition = null;
+        _armCancel = false;
+
+        if (choice is DecisionChoice.ReactWithDIChoice diChoice)
+        {
+            _spatialSelection = DiOptions.FirstOrDefault(o =>
+                BattleDecisionAdapter.CreateDecision(option, null, ActiveFighter.Facing, false, diOption: o) == diChoice);
+        }
+        else if (choice is DecisionChoice.StartMoveChoice sm)
+        {
+            _armCancel = sm.ArmFreeCancel && option.CanArmCancel;
+            ApplyMoveChoiceParameters(option, sm.Direction, sm.Intensity);
+        }
+        else if (choice is DecisionChoice.FreeCancelChoice fc)
+        {
+            _armCancel = fc.ArmFreeCancel && option.CanArmCancel;
+            ApplyMoveChoiceParameters(option, fc.Direction, fc.Intensity);
+        }
+
+        this.RaisePropertyChanged(nameof(SelectedPosition));
+        this.RaisePropertyChanged(nameof(SelectedDirection));
+        this.RaisePropertyChanged(nameof(SelectedIntensity));
+        this.RaisePropertyChanged(nameof(SpatialSelection));
+        this.RaisePropertyChanged(nameof(DiSelection));
+        this.RaisePropertyChanged(nameof(SelectedDirectionPosition));
+        this.RaisePropertyChanged(nameof(ArmCancel));
+        this.RaisePropertyChanged(nameof(ShowParameters));
+        this.RaisePropertyChanged(nameof(ShowJump));
+        this.RaisePropertyChanged(nameof(ShowDirection));
+        this.RaisePropertyChanged(nameof(ShowDi));
+        this.RaisePropertyChanged(nameof(CanArmCancel));
+        this.RaisePropertyChanged(nameof(HasParameters));
+        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+        this.RaisePropertyChanged(nameof(DecisionCardTitle));
+        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(DecisionCardCost));
+        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
+        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
+        this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
+        this.RaisePropertyChanged(nameof(IsDiAvailable));
+    }
+
+    private void ApplyMoveChoiceParameters(ActionOption option, MoveDirection direction, MoveIntensity intensity)
+    {
+        bool wantLeft = direction == MoveDirection.Forward
+            ? ActiveFighter.Facing == FacingDirection.Left
+            : direction == MoveDirection.Backward && ActiveFighter.Facing != FacingDirection.Left;
+
+        if (option.UsesMovementParameters && _movementPositions.Count > 0)
+        {
+            _selectedPosition = _movementPositions.FirstOrDefault(p =>
+                (direction == MoveDirection.Neutral && p.IsNeutral)
+                || (!p.IsNeutral && p.PointsLeft == wantLeft && p.Intensity?.Level == IntensityLevel(intensity)))
+                ?? _movementPositions.FirstOrDefault();
+        }
+        else if (option.Picker == PickerKind.Jump && _jumpOptions.Count > 0)
+        {
+            _spatialSelection = _jumpOptions.FirstOrDefault(j =>
+                BattleDecisionAdapter.CreateDecision(option, null, ActiveFighter.Facing, _armCancel, jump: j)
+                is DecisionChoice.StartMoveChoice jc && jc.Direction == direction && jc.Intensity == intensity)
+                ?? _jumpOptions.FirstOrDefault();
+        }
+        else if (option.Picker == PickerKind.Direction && _directionPositions.Count > 0)
+        {
+            _selectedDirectionPosition = _directionPositions.FirstOrDefault(d =>
+                (direction == MoveDirection.Neutral && d.PointsLeft == false)
+                || (direction != MoveDirection.Neutral && d.PointsLeft == wantLeft))
+                ?? _directionPositions.FirstOrDefault();
+        }
+    }
+
+    private static int IntensityLevel(MoveIntensity intensity) => intensity switch
+    {
+        MoveIntensity.Low => 1,
+        MoveIntensity.High => 3,
+        _ => 2
+    };
+
+    private DecisionChoice? BuildOwnDecision() =>
+        _isEditingOpponentHypothesis ? _savedOwnSelection?.BuiltDecision : BuildDecision();
+
+    /// <summary>Прогноз использует ту же команду с параметрами, что и подтверждение хода.</summary>
+    internal bool TryPredict(
+        DecisionChoice? opponentHypothesis,
+        out PredictionResult? result,
+        out string? error)
+    {
+        if (!CanEdit || BuildOwnDecision() is not { } choice)
+        {
+            result = null;
+            error = "Выберите доступное действие и его параметры.";
+            return false;
+        }
+
+        return BattlePrediction.TryCalculate(
+            _session, Snapshot, choice, opponentHypothesis, out result, out error);
+    }
+
+    public PredictionPanelViewModel PredictionPanel { get; } = new() { UsesExternalHypothesisPicker = true };
+
+    public bool IsPredictionOpen
+    {
+        get => _isPredictionOpen;
+        set
+        {
+            if (_isPredictionOpen == value || (value && !CanEdit))
+                return;
+
+            this.RaiseAndSetIfChanged(ref _isPredictionOpen, value);
+            RefreshPrediction();
+        }
+    }
+
+    private void ResetPrediction()
+    {
+        bool wasEditingOpponent = _isEditingOpponentHypothesis;
+        _isEditingOpponentHypothesis = false;
+        _savedOwnSelection = null;
+        _savedOpponentSelection = null;
+        _predictionContext = null;
+        _lastPredictedChoice = null;
+        _lastPredictedHypothesis = null;
+        PredictionPanel.ClearForecast(markStale: false);
+        PredictionPanel.SelectedOpponent = null;
+        if (PredictionPanel.HasOpponentOptions)
+            PredictionPanel.SetOpponentOptions(null);
+        PredictionPanel.EmptyStateText = PredictionPanelViewModel.DefaultEmptyStateText;
+        PredictionPanel.OpponentRequiresChoice = true;
+        if (wasEditingOpponent)
+        {
+            LoadPlayerOptions();
+            NotifyDeckModeChanged();
+        }
+        else
+        {
+            this.RaisePropertyChanged(nameof(CanEditOpponentHypothesis));
+            this.RaisePropertyChanged(nameof(OpponentTabTooltip));
+        }
+    }
+
+    private void ResetPredictionAndClose()
+    {
+        ResetPrediction();
+        if (_isPredictionOpen)
+            this.RaiseAndSetIfChanged(ref _isPredictionOpen, false, nameof(IsPredictionOpen));
+    }
+
+    private void RefreshPrediction()
+    {
+        if (_refreshingPrediction)
+            return;
+
+        _refreshingPrediction = true;
+        try
+        {
+            // Пауза временно запрещает редактирование, но не завершает окно решений.
+            if (!HasDecisionInput || _session.ActivePlayer is not { } player ||
+                _session.CurrentWindow is not { } window ||
+                window.FrameIndex != Snapshot.FrameIndex || window.TurnIndex != Snapshot.TurnIndex)
+            {
+                ResetPredictionAndClose();
+                return;
+            }
+
+            var context = (_session, player, window.TurnIndex, window.FrameIndex);
+            if (_isPaused)
+            {
+                // На паузе не проигрываем и не рассчитываем прогноз. Если окно
+                // то же, сохраняем список и выбранное предположение до возобновления.
+                // Смена игрока, кадра или сессии по-прежнему уничтожает старую гипотезу.
+                if (_predictionContext is { } pausedContext && pausedContext == context)
+                    PredictionPanel.ClearForecast(markStale: false);
+                else
+                    ResetPredictionAndClose();
+                return;
+            }
+
+            var opponent = player == PlayerId.Player1 ? PlayerId.Player2 : PlayerId.Player1;
+            var opponentPrompt = window.GetPrompt(opponent);
+            var opponentFighter = opponent == PlayerId.Player1 ? Snapshot.Player1 : Snapshot.Player2;
+            if (_predictionContext is not { } previous || previous != context)
+            {
+                ResetPrediction();
+                _predictionContext = context;
+                PredictionPanel.ActivePlayerId = player;
+                PredictionPanel.OpponentRequiresChoice = opponentPrompt is not null;
+                PredictionPanel.SetOpponentOptions(PredictionHypotheses.Create(opponentPrompt, opponentFighter));
+                // Это предположение по публичному списку, а не скрытая команда второго игрока.
+                PredictionPanel.SelectedOpponent = PredictionPanel.OpponentOptions.FirstOrDefault(option =>
+                    option.DecisionChoice == DecisionChoice.StartMove("wait"))
+                    ?? PredictionPanel.OpponentOptions.FirstOrDefault(option => option.DecisionChoice is DecisionChoice.ContinueChoice)
+                    ?? PredictionPanel.OpponentOptions.FirstOrDefault();
+            }
+
+            PredictionPanel.PlayerName = GetPlayerName(player);
+            PredictionPanel.OpponentName = GetPlayerName(opponent);
+
+            var hypothesis = PredictionPanel.SelectedOpponent;
+            this.RaisePropertyChanged(nameof(CanEditOpponentHypothesis));
+            if (BuildOwnDecision() is not { } choice)
+            {
+                PredictionPanel.ClearForecast(markStale: false);
+                PredictionPanel.EmptyStateText = "Выберите своё действие и его параметры.";
+                return;
+            }
+
+            if (opponentPrompt is not null &&
+                (hypothesis?.DecisionChoice is null || !PredictionPanel.OpponentOptions.Contains(hypothesis)))
+            {
+                PredictionPanel.ClearForecast(markStale: false);
+                PredictionPanel.EmptyStateText = "Выберите предполагаемое действие соперника.";
+                return;
+            }
+
+            var opponentChoice = opponentPrompt is null ? null : hypothesis?.DecisionChoice;
+            if (PredictionPanel.HasForecast && _lastPredictedChoice == choice &&
+                _lastPredictedHypothesis == opponentChoice)
+                return;
+
+            if (!TryPredict(opponentChoice, out var result, out var error) || result is null)
+            {
+                PredictionPanel.ClearForecast(markStale: false);
+                PredictionPanel.EmptyStateText = error ?? "Прогноз недоступен.";
+                return;
+            }
+
+            _lastPredictedChoice = choice;
+            _lastPredictedHypothesis = opponentChoice;
+            string opponentAction = opponentPrompt is null
+                ? DescribeOngoingAction(opponentFighter)
+                : hypothesis!.Name;
+            PredictionPanel.EmptyStateText = "Измените действие или гипотезу, чтобы пересчитать прогноз.";
+            PredictionPanel.ShowForecast(result, Snapshot, DecisionSummary, opponentAction, player);
+        }
+        finally
+        {
+            _refreshingPrediction = false;
+        }
+    }
+
+    private static string DescribeOngoingAction(FighterSnapshot fighter)
+    {
+        string action = BattleActionCatalog.GetActionDisplayName(fighter.CurrentActionId);
+        return string.IsNullOrWhiteSpace(action)
+            ? "Продолжает текущее состояние"
+            : $"Продолжает: {action}";
+    }
+
+    public bool CanLockIn => !_isPaused && CanEdit && !_isEditingOpponentHypothesis && BuildDecision() is not null;
 
     public string ConfirmationHelp
     {
@@ -776,7 +1293,16 @@ public sealed class BattleViewModel : ViewModelBase
 
     public bool CancelCurrentSelection()
     {
-        if (!CanEdit || !HasSelectedAction)
+        if (!CanEdit)
+            return false;
+
+        if (_isEditingOpponentHypothesis)
+        {
+            SetEditingOpponentHypothesis(false);
+            return true;
+        }
+
+        if (!HasSelectedAction)
             return false;
 
         SelectAction(null);
@@ -838,11 +1364,25 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasSelectedAction));
         this.RaisePropertyChanged(nameof(CurrentActionLabel));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
+        if (!_suppressDeckForecastUpdate && _isEditingOpponentHypothesis)
+        {
+            var hypChoice = BuildDecision();
+            if (hypChoice is not null)
+            {
+                var match = PredictionPanel.OpponentOptions.FirstOrDefault(o => o.DecisionChoice == hypChoice);
+                if (match is not null && !ReferenceEquals(PredictionPanel.SelectedOpponent, match))
+                    PredictionPanel.SelectedOpponent = match;
+            }
+            return;
+        }
+        if (!_suppressDeckForecastUpdate)
+            RefreshPrediction();
     }
 
     internal async Task LockInAsync()
     {
-        if (!CanLockIn ||
+        if (_isEditingOpponentHypothesis ||
+            !CanLockIn ||
             _session.ActivePlayer is not { } player ||
             _session.CurrentWindow is not { } window ||
             BuildDecision() is not { } choice)
@@ -877,6 +1417,7 @@ public sealed class BattleViewModel : ViewModelBase
                     _submissionError = string.IsNullOrWhiteSpace(result.ErrorMessage)
                         ? "Команда отклонена."
                         : result.ErrorMessage;
+                    InputRejected?.Invoke();
                 }
                 return;
             }
@@ -949,7 +1490,7 @@ public sealed class BattleViewModel : ViewModelBase
             if (!ReferenceEquals(_turnCancellation, cancellation) || token.IsCancellationRequested)
                 return;
 
-            RecordCombatEvents(turn.CombatEvents);
+            RecordCombatEvents(turn.CombatEvents, emitFeedback: false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -1045,6 +1586,8 @@ public sealed class BattleViewModel : ViewModelBase
     {
         if (_stopped || !_session.CanRestartInMatch) return;
 
+        IsPredictionOpen = false;
+        _predictionContext = null;
         CancelTurn();
         SelectAction(null);
         _pendingNetworkTurns.Clear();
@@ -1057,13 +1600,15 @@ public sealed class BattleViewModel : ViewModelBase
         _playback.SetPaused(_isPaused);
         _turnError = null;
         _turnErrorFromDisconnect = false;
+        _matchFinishedSignaled = false;
         ClearBattleHistory();
 
-        PublishSnapshot(_session.Snapshot);
+        PublishSnapshot(_session.Snapshot, emitAudio: false);
 
         _submissionError = null;
         LoadPlayerOptions();
         RefreshWindow();
+        MatchRestarted?.Invoke();
     }
 
     private void SubscribeToSession(IBattleSession session)
@@ -1154,9 +1699,9 @@ public sealed class BattleViewModel : ViewModelBase
                 }
 
                 if (turn.FrameSnapshots.Count > 0)
-                    PublishSnapshot(turn.FinalSnapshot);
+                    PublishSnapshot(turn.FinalSnapshot, emitAudio: false);
 
-                RecordCombatEvents(turn.CombatEvents);
+                RecordCombatEvents(turn.CombatEvents, emitFeedback: false);
                 _activeNetworkTurn = null;
             }
         }
@@ -1194,6 +1739,7 @@ public sealed class BattleViewModel : ViewModelBase
 
         _choiceRejectionVersion++;
         _submissionError = string.IsNullOrWhiteSpace(reason) ? "Команда отклонена хостом." : reason;
+        InputRejected?.Invoke();
         LoadPlayerOptions();
         RefreshWindow();
     }
@@ -1207,6 +1753,8 @@ public sealed class BattleViewModel : ViewModelBase
         _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         CancelTurn();
+        IsPredictionOpen = false;
+        _predictionContext = null;
         SelectAction(null);
         _playback = _createPlayback();
         _playback.SetPaused(_isPaused);
@@ -1216,8 +1764,9 @@ public sealed class BattleViewModel : ViewModelBase
         _networkDisconnectTitle = null;
         _networkDisconnectDetail = null;
         _submissionError = null;
+        _matchFinishedSignaled = false;
         ClearBattleHistory();
-        PublishSnapshot(_session.Snapshot);
+        PublishSnapshot(_session.Snapshot, emitAudio: false);
         LoadPlayerOptions();
         RefreshWindow();
         MatchReset?.Invoke();
@@ -1233,15 +1782,15 @@ public sealed class BattleViewModel : ViewModelBase
         if (isFinished)
         {
             if (_activeNetworkTurn is { } activeTurn)
-                RecordCombatEvents(activeTurn.CombatEvents);
+                RecordCombatEvents(activeTurn.CombatEvents, emitFeedback: false);
             foreach (var pendingTurn in _pendingNetworkTurns)
-                RecordCombatEvents(pendingTurn.CombatEvents);
+                RecordCombatEvents(pendingTurn.CombatEvents, emitFeedback: false);
 
             if (_snapshot.MatchStatus != MatchStatus.Finished)
             {
                 var finishedSnapshot = GetAuthoritativeFinishedSnapshot();
                 if (finishedSnapshot is not null)
-                    PublishSnapshot(finishedSnapshot);
+                    PublishSnapshot(finishedSnapshot, emitAudio: false);
             }
         }
 
@@ -1471,6 +2020,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CurrentPlayer));
         this.RaisePropertyChanged(nameof(ActivePlayerLabel));
         this.RaisePropertyChanged(nameof(ActiveRibbonText));
+        this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
         this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
         this.RaisePropertyChanged(nameof(IsSecondPlayer));
         this.RaisePropertyChanged(nameof(IsFacingLeft));
@@ -1489,6 +2039,8 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
         this.RaisePropertyChanged(nameof(HasDecisionCardCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
+        this.RaisePropertyChanged(nameof(CanEditOpponentHypothesis));
+        this.RaisePropertyChanged(nameof(OpponentTabTooltip));
         RefreshDecisionPreview(clearSubmissionError: false);
     }
     private sealed class ActionTileSelectionCommand(Action<ActionOption?> execute) : ICommand

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Views.Ui;
 
 namespace Kageyomi.App.Views;

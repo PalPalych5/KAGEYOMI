@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 
 namespace Kageyomi.App.Views.Screens;
@@ -96,6 +97,7 @@ public partial class MatchSetupView : UserControl
     {
         if (!e.Handled && e.Key == Key.Escape)
         {
+            UiAudio.Request(this, AudioUiCue.Back);
             e.Handled = true;
             BackRequested?.Invoke(this, new RoutedEventArgs());
             return;
@@ -103,6 +105,7 @@ public partial class MatchSetupView : UserControl
 
         if (!e.Handled && e.Key == Key.Enter && DataContext is MatchSetupViewModel)
         {
+            UiAudio.Request(this, AudioUiCue.Confirm);
             e.Handled = true;
             RequestStart();
             return;

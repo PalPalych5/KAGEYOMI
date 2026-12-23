@@ -102,7 +102,7 @@ public sealed class TypographyTests
         Assert.DoesNotContain("LineHeight\" Value=\"64\"", menuXaml);
 
         var battleXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "BattleView.axaml"));
-        Assert.Contains("Value=\"5,1,8,3\"", battleXaml);
+        Assert.Contains("Value=\"10,1,12,3\"", battleXaml);
         Assert.Contains("RowDefinitions=\"Auto,*,Auto\"", battleXaml);
 
         var shadowXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "ShadowInk.axaml"));

@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
 using Avalonia.Controls;
@@ -92,6 +93,7 @@ public partial class BattleView : UserControl
             if (_movementPointer == e.Pointer) _movementPointer = null;
         };
         SizeChanged += (_, args) => UpdateLayoutForWidth(args.NewSize.Width);
+        LayoutUpdated += (_, _) => UpdateFrameAdvantagePosition();
         ActionLayout.PropertyChanged += (_, args) =>
         {
             if (args.Property != IsVisibleProperty)
@@ -232,6 +234,26 @@ public partial class BattleView : UserControl
         if (!EnableResizeGuard || _lastExpandedWidth != expanded) { _lastExpandedWidth = expanded; Resources["ExpandedWidth"] = expanded; }
         if (!EnableResizeGuard || _lastTileWidth != tile) { _lastTileWidth = tile; Resources["TileWidth"] = tile; }
         if (!EnableResizeGuard || _lastSuperWidth != superWidth) { _lastSuperWidth = superWidth; Resources["SuperWidth"] = superWidth; }
+    }
+
+    private void UpdateFrameAdvantagePosition()
+    {
+        if (!FrameAdvantageSlot.IsVisible ||
+            ActiveRibbonSlot.TranslatePoint(new Point(0, 0), FrameAdvantageOverlay) is not { } anchor)
+            return;
+
+        // Прозрачная область подсказки точно перекрывает ленту активного игрока
+        // без добавления второго мазка и без влияния на высоту HUD.
+        double width = Math.Max(1, ActiveRibbonSlot.Bounds.Width);
+        double height = Math.Max(1, ActiveRibbonSlot.Bounds.Height);
+        if (Math.Abs(FrameAdvantageSlot.Width - width) > 0.5)
+            FrameAdvantageSlot.Width = width;
+        if (Math.Abs(FrameAdvantageSlot.Height - height) > 0.5)
+            FrameAdvantageSlot.Height = height;
+        if (Canvas.GetLeft(FrameAdvantageSlot) != anchor.X)
+            Canvas.SetLeft(FrameAdvantageSlot, anchor.X);
+        if (Canvas.GetTop(FrameAdvantageSlot) != anchor.Y)
+            Canvas.SetTop(FrameAdvantageSlot, anchor.Y);
     }
 
     private void AttachBattleModel()
@@ -524,6 +546,15 @@ public partial class BattleView : UserControl
             return;
 
         _confirmOnSpaceRelease = false;
+        // Туннельный обработчик получает Esc раньше списка. Открытый прогноз
+        // закрывается первым, не отменяя выбранное действие и не вызывая паузу.
+        if (_observedBattle?.CancelCurrentSelection() == true)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        UiAudio.Request(this, AudioUiCue.Back);
         var closedTooltip = CloseTooltips();
         if (DataContext is BattleViewModel battle && battle.CancelCurrentSelection())
             Focus();
@@ -547,6 +578,7 @@ public partial class BattleView : UserControl
         }
         else if (e.Key == Key.B && DataContext is BattleViewModel { CanEdit: true } battle && battle.Burst.IsAvailable)
         {
+            UiAudio.Request(this, AudioUiCue.Click);
             battle.SelectActionCommand.Execute(battle.Burst).Subscribe(_ => { });
             e.Handled = true;
         }
@@ -561,6 +593,7 @@ public partial class BattleView : UserControl
         {
             if (_confirmOnSpaceRelease && IsFocused && ConfirmDecision.Command?.CanExecute(null) == true)
             {
+                UiAudio.Request(this, AudioUiCue.Confirm);
                 OnDecisionTransition(this, e);
                 ConfirmDecision.Command.Execute(null);
                 e.Handled = true;

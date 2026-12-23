@@ -6,7 +6,7 @@ namespace Kageyomi.App.Views.Ui;
 
 /// <summary>
 /// Изолированная панель прогноза. Подключается только явно, через DataContext типа
-/// <see cref="PredictionPanelViewModel"/>; в текущем боевом экране не используется.
+/// <see cref="PredictionPanelViewModel"/>; боевой экран передаёт этот контекст.
 /// Готовый прогноз, снимок и гипотезы передаёт внешний контроллер (Issue #40).
 /// </summary>
 public partial class PredictionPanel : UserControl

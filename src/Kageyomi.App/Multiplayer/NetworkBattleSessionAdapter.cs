@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.Core;
@@ -17,6 +18,8 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
     private readonly Action<Action> _dispatch;
     private readonly object _disposeGate = new();
     private FrameSnapshot _snapshot;
+    // Начальный авторитетный снимок приходит с handshake и при реванше.
+    private FrameSnapshot _initialSnapshot;
     private bool _isDisconnected;
     private bool _disconnectNotified;
     private string? _disconnectReason;
@@ -32,6 +35,7 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
         _dispatch = dispatch;
         _snapshot = session.CurrentSnapshot
             ?? throw new InvalidOperationException("Сетевая сессия не содержит начального снимка состояния.");
+        _initialSnapshot = _snapshot;
 
         if (session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
         {
@@ -126,7 +130,29 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 
     public GameState? GetPublicStateCopy() => _session.GetPublicStateCopy();
 
-    public MatchRecord? GetMatchRecordCopy() => _session.GetMatchRecordCopy();
+    public MatchRecord? GetMatchRecordCopy()
+    {
+        var record = _session.GetMatchRecordCopy();
+        if (record is null) return null;
+
+        // Core LAN записывает кадры разрешённых ходов, без кадра handshake.
+        // Дополняем копию на уровне App реальным начальным снимком.
+        // Не создаём кадры с помощью повторной симуляции или догадок.
+        int firstIndex = record.InitialState.FrameIndex;
+        if (record.FrameSnapshots.Count > 0 && record.FrameSnapshots[0].FrameIndex == firstIndex)
+            return record;
+
+        var initial = _initialSnapshot;
+        if (initial.FrameIndex != firstIndex || initial.TurnIndex != record.InitialState.TurnIndex ||
+            record.FrameSnapshots.Count > 0 && (long)record.FrameSnapshots[0].FrameIndex != (long)firstIndex + 1)
+            return record; // Неполная история не должна маскироваться под полный повтор.
+
+        return record with
+        {
+            FrameSnapshots = new[] { initial }.Concat(record.FrameSnapshots).ToArray(),
+            CombatEvents = initial.Events.Concat(record.CombatEvents).ToArray()
+        };
+    }
 
     public ValueTask DisposeAsync()
     {
@@ -252,10 +278,16 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 
     private void OnSessionMatchReset()
     {
+        // Захватываем именно снимок реванша при получении события,
+        // а не более поздний кадр к моменту обработки на UI-потоке.
+        var initial = _session.CurrentSnapshot;
         DispatchIfActive(() =>
         {
-            if (_session.CurrentSnapshot is { } current)
-                _snapshot = current;
+            if (initial is not null)
+            {
+                _snapshot = initial;
+                _initialSnapshot = initial;
+            }
 
             MatchReset?.Invoke();
         });

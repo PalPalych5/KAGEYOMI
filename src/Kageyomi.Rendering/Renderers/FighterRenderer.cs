@@ -14,6 +14,11 @@ public sealed class FighterRenderer
     private static readonly IBrush PlayerTwoInk = new SolidColorBrush(InkColor(false));
     private static readonly IBrush PlayerOneHeadband = new SolidColorBrush(HeadbandColor(true));
     private static readonly IBrush PlayerTwoHeadband = new SolidColorBrush(HeadbandColor(false));
+    private static readonly IBrush PlayerOneGhost = new SolidColorBrush(Color.FromArgb(124, 157, 211, 235));
+    private static readonly IBrush PlayerTwoGhost = new SolidColorBrush(Color.FromArgb(124, 232, 161, 151));
+    private static readonly IBrush PlayerOneGhostBand = new SolidColorBrush(Color.FromArgb(148, 185, 225, 247));
+    private static readonly IBrush PlayerTwoGhostBand = new SolidColorBrush(Color.FromArgb(148, 245, 193, 184));
+
 
     internal static Color InkColor(bool isPlayerOne) =>
         Color.Parse(isPlayerOne ? "#111111" : "#191919");
@@ -103,6 +108,23 @@ public sealed class FighterRenderer
     internal void Draw(DrawingContext context, in CoordinateTransform transform,
         in RenderFighter fighter, bool isPlayerOne)
     {
+        DrawSilhouette(context, in transform, in fighter, isPlayerOne,
+            isPlayerOne ? PlayerOneInk : PlayerTwoInk,
+            isPlayerOne ? PlayerOneHeadband : PlayerTwoHeadband);
+    }
+
+    /// <summary>Тот же скелет и ткань, но полупрозрачная тушь без боевых эффектов.</summary>
+    internal void DrawGhost(DrawingContext context, in CoordinateTransform transform,
+        in RenderFighter fighter, bool isPlayerOne)
+    {
+        DrawSilhouette(context, in transform, in fighter, isPlayerOne,
+            isPlayerOne ? PlayerOneGhost : PlayerTwoGhost,
+            isPlayerOne ? PlayerOneGhostBand : PlayerTwoGhostBand);
+    }
+
+    private void DrawSilhouette(DrawingContext context, in CoordinateTransform transform,
+        in RenderFighter fighter, bool isPlayerOne, IBrush body, IBrush headband)
+    {
         if (!transform.IsValid)
             return;
 
@@ -117,8 +139,8 @@ public sealed class FighterRenderer
         {
             // Цельный силуэт без обводки; единственный локальный цвет —
             // тканевая повязка, не контур лица или суставов.
-            context.DrawGeometry(isPlayerOne ? PlayerOneInk : PlayerTwoInk, null, geometry.Body);
-            context.DrawGeometry(isPlayerOne ? PlayerOneHeadband : PlayerTwoHeadband, null, geometry.Headband);
+            context.DrawGeometry(body, null, geometry.Body);
+            context.DrawGeometry(headband, null, geometry.Headband);
         }
     }
 

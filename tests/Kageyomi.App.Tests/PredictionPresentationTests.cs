@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
@@ -924,7 +925,7 @@ public sealed class PredictionPresentationTests
     }
 
     [Fact]
-    public void ProductionPredictionCode_DoesNotRunSimulationOrCallPredict()
+    public void ProductionPredictionCode_RestrictsSimulationToDedicatedComponents()
     {
         foreach (string source in ReadProductionPredictionFiles())
         {
@@ -935,22 +936,35 @@ public sealed class PredictionPresentationTests
             Assert.DoesNotContain("LocalMatchSession", source);
         }
 
-        // Ни один production-файл App, кроме шва сессии для будущего контроллера Issue #40,
-        // не запускает расчёт прогноза. Тесты используют движок как фикстуру.
+        // Запрос прогноза и вызов Core допустимы только в выделенном слое сессий.
+        // Представление и остальные компоненты App не запускают симуляцию напрямую.
         var appRoot = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App");
         string sessionPath = Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "LocalMatchSession.cs"));
+        var allowedPaths = new[]
+        {
+            sessionPath,
+            Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "IBattleSession.cs")),
+            Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "LocalBattleSessionAdapter.cs")),
+            Path.GetFullPath(Path.Combine(appRoot, "Multiplayer", "BattlePrediction.cs"))
+        }.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var violations = new List<string>();
         foreach (string path in Directory.EnumerateFiles(appRoot, "*", SearchOption.AllDirectories)
                      .Where(path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
                                  || path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
                      .Where(path => !IsBuildOutput(path)))
         {
-            if (string.Equals(Path.GetFullPath(path), sessionPath, StringComparison.OrdinalIgnoreCase))
+            if (allowedPaths.Contains(Path.GetFullPath(path)))
                 continue;
 
             string source = File.ReadAllText(path);
-            Assert.DoesNotContain(".Predict(", source);
-            Assert.DoesNotContain("PredictionRequest", source);
+            string relativePath = Path.GetRelativePath(appRoot, path);
+            if (source.Contains(".Predict(", StringComparison.Ordinal))
+                violations.Add($"Прямой вызов Predict вне слоя сессий: {relativePath}");
+            if (source.Contains("PredictionRequest", StringComparison.Ordinal))
+                violations.Add($"Создание или передача PredictionRequest вне слоя сессий: {relativePath}");
         }
+
+        Assert.Empty(violations);
 
         string sessionSource = File.ReadAllText(sessionPath);
         Assert.Contains("PredictionRequest", sessionSource);
@@ -958,7 +972,7 @@ public sealed class PredictionPresentationTests
     }
 
     [Fact]
-    public void PredictionPanel_IsNotWiredIntoBattleOrAnyOtherProductionScreen()
+    public void PredictionPanel_IsWiredOnlyIntoBattleScreen()
     {
         var appRoot = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App");
         string[] ownFiles = ProductionPredictionFilePaths(appRoot);
@@ -973,7 +987,15 @@ public sealed class PredictionPresentationTests
             .Select(Path.GetFullPath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var expected = ownFiles.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string battleView = Path.Combine(appRoot, "Views", "BattleView.axaml");
+        string battleViewModel = Path.Combine(appRoot, "ViewModels", "BattleViewModel.cs");
+        // The HUD selector binds to PredictionPanelViewModel only on the battle screen.
+        string opponentPicker = Path.Combine(appRoot, "Views", "Ui", "OpponentForecastPicker.axaml");
+        var expected = ownFiles.Concat(new[] { battleView, battleViewModel, opponentPicker })
+            .Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.Contains("x:Name=\"DeckModeSwitch\"", File.ReadAllText(battleView));
+        Assert.Contains("IsChecked=\"{Binding IsEditingOpponentHypothesis", File.ReadAllText(battleView));
 
         Assert.Equal(
             expected.OrderBy(path => path, StringComparer.OrdinalIgnoreCase),
@@ -981,7 +1003,6 @@ public sealed class PredictionPresentationTests
 
         foreach (string relativePath in new[]
                  {
-                     Path.Combine("Views", "BattleView.axaml"),
                      Path.Combine("Views", "BattleView.axaml.cs"),
                      Path.Combine("Views", "MainWindow.axaml"),
                      Path.Combine("Views", "MainWindow.axaml.cs")
@@ -991,6 +1012,41 @@ public sealed class PredictionPresentationTests
             Assert.DoesNotContain("PredictionPanel", text);
             Assert.DoesNotContain("PredictionPresentation", text);
         }
+    }
+
+    [Fact]
+    public void FrameAdvantageTooltip_IsOutsideHudLayoutAndHasAnInteractiveTarget()
+    {
+        string path = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App", "Views", "BattleView.axaml");
+        var xaml = XDocument.Load(path);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var hud = Assert.Single(xaml.Descendants(), e => (string?)e.Attribute(x + "Name") == "HudBar");
+        var overlay = Assert.Single(xaml.Descendants(), e => (string?)e.Attribute(x + "Name") == "FrameAdvantageOverlay");
+        Assert.Same(hud.Parent, overlay.Parent);
+        Assert.Equal("Canvas", overlay.Name.LocalName);
+        // Пустая область слоя не должна перекрывать ввод на арене.
+        Assert.Equal("{x:Null}", (string?)overlay.Attribute("Background"));
+        var tooltip = Assert.Single(overlay.Descendants(), e =>
+            (string?)e.Attribute("Text") == "{Binding PredictionPanel.Forecast.FrameAdvantageText}");
+        Assert.DoesNotContain(tooltip.AncestorsAndSelf(), e =>
+            (string?)e.Attribute("IsHitTestVisible") == "False");
+        Assert.DoesNotContain(hud.Descendants(), e =>
+            (string?)e.Attribute("Text") == "{Binding PredictionPanel.AdvantageText}");
+    }
+
+    [Fact]
+    public void Escape_ClosesEitherForecastPickerBeforeCancelingSelectionOrPausing()
+    {
+        string views = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App", "Views");
+        string source = File.ReadAllText(Path.Combine(views, "BattleView.axaml.cs"));
+        int handlerStart = source.IndexOf("private void OnCancelKey(", StringComparison.Ordinal);
+        int handlerEnd = source.IndexOf("protected override void OnKeyDown(", handlerStart, StringComparison.Ordinal);
+        string handler = source[handlerStart..handlerEnd];
+        int cancel = handler.IndexOf("CancelCurrentSelection()", StringComparison.Ordinal);
+        int pause = handler.IndexOf("MenuRequested?.Invoke", StringComparison.Ordinal);
+        Assert.True(cancel >= 0 && pause > cancel);
+        Assert.Contains("e.Handled = true;", handler[cancel..pause]);
+        Assert.Contains("return;", handler[cancel..pause]);
     }
 
     [Fact]

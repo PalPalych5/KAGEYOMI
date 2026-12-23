@@ -31,6 +31,9 @@ public readonly record struct RenderFighter(
     /// <summary>Короткий след ударной конечности в мировых координатах.</summary>
     internal AttackTrailState AttackTrail { get; init; }
 
+    /// <summary>Возраст анимации падения после касания земли; 0 в полёте, null вне нокдауна.</summary>
+    internal int? KnockdownGroundedFrames { get; init; }
+
     // Core сбрасывает CurrentActionId в момент успешного блока.
     internal bool LowGuard { get; init; }
 

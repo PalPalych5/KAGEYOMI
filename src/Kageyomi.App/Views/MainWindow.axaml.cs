@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Screens;
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UiAudioRouting.Attach(this, PlayUi);
         BattleLoadingOverlay.PointerPressed += (_, e) =>
         {
             if (_preparation is null)
@@ -162,6 +164,8 @@ public partial class MainWindow : Window
     }
 
     internal BattleView? BattleScreen => BattleHost.Content as BattleView;
+
+    private void PlayUi(AudioUiCue cue) => _model?.Audio?.PlayUi(cue);
 
     private void ScheduleIdlePrewarm()
     {
@@ -313,7 +317,6 @@ public partial class MainWindow : Window
             if (_observedBattle is not null)
             {
                 _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
-                _observedBattle.MatchReset -= OnBattleMatchReset;
                 _observedBattle.Disconnected -= OnBattleDisconnected;
                 _observedBattle.NetworkStateChanged -= OnBattleNetworkStateChanged;
             }
@@ -321,7 +324,6 @@ public partial class MainWindow : Window
             if (_observedBattle is not null)
             {
                 _observedBattle.PropertyChanged += OnBattlePropertyChanged;
-                _observedBattle.MatchReset += OnBattleMatchReset;
                 _observedBattle.Disconnected += OnBattleDisconnected;
                 _observedBattle.NetworkStateChanged += OnBattleNetworkStateChanged;
             }
@@ -356,29 +358,7 @@ public partial class MainWindow : Window
 
     private void ShowResultsForFinishedMatch()
     {
-        if (_model is not { CurrentScreen: AppScreen.Battle, Battle: { IsMatchFinished: true } battle } model ||
-            model.Results is not null ||
-            battle.TurnError is not null ||
-            battle.Snapshot.MatchStatus != MatchStatus.Finished ||
-            battle.Snapshot.Outcome.Type == MatchOutcomeType.None)
-            return;
-
-        var results = new ResultsViewModel(
-            battle.Snapshot,
-            battle.PlayerOneName,
-            battle.PlayerTwoName,
-            battle.IsTraining,
-            canReplay: CanReplayFromResults(),
-            isNetworked: battle.IsNetworked);
-        if (battle.IsNetworked)
-        {
-            results.UpdateNetworkRematchState(
-                battle.LocalRematchRequested,
-                battle.OpponentRematchRequested,
-                battle.IsDisconnected,
-                battle.NetworkDisconnectReason ?? battle.TurnError);
-        }
-        model.ShowResults(results);
+        _model?.TryShowFinishedMatchResults();
     }
 
     private void OnBattleNetworkStateChanged() => SyncResultsNetworkState();
@@ -397,25 +377,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnBattleMatchReset()
-    {
-        if (_model is not { CurrentScreen: AppScreen.Results, Battle: not null } model)
-            return;
+    private void OnResultsReplay(object? sender, RoutedEventArgs e) => _model?.TryOpenReplay();
 
-        model.DismissResults();
-        Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
-    }
-
-    /// <summary>
-    /// Повтор подключается вместе с записью матча. До этого он с экрана результатов
-    /// недоступен и кнопка не показывается.
-    /// </summary>
-    private bool CanReplayFromResults() => false;
-
-    private void OnResultsReplay(object? sender, RoutedEventArgs e)
-    {
-        // Кнопка видна только при CanReplay=true; навигация подключается вместе с повтором.
-    }
+    private void OnReplayClose(object? sender, RoutedEventArgs e) => _model?.CloseReplay();
 
     private void SyncContentScreen()
     {
@@ -469,6 +433,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_model.CurrentScreen == AppScreen.Replay)
+        {
+            if (ScreenHost.Content is ReplayView existing &&
+                ReferenceEquals(existing.DataContext, _model.Replay))
+                return;
+
+            ClearContentScreen();
+            if (_model.Replay is not { } replay) return;
+
+            var view = new ReplayView { DataContext = replay };
+            view.CloseRequested += OnReplayClose;
+            ScreenHost.Content = view;
+            return;
+        }
+
         if (_model.CurrentScreen == AppScreen.Results)
         {
             ClearContentScreen();
@@ -508,6 +487,12 @@ public partial class MainWindow : Window
             resultsView.MainMenuRequested -= OnResultsMainMenu;
             resultsView.ReplayRequested -= OnResultsReplay;
         }
+        else if (ScreenHost.Content is ReplayView replayView)
+        {
+            replayView.CloseRequested -= OnReplayClose;
+            replayView.Stop();
+            replayView.DataContext = null;
+        }
 
         ScreenHost.Content = null;
     }
@@ -540,6 +525,9 @@ public partial class MainWindow : Window
                 break;
             case AppScreen.Results:
                 (ScreenHost.Content as ResultsView)?.FocusInitial();
+                break;
+            case AppScreen.Replay:
+                (ScreenHost.Content as ReplayView)?.FocusInitial();
                 break;
             case AppScreen.Battle:
                 BattleScreen?.Focus();
@@ -1189,21 +1177,31 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.Escape && _pendingNavigation is not null)
         {
+            PlayUi(AudioUiCue.Back);
             OnCancelNavigation(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsSettingsOpen: true })
         {
+            PlayUi(AudioUiCue.Back);
             OnCloseSettings(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { IsBattleMenuOpen: true })
         {
+            PlayUi(AudioUiCue.Back);
             OnResume(this, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Replay })
+        {
+            PlayUi(AudioUiCue.Back);
+            OnReplayClose(this, e);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && DataContext is MainViewModel { CurrentScreen: AppScreen.Results })
         {
+            PlayUi(AudioUiCue.Back);
             OnResultsMainMenu(this, e);
             e.Handled = true;
         }
@@ -1214,6 +1212,7 @@ public partial class MainWindow : Window
                          or AppScreen.LanHost or AppScreen.LanJoin
                  })
         {
+            PlayUi(AudioUiCue.Back);
             OnContentBack(this, e);
             e.Handled = true;
         }
