@@ -27,14 +27,25 @@ public enum LanAddressKind
 }
 
 /// <summary>
-/// Один IPv4-адрес локального компьютера вместе с интерфейсом, на котором он
-/// настроен. Виртуальные интерфейсы не отбрасываются: пользователь сам выбирает,
-/// какой адрес передать, а loopback остаётся отдельным вариантом для одного ПК.
+/// Снимок сведений о сетевом интерфейсе, не зависящий от ОС. Используется для
+/// детерминированной фильтрации и модульного тестирования.
+/// </summary>
+public sealed record LanNetworkInterfaceInfo(
+    string Name,
+    string Description,
+    NetworkInterfaceType InterfaceType,
+    OperationalStatus OperationalStatus,
+    IReadOnlyList<string> IPv4Addresses,
+    bool HasIPv4Gateway);
+
+/// <summary>
+/// Один IPv4-адрес локального компьютера вместе с интерфейсом, на котором он настроен.
 /// </summary>
 public sealed record LanAddressCandidate(
     string Address,
     string InterfaceName,
-    LanAddressKind Kind);
+    LanAddressKind Kind,
+    bool HasDefaultGateway = false);
 
 /// <summary>
 /// Подготовленные параметры LAN-матча. Для Join Address — адрес хоста, к которому
@@ -190,10 +201,77 @@ public static class LanSetupRules
         return firstOctet is > 0 and < 224;
     }
 
+    /// <summary>Проверяет принадлежность IPv4 к частным диапазонам RFC 1918.</summary>
+    public static bool IsPrivateIPv4(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+            return false;
+
+        var bytes = address.GetAddressBytes();
+        return bytes[0] == 10 ||
+               (bytes[0] == 172 && bytes[1] is >= 16 and <= 31) ||
+               (bytes[0] == 192 && bytes[1] == 168);
+    }
+
+    /// <summary>Проверяет принадлежность IPv4 к диапазону автонастройки APIPA (169.254.0.0/16).</summary>
+    public static bool IsApipaIPv4(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+            return false;
+
+        var bytes = address.GetAddressBytes();
+        return bytes[0] == 169 && bytes[1] == 254;
+    }
+
     /// <summary>
-    /// Нормализует адреса с классификацией: локальные интерфейсы идут первыми,
-    /// виртуальные — следом, loopback всегда последний. При повторе адреса на разных
-    /// адаптерах предпочтение получает физический локальный интерфейс.
+    /// Оставляет только подходящие IPv4-адреса обычных активных физических интерфейсов.
+    /// Виртуальные адаптеры (Hyper-V, Docker, WSL, VMware, VirtualBox), VPN и loopback
+    /// в пользовательский список хоста не попадают, но остаются доступны для ручного ввода
+    /// на экране подключения. CGNAT (100.64.0.0/10) не считается признаком VPN.
+    /// </summary>
+    public static IReadOnlyList<LanAddressCandidate> SelectPhysicalLocalAddresses(
+        IEnumerable<LanNetworkInterfaceInfo?>? interfaces)
+    {
+        var discovered = new List<LanAddressCandidate>();
+        if (interfaces is not null)
+        {
+            foreach (var info in interfaces)
+            {
+                if (info is null ||
+                    info.OperationalStatus != OperationalStatus.Up ||
+                    info.InterfaceType == NetworkInterfaceType.Loopback ||
+                    info.IPv4Addresses is null ||
+                    info.IPv4Addresses.Count == 0)
+                {
+                    continue;
+                }
+
+                if (IsVirtualAdapter(info.Name, info.Description, info.InterfaceType))
+                    continue;
+
+                foreach (var rawAddress in info.IPv4Addresses)
+                {
+                    var trimmed = (rawAddress ?? string.Empty).Trim();
+                    if (!TryParseIPv4(trimmed, out var parsed) || IPAddress.IsLoopback(parsed!) || !IsUsableJoinTarget(parsed!))
+                        continue;
+
+                    discovered.Add(new LanAddressCandidate(
+                        trimmed,
+                        (info.Name ?? string.Empty).Trim(),
+                        LanAddressKind.LocalNetwork,
+                        info.HasIPv4Gateway));
+                }
+            }
+        }
+
+        return NormalizeLocalAddressCandidates(discovered);
+    }
+
+    /// <summary>
+    /// Нормализует, дедуплицирует и слегка упорядочивает список адресов физических
+    /// интерфейсов. Виртуальные и loopback адреса исключаются из списка хоста.
     /// </summary>
     public static IReadOnlyList<LanAddressCandidate> NormalizeLocalAddressCandidates(
         IEnumerable<LanAddressCandidate?>? addresses)
@@ -204,28 +282,23 @@ public static class LanSetupRules
         {
             foreach (var candidate in addresses)
             {
-                if (candidate is null)
+                if (candidate is null || candidate.Kind != LanAddressKind.LocalNetwork)
                     continue;
 
                 var trimmed = (candidate.Address ?? string.Empty).Trim();
-                if (!TryParseIPv4(trimmed, out var parsed) || IPAddress.IsLoopback(parsed!))
+                if (!TryParseIPv4(trimmed, out var parsed) || IPAddress.IsLoopback(parsed!) || !IsUsableJoinTarget(parsed!))
                     continue;
 
-                var kind = candidate.Kind == LanAddressKind.VirtualAdapter
-                    ? LanAddressKind.VirtualAdapter
-                    : LanAddressKind.LocalNetwork;
                 var normalized = new LanAddressCandidate(
                     trimmed,
                     (candidate.InterfaceName ?? string.Empty).Trim(),
-                    kind);
+                    LanAddressKind.LocalNetwork,
+                    candidate.HasDefaultGateway);
 
                 if (byAddress.TryGetValue(trimmed, out var existingIndex))
                 {
-                    if (kind == LanAddressKind.LocalNetwork &&
-                        unique[existingIndex].Kind != LanAddressKind.LocalNetwork)
-                    {
+                    if (normalized.HasDefaultGateway && !unique[existingIndex].HasDefaultGateway)
                         unique[existingIndex] = normalized;
-                    }
                 }
                 else
                 {
@@ -235,30 +308,26 @@ public static class LanSetupRules
             }
         }
 
-        var ordered = unique.Where(item => item.Kind == LanAddressKind.LocalNetwork)
-            .Concat(unique.Where(item => item.Kind == LanAddressKind.VirtualAdapter))
-            .ToList();
-        ordered.Add(new LanAddressCandidate(LoopbackAddress, string.Empty, LanAddressKind.Loopback));
-        return ordered;
+        unique.Sort(ComparePhysicalCandidates);
+        return unique;
     }
 
     /// <summary>
-    /// Перечисляет IPv4-адреса активных интерфейсов, не скрывая виртуальные адаптеры:
-    /// Hyper-V, WSL, VPN и другие активные интерфейсы видны пользователю как отдельные
-    /// варианты с подписью. Loopback добавляется последним. Никаких подключений:
-    /// только чтение сведений об интерфейсах ОС. Ошибки платформы не роняют экран.
+    /// Читает IPv4-адреса активных физических интерфейсов ОС. При ошибке чтения
+    /// сетевых сведений возвращает пустой список, чтобы не ронять экран.
     /// </summary>
     public static IReadOnlyList<LanAddressCandidate> DiscoverLocalAddressCandidates()
     {
-        var discovered = new List<LanAddressCandidate>();
+        var snapshots = new List<LanNetworkInterfaceInfo>();
         try
         {
             foreach (var networkInterface in NetworkInterface.GetAllNetworkInterfaces())
             {
-                if (networkInterface.OperationalStatus != OperationalStatus.Up)
+                if (networkInterface.OperationalStatus != OperationalStatus.Up ||
+                    networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                {
                     continue;
-                if (networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-                    continue;
+                }
 
                 IPInterfaceProperties properties;
                 try
@@ -270,37 +339,42 @@ public static class LanSetupRules
                     continue;
                 }
 
-                var kind = IsVirtualAdapter(networkInterface.Name, networkInterface.Description,
-                    networkInterface.NetworkInterfaceType)
-                    ? LanAddressKind.VirtualAdapter
-                    : LanAddressKind.LocalNetwork;
-
+                var ipv4Addresses = new List<string>();
                 foreach (var unicast in properties.UnicastAddresses)
                 {
                     var address = unicast.Address;
-                    if (address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(address))
-                        continue;
-
-                    discovered.Add(new LanAddressCandidate(
-                        address.ToString(),
-                        networkInterface.Name ?? string.Empty,
-                        kind));
+                    if (address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
+                        ipv4Addresses.Add(address.ToString());
                 }
+
+                if (ipv4Addresses.Count == 0)
+                    continue;
+
+                var hasGateway = properties.GatewayAddresses.Any(gateway =>
+                    gateway.Address.AddressFamily == AddressFamily.InterNetwork &&
+                    !IPAddress.Any.Equals(gateway.Address) &&
+                    !IPAddress.IsLoopback(gateway.Address));
+
+                snapshots.Add(new LanNetworkInterfaceInfo(
+                    networkInterface.Name ?? string.Empty,
+                    networkInterface.Description ?? string.Empty,
+                    networkInterface.NetworkInterfaceType,
+                    networkInterface.OperationalStatus,
+                    ipv4Addresses,
+                    hasGateway));
             }
         }
         catch (Exception error) when (error is NetworkInformationException or PlatformNotSupportedException or SocketException)
         {
-            // Список адресов — вспомогательная информация: при недоступности сетевых
-            // сведений экран всё равно покажет loopback.
+            // Список адресов — вспомогательная информация.
         }
 
-        return NormalizeLocalAddressCandidates(discovered);
+        return SelectPhysicalLocalAddresses(snapshots);
     }
 
     /// <summary>
-    /// Определяет вероятный виртуальный адаптер по типу интерфейса и его имени/описанию.
-    /// Это классификация для подписи в интерфейсе, а не фильтр: все адреса всё равно
-    /// показываются пользователю.
+    /// Определяет служебный виртуальный интерфейс (гипервизор, контейнер или VPN) по типу
+    /// и имени/описанию. CGNAT (100.64.0.0/10) не считается самостоятельным признаком VPN.
     /// </summary>
     internal static bool IsVirtualAdapter(
         string? name,
@@ -310,6 +384,10 @@ public static class LanSetupRules
         if (interfaceType is NetworkInterfaceType.Tunnel or NetworkInterfaceType.Ppp)
             return true;
 
+        var trimmedName = (name ?? string.Empty).Trim();
+        if (trimmedName.StartsWith("br-", StringComparison.OrdinalIgnoreCase))
+            return true;
+
         var identity = $"{name} {description}".ToLowerInvariant();
         foreach (var marker in VirtualAdapterMarkers)
         {
@@ -317,13 +395,48 @@ public static class LanSetupRules
                 return true;
         }
 
+        foreach (var token in identity.Split([' ', '-', '_', '(', ')', '[', ']', '/', '\\', '.', ',', ':', ';'],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (token is "wg" or "tun" or "tap" or "cni" ||
+                token.StartsWith("veth", StringComparison.Ordinal))
+                return true;
+        }
+
         return false;
+    }
+
+    private static int ComparePhysicalCandidates(LanAddressCandidate left, LanAddressCandidate right)
+    {
+        var leftIp = IPAddress.Parse(left.Address);
+        var rightIp = IPAddress.Parse(right.Address);
+
+        var apipaCompare = IsApipaIPv4(leftIp).CompareTo(IsApipaIPv4(rightIp));
+        if (apipaCompare != 0)
+            return apipaCompare;
+
+        var privateCompare = IsPrivateIPv4(rightIp).CompareTo(IsPrivateIPv4(leftIp));
+        if (privateCompare != 0)
+            return privateCompare;
+
+        var gatewayCompare = right.HasDefaultGateway.CompareTo(left.HasDefaultGateway);
+        if (gatewayCompare != 0)
+            return gatewayCompare;
+
+        var nameCompare = StringComparer.OrdinalIgnoreCase.Compare(left.InterfaceName, right.InterfaceName);
+        if (nameCompare != 0)
+            return nameCompare;
+
+        return StringComparer.Ordinal.Compare(left.Address, right.Address);
     }
 
     private static readonly string[] VirtualAdapterMarkers =
     [
-        "virtual", "hyper-v", "vethernet", "vmware", "virtualbox", "vbox",
-        "docker", "wsl", "tailscale", "zerotier", "wireguard", "openvpn",
-        "tap-windows", "anyconnect", "radmin", "hamachi", "vpn", "tunnel", "pseudo"
+        "hyper-v", "vethernet", "vmware", "vmnet", "virtualbox", "vbox",
+        "docker", "wsl", "podman", "virbr", "flannel",
+        "kube", "npcap", "pseudo", "virtual",
+        "tailscale", "zerotier", "wireguard", "openvpn", "tap-windows",
+        "wintun", "anyconnect", "radmin", "hamachi", "nordlynx",
+        "proton", "mullvad", "fortinet", "pulse secure", "pulsesecure", "utun", "vpn", "tunnel"
     ];
 }

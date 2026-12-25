@@ -18,6 +18,7 @@ public sealed class LanAddressOption : ReactiveObject
         Address = candidate.Address;
         InterfaceName = candidate.InterfaceName;
         Kind = candidate.Kind;
+        HasDefaultGateway = candidate.HasDefaultGateway;
     }
 
     public string Address { get; }
@@ -26,17 +27,26 @@ public sealed class LanAddressOption : ReactiveObject
 
     public LanAddressKind Kind { get; }
 
-    /// <summary>Короткая функциональная подпись под адресом: интерфейс и тип сети.</summary>
-    public string Descriptor => Kind switch
+    public bool HasDefaultGateway { get; }
+
+    /// <summary>Короткая функциональная подпись под адресом: название интерфейса (и APIPA при автонастройке).</summary>
+    public string Descriptor
     {
-        LanAddressKind.Loopback => "Этот же компьютер",
-        LanAddressKind.VirtualAdapter => string.IsNullOrWhiteSpace(InterfaceName)
-            ? "Виртуальный адаптер"
-            : $"{InterfaceName} · виртуальный адаптер",
-        _ => string.IsNullOrWhiteSpace(InterfaceName)
-            ? "Локальная сеть"
-            : $"{InterfaceName} · локальная сеть"
-    };
+        get
+        {
+            var isApipa = LanSetupRules.TryParseIPv4(Address, out var parsed) && LanSetupRules.IsApipaIPv4(parsed!);
+            if (isApipa)
+            {
+                return string.IsNullOrWhiteSpace(InterfaceName)
+                    ? "Автонастройка (APIPA)"
+                    : $"{InterfaceName} · APIPA";
+            }
+
+            return string.IsNullOrWhiteSpace(InterfaceName)
+                ? "Локальная сеть"
+                : InterfaceName;
+        }
+    }
 
     public bool IsCopied
     {

@@ -420,6 +420,12 @@ public partial class LanSetupView : UserControl
             BeginCopyFeedback(model);
     }
 
+    private void OnRefreshAddressesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is LanSetupViewModel model)
+            model.RefreshLocalAddresses();
+    }
+
     private void BeginCopyFeedback(LanSetupViewModel model)
     {
         _copyFeedbackTimer?.Stop();

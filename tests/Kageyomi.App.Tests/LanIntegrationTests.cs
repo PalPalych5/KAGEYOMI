@@ -154,6 +154,134 @@ public sealed class LanIntegrationTests
             7777,
             new SocketException((int)SocketError.AddressAlreadyInUse));
         Assert.Contains("7777", mappedBusy);
+        Assert.Contains("занят", mappedBusy);
+
+        var mappedRefused = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new SocketException((int)SocketError.ConnectionRefused));
+        Assert.Contains("7777", mappedRefused);
+
+        var mappedAccessHost = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Host,
+            7777,
+            new SocketException((int)SocketError.AccessDenied));
+        Assert.Contains("7777", mappedAccessHost);
+        Assert.Contains("безопасности", mappedAccessHost, StringComparison.OrdinalIgnoreCase);
+
+        var mappedAccessJoin = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new SocketException((int)SocketError.AccessDenied));
+        Assert.Contains("7777", mappedAccessJoin);
+        Assert.Contains("безопасности", mappedAccessJoin, StringComparison.OrdinalIgnoreCase);
+
+        var mappedUnreachable = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new SocketException((int)SocketError.HostUnreachable));
+        Assert.Contains("одной сети", mappedUnreachable, StringComparison.OrdinalIgnoreCase);
+
+        var mappedDown = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new IOException("iface down", new SocketException((int)SocketError.NetworkDown)));
+        Assert.Contains("интерфейс", mappedDown, StringComparison.OrdinalIgnoreCase);
+
+        var mappedTimeout = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new TimeoutException());
+        Assert.Contains("время ожидания", mappedTimeout, StringComparison.OrdinalIgnoreCase);
+
+        var mappedBadPort = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            0,
+            new ArgumentOutOfRangeException("port"));
+        Assert.Contains("порт", mappedBadPort, StringComparison.OrdinalIgnoreCase);
+
+        var mappedBadIp = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new ArgumentException("bad ip"));
+        Assert.Contains("IP-адрес", mappedBadIp, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_ConnectsViaDiscoveredLocalAddressOrLoopback()
+    {
+        var candidates = LanSetupRules.DiscoverLocalAddressCandidates();
+        var target = candidates.FirstOrDefault()?.Address ?? LanSetupRules.LoopbackAddress;
+        var port = GetFreeTcpPort();
+
+        await using var hostConnector = new LanMatchConnector();
+        await using var clientConnector = new LanMatchConnector();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var hostTask = hostConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+            cts.Token);
+        await Task.Delay(50, cts.Token);
+        var clientTask = clientConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Join, "Гость", target, port),
+            cts.Token);
+
+        await Task.WhenAll(hostTask, clientTask);
+
+        Assert.True(hostConnector.TryTakeEstablishedSession(out var hostSession));
+        Assert.True(clientConnector.TryTakeEstablishedSession(out var clientSession));
+        try
+        {
+            Assert.Equal(NetworkSessionStatus.InMatch, hostSession!.Status);
+            Assert.Equal(NetworkSessionStatus.InMatch, clientSession!.Status);
+        }
+        finally
+        {
+            await hostSession!.DisposeAsync();
+            await clientSession!.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_CanReopenSamePortAfterCancelAndAcceptClient()
+    {
+        var port = GetFreeTcpPort();
+        await using var hostConnector = new LanMatchConnector();
+        await using var clientConnector = new LanMatchConnector();
+
+        using (var firstCts = new CancellationTokenSource())
+        {
+            var firstWait = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+                firstCts.Token);
+            await Task.Delay(50);
+            firstCts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => firstWait);
+        }
+
+        using var secondCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var reopenTask = hostConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+            secondCts.Token);
+        await Task.Delay(50, secondCts.Token);
+        var joinTask = clientConnector.ConnectAsync(
+            new LanEndpointSettings(LanSetupMode.Join, "Гость", LanSetupRules.LoopbackAddress, port),
+            secondCts.Token);
+
+        await Task.WhenAll(reopenTask, joinTask);
+
+        Assert.True(hostConnector.TryTakeEstablishedSession(out var hostSession));
+        Assert.True(clientConnector.TryTakeEstablishedSession(out var clientSession));
+        try
+        {
+            Assert.Equal(NetworkSessionStatus.InMatch, hostSession!.Status);
+            Assert.Equal(NetworkSessionStatus.InMatch, clientSession!.Status);
+        }
+        finally
+        {
+            await hostSession!.DisposeAsync();
+            await clientSession!.DisposeAsync();
+        }
     }
 
     [Fact]

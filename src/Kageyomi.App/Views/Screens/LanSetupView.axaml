@@ -314,6 +314,66 @@
             <Setter Property="MaxLines" Value="2" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
+        <Style Selector="Button.refresh-addresses">
+            <Setter Property="Foreground" Value="{DynamicResource WashiInkSecondary}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Viewbox Width="18" Height="18"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Stretch="Uniform">
+                            <Path Width="24" Height="24" Stretch="Uniform"
+                                  Fill="{TemplateBinding Foreground}"
+                                  Data="M17.65 6.35A7.958 7.958 0 0 0 12 4C7.58 4 4.01 7.58 4.01 12S7.58 20 12 20c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+                        </Viewbox>
+                        <Border Name="PART_Underline"
+                                Width="20"
+                                Height="2"
+                                VerticalAlignment="Bottom"
+                                HorizontalAlignment="Center"
+                                Margin="0,0,0,1"
+                                Background="{TemplateBinding Foreground}"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <ImageBrush Source="/Assets/Deck/horizontal.png" Stretch="Fill" />
+                            </Border.OpacityMask>
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.refresh-addresses:pointerover:not(:disabled)">
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        </Style>
+        <Style Selector="Button.refresh-addresses:pointerover:not(:disabled) /template/ Border#PART_Underline">
+            <Setter Property="Opacity" Value="0.78" />
+        </Style>
+        <Style Selector="Button.refresh-addresses:focus-visible:not(:disabled)">
+            <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
+        </Style>
+        <Style Selector="Button.refresh-addresses:focus-visible:not(:disabled) /template/ Border#PART_Underline">
+            <Setter Property="Opacity" Value="0.78" />
+        </Style>
+        <Style Selector="Button.refresh-addresses:pressed:not(:disabled)">
+            <Setter Property="Foreground" Value="{DynamicResource WashiVermilionPressed}" />
+        </Style>
         <!-- Мягкая бумажная дымка под формой: не карточка и не плашка, а тот же
              приём читаемости, что у подписей угловых кнопок на тёмных камнях. -->
         <Style Selector="Ellipse.content-paper-wash">
@@ -615,23 +675,54 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- Адреса компьютера-хоста: все интерфейсы + loopback, каждый можно скопировать. -->
+                    <!-- Адреса физических интерфейсов компьютера-хоста и кнопка обновления списка. -->
                     <Grid x:Name="HostAddressesPanel" Grid.Column="2" VerticalAlignment="Center">
                         <StackPanel>
-                            <TextBlock x:Name="AddressHeading"
-                                       Classes="lan-address-heading"
-                                       Text="Адреса этого компьютера"
-                                       Margin="0,0,0,4"
-                                       AutomationProperties.HeadingLevel="2" />
+                            <StackPanel x:Name="AddressHeadingRow"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,0,4">
+                                <TextBlock x:Name="AddressHeading"
+                                           Classes="lan-address-heading"
+                                           Text="{Binding AddressSectionTitle}"
+                                           Margin="0"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.HeadingLevel="2" />
+                                <Button x:Name="RefreshAddressesButton"
+                                        Classes="refresh-addresses"
+                                        Click="OnRefreshAddressesClick"
+                                        ToolTip.Tip="Обновить список адресов"
+                                        AutomationProperties.Name="Обновить список адресов"
+                                        AutomationProperties.HelpText="Перечитать сетевые интерфейсы" />
+                            </StackPanel>
                             <TextBlock x:Name="PageSubtitle"
                                        Classes="lan-subtitle"
                                        Text="{Binding Subtitle}" />
+
+                            <!-- Сообщение при отсутствии подходящего физического интерфейса -->
+                            <Border x:Name="NoInterfaceNotice"
+                                    Margin="0,0,0,8"
+                                    IsVisible="{Binding !HasLocalAddresses}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Width="2" Margin="0,2,0,2"
+                                            Background="{DynamicResource WashiVermilion}"
+                                            Opacity="0.85"
+                                            VerticalAlignment="Stretch" />
+                                    <TextBlock Grid.Column="1"
+                                               Classes="lan-address-meta"
+                                               MaxLines="4"
+                                               Text="{Binding NoSuitableInterfaceMessage}" />
+                                </Grid>
+                            </Border>
+
                             <ScrollViewer x:Name="AddressScroll"
                                           Classes="address-scroll"
                                           Width="320"
                                           HorizontalAlignment="Left"
                                           MaxHeight="{DynamicResource LanAddressViewport}"
                                           Margin="{DynamicResource LanAddressScrollMargin}"
+                                          IsVisible="{Binding HasLocalAddresses}"
                                           HorizontalScrollBarVisibility="Disabled"
                                           VerticalScrollBarVisibility="Auto"
                                           Focusable="False">

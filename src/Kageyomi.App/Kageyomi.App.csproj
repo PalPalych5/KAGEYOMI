@@ -58,7 +58,7 @@
     <MSBuild Projects="$(MSBuildProjectDirectory)\..\..\tools\Kageyomi.AudioTool\Kageyomi.AudioTool.csproj"
              Targets="Build"
              Properties="Configuration=$(Configuration)"
-             RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishDir;OutDir;PublishProfile;RequireRestrictedAudio;TargetFramework">
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishDir;OutDir;PublishProfile;TargetFramework">
       <Output TaskParameter="TargetOutputs" ItemName="_AudioToolAssembly" />
     </MSBuild>
     <Exec Command="dotnet &quot;@(_AudioToolAssembly)&quot; --check --output-dir &quot;$(MSBuildProjectDirectory)\Assets\Audio&quot; --manifest &quot;$(MSBuildProjectDirectory)\..\..\tools\audio\restricted-audio.manifest.json&quot;"
