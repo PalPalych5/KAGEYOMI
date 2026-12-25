@@ -9,7 +9,7 @@
 
 [![Release](https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat-square&color=B54A3C)](https://github.com/PalPalych5/KAGEYOMI/releases/latest)
 ![Platform](https://img.shields.io/badge/Platform-Windows-4786A3?style=flat-square)
-![.NET](https://img.shields.io/badge/.NET-10-756492?style=flat-square)
+![.NET](https://img.shields.io/badge/.NET-11-756492?style=flat-square)
 [![Build](https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&style=flat-square)](https://github.com/PalPalych5/KAGEYOMI/actions)
 
 <a href="https://github.com/PalPalych5/KAGEYOMI/releases/download/v1.0.0/KAGEYOMI-v1.0.0-win-x64.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-x64-B54A3C?style=for-the-badge&logo=github&logoColor=white" alt="Download for Windows" /></a>
@@ -93,7 +93,7 @@
 
 ## Разработка
 
-KAGEYOMI разработана на C# с использованием .NET 10 и Avalonia UI.
+KAGEYOMI разработана на C# с использованием .NET 11 и Avalonia UI.
 
 В основе проекта лежит детерминированная игровая симуляция, отделённая от визуального представления. Единая модель боя используется для проведения матчей, интерактивного прогнозирования и формирования записей повторов.
 
@@ -101,7 +101,7 @@ KAGEYOMI разработана на C# с использованием .NET 10 
 
 #### Обычная сборка и запуск
 
-Требуется только **.NET 10 SDK**. Python, `uv` и обращение к сайтам аудиоресурсов не нужны.
+Требуется только **.NET 11 SDK** (Visual Studio 2026, JetBrains Rider 2026.3+ или VS Code с C# Dev Kit). Python, `uv` и обращение к сайтам аудиоресурсов не нужны.
 
 ```powershell
 dotnet build KAGEYOMI.slnx -c Release

@@ -75,7 +75,7 @@
 
 | Компонент | Версия | Лицензия | Правообладатель |
 | --- | --- | --- | --- |
-| .NET 10 Runtime | 10.0.x | MIT | .NET Foundation and Contributors |
+| .NET 11 Runtime | 11.0.x | MIT | .NET Foundation and Contributors |
 | Avalonia (`Desktop`, `Themes.Fluent`, `Skia`, `Win32`, `HarfBuzz`, `FreeDesktop`, `FreeDesktop.AtSpi`, `Native`, `X11`, `Remote.Protocol`) | 12.1.6 | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
 | Avalonia.Angle.Windows.Natives / ANGLE (`av_libglesv2.dll`) | 2.1.27548.20260419 | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors (упаковка: The AvaloniaUI Project) |
 | SkiaSharp / SkiaSharp.NativeAssets.Win32 (`libSkiaSharp.dll`) | 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. |
