@@ -33,7 +33,44 @@
   </ItemGroup>
 
   <Target Name="CheckRestrictedAudioAssets" BeforeTargets="BeforeBuild">
-    <Error Condition="!Exists('Assets\Audio\Music\menu_theme.wav') Or !Exists('Assets\Audio\Music\battle_theme.wav') Or !Exists('Assets\Audio\Stingers\match_victory.wav')"
+    <PropertyGroup>
+      <_RestrictedAudioMissing Condition="!Exists('Assets\Audio\Music\menu_theme.wav') Or !Exists('Assets\Audio\Music\battle_theme.wav') Or !Exists('Assets\Audio\Stingers\match_victory.wav')">true</_RestrictedAudioMissing>
+    </PropertyGroup>
+    <Error Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' == 'true'"
+           Code="KGY001"
            Text="Restricted audio assets are missing. Run: uv run tools/audio/fetch_restricted_audio.py" />
+    <Warning Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' != 'true'"
+             Code="KGY001"
+             Text="Restricted audio assets (Music/menu_theme.wav, Music/battle_theme.wav, Stingers/match_victory.wav) are missing. Ordinary builds continue without those 3 tracks; publish builds require them. To fetch them, run: uv run tools/audio/fetch_restricted_audio.py" />
+    <CallTarget Targets="VerifyRestrictedAudioIntegrity"
+                Condition="'$(_RestrictedAudioMissing)' != 'true' And '$(RequireRestrictedAudio)' == 'true'" />
+  </Target>
+
+  <Target Name="RequireRestrictedAudioAssetsForPublish" BeforeTargets="PrepareForPublish">
+    <Error Condition="!Exists('Assets\Audio\Music\menu_theme.wav') Or !Exists('Assets\Audio\Music\battle_theme.wav') Or !Exists('Assets\Audio\Stingers\match_victory.wav')"
+           Code="KGY001"
+           Text="Restricted audio assets are required for publishing. Run: uv run tools/audio/fetch_restricted_audio.py" />
+    <CallTarget Targets="VerifyRestrictedAudioIntegrity" />
+  </Target>
+
+  <Target Name="VerifyRestrictedAudioIntegrity">
+    <GetFileHash Files="Assets\Audio\Music\menu_theme.wav" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_MenuThemeHash" />
+    </GetFileHash>
+    <GetFileHash Files="Assets\Audio\Music\battle_theme.wav" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_BattleThemeHash" />
+    </GetFileHash>
+    <GetFileHash Files="Assets\Audio\Stingers\match_victory.wav" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_MatchVictoryHash" />
+    </GetFileHash>
+    <Error Condition="'$(_MenuThemeHash)' != 'f4facc273a6caa41cb9bbe3e8e53a4b8ca2989a0ee4905c08479f660996bbe65'"
+           Code="KGY002"
+           Text="Restricted audio asset Music/menu_theme.wav failed SHA-256 verification. Run: uv run tools/audio/fetch_restricted_audio.py" />
+    <Error Condition="'$(_BattleThemeHash)' != 'be3573b8e7d6be42b2a0e32205cd7612443b8a59bce8faac324f0754faf59c35'"
+           Code="KGY002"
+           Text="Restricted audio asset Music/battle_theme.wav failed SHA-256 verification. Run: uv run tools/audio/fetch_restricted_audio.py" />
+    <Error Condition="'$(_MatchVictoryHash)' != '1a0a88172bd93bac47e8e43c1884f6965cbb4c1aa7b5263e57a430ca9b0d3f8b'"
+           Code="KGY002"
+           Text="Restricted audio asset Stingers/match_victory.wav failed SHA-256 verification. Run: uv run tools/audio/fetch_restricted_audio.py" />
   </Target>
 </Project>

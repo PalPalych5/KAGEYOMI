@@ -43,7 +43,7 @@
    # 2. Сборка, тесты и single-file публикация
    dotnet clean KAGEYOMI.slnx --configuration Release
    dotnet restore KAGEYOMI.slnx
-   dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+   dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
    dotnet test KAGEYOMI.slnx --configuration Release --no-build
    dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
    ```

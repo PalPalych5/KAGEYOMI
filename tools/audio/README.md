@@ -54,7 +54,9 @@ uv run tools/audio/prepare_audio_assets.py --check `
   --manifest tools/audio/audio-assets.manifest.json
 ```
 
-## Получение ограниченных ресурсов (обязательно перед сборкой)
+## Получение ограниченных ресурсов (для полного саундтрека и публикации)
+
+Обычная сборка (`dotnet build` / запуск из IDE) работает **без** этих файлов, Python и `uv`: игра запускается с 20 встроенными ресурсами CC0, а MSBuild выводит предупреждение `KGY001`. Для локальной сборки с полным саундтреком, строгой проверки (`-p:RequireRestrictedAudio=true`) и **любой** публикации (`dotnet publish`, в том числе без профиля `win-x64`) эти файлы обязательны.
 
 ```powershell
 # Скачать/проверить источники и подготовить локальные WAV
@@ -73,7 +75,9 @@ python -m unittest discover -s tools/audio -p "test_*.py"
   скачать файлы вручную с официальных страниц и положить туда же под этими
   именами — скрипт проверит SHA-256.
 - Готовые WAV записываются в `src/Kageyomi.App/Assets/Audio/...` и исключены в
-  `.gitignore`. Сборка `Kageyomi.App` проверяет их наличие до `BeforeBuild`.
+  `.gitignore`. При обычной сборке `Kageyomi.App` отсутствие этих файлов
+  выдаёт предупреждение `KGY001`; при `-p:RequireRestrictedAudio=true` и при
+  любой публикации (`PrepareForPublish`) сборка завершается ошибкой `KGY001`.
 - OGG-стингер WAFU декодируется через закреплённый `imageio-ffmpeg==0.8.2` в
   f32le, а не через libsndfile: сборки libvorbis в колёсах Windows и Linux
   расходятся в последних битах float-сэмплов, что меняло SHA-256 итогового WAV.

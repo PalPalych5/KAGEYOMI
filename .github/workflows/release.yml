@@ -80,9 +80,11 @@ jobs:
         run: dotnet restore KAGEYOMI.slnx
 
       - name: Build
-        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
 
       - name: Test
+        env:
+          KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
         run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
 
       - name: Publish Windows x64 single-file executable

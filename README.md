@@ -97,18 +97,11 @@ KAGEYOMI разработана на C# с использованием .NET 10 
 
 В основе проекта лежит детерминированная игровая симуляция, отделённая от визуального представления. Единая модель боя используется для проведения матчей, интерактивного прогнозирования и формирования записей повторов.
 
-<details>
-<summary><b>Сборка из исходного кода</b></summary>
+### Сборка из исходного кода
 
-Требуются .NET 10 SDK, Python 3.12 и uv.
+#### Обычная сборка и запуск
 
-Подготовка аудиоресурсов, распространяемых на условиях отдельных лицензий:
-
-```powershell
-uv run tools/audio/fetch_restricted_audio.py
-```
-
-Сборка и запуск:
+Требуется только **.NET 10 SDK**. Python, `uv` и обращение к сайтам аудиоресурсов не нужны.
 
 ```powershell
 dotnet build KAGEYOMI.slnx -c Release
@@ -121,7 +114,16 @@ dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 dotnet test KAGEYOMI.slnx -c Release
 ```
 
-</details>
+Решение `KAGEYOMI.slnx` можно открыть и запустить напрямую из IDE (F5) без предварительного запуска скриптов. Без трёх локально подключаемых треков игра запускается со всеми 20 встроенными звуками CC0, а сборка выводит предупреждение `KGY001`.
+
+#### Полный саундтрек и публикация релиза
+
+Три аудиоресурса с ограниченной лицензией не хранятся в публичном репозитории (см. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Для локальной сборки с полным саундтреком и для **любой** команды `dotnet publish` требуются Python 3.12 и `uv`:
+
+```powershell
+uv run tools/audio/fetch_restricted_audio.py
+dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
+```
 
 ### Документация
 

@@ -42,7 +42,52 @@ jobs:
         run: dotnet restore KAGEYOMI.slnx
 
       - name: Build
-        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
 
       - name: Test
+        env:
+          KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
         run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
+
+  build-clean-without-python:
+    name: Build and Test without Python or restricted audio
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore NuGet packages (online)
+        run: dotnet restore KAGEYOMI.slnx
+
+      - name: Build without Python or restricted audio
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+
+      - name: Test without Python or restricted audio
+        run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
+
+      - name: Verify rebuild with pre-restored NuGet cache (--no-restore)
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+
+      - name: Verify strict publish fails with KGY001 without restricted audio
+        shell: bash
+        run: |
+          set +e
+          output="$(dotnet publish src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore -o publish/check 2>&1)"
+          status=$?
+          set -e
+          echo "$output"
+          if [ "$status" -eq 0 ]; then
+            echo "ERROR: publish succeeded without restricted audio assets"
+            exit 1
+          fi
+          if ! echo "$output" | grep -q "error KGY001"; then
+            echo "ERROR: publish failed, but not due to KGY001"
+            exit 1
+          fi
+          echo "OK: publish failed with KGY001 as expected without restricted audio assets"

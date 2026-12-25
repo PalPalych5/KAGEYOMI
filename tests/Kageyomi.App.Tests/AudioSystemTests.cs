@@ -342,7 +342,7 @@ public sealed class AudioSystemTests
     }
 
     [Fact]
-    public void CatalogAssetsExistAreValidWavAndDocumented()
+    public void CommittedCc0AudioAssetsExistAreValidWavAndDocumented()
     {
         string root = FindRepoRoot();
         string audioRoot = Path.Combine(root, "src", "Kageyomi.App", "Assets", "Audio");
@@ -361,28 +361,6 @@ public sealed class AudioSystemTests
         Assert.Contains("Ambience/menu_garden.wav", paths);
         Assert.Contains("Ambience/battle_waterfall.wav", paths);
 
-        foreach (var relativePath in paths)
-        {
-            string file = Path.Combine(audioRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
-            Assert.True(File.Exists(file), $"Missing audio asset: {relativePath}");
-            using var stream = File.OpenRead(file);
-            var clip = WavPcmDecoder.Decode(stream, relativePath);
-            int expectedRate = relativePath.StartsWith("Music/", StringComparison.Ordinal) ||
-                               relativePath.StartsWith("Ambience/", StringComparison.Ordinal)
-                ? 22050
-                : 44100;
-            Assert.Equal(expectedRate, clip.SampleRate);
-            Assert.InRange(clip.Channels, 1, 2);
-            double duration = clip.FrameCount / (double)clip.SampleRate;
-            Assert.True(duration >= 0.02, $"{relativePath} is too short");
-            if (relativePath.StartsWith("Music/", StringComparison.Ordinal))
-                Assert.True(duration >= 30.0, $"{relativePath} should be a full music loop");
-            if (relativePath.StartsWith("Ambience/", StringComparison.Ordinal))
-                Assert.True(duration >= 15.0, $"{relativePath} should be an ambience loop");
-            Assert.Contains(clip.Samples, sample => sample != 0);
-            Assert.Contains(relativePath, notice);
-        }
-
         string committedManifestPath = Path.Combine(root, "tools", "audio", "audio-assets.manifest.json");
         string restrictedManifestPath = Path.Combine(root, "tools", "audio", "restricted-audio.manifest.json");
         using var committedManifest = JsonDocument.Parse(File.ReadAllText(committedManifestPath));
@@ -393,33 +371,207 @@ public sealed class AudioSystemTests
         Assert.Equal(paths.Length, assets.Length);
         Assert.Equal(paths.Length, assets.Select(asset => asset.GetProperty("output").GetString()).Distinct().Count());
         Assert.Equal(3, restrictedAssets.Length);
+
         foreach (var asset in committedAssets)
         {
             Assert.Equal("CC0 1.0 Universal", asset.GetProperty("source").GetProperty("license").GetString());
+            ValidateManifestAsset(audioRoot, notice, paths, asset);
         }
+
         foreach (var asset in restrictedAssets)
         {
             string output = asset.GetProperty("output").GetString()!;
+            Assert.Contains(output, paths);
+            Assert.Contains(output, notice);
             Assert.Equal("local-build-only", asset.GetProperty("distribution").GetString());
             Assert.NotEqual("CC0 1.0 Universal", asset.GetProperty("source").GetProperty("license").GetString());
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("credit").GetString()));
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("termsNote").GetString()));
-            Assert.Contains($"src/Kageyomi.App/Assets/Audio/{output}", gitignore);
-        }
-        foreach (var asset in assets)
-        {
-            string output = asset.GetProperty("output").GetString()!;
-            Assert.Contains(output, paths);
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("author").GetString()));
             Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("pageUrl").GetString()));
-
-            string file = Path.Combine(audioRoot, output.Replace('/', Path.DirectorySeparatorChar));
-            var runtime = asset.GetProperty("runtime");
-            Assert.Equal(runtime.GetProperty("bytes").GetInt64(), new FileInfo(file).Length);
-            string expectedHash = runtime.GetProperty("sha256").GetString()!;
-            string actualHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
-            Assert.Equal(expectedHash, actualHash);
+            Assert.Contains($"src/Kageyomi.App/Assets/Audio/{output}", gitignore);
         }
+    }
+
+    [Fact]
+    public void RestrictedAudioAssetsMatchManifestWhenRequiredOrPresent()
+    {
+        string root = FindRepoRoot();
+        string audioRoot = Path.Combine(root, "src", "Kageyomi.App", "Assets", "Audio");
+        string notice = File.ReadAllText(Path.Combine(audioRoot, "NOTICE.md"));
+        var paths = AudioCatalog.AllRelativePaths.ToArray();
+        string restrictedManifestPath = Path.Combine(root, "tools", "audio", "restricted-audio.manifest.json");
+        using var restrictedManifest = JsonDocument.Parse(File.ReadAllText(restrictedManifestPath));
+        var restrictedAssets = restrictedManifest.RootElement.GetProperty("assets").EnumerateArray().ToArray();
+
+        string? requireEnv = Environment.GetEnvironmentVariable("KAGEYOMI_REQUIRE_RESTRICTED_AUDIO");
+        bool requireAll = string.Equals(requireEnv, "1", StringComparison.OrdinalIgnoreCase) ||
+                          string.Equals(requireEnv, "true", StringComparison.OrdinalIgnoreCase);
+
+        bool validated = ValidateRestrictedAudioAssets(audioRoot, notice, paths, restrictedAssets, requireAll);
+        if (!validated)
+            _output.WriteLine("Non-strict mode: all 3 restricted audio assets are absent; skipping file checks.");
+    }
+
+    [Fact]
+    public void RestrictedAssetValidationRejectsPartialCorruptedOrMissingWhenStrict()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"kageyomi-audio-validation-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            string notice = "Music/menu_theme.wav Music/battle_theme.wav Stingers/match_victory.wav";
+            var paths = new[] { "Music/menu_theme.wav", "Music/battle_theme.wav", "Stingers/match_victory.wav" };
+            string restrictedManifestPath = Path.Combine(FindRepoRoot(), "tools", "audio", "restricted-audio.manifest.json");
+            using var restrictedManifest = JsonDocument.Parse(File.ReadAllText(restrictedManifestPath));
+            var restrictedAssets = restrictedManifest.RootElement.GetProperty("assets").EnumerateArray().ToArray();
+
+            // (a) All missing + non-strict passes
+            Assert.False(ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: false));
+
+            // (b) All missing + strict fails
+            Assert.ThrowsAny<Exception>(() =>
+                ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: true));
+
+            // (c) Partial set (1 of 3) + non-strict fails
+            string menuPath = Path.Combine(tempRoot, "Music", "menu_theme.wav");
+            Directory.CreateDirectory(Path.GetDirectoryName(menuPath)!);
+            File.WriteAllBytes(menuPath, [1, 2, 3, 4]);
+            Assert.ThrowsAny<Exception>(() =>
+                ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: false));
+
+            // (d) Corrupted/wrong-hash file even when all 3 paths exist + non-strict fails
+            string battlePath = Path.Combine(tempRoot, "Music", "battle_theme.wav");
+            string victoryPath = Path.Combine(tempRoot, "Stingers", "match_victory.wav");
+            Directory.CreateDirectory(Path.GetDirectoryName(victoryPath)!);
+            File.WriteAllBytes(battlePath, [1, 2, 3, 4]);
+            File.WriteAllBytes(victoryPath, [1, 2, 3, 4]);
+            Assert.ThrowsAny<Exception>(() =>
+                ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: false));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task MissingRestrictedAudioAssetsDegradeSafelyWhileCc0AssetsKeepPlaying()
+    {
+        var restrictedPaths = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Music/menu_theme.wav",
+            "Music/battle_theme.wav",
+            "Stingers/match_victory.wav"
+        };
+        var provider = new TestAudioAssetProvider();
+        foreach (var path in AudioCatalog.AllRelativePaths)
+        {
+            if (!restrictedPaths.Contains(path))
+                provider.AddConstantWave(path, 1200, frames: 441, sampleRate: path.StartsWith("Ambience/", StringComparison.Ordinal) ? 22050 : 44100);
+        }
+
+        var output = new FakeAudioOutput();
+        using var director = new GameAudioDirector(provider, output);
+        director.Apply(FullSettings());
+
+        director.SetMusic(AudioMusicTrack.Menu);
+        director.SetMusic(AudioMusicTrack.Battle);
+        director.PlayCombat(AudioCombatCue.MatchVictory);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(0, director.Mixer.ActiveVoiceCount);
+
+        director.SetAmbience(AudioAmbienceTrack.Menu);
+        director.PlayUi(AudioUiCue.Click);
+        director.PlayCombat(AudioCombatCue.HitLight);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(3, director.Mixer.ActiveVoiceCount);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CorruptedRestrictedAudioAssetIsRejectedWithoutCrashing()
+    {
+        var provider = new TestAudioAssetProvider();
+        provider.AddRaw("Music/battle_theme.wav", "not-a-wav"u8.ToArray());
+        provider.AddRaw("Stingers/match_victory.wav", [0x01, 0x02, 0x03]);
+        var output = new FakeAudioOutput();
+        using var director = new GameAudioDirector(provider, output);
+        director.Apply(FullSettings());
+
+        director.SetMusic(AudioMusicTrack.Battle);
+        director.PlayCombat(AudioCombatCue.MatchVictory);
+        await director.WaitForPendingLoadsAsync();
+        Assert.Equal(0, director.Mixer.ActiveVoiceCount);
+    }
+
+    private static bool ValidateRestrictedAudioAssets(
+        string audioRoot,
+        string notice,
+        string[] catalogPaths,
+        JsonElement[] restrictedAssets,
+        bool requireAll)
+    {
+        int presentCount = restrictedAssets.Count(asset =>
+        {
+            string output = asset.GetProperty("output").GetString()!;
+            return File.Exists(Path.Combine(audioRoot, output.Replace('/', Path.DirectorySeparatorChar)));
+        });
+
+        if (presentCount == 0 && !requireAll)
+            return false;
+
+        if (presentCount != restrictedAssets.Length)
+        {
+            throw new InvalidOperationException(
+                requireAll
+                    ? $"Expected all {restrictedAssets.Length} restricted audio assets, found {presentCount}."
+                    : $"Incomplete restricted audio set: found {presentCount} of {restrictedAssets.Length} files.");
+        }
+
+        foreach (var asset in restrictedAssets)
+            ValidateManifestAsset(audioRoot, notice, catalogPaths, asset);
+
+        return true;
+    }
+
+    private static void ValidateManifestAsset(
+        string audioRoot,
+        string notice,
+        string[] catalogPaths,
+        JsonElement asset)
+    {
+        string output = asset.GetProperty("output").GetString()!;
+        Assert.Contains(output, catalogPaths);
+        Assert.Contains(output, notice);
+        Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("author").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(asset.GetProperty("source").GetProperty("pageUrl").GetString()));
+
+        string file = Path.Combine(audioRoot, output.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(file), $"Missing audio asset: {output}");
+        using (var stream = File.OpenRead(file))
+        {
+            var clip = WavPcmDecoder.Decode(stream, output);
+            int expectedRate = output.StartsWith("Music/", StringComparison.Ordinal) ||
+                               output.StartsWith("Ambience/", StringComparison.Ordinal)
+                ? 22050
+                : 44100;
+            Assert.Equal(expectedRate, clip.SampleRate);
+            Assert.InRange(clip.Channels, 1, 2);
+            double duration = clip.FrameCount / (double)clip.SampleRate;
+            Assert.True(duration >= 0.02, $"{output} is too short");
+            if (output.StartsWith("Music/", StringComparison.Ordinal))
+                Assert.True(duration >= 30.0, $"{output} should be a full music loop");
+            if (output.StartsWith("Ambience/", StringComparison.Ordinal))
+                Assert.True(duration >= 15.0, $"{output} should be an ambience loop");
+            Assert.Contains(clip.Samples, sample => sample != 0);
+        }
+
+        var runtime = asset.GetProperty("runtime");
+        Assert.Equal(runtime.GetProperty("bytes").GetInt64(), new FileInfo(file).Length);
+        string expectedHash = runtime.GetProperty("sha256").GetString()!;
+        string actualHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+        Assert.Equal(expectedHash, actualHash);
     }
 
     [Fact]
