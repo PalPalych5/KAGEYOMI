@@ -4,4 +4,6 @@
   <Project Path="src/Kageyomi.Rendering/Kageyomi.Rendering.csproj" Id="a6ee4e9b-35f8-4940-b258-baa85e1c35d2" />
   <Project Path="tests/Kageyomi.Core.Tests/Kageyomi.Core.Tests.csproj" Id="87a28bb9-9409-4144-bf28-9aaf14d7f6ec" />
   <Project Path="tests/Kageyomi.App.Tests/Kageyomi.App.Tests.csproj" />
+  <Project Path="tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj" />
+  <Project Path="tests/Kageyomi.AudioTool.Tests/Kageyomi.AudioTool.Tests.csproj" />
 </Solution>

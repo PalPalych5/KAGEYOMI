@@ -23,20 +23,6 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: Install audio preparation dependencies
-        run: python -m pip install numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0 imageio-ffmpeg==0.8.2
-
-      - name: Test restricted audio fetch resilience
-        run: python -m unittest discover -s tools/audio -p "test_*.py"
-
-      - name: Fetch restricted audio assets
-        run: python tools/audio/fetch_restricted_audio.py
-
       - name: Resolve version and validate tag
         id: version
         shell: pwsh
@@ -78,6 +64,9 @@ jobs:
 
       - name: Restore
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+
+      - name: Fetch and prepare restricted audio assets
+        run: dotnet run --project tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj --configuration Release --no-restore
 
       - name: Build
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true

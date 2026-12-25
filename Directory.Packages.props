@@ -10,6 +10,10 @@
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="ReactiveUI.Avalonia" Version="12.1.9" />
 
+    <!-- Подготовка аудиоресурсов (tools/Kageyomi.AudioTool) -->
+    <PackageVersion Include="NLayer" Version="3.1.1" />
+    <PackageVersion Include="NVorbis" Version="0.10.5" />
+
     <!-- Тестирование -->
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

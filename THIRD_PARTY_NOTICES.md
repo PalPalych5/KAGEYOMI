@@ -53,7 +53,7 @@
 ### 3.2. Локально подключаемые материалы (не распространяются отдельно)
 
 Эти ресурсы не хранятся в публичном репозитории. Их получает и подготавливает
-`tools/audio/fetch_restricted_audio.py` с официальных страниц авторов при сборке
+`tools/Kageyomi.AudioTool` с официальных страниц авторов при подготовке релиза
 (или из локального кэша); сгенерированные WAV-файлы исключены из Git и
 встраиваются только в готовое приложение как часть игры.
 
@@ -93,8 +93,10 @@
 | Microsoft.Extensions.Logging.Abstractions | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. |
 | Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT | © Microsoft Corporation. All rights reserved. |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Tom Deseyn |
+| NLayer *(только `tools/Kageyomi.AudioTool`, не включается в игру)* | 3.1.1 | MIT | Mark Heath, Andrew Ward |
+| NVorbis *(только `tools/Kageyomi.AudioTool`, не включается в игру)* | 0.10.5 | MIT | Andrew Ward |
 
-Примечание: `AvaloniaUI.DiagnosticsSupport` исключён из Release-сборки (`IncludeAssets=None`), `Avalonia.BuildServices` используется только на этапе сборки. Приведённый ниже текст MIT License применяется также к перечисленным MIT-компонентам с указанными в таблице правообладателями; для нативных библиотек SkiaSharp/HarfBuzzSharp дополнительные уведомления приведены в разделе 6.
+Примечание: `AvaloniaUI.DiagnosticsSupport` исключён из Release-сборки (`IncludeAssets=None`), `Avalonia.BuildServices` используется только на этапе сборки, а `NLayer` и `NVorbis` используются только консольной утилитой подготовки ресурсов `tools/Kageyomi.AudioTool` и не поставляются в `KAGEYOMI.exe`. Приведённый ниже текст MIT License применяется также к перечисленным MIT-компонентам с указанными в таблице правообладателями; для нативных библиотек SkiaSharp/HarfBuzzSharp дополнительные уведомления приведены в разделе 6.
 
 ## 5. Полные тексты применимых лицензий
 
