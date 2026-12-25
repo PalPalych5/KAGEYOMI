@@ -1,0 +1,71 @@
+name: Strict Audio Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restricted-audio-verification:
+    name: Strict Audio Verification (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore (locked mode)
+        run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+
+      - name: Fetch and prepare restricted audio assets (strict SHA-256)
+        run: dotnet run --project tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj --configuration Release --no-restore
+
+      - name: Verify KGY002 rejects corrupted restricted audio
+        shell: pwsh
+        run: |
+          $target = "src/Kageyomi.App/Assets/Audio/Stingers/match_victory.wav"
+          $backup = Join-Path ([System.IO.Path]::GetTempPath()) "kgy002_backup.wav"
+          Copy-Item $target $backup -Force
+          try {
+            Set-Content -Path $target -Value "corrupted" -NoNewline
+            $output = dotnet build src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore -p:RequireRestrictedAudio=true 2>&1
+            $status = $LASTEXITCODE
+            $output | Out-Host
+            if ($status -eq 0 -or -not ($output -join "`n").Contains("error KGY002")) {
+              throw "ERROR: expected build failure with KGY002 on corrupted audio"
+            }
+            Write-Host "OK: build failed with KGY002 as expected"
+          } finally {
+            Move-Item $backup $target -Force
+          }
+          exit 0
+
+      - name: Build (strict restricted audio)
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
+
+      - name: Test (strict restricted audio)
+        env:
+          KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
+        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
+
+      - name: Upload strict-audio test reports (never WAV files)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-strict-audio-${{ matrix.os }}
+          retention-days: 14
+          path: |
+            TestResults/**/*.trx
+            tests/**/TestResults/**/*.trx
+          if-no-files-found: warn

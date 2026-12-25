@@ -58,7 +58,7 @@ public sealed class AudioFetcherTests : IDisposable
         using var client = new HttpClient(new StubHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new ByteArrayContent("<!DOCTYPE html><html><title>Blocked</title><body>Nope</body></html>"u8.ToArray())
+                Content = new ByteArrayContent("<!DOCTYPE html><html><title>One moment, please...</title><body>Nope</body></html>"u8.ToArray())
             }));
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, log);
 
@@ -66,6 +66,10 @@ public sealed class AudioFetcherTests : IDisposable
             fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken));
 
         Assert.Contains("after 3 attempt(s)", ex.Message);
+        Assert.Contains("unexpected size", ex.Message);
+        Assert.Contains("Received HTML", ex.Message);
+        Assert.Contains("blocking automated downloads", ex.Message);
+        Assert.Contains("One moment, please...", ex.Message);
         Assert.Equal(previous, await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken));
         Assert.Single(Directory.GetFiles(_sourceDir));
         Assert.Contains("Cached source test.mp3 is invalid", log.ToString());
@@ -292,6 +296,7 @@ public sealed class AudioFetcherTests : IDisposable
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 fetcher.EnsureHttpSourceAsync(wrongSize, _sourceDir, TestContext.Current.CancellationToken));
             Assert.Contains("unexpected size", ex.Message);
+            Assert.DoesNotContain("Received HTML", ex.Message);
         }
 
         var wrongSha = MakeHttpEntry("https://example.invalid/h.mp3", ValidMp3);

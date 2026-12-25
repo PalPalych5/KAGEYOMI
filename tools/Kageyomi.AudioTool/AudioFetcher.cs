@@ -725,7 +725,11 @@ internal sealed record FetchDiagnostics(
         if (ContentLength.HasValue) parts.Add($"content_length={ContentLength.Value}");
         parts.Add($"size={Size}");
         parts.Add($"sha256={Sha256}");
-        if (!string.IsNullOrEmpty(ContentSummary)) parts.Add($"summary={ContentSummary}");
+        if (!string.IsNullOrEmpty(ContentSummary))
+        {
+            parts.Add("Received HTML instead of the requested file. The site may be blocking automated downloads (anti-bot protection).");
+            parts.Add($"summary={ContentSummary}");
+        }
         return string.Join(", ", parts);
     }
 }

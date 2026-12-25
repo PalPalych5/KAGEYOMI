@@ -27,6 +27,14 @@ dotnet run --project tools/Kageyomi.AudioTool -c Release -- --write-manifest
 dotnet test tests/Kageyomi.AudioTool.Tests -c Release
 ```
 
+### Проверки GitHub Actions
+
+При push и pull request в `main` и `develop` обычный CI собирает и тестирует игру без трёх ограниченных WAV на Ubuntu и Windows. Итоговая проверка `Build and Test` требует успеха обеих платформ. CI также проверяет отказ публикации с ошибкой `KGY001`.
+
+Пока `.github/workflows/strict-audio.yml` отсутствует в ветке по умолчанию `main`, [ручной запуск через GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) недоступен. После добавления файла в `main` выберите **Actions → Strict Audio Verification → Run workflow**. Эта проверка на обеих ОС не обязательна для слияния в `develop`.
+
+Автоматический выпуск через `release.yml` по-прежнему зависит от доступности сторонних музыкальных сайтов. Подготовка и строгая проверка аудио обязательны при каждом выпуске. Если вместо файла пришёл HTML даже при HTTP 200, сайт мог заблокировать автоматическую загрузку. Проверьте источник и повторите запуск позднее.
+
 ### Поведение, кэш и проверка целостности
 
 - Исходники кэшируются в `design-workspace/audio/restricted-source/` (`mahoroba_morning_mist.mp3`, `mahoroba_yinyang_confrontation.mp3`, `wafu_vol63_ogg.zip`). При повторном запуске валидный кэш используется без сетевых запросов; повреждённый кэш автоматически перекачивается.
