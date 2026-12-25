@@ -30,7 +30,7 @@ public sealed class FramePlaybackControllerTests
             return Task.CompletedTask;
         });
 
-        await player.PlayAsync(frames, published.Add);
+        await player.PlayAsync(frames, published.Add, TestContext.Current.CancellationToken);
 
         Assert.Equal(6, frames.Count);
         Assert.Equal(frames.Count, delays.Count);
@@ -48,13 +48,13 @@ public sealed class FramePlaybackControllerTests
         var player = new FramePlaybackController((_, _) => Task.CompletedTask);
         player.SetPaused(true);
 
-        var playback = player.PlayAsync(frames, published.Add);
+        var playback = player.PlayAsync(frames, published.Add, TestContext.Current.CancellationToken);
         Assert.True(player.IsPlaying);
         Assert.False(playback.IsCompleted);
         Assert.Empty(published);
 
         player.SetPaused(false);
-        await playback.WaitAsync(TimeSpan.FromSeconds(5));
+        await playback.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(frames.ToArray(), published.ToArray());
         Assert.False(player.IsPaused);
@@ -78,13 +78,13 @@ public sealed class FramePlaybackControllerTests
         });
 
         var published = new List<FrameSnapshot>();
-        var playback = player.PlayAsync(frames, published.Add);
+        var playback = player.PlayAsync(frames, published.Add, TestContext.Current.CancellationToken);
         Assert.True(player.IsPaused);
         Assert.Empty(published);
         Assert.False(playback.IsCompleted);
 
         player.SetPaused(false);
-        await playback.WaitAsync(TimeSpan.FromSeconds(5));
+        await playback.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(frames.ToArray(), published.ToArray());
     }
 
@@ -133,7 +133,7 @@ public sealed class FramePlaybackControllerTests
         var first = player.PlayAsync(frames, _ => { }, cancellation.Token);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            player.PlayAsync(frames, _ => { }));
+            player.PlayAsync(frames, _ => { }, TestContext.Current.CancellationToken));
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         Assert.False(player.IsPlaying);
@@ -153,8 +153,8 @@ public sealed class FramePlaybackControllerTests
         Assert.True(session.SubmitChoice(window.TurnIndex, window.FrameIndex,
             PlayerId.Player2, DecisionChoice.StartMove("wait")).IsValid);
 
-        var first = await session.ResolveAsync();
-        await player.PlayAsync(first.FrameSnapshots, frames.Add);
+        var first = await session.ResolveAsync(TestContext.Current.CancellationToken);
+        await player.PlayAsync(first.FrameSnapshots, frames.Add, TestContext.Current.CancellationToken);
         Assert.Same(session.Snapshot, frames[^1]);
         Assert.Equal(6, frames[^1].FrameIndex);
         Assert.Equal(PlayerId.Player2, session.ActivePlayer);
@@ -162,8 +162,8 @@ public sealed class FramePlaybackControllerTests
         window = session.CurrentWindow!;
         Assert.True(session.SubmitChoice(window.TurnIndex, window.FrameIndex,
             PlayerId.Player2, DecisionChoice.StartMove("wait")).IsValid);
-        var second = await session.ResolveAsync();
-        await player.PlayAsync(second.FrameSnapshots, frames.Add);
+        var second = await session.ResolveAsync(TestContext.Current.CancellationToken);
+        await player.PlayAsync(second.FrameSnapshots, frames.Add, TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Range(1, 10), frames.Select(f => f.FrameIndex));
         Assert.Same(session.Snapshot, frames[^1]);

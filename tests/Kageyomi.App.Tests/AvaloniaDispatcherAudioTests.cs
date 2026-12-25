@@ -81,7 +81,7 @@ public sealed class AvaloniaDispatcherAudioTests
             background.Start();
             Assert.True(background.Join(TimeSpan.FromSeconds(5)));
             Assert.Null(backgroundFailure);
-            await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
             Dispatcher.UIThread.Invoke(() =>
             {

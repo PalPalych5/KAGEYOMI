@@ -532,7 +532,7 @@ internal static class UiAnimationsCapture
             using var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96, 96));
             rtb.Render(window);
             var fullPath = Path.Combine(dir, fileName);
-            rtb.Save(fullPath);
+            rtb.Save(fullPath, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             return fullPath;
         }
         void AssertDryBrushSelection(TextBox box, Avalonia.Media.Imaging.Bitmap expectedBitmap, string label)

@@ -69,7 +69,7 @@ jobs:
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 
       - name: Audit NuGet dependencies
-        run: dotnet list KAGEYOMI.slnx package --vulnerable --include-transitive
+        run: dotnet package list --project KAGEYOMI.slnx --vulnerable --include-transitive --no-restore
 
       - name: Fetch and prepare restricted audio assets
         run: dotnet run --project tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj --configuration Release --no-restore
@@ -84,7 +84,7 @@ jobs:
 
       - name: Upload release test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-test-reports-${{ steps.version.outputs.tag }}
           retention-days: 14
@@ -173,7 +173,7 @@ jobs:
           Write-Host "Prepared $exeName (SHA-256: $hash)"
 
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.version.outputs.artifact_base }}
           path: |

@@ -49,8 +49,10 @@ internal static class Program
 
             if (checkOnly)
             {
-                if (manifest.Assets.Count == 0)
-                    throw new InvalidDataException($"Manifest '{manifestPath}' contains no assets.");
+                string[] required = ["Music/menu_theme.wav", "Music/battle_theme.wav", "Stingers/match_victory.wav"];
+                if (manifest.Assets.Count != required.Length ||
+                    !manifest.Assets.Select(a => a.Output).ToHashSet(StringComparer.Ordinal).SetEquals(required))
+                    throw new InvalidDataException($"Manifest '{manifestPath}' must contain each required track exactly once.");
 
                 foreach (var entry in manifest.Assets)
                 {

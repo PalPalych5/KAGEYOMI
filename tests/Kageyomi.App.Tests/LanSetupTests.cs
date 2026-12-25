@@ -133,7 +133,7 @@ public sealed class LanSetupTests
         Assert.True(vm.CanUsePrimaryAction);
 
         var submission = vm.SubmitPrimaryAsync();
-        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(new LanEndpointSettings(LanSetupMode.Host, "Игрок 1", string.Empty, 7777), settings);
         Assert.Equal(settings, vm.PreparedSettings);
@@ -152,7 +152,7 @@ public sealed class LanSetupTests
 
         vm.CancelConnection();
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.False(vm.IsBusy);
         Assert.True(vm.IsEditingFormVisible);
@@ -175,7 +175,7 @@ public sealed class LanSetupTests
         Assert.True(vm.CanStart);
 
         var submission = vm.SubmitPrimaryAsync();
-        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Кэн", "127.0.0.1", 8080), settings);
         Assert.Equal(LanSetupPhase.Connecting, vm.Phase);
@@ -189,7 +189,7 @@ public sealed class LanSetupTests
 
         vm.CancelConnection();
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.Equal("Подключиться", vm.PrimaryActionLabel);
         Assert.Equal("  Кэн  ", vm.PlayerName);
@@ -204,10 +204,10 @@ public sealed class LanSetupTests
         var connector = new ControlledConnector();
         var vm = CreateHost(connector);
         var first = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
-        Assert.True(await vm.SubmitPrimaryAsync().WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.False(await first.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await vm.SubmitPrimaryAsync().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+        Assert.False(await first.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.Equal(1, connector.CallCount);
     }
@@ -218,11 +218,11 @@ public sealed class LanSetupTests
         var connector = new ControlledConnector();
         var vm = CreateHost(connector);
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         connector.Fail(new LanConnectionException("Не удалось открыть порт 7777."));
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Failed, vm.Phase);
         Assert.True(vm.IsFailed);
         Assert.False(vm.IsBusy);
@@ -250,11 +250,11 @@ public sealed class LanSetupTests
         var vm = CreateJoin(connector);
         vm.HostAddress = "192.168.1.10";
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         connector.Fail(new LanConnectionException("Соперник не отвечает."));
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.True(vm.IsFailed);
         Assert.Equal("Не удалось подключиться", vm.ErrorTitle);
         Assert.Equal("Соперник не отвечает.", vm.ErrorDetail);
@@ -270,11 +270,11 @@ public sealed class LanSetupTests
         var vm = CreateJoin(connector);
         vm.HostAddress = "192.168.1.10";
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         connector.Fail(new InvalidOperationException("socket exploded at 0xDEADBEEF"));
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupViewModel.DefaultFailureDetail, vm.ErrorDetail);
         Assert.DoesNotContain("socket", vm.ErrorDetail, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DEADBEEF", vm.ErrorDetail, StringComparison.Ordinal);
@@ -295,10 +295,10 @@ public sealed class LanSetupTests
         };
 
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         connector.Complete();
 
-        Assert.True(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(1, succeeded);
         Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Игрок 2", "127.0.0.1", 7777), received[0]);
         Assert.Equal(received[0], vm.PreparedSettings);
@@ -313,10 +313,10 @@ public sealed class LanSetupTests
         vm.HostAddress = "127.0.0.1";
 
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         external.Cancel();
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.True(vm.IsFailed);
         Assert.Equal(LanSetupViewModel.DefaultFailureDetail, vm.ErrorDetail);
         Assert.Equal("Подключиться", vm.PrimaryActionLabel);
@@ -344,16 +344,16 @@ public sealed class LanSetupTests
         Assert.True(vm.ShowAddressError);
 
         var submission = vm.SubmitPrimaryAsync();
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
         vm.HostAddress = "127.0.0.1";
         var pending = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.True(vm.IsBusy);
 
         vm.PrepareForOpen();
 
-        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.False(vm.ShowAddressError);
         Assert.False(vm.ShowPortError);
@@ -932,7 +932,7 @@ public sealed class LanSetupTests
         var connector = new ControlledConnector();
         var vm = CreateHost(connector);
         var submission = vm.SubmitPrimaryAsync();
-        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, settings.Address);
         Assert.Equal(2, vm.AddressOptions.Count);
@@ -1099,7 +1099,7 @@ public sealed class LanSetupTests
         vm.PropertyChanged += (_, change) => properties.Add(change.PropertyName);
 
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         foreach (var property in new[]
                  {

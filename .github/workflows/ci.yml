@@ -32,7 +32,7 @@ jobs:
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 
       - name: Audit NuGet dependencies
-        run: dotnet list KAGEYOMI.slnx package --vulnerable --include-transitive
+        run: dotnet package list --project KAGEYOMI.slnx --vulnerable --include-transitive --no-restore
 
       - name: Build without Python or restricted audio
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
@@ -53,6 +53,7 @@ jobs:
             throw "ERROR: publish failed, but not due to KGY001"
           }
           Write-Host "OK: publish failed with KGY001 as expected"
+          exit 0
 
       - name: Write Job Summary (TRX + per-assembly Cobertura)
         if: always()
@@ -88,7 +89,7 @@ jobs:
 
       - name: Upload test & coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports-${{ matrix.os }}
           retention-days: 14
@@ -98,6 +99,16 @@ jobs:
             tests/**/TestResults/**/*.trx
             tests/**/TestResults/**/coverage.cobertura*.xml
           if-no-files-found: warn
+
+  required-build:
+    name: Build and Test
+    needs: build-and-test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require success on both platforms
+        run: test "${{ needs.build-and-test.result }}" = success
 
   restricted-audio-verification:
     name: Strict Audio Verification (${{ matrix.os }})
@@ -141,6 +152,7 @@ jobs:
           } finally {
             Move-Item $backup $target -Force
           }
+          exit 0
 
       - name: Build (strict restricted audio)
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
@@ -152,7 +164,7 @@ jobs:
 
       - name: Upload strict-audio test reports (never WAV files)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports-strict-audio-${{ matrix.os }}
           retention-days: 14

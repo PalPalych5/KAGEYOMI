@@ -53,7 +53,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(
                 NavigationGeneration: 1,
@@ -84,7 +84,7 @@ public sealed class AudioFreshnessTests
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayCombat(AudioCombatCue.HitLight);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
                 director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.Finished));
                 release.Set();
@@ -107,7 +107,7 @@ public sealed class AudioFreshnessTests
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayCombat(AudioCombatCue.HitLight);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
                 director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.InProgress));
                 release.Set();
@@ -133,7 +133,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.SetPaused(true);
             director.SetPaused(false);
@@ -159,7 +159,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.SetPaused(true);
             release.Set();
@@ -187,7 +187,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.Dispose();
             release.Set();
@@ -214,7 +214,7 @@ public sealed class AudioFreshnessTests
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayUi(AudioUiCue.Click);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
                 director.SetPaused(true);
                 director.SetPaused(false);
@@ -238,7 +238,7 @@ public sealed class AudioFreshnessTests
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayUi(AudioUiCue.Click);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
                 director.UpdatePlaybackContext(new AudioPlaybackContext(1, 1, false, AudioMatchPhase.InProgress));
                 release.Set();
@@ -264,7 +264,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 1, true, AudioMatchPhase.Finished));
             director.PlayCombat(AudioCombatCue.MatchDraw);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(1, 1, false, AudioMatchPhase.Finished));
             director.SetPaused(true);
@@ -293,7 +293,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.MatchStart);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.SetPaused(true);
             director.SetPaused(false);
@@ -319,7 +319,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 1, true, AudioMatchPhase.Finished));
             director.PlayCombat(AudioCombatCue.MatchVictory);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.InProgress));
             release.Set();
@@ -344,7 +344,7 @@ public sealed class AudioFreshnessTests
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.InProgress));
             director.PlayCombat(AudioCombatCue.HitLight);

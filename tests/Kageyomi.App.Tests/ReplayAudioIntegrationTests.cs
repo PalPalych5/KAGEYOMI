@@ -224,7 +224,7 @@ public sealed class ReplayAudioIntegrationTests
                 replay.Advance(Tick);
             }
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             long baseline = director.Mixer.StartedOneShotCount;
 
             adapter.Dispose();

@@ -142,7 +142,7 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
         };
 
         var first = SakuraArena.PrepareAsync(CancellationToken.None);
-        Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
+        Assert.True(started.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         SakuraArena.CancelPendingLoad();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
@@ -174,7 +174,7 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
         };
 
         var superseded = SakuraArena.PrepareAsync(CancellationToken.None);
-        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(5)));
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         SakuraArena.CancelPendingLoad();
         var current = await SakuraArena.PrepareAsync(CancellationToken.None);
@@ -224,7 +224,7 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
         };
 
         var loading = SakuraArena.PrepareAsync(CancellationToken.None);
-        Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
+        Assert.True(started.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         SakuraArena.DisposeLoaded();
         release.Set();

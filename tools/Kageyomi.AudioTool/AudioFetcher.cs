@@ -104,12 +104,12 @@ internal sealed partial class AudioFetcher : IDisposable
 
             try
             {
-                await RunWithRetriesAsync(operation, async attempt =>
+                await RunWithRetriesAsync(operation, async (attempt, attemptToken) =>
                 {
                     var tempPath = NewTempPath(destination);
                     try
                     {
-                        var diag = await DownloadToFileAsync(url, tempPath, attempt, cancellationToken);
+                        var diag = await DownloadToFileAsync(url, tempPath, attempt, attemptToken);
                         ValidateResponseMetadata(diag, source.Bytes);
                         ValidateMp3File(tempPath, diag);
                         if (!string.Equals(diag.Sha256, source.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -160,12 +160,12 @@ internal sealed partial class AudioFetcher : IDisposable
         var operation = string.IsNullOrWhiteSpace(entry.Output) ? source.FileName : entry.Output;
         Console.WriteLine($"Downloading {source.FileName} from itch.io ...");
 
-        await RunWithRetriesAsync(operation, async attempt =>
+        await RunWithRetriesAsync(operation, async (attempt, attemptToken) =>
         {
             var tempPath = NewTempPath(destination);
             try
             {
-                var diag = await DownloadItchPackAsync(source, tempPath, attempt, cancellationToken);
+                var diag = await DownloadItchPackAsync(source, tempPath, attempt, attemptToken);
                 ValidateItchArchive(tempPath, diag, source);
                 File.Move(tempPath, destination, overwrite: true);
             }
@@ -520,7 +520,7 @@ internal sealed partial class AudioFetcher : IDisposable
 
     private async Task RunWithRetriesAsync(
         string operation,
-        Func<int, Task> action,
+        Func<int, CancellationToken, Task> action,
         CancellationToken cancellationToken)
     {
         FetchException? lastFailure = null;
@@ -530,7 +530,17 @@ internal sealed partial class AudioFetcher : IDisposable
             attemptsMade = attempt;
             try
             {
-                await action(attempt);
+                // ResponseHeadersRead stops HttpClient's timer before the body is read.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(_http.Timeout);
+                try
+                {
+                    await action(attempt, deadline.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new FetchException($"Request timed out after {_http.Timeout}.", retryable: true);
+                }
                 if (attempt > 1)
                     _log.WriteLine($"Attempt {attempt}/{MaxAttempts} succeeded for {operation}.");
                 return;

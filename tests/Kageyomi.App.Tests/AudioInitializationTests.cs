@@ -24,7 +24,7 @@ public sealed class AudioInitializationTests
         try
         {
             Assert.True(watch.ElapsedMilliseconds < 200, $"Director constructor blocked for {watch.ElapsedMilliseconds} ms.");
-            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.NotEqual(callerThreadId, output.StartThreadId);
 
             director.Apply(new AudioSettings(80, 60, 50, 90, 40));
@@ -81,7 +81,7 @@ public sealed class AudioInitializationTests
         var director = new GameAudioDirector(provider, output);
         try
         {
-            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             director.SetMusic(AudioMusicTrack.Menu);
             director.SetAmbience(AudioAmbienceTrack.Menu);
             director.StartPreload();

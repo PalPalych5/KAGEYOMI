@@ -40,9 +40,8 @@
     <Error Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' == 'true'"
            Code="KGY001"
            Text="Restricted audio assets are missing. Run: dotnet run --project tools/Kageyomi.AudioTool" />
-    <Warning Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' != 'true'"
-             Code="KGY001"
-             Text="Restricted audio assets (Music/menu_theme.wav, Music/battle_theme.wav, Stingers/match_victory.wav) are missing. Ordinary builds continue without those 3 tracks; publish builds require them. To fetch them, run: dotnet run --project tools/Kageyomi.AudioTool" />
+    <Message Importance="high" Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' != 'true'"
+             Text="KGY001: Restricted audio assets (Music/menu_theme.wav, Music/battle_theme.wav, Stingers/match_victory.wav) are missing. Ordinary builds continue without those 3 tracks; publish builds require them. To fetch them, run: dotnet run --project tools/Kageyomi.AudioTool" />
     <CallTarget Targets="VerifyRestrictedAudioIntegrity"
                 Condition="'$(_RestrictedAudioMissing)' != 'true' And '$(RequireRestrictedAudio)' == 'true'" />
   </Target>

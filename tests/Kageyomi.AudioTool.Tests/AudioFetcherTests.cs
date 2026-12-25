@@ -29,7 +29,7 @@ public sealed class AudioFetcherTests : IDisposable
     {
         var payload = "cached-mp3-bytes"u8.ToArray();
         var file = Path.Combine(_sourceDir, "test.mp3");
-        await File.WriteAllBytesAsync(file, payload);
+        await File.WriteAllBytesAsync(file, payload, TestContext.Current.CancellationToken);
 
         var entry = MakeHttpEntry("https://example.invalid/primary.mp3", payload);
         var requests = 0;
@@ -40,7 +40,7 @@ public sealed class AudioFetcherTests : IDisposable
         }));
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null);
 
-        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir);
+        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
         Assert.Equal(file, result);
         Assert.Equal(0, requests);
@@ -51,7 +51,7 @@ public sealed class AudioFetcherTests : IDisposable
     {
         var file = Path.Combine(_sourceDir, "test.mp3");
         var previous = "previous-cache-content"u8.ToArray();
-        await File.WriteAllBytesAsync(file, previous);
+        await File.WriteAllBytesAsync(file, previous, TestContext.Current.CancellationToken);
 
         var entry = MakeHttpEntry("https://example.invalid/primary.mp3", "expected"u8.ToArray());
         var log = new StringWriter();
@@ -63,10 +63,10 @@ public sealed class AudioFetcherTests : IDisposable
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, log);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            fetcher.EnsureHttpSourceAsync(entry, _sourceDir));
+            fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken));
 
         Assert.Contains("after 3 attempt(s)", ex.Message);
-        Assert.Equal(previous, await File.ReadAllBytesAsync(file));
+        Assert.Equal(previous, await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken));
         Assert.Single(Directory.GetFiles(_sourceDir));
         Assert.Contains("Cached source test.mp3 is invalid", log.ToString());
     }
@@ -94,7 +94,7 @@ public sealed class AudioFetcherTests : IDisposable
         }, TextWriter.Null);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            fetcher.EnsureHttpSourceAsync(entry, _sourceDir));
+            fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken));
 
         Assert.Equal(3, requests);
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], delays);
@@ -110,7 +110,7 @@ public sealed class AudioFetcherTests : IDisposable
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, log);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            fetcher.EnsureHttpSourceAsync(entry, _sourceDir));
+            fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken));
 
         var text = log.ToString();
         Assert.DoesNotContain("top-secret-value", text);
@@ -221,9 +221,9 @@ public sealed class AudioFetcherTests : IDisposable
             return Task.CompletedTask;
         }, log);
 
-        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir);
+        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
-        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result));
+        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
         Assert.Equal(4, requests.Count); // 3 primary + 1 fallback
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], delays);
         Assert.Contains("Fallback source succeeded", log.ToString());
@@ -250,9 +250,9 @@ public sealed class AudioFetcherTests : IDisposable
             return Task.CompletedTask;
         }, TextWriter.Null);
 
-        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir);
+        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
-        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result));
+        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
         Assert.Equal(2, requests);
         Assert.Equal([TimeSpan.FromSeconds(1)], delays);
     }
@@ -274,9 +274,9 @@ public sealed class AudioFetcherTests : IDisposable
         }));
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null);
 
-        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir);
+        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
-        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result));
+        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
         Assert.Equal(2, requests);
     }
 
@@ -290,7 +290,7 @@ public sealed class AudioFetcherTests : IDisposable
         using (var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null))
         {
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                fetcher.EnsureHttpSourceAsync(wrongSize, _sourceDir));
+                fetcher.EnsureHttpSourceAsync(wrongSize, _sourceDir, TestContext.Current.CancellationToken));
             Assert.Contains("unexpected size", ex.Message);
         }
 
@@ -301,7 +301,7 @@ public sealed class AudioFetcherTests : IDisposable
         using (var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null))
         {
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                fetcher.EnsureHttpSourceAsync(wrongSha, _sourceDir));
+                fetcher.EnsureHttpSourceAsync(wrongSha, _sourceDir, TestContext.Current.CancellationToken));
             Assert.Contains("SHA-256 mismatch", ex.Message);
         }
 
@@ -324,8 +324,8 @@ public sealed class AudioFetcherTests : IDisposable
         }));
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null);
 
-        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir);
-        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result));
+        var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
+        Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -371,9 +371,9 @@ public sealed class AudioFetcherTests : IDisposable
         }));
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null);
 
-        var result = await fetcher.EnsureItchSourceAsync(entry, _sourceDir);
+        var result = await fetcher.EnsureItchSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
-        Assert.Equal(validZip, await File.ReadAllBytesAsync(result));
+        Assert.Equal(validZip, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
         Assert.Equal(3, dlUrlCalls);
         Assert.Equal(2, fileCalls);
         Assert.Equal(2, zipCalls);
@@ -401,7 +401,7 @@ public sealed class AudioFetcherTests : IDisposable
         using var fetcher = new AudioFetcher(client, (_, _) => Task.CompletedTask, TextWriter.Null);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            fetcher.EnsureItchSourceAsync(entry, _sourceDir));
+            fetcher.EnsureItchSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.GetFiles(_sourceDir));
     }
 

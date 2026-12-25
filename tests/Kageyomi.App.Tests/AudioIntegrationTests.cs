@@ -577,7 +577,7 @@ public sealed class AudioIntegrationTests : IDisposable
         {
             if (DateTime.UtcNow >= deadline)
                 Assert.Fail("Условие не выполнилось за отведённое время.");
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
 
