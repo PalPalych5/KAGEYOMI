@@ -74,7 +74,7 @@ jobs:
       - name: Test
         env:
           KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
-        run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
+        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
 
       - name: Publish Windows x64 single-file executable
         shell: pwsh

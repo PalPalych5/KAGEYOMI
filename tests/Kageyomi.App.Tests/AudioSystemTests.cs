@@ -7,7 +7,6 @@ using System.Threading;
 using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Kageyomi.App.Tests;
 

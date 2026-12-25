@@ -637,10 +637,10 @@ public sealed class LanSetupTests
 
         var result = LanSetupRules.NormalizeLocalAddressCandidates(input);
 
-        Assert.Equal(["10.0.0.7", "192.168.1.20"], result.Select(item => item.Address).ToArray());
+        Assert.Equal(["192.168.1.20", "10.0.0.7"], result.Select(item => item.Address).ToArray());
         Assert.All(result, item => Assert.Equal(LanAddressKind.LocalNetwork, item.Kind));
-        Assert.Equal("Ethernet", result[1].InterfaceName);
-        Assert.True(result[1].HasDefaultGateway);
+        Assert.Equal("Ethernet", result[0].InterfaceName);
+        Assert.True(result[0].HasDefaultGateway);
     }
 
     [Theory]

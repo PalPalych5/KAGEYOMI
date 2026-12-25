@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Kageyomi.App.Tests;
 

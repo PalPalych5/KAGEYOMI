@@ -86,7 +86,7 @@ namespace Kageyomi.Core.Multiplayer
 
       public event Action? StateChanged;
       public event Action<NetworkResolvedTurn>? TurnResolved;
-      public event Action<string>? ChoiceRejected;
+      public event Action<string>? ChoiceRejected { add { } remove { } }
       public event Action? MatchReset;
       public event Action<string>? Disconnected;
 

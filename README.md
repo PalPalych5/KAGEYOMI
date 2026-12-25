@@ -108,10 +108,10 @@ dotnet build KAGEYOMI.slnx -c Release
 dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 ```
 
-Запуск тестов:
+Запуск тестов (xUnit v3 + Microsoft.Testing.Platform v2):
 
 ```powershell
-dotnet test KAGEYOMI.slnx -c Release
+dotnet test --solution KAGEYOMI.slnx -c Release --report-trx --coverlet --coverlet-output-format cobertura
 ```
 
 Решение `KAGEYOMI.slnx` можно открыть и запустить напрямую из IDE (F5) без предварительного запуска скриптов. Без трёх локально подключаемых треков игра запускается со всеми 20 встроенными звуками CC0, а сборка выводит предупреждение `KGY001`.

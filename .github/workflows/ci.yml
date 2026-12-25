@@ -36,7 +36,7 @@ jobs:
       - name: Test
         env:
           KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
-        run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
+        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
 
   build-clean-without-audio-tool:
     name: Build and Test without restricted audio
@@ -58,7 +58,7 @@ jobs:
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
 
       - name: Test without Python or restricted audio
-        run: dotnet test KAGEYOMI.slnx --configuration Release --no-build
+        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
 
       - name: Verify rebuild with pre-restored NuGet cache (--no-restore)
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
