@@ -26,9 +26,9 @@ updates:
           - "patch"
       testing:
         patterns:
-          - "Microsoft.NET.Test.Sdk"
           - "xunit*"
-          - "coverlet.collector"
+          - "Microsoft.Testing.*"
+          - "coverlet.*"
         update-types:
           - "minor"
           - "patch"

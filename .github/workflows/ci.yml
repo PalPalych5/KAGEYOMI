@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -12,8 +11,13 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build and Test
-    runs-on: ubuntu-latest
+    name: Build and Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Checkout
@@ -24,59 +28,135 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - name: Restore
+      - name: Restore (locked mode)
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 
-      - name: Fetch and prepare restricted audio assets
-        run: dotnet run --project tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj --configuration Release --no-restore
-
-      - name: Build
-        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
-
-      - name: Test
-        env:
-          KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
-        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
-
-  build-clean-without-audio-tool:
-    name: Build and Test without restricted audio
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET 11
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '11.0.x'
-
-      - name: Restore NuGet packages (online)
-        run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+      - name: Audit NuGet dependencies
+        run: dotnet list KAGEYOMI.slnx package --vulnerable --include-transitive
 
       - name: Build without Python or restricted audio
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
 
-      - name: Test without Python or restricted audio
-        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
-
-      - name: Verify rebuild with pre-restored NuGet cache (--no-restore)
-        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+      - name: Test (MTP v2 + TRX + Cobertura)
+        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx --coverlet --coverlet-output-format cobertura
 
       - name: Verify strict publish fails with KGY001 without restricted audio
-        shell: bash
+        shell: pwsh
         run: |
-          set +e
-          output="$(dotnet publish src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore -o publish/check 2>&1)"
-          status=$?
-          set -e
-          echo "$output"
-          if [ "$status" -eq 0 ]; then
-            echo "ERROR: publish succeeded without restricted audio assets"
-            exit 1
-          fi
-          if ! echo "$output" | grep -q "error KGY001"; then
-            echo "ERROR: publish failed, but not due to KGY001"
-            exit 1
-          fi
-          echo "OK: publish failed with KGY001 as expected without restricted audio assets"
+          $output = dotnet publish src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore -o publish/check 2>&1
+          $status = $LASTEXITCODE
+          $output | Out-Host
+          if ($status -eq 0) {
+            throw "ERROR: publish succeeded without restricted audio assets"
+          }
+          if (-not ($output -join "`n").Contains("error KGY001")) {
+            throw "ERROR: publish failed, but not due to KGY001"
+          }
+          Write-Host "OK: publish failed with KGY001 as expected"
+
+      - name: Write Job Summary (TRX + per-assembly Cobertura)
+        if: always()
+        shell: pwsh
+        run: |
+          $summary = @("## Test & Coverage Summary (${{ matrix.os }})", "")
+          $roots = @("TestResults", "tests") | Where-Object { Test-Path $_ }
+          $trxFiles = if ($roots) { Get-ChildItem -Path $roots -Recurse -Filter "*.trx" -ErrorAction SilentlyContinue }
+          if ($trxFiles) {
+            $summary += "| Test Suite | Total | Passed | Failed | Skipped |"
+            $summary += "|---|---:|---:|---:|---:|"
+            foreach ($f in $trxFiles) {
+              [xml]$x = Get-Content $f.FullName -Raw
+              $c = $x.TestRun.ResultSummary.Counters
+              $summary += "| ``$($f.BaseName)`` | $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |"
+            }
+            $summary += ""
+          }
+          $covFiles = if ($roots) { Get-ChildItem -Path $roots -Recurse -Filter "coverage.cobertura*.xml" -ErrorAction SilentlyContinue }
+          if ($covFiles) {
+            $summary += "| Report | Assembly | Line % | Branch % |"
+            $summary += "|---|---|---:|---:|"
+            foreach ($f in $covFiles) {
+              [xml]$x = Get-Content $f.FullName -Raw
+              foreach ($pkg in $x.coverage.packages.package) {
+                $lr = [math]::Round([double]$pkg.'line-rate' * 100, 1)
+                $br = [math]::Round([double]$pkg.'branch-rate' * 100, 1)
+                $summary += "| ``$($f.Directory.Parent.Name)`` | ``$($pkg.name)`` | $lr% | $br% |"
+              }
+            }
+          }
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload test & coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.os }}
+          retention-days: 14
+          path: |
+            TestResults/**/*.trx
+            TestResults/**/coverage.cobertura*.xml
+            tests/**/TestResults/**/*.trx
+            tests/**/TestResults/**/coverage.cobertura*.xml
+          if-no-files-found: warn
+
+  restricted-audio-verification:
+    name: Strict Audio Verification (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore (locked mode)
+        run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+
+      - name: Fetch and prepare restricted audio assets (strict SHA-256)
+        run: dotnet run --project tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj --configuration Release --no-restore
+
+      - name: Verify KGY002 rejects corrupted restricted audio
+        shell: pwsh
+        run: |
+          $target = "src/Kageyomi.App/Assets/Audio/Stingers/match_victory.wav"
+          $backup = Join-Path ([System.IO.Path]::GetTempPath()) "kgy002_backup.wav"
+          Copy-Item $target $backup -Force
+          try {
+            Set-Content -Path $target -Value "corrupted" -NoNewline
+            $output = dotnet build src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore -p:RequireRestrictedAudio=true 2>&1
+            $status = $LASTEXITCODE
+            $output | Out-Host
+            if ($status -eq 0 -or -not ($output -join "`n").Contains("error KGY002")) {
+              throw "ERROR: expected build failure with KGY002 on corrupted audio"
+            }
+            Write-Host "OK: build failed with KGY002 as expected"
+          } finally {
+            Move-Item $backup $target -Force
+          }
+
+      - name: Build (strict restricted audio)
+        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
+
+      - name: Test (strict restricted audio)
+        env:
+          KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
+        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
+
+      - name: Upload strict-audio test reports (never WAV files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-strict-audio-${{ matrix.os }}
+          retention-days: 14
+          path: |
+            TestResults/**/*.trx
+            tests/**/TestResults/**/*.trx
+          if-no-files-found: warn
