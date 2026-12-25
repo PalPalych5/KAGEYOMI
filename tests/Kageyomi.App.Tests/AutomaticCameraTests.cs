@@ -8,6 +8,7 @@ using Kageyomi.Rendering.Models;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AutomaticCameraTests
 {
     private static RenderFrame Frame(double x1, double x2, double y1 = 0, double y2 = 0,

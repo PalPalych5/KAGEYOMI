@@ -7,12 +7,12 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using ReactiveUI.Primitives;
 using SkiaSharp;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
@@ -673,7 +673,7 @@ internal static partial class BattlePerformanceBenchmark
                     {
                         var act = allActions[actionIdx % allActions.Count];
                         actionIdx++;
-                        battleVm.SelectActionCommand.Execute(act).SubscribeSafe(_ => { });
+                        ((ICommand)battleVm.SelectActionCommand).Execute(act);
                     }
                     else if (tick % 6 == 2 && battleVm.ShowParameters && battleVm.MovementPositions.Count > 0)
                     {
@@ -941,7 +941,7 @@ internal static partial class BattlePerformanceBenchmark
         scene.ResetCamera();
         var firstAction = battleVm.ActionGroups.SelectMany(g => g.Options).FirstOrDefault();
         if (firstAction is not null)
-            battleVm.SelectActionCommand.Execute(firstAction).SubscribeSafe(_ => { });
+            ((ICommand)battleVm.SelectActionCommand).Execute(firstAction);
         await PumpFramesAsync(window, 5);
         SaveShot(window, Path.Combine(dir, "05_action_selected.png"));
 

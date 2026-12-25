@@ -39,7 +39,7 @@ jobs:
         run: python tools/audio/fetch_restricted_audio.py
 
       - name: Restore
-        run: dotnet restore KAGEYOMI.slnx -p:ContinuousIntegrationBuild=true
+        run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 
       - name: Build
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
@@ -63,7 +63,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Restore NuGet packages (online)
-        run: dotnet restore KAGEYOMI.slnx -p:ContinuousIntegrationBuild=true
+        run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 
       - name: Build without Python or restricted audio
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore

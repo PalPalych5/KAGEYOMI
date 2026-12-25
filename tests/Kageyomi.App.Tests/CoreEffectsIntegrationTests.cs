@@ -9,6 +9,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class CoreEffectsIntegrationTests
 {
     private static readonly DecisionChoice Wait = DecisionChoice.StartMove("wait");

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
@@ -36,16 +37,16 @@ public sealed class ReactiveCommandBehaviorTests
             Assert.False(battle.CanLockIn);
 
             var wait = FindAction(battle, "wait");
-            battle.SelectActionCommand.Execute(wait).SubscribeSafe(_ => { });
+            battle.SelectActionCommand.Execute(wait).SubscribeSafe(_ => { }, _ => { });
 
             Assert.Equal("wait", battle.SelectedAction?.Key);
             Assert.True(battle.CanLockIn);
             Assert.Contains(true, canLockInHistory);
 
-            battle.LockInCommand.Execute().SubscribeSafe(_ => { });
+            battle.LockInCommand.Execute().SubscribeSafe(_ => { }, _ => { });
             Assert.True(battle.IsHandoff || battle.IsRedActive);
 
-            battle.RestartMatchCommand.Execute().SubscribeSafe(_ => { });
+            battle.RestartMatchCommand.Execute().SubscribeSafe(_ => { }, _ => { });
             Assert.True(battle.IsBlueActive);
             Assert.Null(battle.SelectedAction);
             Assert.False(battle.CanLockIn);
@@ -90,17 +91,50 @@ public sealed class ReactiveCommandBehaviorTests
             outputScheduler: ImmediateSequencer.Instance);
 
         using var errorSub = command.ThrownExceptions.SubscribeSafe(caught.Add);
-        using var execSub = command.Execute(RxVoid.Default).SubscribeSafe(_ => { });
+        using var execSub = command.Execute(RxVoid.Default).SubscribeSafe(_ => { }, _ => { });
 
-        // In ReactiveUI 28.0.0, SubscribeSafe(onNext) without onError rethrows from the execution
-        // stream's OnError; ReactiveCommand routes exceptions through ThrownExceptions (observed twice
-        // here because the rethrown error is caught again by the execution wrapper).
-        Assert.NotEmpty(caught);
-        Assert.All(caught, ex =>
-        {
-            Assert.IsType<InvalidOperationException>(ex);
-            Assert.Equal("boom", ex.Message);
-        });
+        // Passing an onError handler prevents SubscribeSafe from rethrowing the execution stream's
+        // OnError back into StartSignal.Run, so ReactiveCommand delivers the error to
+        // ThrownExceptions exactly once without masking it.
+        var ex = Assert.Single(caught);
+        Assert.IsType<InvalidOperationException>(ex);
+        Assert.Equal("boom", ex.Message);
+    }
+
+    [Fact]
+    public void ReactiveCommand_Exception_ViaICommandExecute_IsDeliveredOnceToThrownExceptions()
+    {
+        var caught = new List<Exception>();
+        var command = ReactiveCommand.Create<RxVoid, RxVoid>(
+            _ => throw new InvalidOperationException("icmd-boom"),
+            outputScheduler: ImmediateSequencer.Instance);
+
+        using var errorSub = command.ThrownExceptions.SubscribeSafe(caught.Add);
+        ((ICommand)command).Execute(null);
+
+        var ex = Assert.Single(caught);
+        Assert.IsType<InvalidOperationException>(ex);
+        Assert.Equal("icmd-boom", ex.Message);
+    }
+
+    [Fact]
+    public void ReactiveCommand_Execute_CompletesOnceWithoutLeakingSubscription()
+    {
+        var executed = 0;
+        var completed = 0;
+        var command = ReactiveCommand.Create<RxVoid, RxVoid>(
+            _ =>
+            {
+                executed++;
+                return RxVoid.Default;
+            },
+            outputScheduler: ImmediateSequencer.Instance);
+
+        using var sub = command.Execute(RxVoid.Default)
+            .SubscribeSafe(_ => { }, _ => { }, () => completed++);
+
+        Assert.Equal(1, executed);
+        Assert.Equal(1, completed);
     }
 
     [Fact]

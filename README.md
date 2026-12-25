@@ -116,14 +116,37 @@ dotnet test KAGEYOMI.slnx -c Release
 
 Решение `KAGEYOMI.slnx` можно открыть и запустить напрямую из IDE (F5) без предварительного запуска скриптов. Без трёх локально подключаемых треков игра запускается со всеми 20 встроенными звуками CC0, а сборка выводит предупреждение `KGY001`.
 
+#### Зависимости NuGet и lock-файлы
+
+Версии прямых NuGet-пакетов задаются централизованно в `Directory.Packages.props`. Для приложения и тестовых проектов (`Kageyomi.App`, `Kageyomi.App.Tests`, `Kageyomi.Core.Tests`) в репозитории хранятся файлы `packages.lock.json`, фиксирующие полный граф прямых и транзитивных зависимостей (включая `win-x64` для публикации).
+
+- Клонирование и обычная сборка: `dotnet build KAGEYOMI.slnx -c Release`
+- Строгое восстановление зафиксированных зависимостей (как в CI):
+  ```powershell
+  dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+  ```
+- Обновление NuGet-пакета: измените версию в `Directory.Packages.props`, затем обновите lock-файлы:
+  ```powershell
+  dotnet restore KAGEYOMI.slnx --force-evaluate
+  ```
+- Проверка перед коммитом изменений зависимостей:
+  ```powershell
+  dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+  dotnet build KAGEYOMI.slnx -c Release --no-restore
+  dotnet test KAGEYOMI.slnx -c Release --no-build
+  ```
+
 #### Полный саундтрек и публикация релиза
 
 Три аудиоресурса с ограниченной лицензией не хранятся в публичном репозитории (см. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Для локальной сборки с полным саундтреком и для **любой** команды `dotnet publish` требуются Python 3.12 и `uv`:
 
 ```powershell
 uv run tools/audio/fetch_restricted_audio.py
-dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
+dotnet restore KAGEYOMI.slnx --locked-mode
+dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o publish/stage
 ```
+
+Флаг `--no-restore` при публикации повторно использует уже проверенный в `--locked-mode` граф зависимостей. Свойство `<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>` в `Kageyomi.App.csproj` обеспечивает одинаковый граф зависимостей и загрузку `ILLink.RoslynAnalyzer.dll` как при обычной сборке, так и при публикации; при обновлении патч-версии .NET 11 SDK, изменяющей версию `Microsoft.NET.ILLink.Tasks`, обновите lock-файлы командой `dotnet restore KAGEYOMI.slnx --force-evaluate`.
 
 ### Документация
 

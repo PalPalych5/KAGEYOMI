@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class ReplayPresentationTests
 {
     private static MatchRecord RecordStep()

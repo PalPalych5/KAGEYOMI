@@ -8,6 +8,7 @@ using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class ProjectileRenderingTests
 {
     private static ProjectileSnapshot Wave(int id = 1, PlayerId owner = PlayerId.Player1) =>

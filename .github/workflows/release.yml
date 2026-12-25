@@ -77,7 +77,7 @@ jobs:
           "sha_name=$shaName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Restore
-        run: dotnet restore KAGEYOMI.slnx -p:ContinuousIntegrationBuild=true
+        run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 
       - name: Build
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
@@ -92,7 +92,7 @@ jobs:
         run: |
           $stageDir = Join-Path "publish" "stage"
           if (Test-Path "publish") { Remove-Item "publish" -Recurse -Force }
-          dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o $stageDir
+          dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -p:ContinuousIntegrationBuild=true -o $stageDir
 
       - name: Verify published single-file executable
         shell: pwsh

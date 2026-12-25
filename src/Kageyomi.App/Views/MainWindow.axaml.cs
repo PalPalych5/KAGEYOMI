@@ -1,12 +1,12 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using ReactiveUI.Primitives;
 using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
@@ -700,7 +700,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        battle.RestartMatchCommand.Execute().SubscribeSafe(_ => { });
+        ((ICommand)battle.RestartMatchCommand).Execute(null);
         model.DismissResults();
         Dispatcher.UIThread.Post(() => BattleScreen?.Focus(), DispatcherPriority.Loaded);
     }
@@ -1001,7 +1001,7 @@ public partial class MainWindow : Window
             "Начать заново",
             () =>
             {
-                battle.RestartMatchCommand.Execute().SubscribeSafe(_ => { });
+                ((ICommand)battle.RestartMatchCommand).Execute(null);
                 _resumeFocus = null;
                 OnResume(this, e);
             },

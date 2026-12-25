@@ -12,12 +12,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
-[CollectionDefinition("AvaloniaDispatcher", DisableParallelization = true)]
-public sealed class AvaloniaDispatcherCollection
-{
-}
-
-[Collection("AvaloniaDispatcher")]
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AvaloniaDispatcherAudioTests
 {
     [Fact]

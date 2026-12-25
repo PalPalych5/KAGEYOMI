@@ -7,6 +7,9 @@
     <AssemblyTitle>KAGEYOMI</AssemblyTitle>
     <Company>KAGEYOMI</Company>
     <Product>KAGEYOMI</Product>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>

@@ -16,6 +16,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AudioIntegrationTests : IDisposable
 {
     private readonly List<string> _paths = new();
