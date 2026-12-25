@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ReactiveUI.Primitives;
 using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
@@ -579,7 +580,7 @@ public partial class BattleView : UserControl
         else if (e.Key == Key.B && DataContext is BattleViewModel { CanEdit: true } battle && battle.Burst.IsAvailable)
         {
             UiAudio.Request(this, AudioUiCue.Click);
-            battle.SelectActionCommand.Execute(battle.Burst).Subscribe(_ => { });
+            battle.SelectActionCommand.Execute(battle.Burst).SubscribeSafe(_ => { });
             e.Handled = true;
         }
 

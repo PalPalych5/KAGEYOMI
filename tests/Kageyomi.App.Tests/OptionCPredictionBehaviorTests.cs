@@ -5,6 +5,7 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 using Kageyomi.Core;
+using ReactiveUI.Primitives;
 using Xunit;
 
 namespace Kageyomi.App.Tests;
@@ -138,7 +139,7 @@ public sealed class OptionCPredictionBehaviorTests
             battle.IsEditingOpponentHypothesis = false;
 
             Assert.True(battle.CanLockIn);
-            battle.LockInCommand.Execute().Subscribe();
+            battle.LockInCommand.Execute().SubscribeSafe(_ => { });
             if (battle.IsHandoff)
                 battle.AcceptHandoff();
 

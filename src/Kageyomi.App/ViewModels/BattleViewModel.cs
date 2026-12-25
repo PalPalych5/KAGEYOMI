@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Reactive;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using ReactiveUI;
+using ReactiveUI.Binding;
+using ReactiveUI.Primitives;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
@@ -494,16 +495,16 @@ public sealed class BattleViewModel : ViewModelBase
 
     public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;
 
-    public ReactiveCommand<ActionOption, Unit> SelectActionCommand { get; }
+    public ReactiveCommand<ActionOption, RxVoid> SelectActionCommand { get; }
     /// <summary>
     /// Команда выбора для плиток действий: не сбрасывает CanExecute во время синхронного выполнения,
     /// чтобы ReactiveCommand.IsExecuting не вызывал коллективное мигание :disabled на всех доступных плитках.
     /// Доступность плиток контролируется исключительно через IsEnabled (IsAvailable / CanEdit).
     /// </summary>
     public ICommand SelectActionTileCommand { get; }
-    public ReactiveCommand<Unit, Unit> LockInCommand { get; }
-    public ReactiveCommand<Unit, Unit> AcceptHandoffCommand { get; }
-    public ReactiveCommand<Unit, Unit> RestartMatchCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> LockInCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> AcceptHandoffCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RestartMatchCommand { get; }
 
     public ActionOption? InspectedAction => _inspectedAction;
     public ActionOption? SelectedAction => InspectedAction is
