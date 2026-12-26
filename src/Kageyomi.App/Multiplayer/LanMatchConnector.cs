@@ -22,8 +22,11 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
     private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;
 
-    public LanMatchConnector() : this(EstablishDefaultAsync)
+    internal event Action<int>? HostListening;
+
+    public LanMatchConnector()
     {
+        _establishSession = EstablishDefaultAsync;
     }
 
     internal LanMatchConnector(Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> establishSession)
@@ -81,7 +84,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         }
     }
 
-    private static async Task<INetworkMatchSession> EstablishDefaultAsync(
+    private async Task<INetworkMatchSession> EstablishDefaultAsync(
         LanEndpointSettings settings,
         CancellationToken cancellationToken)
     {
@@ -93,6 +96,14 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                 var host = new LanMatchHost(settings.PlayerName);
                 created = host;
                 host.StartListening(IPAddress.Any, settings.Port);
+                try
+                {
+                    HostListening?.Invoke(host.BoundPort);
+                }
+                catch
+                {
+                    // Наблюдательный хук не должен срывать установление соединения.
+                }
                 await host.AcceptClientAsync(cancellationToken).ConfigureAwait(false);
                 return host;
             }
