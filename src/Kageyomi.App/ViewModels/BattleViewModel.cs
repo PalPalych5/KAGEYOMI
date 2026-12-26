@@ -54,18 +54,8 @@ public class BattleViewModel : ReactiveObject
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
-    private bool _isEditingOpponentHypothesis;
+    private readonly BattleDeckSelection _deckSelection = new();
     private bool _suppressDeckForecastUpdate;
-    private DeckSelectionSnapshot? _savedOwnSelection;
-    private DeckSelectionSnapshot? _savedOpponentSelection;
-
-    private sealed record DeckSelectionSnapshot(
-        string? ActionKey,
-        MovementPosition? Position,
-        SpatialOption? Spatial,
-        DirectionPosition? DirectionPosition,
-        bool ArmCancel,
-        DecisionChoice? BuiltDecision);
     private bool _showActionNames = true;
     private bool _matchFinishedSignaled;
     private bool _refreshingPrediction;
@@ -752,7 +742,25 @@ public class BattleViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
     }
 
-    private DeckSelectionSnapshot CaptureDeckSelection() => new(
+    private bool _isEditingOpponentHypothesis
+    {
+        get => _deckSelection.IsEditingOpponentHypothesis;
+        set => _deckSelection.IsEditingOpponentHypothesis = value;
+    }
+
+    private BattleDeckSelection.Snapshot? _savedOwnSelection
+    {
+        get => _deckSelection.OwnSnapshot;
+        set => _deckSelection.OwnSnapshot = value;
+    }
+
+    private BattleDeckSelection.Snapshot? _savedOpponentSelection
+    {
+        get => _deckSelection.OpponentSnapshot;
+        set => _deckSelection.OpponentSnapshot = value;
+    }
+
+    private BattleDeckSelection.Snapshot CaptureDeckSelection() => new(
         InspectedAction?.Key,
         SelectedPosition,
         SpatialSelection,
@@ -760,14 +768,48 @@ public class BattleViewModel : ReactiveObject
         ArmCancel,
         BuildDecision());
 
-    private void RestoreDeckSelection(DeckSelectionSnapshot saved)
+    private void RestoreDeckSelection(BattleDeckSelection.Snapshot saved)
     {
-        var option = saved.ActionKey is null
-            ? null
-            : ActionGroups.SelectMany(g => g.Options)
-                .Concat(ContextActions)
-                .FirstOrDefault(o => o.Key == saved.ActionKey && o.IsAvailable);
+        var option = BattleDeckSelection.FindAvailableOption(ActionGroups, ContextActions, saved.ActionKey);
+        SetInspectedOptionAndReloadPickers(option);
+        ApplyResolvedDeckSelection(BattleDeckSelection.ResolveFromSnapshot(
+            saved,
+            option,
+            _movementPositions,
+            DiOptions,
+            _jumpOptions,
+            _directionPositions));
+    }
 
+    private void RestoreDeckFromHypothesis(PredictionHypothesis? hypothesis)
+    {
+        if (hypothesis?.DecisionChoice is not { } choice)
+        {
+            SelectAction(null);
+            return;
+        }
+
+        var actionKey = BattleDeckSelection.ActionKeyFromChoice(choice);
+        var option = BattleDeckSelection.FindAvailableOption(ActionGroups, ContextActions, actionKey);
+        if (option is null)
+        {
+            SelectAction(null);
+            return;
+        }
+
+        SetInspectedOptionAndReloadPickers(option);
+        ApplyResolvedDeckSelection(BattleDeckSelection.ResolveFromChoice(
+            option,
+            choice,
+            ActiveFighter.Facing,
+            _movementPositions,
+            DiOptions,
+            _jumpOptions,
+            _directionPositions));
+    }
+
+    private void SetInspectedOptionAndReloadPickers(ActionOption? option)
+    {
         if (InspectedAction is not null)
             InspectedAction.IsSelected = false;
 
@@ -784,16 +826,14 @@ public class BattleViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(MovementPositions));
         this.RaisePropertyChanged(nameof(JumpOptions));
         this.RaisePropertyChanged(nameof(DirectionPositions));
+    }
 
-        _selectedPosition = saved.Position is { } pos && _movementPositions.Contains(pos) ? pos : null;
-        _spatialSelection = saved.Spatial is { } sp &&
-            (option?.Picker == PickerKind.Di
-                ? DiOptions.Contains(sp)
-                : option?.Picker == PickerKind.Jump && _jumpOptions.Contains(sp))
-            ? sp
-            : null;
-        _selectedDirectionPosition = saved.DirectionPosition is { } dp && _directionPositions.Contains(dp) ? dp : null;
-        _armCancel = saved.ArmCancel && option?.CanArmCancel == true;
+    private void ApplyResolvedDeckSelection(BattleDeckSelection.ResolvedSelection resolved)
+    {
+        _selectedPosition = resolved.Position;
+        _spatialSelection = resolved.Spatial;
+        _selectedDirectionPosition = resolved.DirectionPosition;
+        _armCancel = resolved.ArmCancel;
 
         this.RaisePropertyChanged(nameof(SelectedPosition));
         this.RaisePropertyChanged(nameof(SelectedDirection));
@@ -817,131 +857,6 @@ public class BattleViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
     }
-
-    private void RestoreDeckFromHypothesis(PredictionHypothesis? hypothesis)
-    {
-        if (hypothesis?.DecisionChoice is not { } choice)
-        {
-            SelectAction(null);
-            return;
-        }
-
-        string? actionKey = choice switch
-        {
-            DecisionChoice.StartMoveChoice m => m.ActionId.Replace('_', '-'),
-            DecisionChoice.FreeCancelChoice c => c.NextActionId.Replace('_', '-'),
-            DecisionChoice.BurstChoice => BattleActionCatalog.Burst,
-            DecisionChoice.ContinueChoice => BattleActionCatalog.Hold,
-            DecisionChoice.ReactWithDIChoice => BattleActionCatalog.Di,
-            _ => null
-        };
-
-        var option = actionKey is null
-            ? null
-            : ActionGroups.SelectMany(g => g.Options)
-                .Concat(ContextActions)
-                .FirstOrDefault(o => o.Key == actionKey && o.IsAvailable);
-
-        if (option is null)
-        {
-            SelectAction(null);
-            return;
-        }
-
-        if (InspectedAction is not null)
-            InspectedAction.IsSelected = false;
-
-        _inspectedAction = option;
-        option.IsSelected = true;
-        this.RaisePropertyChanged(nameof(InspectedAction));
-        this.RaisePropertyChanged(nameof(SelectedAction));
-
-        _movementPositions = GetMovementPositions();
-        _jumpOptions = GetJumpOptions();
-        _directionPositions = GetDirectionPositions();
-        this.RaisePropertyChanged(nameof(MovementPositions));
-        this.RaisePropertyChanged(nameof(JumpOptions));
-        this.RaisePropertyChanged(nameof(DirectionPositions));
-
-        _selectedPosition = null;
-        _spatialSelection = null;
-        _selectedDirectionPosition = null;
-        _armCancel = false;
-
-        if (choice is DecisionChoice.ReactWithDIChoice diChoice)
-        {
-            _spatialSelection = DiOptions.FirstOrDefault(o =>
-                BattleDecisionAdapter.CreateDecision(option, null, ActiveFighter.Facing, false, diOption: o) == diChoice);
-        }
-        else if (choice is DecisionChoice.StartMoveChoice sm)
-        {
-            _armCancel = sm.ArmFreeCancel && option.CanArmCancel;
-            ApplyMoveChoiceParameters(option, sm.Direction, sm.Intensity);
-        }
-        else if (choice is DecisionChoice.FreeCancelChoice fc)
-        {
-            _armCancel = fc.ArmFreeCancel && option.CanArmCancel;
-            ApplyMoveChoiceParameters(option, fc.Direction, fc.Intensity);
-        }
-
-        this.RaisePropertyChanged(nameof(SelectedPosition));
-        this.RaisePropertyChanged(nameof(SelectedDirection));
-        this.RaisePropertyChanged(nameof(SelectedIntensity));
-        this.RaisePropertyChanged(nameof(SpatialSelection));
-        this.RaisePropertyChanged(nameof(DiSelection));
-        this.RaisePropertyChanged(nameof(SelectedDirectionPosition));
-        this.RaisePropertyChanged(nameof(ArmCancel));
-        this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ShowJump));
-        this.RaisePropertyChanged(nameof(ShowDirection));
-        this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(CanArmCancel));
-        this.RaisePropertyChanged(nameof(HasParameters));
-        this.RaisePropertyChanged(nameof(ShowParameterDescription));
-        this.RaisePropertyChanged(nameof(DecisionCardTitle));
-        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
-        this.RaisePropertyChanged(nameof(DecisionCardCost));
-        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
-        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
-        this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
-        this.RaisePropertyChanged(nameof(IsDiAvailable));
-    }
-
-    private void ApplyMoveChoiceParameters(ActionOption option, MoveDirection direction, MoveIntensity intensity)
-    {
-        bool wantLeft = direction == MoveDirection.Forward
-            ? ActiveFighter.Facing == FacingDirection.Left
-            : direction == MoveDirection.Backward && ActiveFighter.Facing != FacingDirection.Left;
-
-        if (option.UsesMovementParameters && _movementPositions.Count > 0)
-        {
-            _selectedPosition = _movementPositions.FirstOrDefault(p =>
-                (direction == MoveDirection.Neutral && p.IsNeutral)
-                || (!p.IsNeutral && p.PointsLeft == wantLeft && p.Intensity?.Level == IntensityLevel(intensity)))
-                ?? _movementPositions.FirstOrDefault();
-        }
-        else if (option.Picker == PickerKind.Jump && _jumpOptions.Count > 0)
-        {
-            _spatialSelection = _jumpOptions.FirstOrDefault(j =>
-                BattleDecisionAdapter.CreateDecision(option, null, ActiveFighter.Facing, _armCancel, jump: j)
-                is DecisionChoice.StartMoveChoice jc && jc.Direction == direction && jc.Intensity == intensity)
-                ?? _jumpOptions.FirstOrDefault();
-        }
-        else if (option.Picker == PickerKind.Direction && _directionPositions.Count > 0)
-        {
-            _selectedDirectionPosition = _directionPositions.FirstOrDefault(d =>
-                (direction == MoveDirection.Neutral && d.PointsLeft == false)
-                || (direction != MoveDirection.Neutral && d.PointsLeft == wantLeft))
-                ?? _directionPositions.FirstOrDefault();
-        }
-    }
-
-    private static int IntensityLevel(MoveIntensity intensity) => intensity switch
-    {
-        MoveIntensity.Low => 1,
-        MoveIntensity.High => 3,
-        _ => 2
-    };
 
     private DecisionChoice? BuildOwnDecision() =>
         _isEditingOpponentHypothesis ? _savedOwnSelection?.BuiltDecision : BuildDecision();
