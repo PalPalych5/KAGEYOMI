@@ -65,34 +65,6 @@ public readonly struct CoordinateTransform
         new(viewport, worldLeft, worldRight, worldFloorY, visibleHeight, padding: 0,
             anchorFloor: true, horizontalPan, zoom);
 
-    // Совместимость с существующим демонстрационным режимом.
-    public CoordinateTransform(
-        Size viewport,
-        double arenaWidth,
-        double arenaHeight,
-        double padding = 24)
-        : this(
-            viewport,
-            -arenaWidth / 2,
-            arenaWidth / 2,
-            0,
-            arenaHeight,
-            padding)
-    {
-    }
-
-    // Основной конструктор с произвольными границами.
-    public CoordinateTransform(
-        Size viewport,
-        double worldLeft,
-        double worldRight,
-        double worldFloorY,
-        double visibleHeight,
-        double padding = 24)
-        : this(viewport, worldLeft, worldRight, worldFloorY, visibleHeight, padding, anchorFloor: false, horizontalPan: 0, zoom: 1)
-    {
-    }
-
     private CoordinateTransform(
         Size viewport, double worldLeft, double worldRight, double worldFloorY,
         double visibleHeight, double padding, bool anchorFloor, double horizontalPan, double zoom)

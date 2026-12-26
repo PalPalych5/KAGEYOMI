@@ -27,10 +27,6 @@ internal sealed class FrameEffectsRenderer
             foreach (var projectile in projectiles)
                 _projectile.Draw(context, in camera, in projectile);
 
-        // Старый Impact используется только в демонстрационном режиме.
-        if (forecastBaseFrameIndex is null && frame.Impact is { IsVisible: true } impact)
-            _combat.Draw(context, in camera, in impact);
-
         if (frame.CombatEffects is not { } effects)
             return;
 

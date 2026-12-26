@@ -14,9 +14,11 @@ public readonly record struct RenderCombatEffect(
 
     internal const int ParryFlashFrames = 5;
 
+    public const int HitDurationFrames = 18;
+
     public int DurationFrames => Type switch
     {
-        CombatEventType.Hit or CombatEventType.Trade => RenderImpact.DurationFrames,
+        CombatEventType.Hit or CombatEventType.Trade => HitDurationFrames,
         CombatEventType.Block => 14,
         CombatEventType.Parry => 20,
         CombatEventType.Clash => 16,

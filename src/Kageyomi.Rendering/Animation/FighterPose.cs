@@ -56,25 +56,6 @@ internal static class FighterPoses
             RearShin = -45
         };
 
-    private static readonly JointAngles PunchWindupAngles =
-        JointAngles.Idle with
-        {
-            Spine = 105,
-            Neck = -10,
-
-            FrontUpperArm = 115,
-            FrontForearm = 120,
-
-            RearUpperArm = -120,
-            RearForearm = 100,
-
-            FrontThigh = -155,
-            FrontShin = -40,
-
-            RearThigh = 165,
-            RearShin = -40
-        };
-
     private static readonly JointAngles BlockAngles =
         JointAngles.Idle with
         {
@@ -159,9 +140,7 @@ internal static class FighterPoses
     public static SkeletonPose Get(
         FighterPoseKind from,
         FighterPoseKind to,
-        double progress,
-        int walkFrame = -1,
-        double animationProgress = -1.0)
+        double progress)
     {
         // Обычные переходы между позами.
         if (from == to ||

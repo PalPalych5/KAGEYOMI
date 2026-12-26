@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Kageyomi.Rendering.Tests" />
+    <InternalsVisibleTo Include="Kageyomi.Bench" />
   </ItemGroup>
 
 </Project>

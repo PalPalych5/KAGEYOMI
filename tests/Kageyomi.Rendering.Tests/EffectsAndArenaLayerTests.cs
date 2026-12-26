@@ -1,5 +1,6 @@
 using Avalonia;
 using Xunit;
+using Kageyomi.Core;
 using Kageyomi.Rendering.Controls.Layers;
 using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
@@ -22,33 +23,34 @@ public sealed class EffectsAndArenaLayerTests
             WorldFloorY: 0,
             ArenaHeight: 9,
             Player1: new RenderFighter(-1.5, 0, 1),
-            Player2: new RenderFighter(1.5, 0, -1),
-            Impact: null);
+            Player2: new RenderFighter(1.5, 0, -1));
 
         // Без эффекта удара обновление камеры безопасно пропускается.
         layer.UpdateFrame(in baseFrame);
         layer.UpdateCamera(in camera);
 
         // Появление эффекта удара.
+        var activeEffect = new RenderCombatEffect(CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, 0, 1.2, 0);
         var impactFrame = baseFrame with
         {
             FrameIndex = 1,
-            Impact = new RenderImpact(0, 1.2, 0)
+            CombatEffects = new RenderCombatEffects([activeEffect])
         };
         layer.UpdateFrame(in impactFrame);
-        Assert.True(impactFrame.Impact!.Value.IsVisible);
+        Assert.True(activeEffect.IsVisible);
 
         // Движение камеры при видимом эффекте остаётся корректным.
         var zoomed = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9, horizontalPan: 2.0, zoom: 1.5);
         layer.UpdateCamera(in zoomed);
 
         // Истечение длительности эффекта (Age >= DurationFrames) и переход в null.
+        var expiredEffect = new RenderCombatEffect(CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, 0, 1.2, RenderCombatEffect.HitDurationFrames);
         var expired = baseFrame with
         {
             FrameIndex = 20,
-            Impact = new RenderImpact(0, 1.2, RenderImpact.DurationFrames)
+            CombatEffects = new RenderCombatEffects([expiredEffect])
         };
-        Assert.False(expired.Impact!.Value.IsVisible);
+        Assert.False(expiredEffect.IsVisible);
         layer.UpdateFrame(in expired);
         layer.UpdateFrame(in baseFrame);
     }

@@ -86,25 +86,6 @@ public sealed class FighterRenderer
     private readonly PoseCache _playerOne = new();
     private readonly PoseCache _playerTwo = new();
 
-    public void Draw(
-        DrawingContext context,
-        in CoordinateTransform transform,
-        double x,
-        double y,
-        int facing,
-        FighterPoseKind poseKind,
-        FighterPoseKind fromPose,
-        double poseBlend,
-        int walkFrame,
-        double animationProgress,
-        bool isPlayerOne,
-        StepPose? stepPose = null)
-    {
-        var fighter = new RenderFighter(x, y, facing, poseKind, fromPose, poseBlend,
-            walkFrame, animationProgress) { StepPose = stepPose };
-        Draw(context, in transform, in fighter, isPlayerOne);
-    }
-
     internal void Draw(DrawingContext context, in CoordinateTransform transform,
         in RenderFighter fighter, bool isPlayerOne)
     {

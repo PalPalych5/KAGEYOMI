@@ -67,8 +67,7 @@ internal static class FighterAnimationResolver
     {
         if (fighter.ResolvedPose is { } resolved) return resolved;
         if (fighter.StepPose is { } step) return StepAnimation.ToSkeleton(in step);
-        return FighterPoses.Get(fighter.FromPose, fighter.Pose, fighter.PoseBlend,
-            fighter.WalkFrame, fighter.AnimationProgress);
+        return FighterPoses.Get(fighter.FromPose, fighter.Pose, fighter.PoseBlend);
     }
 
     private static double World(int value) => value / (double)SimulationConstants.UnitsPerWorldUnit;
