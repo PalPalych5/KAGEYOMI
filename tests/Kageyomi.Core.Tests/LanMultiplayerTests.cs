@@ -234,12 +234,10 @@ namespace Kageyomi.Core.Tests
              client.ConnectAsync("127.0.0.1", port, TestToken));
       }
 
-      // Контролируем реальный TCP reset и закрытие дескрипторов без новых публичных свойств сессии.
-      [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "_client")]
-      private static extern ref TcpClient? Transport(LanMatchClient client);
+      // Контролируем реальный TCP reset и закрытие дескрипторов через internal TransportClient.
+      private static TcpClient? Transport(LanMatchClient client) => client.TransportClient;
 
-      [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "_client")]
-      private static extern ref TcpClient? Transport(LanMatchHost host);
+      private static TcpClient? Transport(LanMatchHost host) => host.TransportClient;
 
       [Theory]
       [InlineData(true, false, false)]
