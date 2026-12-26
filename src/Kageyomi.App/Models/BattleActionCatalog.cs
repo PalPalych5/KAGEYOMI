@@ -125,7 +125,7 @@ internal static class BattleActionCatalog
         string description)
     {
         var choice = BattleDecisionAdapter.FindChoice(prompt, key);
-        bool implemented = choice is not null && choice.UnavailableReason != UnavailableReason.NotImplemented;
+        bool implemented = choice is not null;
         string? unavailable = DescribeActionUnavailable(choice, choice?.Action);
         string? frameDetails = choice?.Action is { } action
             ? $"Длительность: {action.TotalFrames} кадров ({action.StartupFrames}/{action.ActiveFrames}/{action.RecoveryFrames})"
@@ -154,7 +154,7 @@ internal static class BattleActionCatalog
         bool wakeup)
     {
         var choice = BattleDecisionAdapter.FindChoice(prompt, key);
-        bool implemented = choice?.UnavailableReason != UnavailableReason.NotImplemented;
+        bool implemented = true;
         string? unavailable = choice is { IsAvailable: true }
             ? null
             : DescribeContextUnavailable(key, choice, wakeup);
@@ -204,7 +204,6 @@ internal static class BattleActionCatalog
 
         return choice.UnavailableReason switch
         {
-            UnavailableReason.NotImplemented => "Действие пока не реализовано.",
             UnavailableReason.MoveInProgress => "Сейчас выполняется другое действие.",
             UnavailableReason.InHitstun => "Недоступно при оглушении.",
             UnavailableReason.InBlockstun => "Недоступно при блоке.",
@@ -271,8 +270,6 @@ internal static class BattleActionCatalog
                 parts.Add($"Супер {cost.SuperCost}");
             if (cost.BurstCost > 0)
                 parts.Add($"Всплеск {cost.BurstCost}");
-            if (cost.FreeCancelCost > 0)
-                parts.Add($"Отмена {cost.FreeCancelCost}");
             if (cost.AirOptionCost > 0)
                 parts.Add(cost.AirOptionCost == 1
                     ? "1 воздушная возможность"

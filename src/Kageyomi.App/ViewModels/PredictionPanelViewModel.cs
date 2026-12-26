@@ -143,16 +143,25 @@ public class PredictionPanelViewModel : ReactiveObject
         string sign = value > 0 ? "+" : value < 0 ? "−" : "";
         return $"{sign}{abs} {word}";
     }
-    public Avalonia.Media.IBrush AdvantageBrush => new Avalonia.Media.SolidColorBrush(
-        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
-        {
-            > 0 => "#1D5677", < 0 => "#962B1D", _ => "#3A2C22"
-        }));
-    public Avalonia.Media.IBrush AdvantageBorderBrush => new Avalonia.Media.SolidColorBrush(
-        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
-        {
-            > 0 => "#66539EC9", < 0 => "#66CD4634", _ => "#55C5A16D"
-        }));
+    private static readonly Avalonia.Media.IBrush AdvantageBlueBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1D5677")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageRedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#962B1D")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageNeutralBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3A2C22")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageBlueBorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#66539EC9")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageRedBorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#66CD4634")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageNeutralBorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#55C5A16D")).ToImmutable();
+
+    public Avalonia.Media.IBrush AdvantageBrush => Forecast.FrameAdvantageP1 switch
+    {
+        > 0 => AdvantageBlueBrush,
+        < 0 => AdvantageRedBrush,
+        _ => AdvantageNeutralBrush
+    };
+    public Avalonia.Media.IBrush AdvantageBorderBrush => Forecast.FrameAdvantageP1 switch
+    {
+        > 0 => AdvantageBlueBorderBrush,
+        < 0 => AdvantageRedBorderBrush,
+        _ => AdvantageNeutralBorderBrush
+    };
 
     private void NotifyHudForecast()
     {

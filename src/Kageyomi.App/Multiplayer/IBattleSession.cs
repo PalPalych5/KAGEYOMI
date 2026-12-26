@@ -59,11 +59,13 @@ internal interface IBattleSession : IAsyncDisposable
     /// </summary>
     GameState? GetPublicStateCopy();
 
+    private static readonly SimulationEngine DefaultSimulator = new();
+
     /// <summary>
     /// Считает прогноз по переданной изолированной копии публичного состояния.
     /// Сетевой режим использует стандартный Core; локальный — симулятор своей сессии.
     /// </summary>
-    PredictionResult Predict(PredictionRequest request) => new SimulationEngine().Predict(request);
+    PredictionResult Predict(PredictionRequest request) => DefaultSimulator.Predict(request);
 
     /// <summary>
     /// Возвращает копию истории матча для повтора и проверки синхронизации.

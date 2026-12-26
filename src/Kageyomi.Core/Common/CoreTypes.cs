@@ -326,7 +326,6 @@ namespace Kageyomi.Core
    public enum UnavailableReason
    {
       None,
-      NotImplemented,
       NotInDecisionWindow,
       WrongGroundState,
       InHitstun,

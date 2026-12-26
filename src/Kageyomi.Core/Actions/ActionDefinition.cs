@@ -12,7 +12,6 @@ namespace Kageyomi.Core
    public sealed record ActionResourceCost(
        int SuperCost = 0,
        int BurstCost = 0,
-       int FreeCancelCost = 0,
        int AirOptionCost = 0);
 
    public sealed record ActionCancelRules
