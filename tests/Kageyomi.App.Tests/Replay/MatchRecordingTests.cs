@@ -87,7 +87,7 @@ public sealed class MatchRecordingTests
     public async Task BattleSessionAdapterReturnsIsolatedCompletedRecordForBothLocalModes(bool training)
     {
         var session = new LocalMatchSession(timeLimitFrames: 4, trainingMode: training);
-        await using var adapter = new LocalBattleSessionAdapter(session);
+        await using IBattleSession adapter = session;
         Assert.Null(adapter.GetMatchRecordCopy());
 
         CompleteWindow(session);

@@ -934,7 +934,7 @@ public sealed class LanIntegrationTests
         // Многокадровый финальный ход: промежуточный кадр ещё не завершён, финальный — Finished.
         var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
         var frames = new[] { midFrame, resolved.FinalSnapshot };
-        var fakeTurn = new ResolvedMatchTurn(
+        var fakeTurn = new ResolvedTurn(
             resolved.ResolvedWindow,
             resolved.AppliedChoices,
             frames,
@@ -1268,7 +1268,7 @@ public sealed class LanIntegrationTests
     public async Task NetworkBattleSessionAdapter_QueuedEventsAfterDisposeAreNotDelivered()
     {
         var initialSnapshot = new LocalMatchSession().Snapshot;
-        var turn = new NetworkResolvedTurn(
+        var turn = new ResolvedTurn(
             initialSnapshot.ActiveDecisionWindow!,
             Array.Empty<PlayerChoice>(),
             new[] { initialSnapshot },
@@ -1326,7 +1326,7 @@ public sealed class LanIntegrationTests
 
         var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
         var frames = new[] { midFrame, resolved.FinalSnapshot };
-        var networkTurn = new NetworkResolvedTurn(
+        var networkTurn = new ResolvedTurn(
             resolved.ResolvedWindow,
             resolved.AppliedChoices,
             frames,
@@ -1415,7 +1415,7 @@ public sealed class LanIntegrationTests
             DamageDealt = 7
         };
         var combatEvents = resolved.CombatEvents.Concat(new[] { hitEvent }).ToArray();
-        var networkTurn = new NetworkResolvedTurn(
+        var networkTurn = new ResolvedTurn(
             resolved.ResolvedWindow,
             resolved.AppliedChoices,
             frames,
@@ -1535,7 +1535,7 @@ public sealed class LanIntegrationTests
             MatchStatus = MatchStatus.Finished,
             Outcome = MatchOutcome.DoubleKnockout()
         };
-        var turn = new ResolvedMatchTurn(
+        var turn = new ResolvedTurn(
             initialSnapshot.ActiveDecisionWindow!,
             Array.Empty<PlayerChoice>(),
             new[] { finishedSnapshot },
@@ -1625,7 +1625,7 @@ public sealed class LanIntegrationTests
                 ActionId = "quick-strike",
                 DamageDealt = 7
             };
-            var turn = new ResolvedMatchTurn(
+            var turn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
                 new[] { oldFrame },
@@ -1679,7 +1679,7 @@ public sealed class LanIntegrationTests
         try
         {
             var oldFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
-            var oldTurn = new ResolvedMatchTurn(
+            var oldTurn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
                 new[] { oldFrame },
@@ -1701,7 +1701,7 @@ public sealed class LanIntegrationTests
                 MatchStatus = MatchStatus.Finished,
                 Outcome = MatchOutcome.DoubleKnockout()
             };
-            var finalTurn = new ResolvedMatchTurn(
+            var finalTurn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
                 new[] { finishedSnapshot },
@@ -1761,13 +1761,13 @@ public sealed class LanIntegrationTests
         public Func<int, int, PlayerId, DecisionChoice, Task<ValidationResult>>? SubmitHandler { get; set; }
 
         public event Action? StateChanged;
-        public event Action<ResolvedMatchTurn>? TurnResolved;
+        public event Action<ResolvedTurn>? TurnResolved;
         public event Action<string>? ChoiceRejected;
         public event Action? MatchReset;
         public event Action<string>? Disconnected;
 
         public void RaiseStateChanged() => StateChanged?.Invoke();
-        public void RaiseTurnResolved(ResolvedMatchTurn turn) => TurnResolved?.Invoke(turn);
+        public void RaiseTurnResolved(ResolvedTurn turn) => TurnResolved?.Invoke(turn);
         public void RaiseChoiceRejected(string reason) => ChoiceRejected?.Invoke(reason);
         public void RaiseMatchReset() => MatchReset?.Invoke();
         public void RaiseDisconnected(string reason) => Disconnected?.Invoke(reason);
@@ -1783,7 +1783,7 @@ public sealed class LanIntegrationTests
                 : Task.FromResult(ValidationResult.Ok());
 
         public bool AcceptHandoff() => false;
-        public Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
+        public Task<ResolvedTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
         public Task RequestRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task DeclineRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -1811,7 +1811,7 @@ public sealed class LanIntegrationTests
         public string? LastError => null;
 
         public event Action? StateChanged { add { } remove { } }
-        public event Action<NetworkResolvedTurn>? TurnResolved { add { } remove { } }
+        public event Action<ResolvedTurn>? TurnResolved { add { } remove { } }
         public event Action<string>? ChoiceRejected { add { } remove { } }
         public event Action? MatchReset { add { } remove { } }
         public event Action<string>? Disconnected { add { } remove { } }
@@ -1900,13 +1900,13 @@ public sealed class LanIntegrationTests
         public Func<ValueTask>? DisposeHandler { get; set; }
 
         public event Action? StateChanged;
-        public event Action<NetworkResolvedTurn>? TurnResolved;
+        public event Action<ResolvedTurn>? TurnResolved;
         public event Action<string>? ChoiceRejected;
         public event Action? MatchReset;
         public event Action<string>? Disconnected;
 
         public void RaiseStateChanged() => StateChanged?.Invoke();
-        public void RaiseTurnResolved(NetworkResolvedTurn turn) => TurnResolved?.Invoke(turn);
+        public void RaiseTurnResolved(ResolvedTurn turn) => TurnResolved?.Invoke(turn);
         public void RaiseChoiceRejected(string reason) => ChoiceRejected?.Invoke(reason);
         public void RaiseMatchReset() => MatchReset?.Invoke();
         public void RaiseDisconnected(string reason) => Disconnected?.Invoke(reason);

@@ -23,7 +23,7 @@ public sealed class BattlePredictionTests
     public async Task PredictionMatchesRealTurnWithoutSubmittingChoices(bool training)
     {
         var session = new LocalMatchSession(trainingMode: training);
-        var adapter = new LocalBattleSessionAdapter(session);
+        IBattleSession adapter = session;
         var before = session.Snapshot;
 
         Assert.True(BattlePrediction.TryCalculate(adapter, before, Step, Wait,
@@ -63,7 +63,7 @@ public sealed class BattlePredictionTests
     public void PlayerTwoForecastDoesNotUsePlayerOnesHiddenChoice()
     {
         var session = new LocalMatchSession();
-        var adapter = new LocalBattleSessionAdapter(session);
+        IBattleSession adapter = session;
         var before = session.Snapshot;
         Submit(session, PlayerId.Player1, Step);
 
@@ -92,7 +92,7 @@ public sealed class BattlePredictionTests
     public async Task AsymmetricWindowRequiresOnlyActivePlayerAndRejectsOldSnapshot()
     {
         var session = new LocalMatchSession();
-        var adapter = new LocalBattleSessionAdapter(session);
+        IBattleSession adapter = session;
         var oldSnapshot = session.Snapshot;
         Submit(session, PlayerId.Player1, Step);
         Assert.True(session.AcceptHandoff());
@@ -119,7 +119,7 @@ public sealed class BattlePredictionTests
     public void MissingOrInvalidHypothesisDoesNotChangeTheSession()
     {
         var session = new LocalMatchSession();
-        var adapter = new LocalBattleSessionAdapter(session);
+        IBattleSession adapter = session;
         var before = session.Snapshot;
 
         Assert.False(BattlePrediction.TryCalculate(adapter, before, Wait, null,

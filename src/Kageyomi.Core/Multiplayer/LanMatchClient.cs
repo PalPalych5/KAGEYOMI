@@ -82,7 +82,7 @@ namespace Kageyomi.Core.Multiplayer
       public bool OpponentRematchRequested { get { lock (_sync) return _opponentRematchRequested; } }
 
       public event Action? StateChanged;
-      public event Action<NetworkResolvedTurn>? TurnResolved;
+      public event Action<ResolvedTurn>? TurnResolved;
       public event Action<string>? ChoiceRejected;
       public event Action? MatchReset;
       public event Action<string>? Disconnected;
@@ -591,7 +591,7 @@ namespace Kageyomi.Core.Multiplayer
          var resultState = NetworkMapper.ToDomain(payload.ResultState, _catalog);
          var outcome = NetworkMapper.ToDomain(payload.Outcome);
 
-         var resolved = new NetworkResolvedTurn(
+         var resolved = new ResolvedTurn(
              resolvedWindow,
              appliedChoices,
              snapshots,

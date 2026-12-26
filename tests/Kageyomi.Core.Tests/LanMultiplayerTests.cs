@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -155,7 +155,7 @@ namespace Kageyomi.Core.Tests
             }
          });
 
-         var clientResolved = new TaskCompletionSource<NetworkResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
+         var clientResolved = new TaskCompletionSource<ResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
          client.TurnResolved += t => clientResolved.TrySetResult(t);
 
          var clientSubmit = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium), TestToken);
@@ -170,7 +170,7 @@ namespace Kageyomi.Core.Tests
          Assert.True(host.IsAwaitingLocalChoice);
          Assert.False(client.IsAwaitingLocalChoice);
 
-         var turn2Tcs = new TaskCompletionSource<NetworkResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
+         var turn2Tcs = new TaskCompletionSource<ResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
          client.TurnResolved += t => turn2Tcs.TrySetResult(t);
          Assert.True((await host.SubmitLocalChoiceAsync(2, 6, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
 

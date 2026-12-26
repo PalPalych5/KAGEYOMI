@@ -35,10 +35,10 @@ namespace Kageyomi.Core.Multiplayer
    }
 
    /// <summary>
-   /// Авторитетный результат разрешения одного хода сетевого матча.
+   /// Авторитетный результат разрешения одного хода матча (локального или сетевого).
    /// Не содержит скрытых данных до завершения окна.
    /// </summary>
-   public sealed record NetworkResolvedTurn(
+   public sealed record ResolvedTurn(
        DecisionWindow ResolvedWindow,
        IReadOnlyList<PlayerChoice> AppliedChoices,
        IReadOnlyList<FrameSnapshot> FrameSnapshots,
@@ -49,7 +49,7 @@ namespace Kageyomi.Core.Multiplayer
       public FrameSnapshot FinalSnapshot =>
           FrameSnapshots.Count > 0
               ? FrameSnapshots[^1]
-              : throw new InvalidDataException("NetworkResolvedTurn contains no FrameSnapshots.");
+              : throw new InvalidDataException("ResolvedTurn contains no FrameSnapshots.");
       public DecisionWindow? NextDecisionWindow => FinalSnapshot.ActiveDecisionWindow;
    }
 
@@ -98,7 +98,7 @@ namespace Kageyomi.Core.Multiplayer
       Task DisconnectAsync(string? reason = null);
 
       event Action? StateChanged;
-      event Action<NetworkResolvedTurn>? TurnResolved;
+      event Action<ResolvedTurn>? TurnResolved;
       event Action<string>? ChoiceRejected;
       event Action? MatchReset;
       event Action<string>? Disconnected;

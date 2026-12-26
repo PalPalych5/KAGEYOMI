@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Multiplayer;
 
@@ -45,7 +46,7 @@ internal interface IBattleSession : IAsyncDisposable
 
     bool AcceptHandoff();
 
-    Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default);
+    Task<ResolvedTurn> ResolveAsync(CancellationToken cancellationToken = default);
 
     Task RequestRematchAsync(CancellationToken cancellationToken = default);
 
@@ -73,7 +74,7 @@ internal interface IBattleSession : IAsyncDisposable
     MatchRecord? GetMatchRecordCopy();
 
     event Action? StateChanged;
-    event Action<ResolvedMatchTurn>? TurnResolved;
+    event Action<ResolvedTurn>? TurnResolved;
     event Action<string>? ChoiceRejected;
     event Action? MatchReset;
     event Action<string>? Disconnected;

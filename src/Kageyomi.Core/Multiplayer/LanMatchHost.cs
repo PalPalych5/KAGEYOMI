@@ -87,7 +87,7 @@ namespace Kageyomi.Core.Multiplayer
       public bool OpponentRematchRequested { get { lock (_sync) return _opponentRematchRequested; } }
 
       public event Action? StateChanged;
-      public event Action<NetworkResolvedTurn>? TurnResolved;
+      public event Action<ResolvedTurn>? TurnResolved;
       public event Action<string>? ChoiceRejected { add { } remove { } }
       public event Action? MatchReset;
       public event Action<string>? Disconnected;
@@ -712,7 +712,7 @@ namespace Kageyomi.Core.Multiplayer
             return ValidationResult.Fail(UnavailableReason.InvalidParameters, error);
          }
 
-         var resolved = new NetworkResolvedTurn(
+         var resolved = new ResolvedTurn(
              window,
              choices,
              simResult.FrameSnapshots,

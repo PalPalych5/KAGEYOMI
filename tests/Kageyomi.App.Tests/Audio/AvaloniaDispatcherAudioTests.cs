@@ -27,7 +27,7 @@ public sealed class AvaloniaDispatcherAudioTests
         var finished = new TaskCompletionSource<MatchOutcome>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         FakeNetworkMatchSession? session = null;
-        NetworkResolvedTurn? resolved = null;
+        ResolvedTurn? resolved = null;
 
         try
         {
@@ -57,7 +57,7 @@ public sealed class AvaloniaDispatcherAudioTests
                 finishedState.Outcome = MatchOutcome.Knockout(PlayerId.Player1);
                 finishedState.PendingDecisionWindow = null;
                 var finalSnapshot = SnapshotMapper.CreateSnapshot(finishedState, events: new[] { hit });
-                resolved = new NetworkResolvedTurn(
+                resolved = new ResolvedTurn(
                     initial.ActiveDecisionWindow!,
                     Array.Empty<PlayerChoice>(),
                     new[] { finalSnapshot },
@@ -133,12 +133,12 @@ public sealed class AvaloniaDispatcherAudioTests
         public MatchRecord? GetMatchRecordCopy() => null;
 
         public event Action? StateChanged { add { } remove { } }
-        public event Action<NetworkResolvedTurn>? TurnResolved;
+        public event Action<ResolvedTurn>? TurnResolved;
         public event Action<string>? ChoiceRejected { add { } remove { } }
         public event Action? MatchReset { add { } remove { } }
         public event Action<string>? Disconnected { add { } remove { } }
 
-        public void RaiseTurnResolved(NetworkResolvedTurn turn)
+        public void RaiseTurnResolved(ResolvedTurn turn)
         {
             CurrentSnapshot = turn.FinalSnapshot;
             IsFinished = turn.FinalSnapshot.MatchStatus == MatchStatus.Finished;

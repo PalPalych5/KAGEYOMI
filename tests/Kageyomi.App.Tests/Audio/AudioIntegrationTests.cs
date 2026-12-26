@@ -369,7 +369,7 @@ public sealed class AudioIntegrationTests : IDisposable
             var finalSnapshot = SnapshotMapper.CreateSnapshot(
                 finishedState,
                 events: new[] { hit });
-            var resolved = new NetworkResolvedTurn(
+            var resolved = new ResolvedTurn(
                 initial.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
                 new[] { finalSnapshot },
@@ -605,7 +605,7 @@ public sealed class AudioIntegrationTests : IDisposable
         public Func<int, int, PlayerId, DecisionChoice, Task<ValidationResult>>? SubmitHandler { get; set; }
 
         public event Action? StateChanged { add { } remove { } }
-        public event Action<ResolvedMatchTurn>? TurnResolved { add { } remove { } }
+        public event Action<ResolvedTurn>? TurnResolved { add { } remove { } }
         public event Action<string>? ChoiceRejected { add { } remove { } }
         public event Action? MatchReset;
         public event Action<string>? Disconnected;
@@ -624,7 +624,7 @@ public sealed class AudioIntegrationTests : IDisposable
                 : Task.FromResult(ValidationResult.Ok());
 
         public bool AcceptHandoff() => false;
-        public Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
+        public Task<ResolvedTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
         public Task RequestRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task DeclineRematchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -661,12 +661,12 @@ public sealed class AudioIntegrationTests : IDisposable
         public MatchRecord? GetMatchRecordCopy() => null;
 
         public event Action? StateChanged { add { } remove { } }
-        public event Action<NetworkResolvedTurn>? TurnResolved;
+        public event Action<ResolvedTurn>? TurnResolved;
         public event Action<string>? ChoiceRejected;
         public event Action? MatchReset { add { } remove { } }
         public event Action<string>? Disconnected { add { } remove { } }
 
-        public void RaiseTurnResolved(NetworkResolvedTurn turn)
+        public void RaiseTurnResolved(ResolvedTurn turn)
         {
             CurrentSnapshot = turn.FinalSnapshot;
             IsFinished = turn.FinalSnapshot.MatchStatus == MatchStatus.Finished;

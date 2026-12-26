@@ -86,7 +86,7 @@ internal class NetworkBattleSessionAdapter : IBattleSession
     public string? DisconnectReason => _disconnectReason ?? _session.LastError;
 
     public event Action? StateChanged;
-    public event Action<ResolvedMatchTurn>? TurnResolved;
+    public event Action<ResolvedTurn>? TurnResolved;
     public event Action<string>? ChoiceRejected;
     public event Action? MatchReset;
     public event Action<string>? Disconnected;
@@ -111,7 +111,7 @@ internal class NetworkBattleSessionAdapter : IBattleSession
 
     public bool AcceptHandoff() => false;
 
-    public Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
+    public Task<ResolvedTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("В сетевом матче разрешение хода приходит через событие TurnResolved.");
 
     public Task RequestRematchAsync(CancellationToken cancellationToken = default) =>
@@ -261,22 +261,14 @@ internal class NetworkBattleSessionAdapter : IBattleSession
         });
     }
 
-    private void OnSessionTurnResolved(NetworkResolvedTurn turn)
+    private void OnSessionTurnResolved(ResolvedTurn turn)
     {
-        var mapped = new ResolvedMatchTurn(
-            turn.ResolvedWindow,
-            turn.AppliedChoices,
-            turn.FrameSnapshots,
-            turn.CombatEvents,
-            turn.StopReason,
-            turn.Outcome);
-
         DispatchIfActive(() =>
         {
-            if (mapped.FrameSnapshots.Count > 0)
-                _snapshot = mapped.FinalSnapshot;
+            if (turn.FrameSnapshots.Count > 0)
+                _snapshot = turn.FinalSnapshot;
 
-            TurnResolved?.Invoke(mapped);
+            TurnResolved?.Invoke(turn);
         });
     }
 

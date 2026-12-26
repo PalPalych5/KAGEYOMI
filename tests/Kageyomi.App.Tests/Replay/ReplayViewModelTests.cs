@@ -12,7 +12,7 @@ public sealed class ReplayViewModelTests
     public async Task FinishedMatchCanBeReplayedWithoutChangingBattle()
     {
         var session = new LocalMatchSession(timeLimitFrames: 4);
-        await using var adapter = new LocalBattleSessionAdapter(session);
+        await using IBattleSession adapter = session;
         Assert.Null(adapter.GetMatchRecordCopy());
 
         var window = session.CurrentWindow!;

@@ -12,6 +12,7 @@ using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.ViewModels;
 
@@ -22,8 +23,8 @@ public class BattleViewModel : ReactiveObject, IDisposable
     private IBattleSession _session;
     private FramePlaybackController _playback;
     private CancellationTokenSource? _turnCancellation;
-    private readonly Queue<ResolvedMatchTurn> _pendingNetworkTurns = new();
-    private ResolvedMatchTurn? _activeNetworkTurn;
+    private readonly Queue<ResolvedTurn> _pendingNetworkTurns = new();
+    private ResolvedTurn? _activeNetworkTurn;
     private bool _isPlayingNetworkTurns;
     private bool _isSubmitting;
     private bool _isPaused;
@@ -70,20 +71,6 @@ public class BattleViewModel : ReactiveObject, IDisposable
 
     public BattleViewModel() : this(() => new LocalMatchSession(),
         () => new FramePlaybackController(), BattleText.PlayerOne, BattleText.PlayerTwo) { }
-
-    internal BattleViewModel(Func<LocalMatchSession> createSession,
-        Func<FramePlaybackController> createPlayback,
-        string? playerOneName = null,
-        string? playerTwoName = null,
-        bool isTraining = false)
-        : this(
-            () => new LocalBattleSessionAdapter(createSession()),
-            createPlayback,
-            playerOneName,
-            playerTwoName,
-            isTraining)
-    {
-    }
 
     internal BattleViewModel(IBattleSession session,
         Func<FramePlaybackController> createPlayback,
@@ -1358,7 +1345,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
         ReplaceTurnCancellation(cancellation);
         var token = cancellation.Token;
 
-        Task<ResolvedMatchTurn>? resolution = null;
+        Task<ResolvedTurn>? resolution = null;
         try
         {
             _submissionError = null;
@@ -1566,7 +1553,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
         NetworkStateChanged?.Invoke();
     }
 
-    private void OnSessionTurnResolved(ResolvedMatchTurn turn)
+    private void OnSessionTurnResolved(ResolvedTurn turn)
     {
         if (_stopped)
             return;
