@@ -578,4 +578,19 @@ public sealed class BattleDecisionAdapterTests
         Assert.Null(BattleDecisionAdapter.CreateDecision(
             unavailable, null, FacingDirection.Right, false));
     }
+
+    [Theory]
+    [InlineData(0, 0, DIDirection.UpLeft)]
+    [InlineData(1, 0, DIDirection.Up)]
+    [InlineData(2, 0, DIDirection.UpRight)]
+    [InlineData(0, 1, DIDirection.Left)]
+    [InlineData(1, 1, DIDirection.Neutral)]
+    [InlineData(2, 1, DIDirection.Right)]
+    [InlineData(0, 2, DIDirection.DownLeft)]
+    [InlineData(1, 2, DIDirection.Down)]
+    [InlineData(2, 2, DIDirection.DownRight)]
+    public void GetDiDirection_MatchesIndependent3x3Table(int column, int row, DIDirection expected)
+    {
+        Assert.Equal(expected, BattleParameters.GetDiDirection(new SpatialOption("", column, row)));
+    }
 }

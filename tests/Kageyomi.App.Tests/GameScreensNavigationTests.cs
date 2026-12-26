@@ -304,6 +304,20 @@ public sealed class GameScreensNavigationTests : IDisposable
         }
     }
 
+    [Fact]
+    public void MainMenuLanActions_OpenDistinctHostAndJoinScreens()
+    {
+        var model = new MainViewModel(_settingsPath);
+        Assert.True(model.OpenLanHost());
+        Assert.Equal(AppScreen.LanHost, model.CurrentScreen);
+        Assert.True(model.LanHostSetup.IsHost);
+
+        model.NavigateToMainMenu();
+        Assert.True(model.OpenLanJoin());
+        Assert.Equal(AppScreen.LanJoin, model.CurrentScreen);
+        Assert.False(model.LanJoinSetup.IsHost);
+    }
+
     private static async Task SubmitWait(BattleViewModel battle)
     {
         var wait = battle.ActionGroups.SelectMany(group => group.Options).Single(option => option.Key == "wait");

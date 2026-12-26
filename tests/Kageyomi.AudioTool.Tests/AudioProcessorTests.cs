@@ -72,6 +72,30 @@ public sealed class AudioProcessorTests : IDisposable
     }
 
     [Fact]
+    public void ApplyEdgeFades_AttenuatesNonZeroStereoEdgesAndPreservesInterior()
+    {
+        const int sampleRate = 10000;
+        const int frames = 1000;
+        var samples = new double[frames * 2];
+        for (int i = 0; i < frames; i++)
+        {
+            samples[i * 2] = 0.8;
+            samples[i * 2 + 1] = -0.6;
+        }
+
+        var faded = AudioProcessor.ApplyEdgeFades(new AudioBuffer(samples, sampleRate, 2));
+        // Оба края должны быть затуханы на обоих каналах.
+        Assert.Equal(0.0, faded.Samples[0], precision: 12);
+        Assert.Equal(0.0, faded.Samples[1], precision: 12);
+        Assert.True(Math.Abs(faded.Samples[^2]) < 0.01);
+        Assert.True(Math.Abs(faded.Samples[^1]) < 0.01);
+        // Середина буфера не тронута, каналы независимы.
+        int mid = (frames / 2) * 2;
+        Assert.Equal(0.8, faded.Samples[mid], precision: 12);
+        Assert.Equal(-0.6, faded.Samples[mid + 1], precision: 12);
+    }
+
+    [Fact]
     public void Normalize_HitsTargetRmsAndPeakCaps()
     {
         var src = Sine(22050, 440.0, durationSeconds: 0.5, amplitude: 0.05);

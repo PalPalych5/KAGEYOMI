@@ -695,7 +695,8 @@ public partial class MainWindow : Window
 
         if (battle.IsNetworked)
         {
-            await battle.RequestRematchAsync();
+            try { await battle.RequestRematchAsync(); }
+            catch { }
             SyncResultsNetworkState();
             return;
         }

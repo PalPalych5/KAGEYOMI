@@ -49,5 +49,11 @@ public sealed class InkMeterForecastSyncTests
             Assert.Equal(75.0, InkMeter.ResolveDisplayedValue(75.0, 75.0, phase, hasDelta: false));
             Assert.Equal(2, InkMeter.ResolveDisplayedDiscreteCount(2, 2, phase, hasDelta: false, 2));
         }
+
+        // Дробная разница ниже порога отображения не должна просачиваться при hasDelta: false.
+        Assert.Equal(75.0, InkMeter.ResolveDisplayedValue(75.0, 75.25, 0.75, hasDelta: false));
+        Assert.Equal(75.25, InkMeter.ResolveDisplayedValue(75.0, 75.25, 0.75, hasDelta: true));
+        Assert.Equal(75.0, InkMeter.ResolveDisplayedValue(75.0, null, 0.75, hasDelta: true));
+        Assert.Equal(75.25, InkMeter.ResolveDisplayedValue(75.0, 75.25, 0.5, hasDelta: true));
     }
 }
