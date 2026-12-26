@@ -723,49 +723,6 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Тонкая нейтральная полоса прокрутки области чтения, без трека и стрелок. -->
-        <Style Selector="ScrollBar.guide-thin">
-            <Setter Property="Width" Value="8" />
-            <Setter Property="MinWidth" Value="8" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="Transparent" Width="8">
-                        <Track Name="PART_Track"
-                               Orientation="{TemplateBinding Orientation}"
-                               Minimum="{TemplateBinding Minimum}"
-                               Maximum="{TemplateBinding Maximum}"
-                               Value="{TemplateBinding Value}"
-                               ViewportSize="{TemplateBinding ViewportSize}"
-                               IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
-                                    <Thumb.Template>
-                                        <ControlTemplate>
-                                            <Border Classes="guide-thumb" Background="#734F4237" CornerRadius="3" Margin="1,0">
-                                                <Border.Transitions>
-                                                    <Transitions>
-                                                        <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                                                    </Transitions>
-                                                </Border.Transitions>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="ScrollBar.guide-thin Thumb:pointerover /template/ Border.guide-thumb">
-            <Setter Property="Background" Value="#A83A2C22" />
-        </Style>
-        <Style Selector="ScrollBar.guide-thin Thumb:pressed /template/ Border.guide-thumb">
-            <Setter Property="Background" Value="#CC18110D" />
-        </Style>
-
-        <!-- Тонкая нейтральная полоса прокрутки только у области чтения. -->
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#F2EADA">
@@ -868,8 +825,9 @@
             <!-- Правая колонка: только один заголовок открытого раздела и прокрутка. -->
             <Grid Grid.Column="2">
                 <ScrollViewer x:Name="TopicScroll"
+                              Classes="washi-thin-scroll"
                               HorizontalScrollBarVisibility="Disabled"
-                              VerticalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Auto"
                               Focusable="False"
                               Background="Transparent">
                     <ContentControl x:Name="SectionContentHost" Content="{Binding SelectedSection}">
@@ -885,14 +843,6 @@
                         </ContentControl.ContentTemplate>
                     </ContentControl>
                 </ScrollViewer>
-                <ScrollBar x:Name="GuideScrollBar"
-                           Classes="guide-thin"
-                           Orientation="Vertical"
-                           HorizontalAlignment="Right"
-                           VerticalAlignment="Stretch"
-                           Margin="0,0,1,0"
-                           IsVisible="False"
-                           AutomationProperties.Name="Прокрутка раздела" />
             </Grid>
         </Grid>
     </Grid>

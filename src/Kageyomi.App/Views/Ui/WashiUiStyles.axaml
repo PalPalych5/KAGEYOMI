@@ -288,4 +288,48 @@
             <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}" Stretch="Fill" Opacity="0.52" />
         </Setter>
     </Style>
+
+    <!-- Единая тонкая нейтральная полоса прокрутки без трека, стрелок и подложки. -->
+    <Style Selector="ScrollViewer.washi-thin-scroll /template/ ScrollBar#PART_VerticalScrollBar">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="MinWidth" Value="8" />
+        <Setter Property="Margin" Value="0,0,1,0" />
+        <Setter Property="AllowAutoHide" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent" Width="8">
+                    <Track Name="PART_Track"
+                           Orientation="{TemplateBinding Orientation}"
+                           Minimum="{TemplateBinding Minimum}"
+                           Maximum="{TemplateBinding Maximum}"
+                           Value="{TemplateBinding Value}"
+                           ViewportSize="{TemplateBinding ViewportSize}"
+                           IsDirectionReversed="True">
+                        <Track.Thumb>
+                            <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
+                                <Thumb.Template>
+                                    <ControlTemplate>
+                                        <Border Classes="washi-scroll-thumb" Background="#734F4237" CornerRadius="3" Margin="1,0">
+                                            <Border.Transitions>
+                                                <Transitions>
+                                                    <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                                                </Transitions>
+                                            </Border.Transitions>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                    </Track>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ScrollViewer.washi-thin-scroll /template/ ScrollBar#PART_VerticalScrollBar Thumb:pointerover /template/ Border.washi-scroll-thumb">
+        <Setter Property="Background" Value="#A83A2C22" />
+    </Style>
+    <Style Selector="ScrollViewer.washi-thin-scroll /template/ ScrollBar#PART_VerticalScrollBar Thumb:pressed /template/ Border.washi-scroll-thumb">
+        <Setter Property="Background" Value="#CC18110D" />
+    </Style>
 </Styles>

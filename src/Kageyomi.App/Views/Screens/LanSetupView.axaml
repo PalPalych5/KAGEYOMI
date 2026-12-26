@@ -498,36 +498,6 @@
             <Setter Property="Opacity" Value="0.42" />
         </Style>
 
-        <!-- Тонкая нейтральная полоса прокрутки списка адресов, как в руководстве:
-             без дорожки, стрелок и прямоугольной подложки. -->
-        <Style Selector="ScrollViewer.address-scroll /template/ ScrollBar#PART_VerticalScrollBar">
-            <Setter Property="Width" Value="8" />
-            <Setter Property="MinWidth" Value="8" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="Transparent" Width="8">
-                        <Track Name="PART_Track"
-                               Orientation="{TemplateBinding Orientation}"
-                               Minimum="{TemplateBinding Minimum}"
-                               Maximum="{TemplateBinding Maximum}"
-                               Value="{TemplateBinding Value}"
-                               ViewportSize="{TemplateBinding ViewportSize}"
-                               IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
-                                    <Thumb.Template>
-                                        <ControlTemplate>
-                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
@@ -717,7 +687,7 @@
                             </Border>
 
                             <ScrollViewer x:Name="AddressScroll"
-                                          Classes="address-scroll"
+                                          Classes="washi-thin-scroll"
                                           Width="320"
                                           HorizontalAlignment="Left"
                                           MaxHeight="{DynamicResource LanAddressViewport}"
