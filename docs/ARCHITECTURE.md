@@ -17,6 +17,8 @@ KAGEYOMI/
 │   └── Kageyomi.App/            # Avalonia, MVVM, навигация, аудио, сессии, повторы
 ├── tests/
 │   ├── Kageyomi.Core.Tests/     # Проверки правил и симуляции
+│   ├── Kageyomi.Rendering.Tests/# Проверки камеры, слоёв и рендеринга
+│   ├── Kageyomi.AudioTool.Tests/# Проверки утилиты загрузки/обработки аудио
 │   └── Kageyomi.App.Tests/      # Интеграция Core/Rendering, UI, LAN, аудио, повторов
 └── tools/                       # Пайплайны графики, звука и брендинга
 ```
@@ -29,6 +31,7 @@ flowchart TD
     App --> Rendering["Kageyomi.Rendering<br/>Отрисовка и анимации"]
     Rendering --> Core
     TestsCore["Kageyomi.Core.Tests<br/>xUnit"] --> Core
+    TestsRendering["Kageyomi.Rendering.Tests<br/>xUnit"] --> Rendering
     TestsApp["Kageyomi.App.Tests<br/>xUnit"] --> App
 ```
 
