@@ -234,6 +234,155 @@ namespace Kageyomi.Core.Tests
              client.ConnectAsync("127.0.0.1", port, TestToken));
       }
 
+      // Контролируем реальный TCP reset и закрытие дескрипторов без новых публичных свойств сессии.
+      [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "_client")]
+      private static extern ref TcpClient? Transport(LanMatchClient client);
+
+      [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "_client")]
+      private static extern ref TcpClient? Transport(LanMatchHost host);
+
+      [Theory]
+      [InlineData(true, false, false)]
+      [InlineData(false, false, false)]
+      [InlineData(true, true, false)]
+      [InlineData(false, true, false)]
+      [InlineData(true, true, true)]
+      [InlineData(false, true, true)]
+      public async Task ReadFailure_PreservesFirstOutcomeAndReleasesSocket(
+          bool onHost, bool disconnectFirst, bool malformedFrame)
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         INetworkMatchSession session = onHost ? host : client;
+         var socket = (onHost ? Transport(host) : Transport(client))!.Client;
+         var peer = (onHost ? Transport(client) : Transport(host))!;
+         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var ended = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+         int notifications = 0;
+         session.Disconnected += reason =>
+         {
+            Interlocked.Increment(ref notifications);
+            ended.TrySetResult(reason);
+         };
+
+         Task closing = Task.CompletedTask;
+         try
+         {
+            if (disconnectFirst)
+            {
+               closing = onHost
+                   ? host.DisconnectAsync("local", (_, _) => release.Task)
+                   : client.DisconnectAsync("local", (_, _) => release.Task);
+               Assert.False(closing.IsCompleted);
+            }
+
+            if (malformedFrame)
+               await peer.GetStream().WriteAsync(new byte[4], TestToken); // нулевая длина пакета
+            else
+            {
+               peer.Client.LingerState = new LingerOption(true, 0);
+               peer.Client.Close(0);
+            }
+
+            var reason = await ended.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+            if (disconnectFirst && !malformedFrame)
+            {
+               Assert.Equal(NetworkSessionStatus.Disconnected, session.Status);
+               Assert.Equal("local", reason);
+               Assert.Null(session.LastError);
+            }
+            else
+            {
+               Assert.Equal(NetworkSessionStatus.Faulted, session.Status);
+               Assert.Equal(reason, session.LastError);
+               if (malformedFrame)
+                  Assert.Contains("Недопустимая длина", reason);
+            }
+         }
+         finally
+         {
+            release.TrySetResult();
+         }
+
+         await closing.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+         var outcome = (session.Status, session.LastError);
+         await session.DisconnectAsync();
+         await session.DisposeAsync();
+         Assert.Equal(outcome, (session.Status, session.LastError));
+         Assert.Equal(1, notifications);
+         Assert.True(socket.SafeHandle.IsClosed);
+      }
+
+      [Fact]
+      public async Task BothPeers_DisconnectAndDisposeWhileSendsPending_NotifyOnce()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var hostSocket = Transport(host)!.Client;
+         var clientSocket = Transport(client)!.Client;
+         int hostEvents = 0, clientEvents = 0;
+         host.Disconnected += _ => Interlocked.Increment(ref hostEvents);
+         client.Disconnected += _ => Interlocked.Increment(ref clientEvents);
+
+         var all = Task.WhenAll(
+             host.DisconnectAsync(null, (_, _) => release.Task),
+             client.DisconnectAsync(null, (_, _) => release.Task),
+             host.DisposeAsync().AsTask(), client.DisposeAsync().AsTask());
+         release.SetResult();
+         await all.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+
+         Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+         Assert.Equal(1, hostEvents);
+         Assert.Equal(1, clientEvents);
+         Assert.True(hostSocket.SafeHandle.IsClosed);
+         Assert.True(clientSocket.SafeHandle.IsClosed);
+      }
+
+
+      [Fact]
+      public async Task OldDisconnectCannotCloseReopenedHost()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         host.Disconnected += _ => ended.TrySetResult();
+         var oldClose = host.DisconnectAsync(null, (_, _) => release.Task);
+         try
+         {
+            await client.DisconnectAsync();
+            await ended.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+            host.StartListening(IPAddress.Loopback, 0);
+         }
+         finally
+         {
+            release.TrySetResult();
+         }
+         await oldClose.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+         Assert.Equal(NetworkSessionStatus.Listening, host.Status);
+         await using var next = new LanMatchClient("Next");
+         var accept = host.AcceptClientAsync(TestToken);
+         await next.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
+         await accept;
+         Assert.Equal(NetworkSessionStatus.InMatch, host.Status);
+      }
+
+      [Fact]
+      public async Task NonSocketIoFailureDuringDisconnectIsNotSuppressed()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         await client.DisconnectAsync(null, (_, _) => Task.FromException(new IOException("storage")));
+         Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
+         Assert.Equal("storage", client.LastError);
+      }
+
       [Fact]
       public async Task ConcurrentDisconnectAndDispose_FinishCleanlyWithoutDeadlockOrObjectDisposed()
       {
