@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Kageyomi.Core
 {
@@ -13,6 +14,7 @@ namespace Kageyomi.Core
       private readonly IReadOnlyList<DIDirection> _allowedDIDirections = ImmutableArray<DIDirection>.Empty;
 
       public required ChoiceKind Kind { get; init; }
+      [JsonPropertyName("actionId")]
       public ActionDefinition? Action { get; init; }
       public required string DisplayName { get; init; }
       public string Description { get; init; } = string.Empty;

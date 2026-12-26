@@ -729,11 +729,59 @@ namespace Kageyomi.Core.Tests
          // Неизвестный ActionId должен отклоняться ActionDefinitionByIdConverter.
          Assert.Throws<InvalidDataException>(() =>
              System.Text.Json.JsonSerializer.Deserialize<AvailableChoice>(
-                 """{"kind":"StartMove","action":"nonexistent_action_id","displayName":"Name","description":"Desc"}""", options));
+                 """{"kind":"StartMove","actionId":"nonexistent_action_id","displayName":"Name","description":"Desc"}""", options));
 
          // Элемент null в IReadOnlyList<T> должен отклоняться NonNullReadOnlyListConverterFactory.
          Assert.Throws<InvalidDataException>(() =>
              System.Text.Json.JsonSerializer.Deserialize<IReadOnlyList<string>>("""["ok",null]""", options));
+      }
+
+      [Fact]
+      public void ProtocolV1_WireFormat_IsBidirectionallyCompatibleWithBaseline()
+      {
+         var catalog = new DefaultActionCatalog();
+         var engine = new SimulationEngine(catalog);
+         var options = TcpMessageFramer.CreateOptions(catalog);
+         var state = engine.CreateInitialState();
+         var snapshot = engine.CreateSnapshot(state);
+
+         var envelope = new NetworkEnvelope
+         {
+            Type = NetworkMessageType.HelloAccepted,
+            HelloAccepted = new HelloAcceptedPayload(
+                NetworkProtocolConstants.ProtocolVersion,
+                NetworkProtocolConstants.RulesetVersion,
+                PlayerId.Player2,
+                "Host",
+                "Client",
+                NetworkMapper.ToDto(state),
+                snapshot)
+         };
+
+         var json = System.Text.Json.JsonSerializer.Serialize(envelope, options);
+         Assert.Contains("\"actionId\":", json);
+         Assert.DoesNotContain("\"action\":", json);
+         Assert.DoesNotContain("\"right\":", json);
+         Assert.DoesNotContain("\"top\":", json);
+         Assert.DoesNotContain("\"hasArea\":", json);
+         Assert.DoesNotContain("\"center\":", json);
+
+         var roundTripped = System.Text.Json.JsonSerializer.Deserialize<NetworkEnvelope>(json, options);
+         Assert.NotNull(roundTripped?.HelloAccepted);
+         var rtChoice = roundTripped!.HelloAccepted!.InitialSnapshot.ActiveDecisionWindow!.Prompts[0].AvailableChoices
+             .First(c => c.Action?.Id == "step");
+         Assert.Equal("step", rtChoice.Action!.Id);
+
+         // Сообщение в точном формате 804c5a8 (с "actionId") должно успешно десериализоваться.
+         var baselineJson = """{"kind":"StartMove","actionId":"step","displayName":"Step","description":"Move","isAvailable":true,"unavailableReason":"None","unavailableMessage":null,"allowedDirections":["Forward","Backward"],"allowedIntensities":["Low","Medium","High"],"allowedDIDirections":[],"canArmFreeCancel":false}""";
+         var parsed = System.Text.Json.JsonSerializer.Deserialize<AvailableChoice>(baselineJson, options);
+         Assert.NotNull(parsed);
+         Assert.Equal("step", parsed!.Action?.Id);
+
+         // null в обязательном/non-nullable поле должен отклоняться RespectNullableAnnotations / RespectRequiredConstructorParameters.
+         Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<AvailableChoice>(
+                 """{"kind":"StartMove","actionId":"step","displayName":null,"description":"Move"}""", options));
       }
    }
 }
