@@ -27,6 +27,8 @@ public class BattleViewModel : ReactiveObject
     private bool _isPlayingNetworkTurns;
     private bool _isSubmitting;
     private bool _isPaused;
+    private readonly object _sessionDisposeGate = new();
+    private Task? _sessionDisposeTask;
     private bool _stopped;
     private int _choiceRejectionVersion;
     private string? _turnError;
@@ -137,16 +139,20 @@ public class BattleViewModel : ReactiveObject
             AcceptHandoff,
             this.WhenAnyValue(vm => vm.CanAcceptHandoff));
         RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
-        PredictionPanel.OpponentChanged += (_, _) => RefreshPrediction();
-        PredictionPanel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(PredictionPanelViewModel.AdvantageCompactText)
-                or nameof(PredictionPanelViewModel.HasNonZeroAdvantage))
-            {
-                this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
-            }
-        };
+        PredictionPanel.OpponentChanged += OnPredictionOpponentChanged;
+        PredictionPanel.PropertyChanged += OnPredictionPanelPropertyChanged;
         RefreshPrediction();
+    }
+
+    private void OnPredictionOpponentChanged(object? sender, PredictionHypothesis? _) => RefreshPrediction();
+
+    private void OnPredictionPanelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PredictionPanelViewModel.AdvantageCompactText)
+            or nameof(PredictionPanelViewModel.HasNonZeroAdvantage))
+        {
+            this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
+        }
     }
 
     public event Action? MatchReset;
@@ -1539,6 +1545,8 @@ public class BattleViewModel : ReactiveObject
     {
         if (_stopped) return;
         _stopped = true;
+        PredictionPanel.OpponentChanged -= OnPredictionOpponentChanged;
+        PredictionPanel.PropertyChanged -= OnPredictionPanelPropertyChanged;
         _pendingNetworkTurns.Clear();
         _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
@@ -1546,7 +1554,7 @@ public class BattleViewModel : ReactiveObject
         CancelTurn();
         SelectAction(null);
         if (_session.IsNetworked)
-            _ = ObserveAbandonedResolutionAsync(_session.DisposeAsync().AsTask());
+            _ = ObserveAbandonedResolutionAsync(StartSessionDisposeOnce());
         LoadPlayerOptions();
         RefreshWindow();
     }
@@ -1554,7 +1562,13 @@ public class BattleViewModel : ReactiveObject
     internal async Task DisposeSessionAsync()
     {
         Stop();
-        await _session.DisposeAsync().ConfigureAwait(false);
+        await StartSessionDisposeOnce().ConfigureAwait(false);
+    }
+
+    private Task StartSessionDisposeOnce()
+    {
+        lock (_sessionDisposeGate)
+            return _sessionDisposeTask ??= _session.DisposeAsync().AsTask();
     }
 
     internal void AcceptHandoff()
@@ -1804,12 +1818,14 @@ public class BattleViewModel : ReactiveObject
         if (_session.Snapshot.MatchStatus == MatchStatus.Finished)
             return _session.Snapshot;
 
-        for (var i = _pendingNetworkTurns.Count - 1; i >= 0; i--)
+        FrameSnapshot? lastFinished = null;
+        foreach (var pending in _pendingNetworkTurns)
         {
-            var candidate = _pendingNetworkTurns.ElementAt(i).FinalSnapshot;
-            if (candidate.MatchStatus == MatchStatus.Finished)
-                return candidate;
+            if (pending.FinalSnapshot.MatchStatus == MatchStatus.Finished)
+                lastFinished = pending.FinalSnapshot;
         }
+        if (lastFinished is not null)
+            return lastFinished;
 
         if (_activeNetworkTurn?.FinalSnapshot is { MatchStatus: MatchStatus.Finished } activeFinal)
             return activeFinal;

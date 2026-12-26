@@ -408,8 +408,9 @@ public class LanSetupViewModel : ReactiveObject
             if (write is not null)
                 await write.ConfigureAwait(true);
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Trace.TraceWarning($"Failed to copy LAN address: {error.Message}");
             return false;
         }
 
@@ -438,9 +439,10 @@ public class LanSetupViewModel : ReactiveObject
         {
             provided = _localAddressProvider?.Invoke();
         }
-        catch (Exception)
+        catch (Exception error)
         {
             // Сбой поставщика адресов — вспомогательной информации — не должен ронять экран.
+            Trace.TraceWarning($"Failed to enumerate local LAN addresses: {error.Message}");
             provided = null;
         }
 
@@ -499,6 +501,9 @@ public class LanSetupViewModel : ReactiveObject
         }
         catch (Exception error)
         {
+            if (error is not LanConnectionException)
+                Trace.TraceWarning($"LAN connection failed unexpectedly: {error.Message}");
+
             if (!request.IsCancellationRequested && ReferenceEquals(_connectionRequest, request))
             {
                 var detail = error is LanConnectionException ? error.Message.Trim() : DefaultFailureDetail;
@@ -546,7 +551,14 @@ public class LanSetupViewModel : ReactiveObject
         if (_preparedSettings is not null)
             PreparedSettings = null;
 
-        pending?.Cancel();
+        try
+        {
+            pending?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Request already completed and disposed concurrently.
+        }
         SetPhase(LanSetupPhase.Editing);
     }
 

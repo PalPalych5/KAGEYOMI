@@ -72,7 +72,7 @@ internal sealed class PredictionLayer : Control
             // переходы и ориентация совпадают с обычным воспроизведением.
             _timeline = RenderFrameTimeline.Build(snapshots, baseFrame);
         }
-        catch (ArgumentException)
+        catch (ArgumentException ex) when (ex is not ArgumentNullException)
         {
             // Запоздалый либо разорванный прогноз не отображаем.
             return;

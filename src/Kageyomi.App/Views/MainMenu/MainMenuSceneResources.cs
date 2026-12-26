@@ -497,7 +497,7 @@ internal sealed class MainMenuSceneResources : IDisposable
     {
         var effect = SKRuntimeEffect.CreateShader(sksl, out var errors);
         if (effect is null && !string.IsNullOrWhiteSpace(errors))
-            System.Diagnostics.Debug.WriteLine($"SkSL compile error: {errors}");
+            System.Diagnostics.Trace.TraceError($"SkSL compile error: {errors}");
         return effect is null ? null : Track(effect);
     }
 

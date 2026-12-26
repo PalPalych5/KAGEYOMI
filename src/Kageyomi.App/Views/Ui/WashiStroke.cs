@@ -99,9 +99,21 @@ public sealed class WashiStroke
         }
 
         MeasureAndApply();
-        label.AttachedToVisualTree += (_, _) => MeasureAndApply();
-        label.SizeChanged += (_, e) => Apply(e.NewSize.Width);
-        label.GetObservable(TextBlock.TextProperty).Subscribe(new ActionObserver<string?>(_ => MeasureAndApply()));
+        IDisposable? textSub = label.GetObservable(TextBlock.TextProperty).Subscribe(new ActionObserver<string?>(_ => MeasureAndApply()));
+        void OnAttached(object? _, VisualTreeAttachmentEventArgs __)
+        {
+            textSub ??= label.GetObservable(TextBlock.TextProperty).Subscribe(new ActionObserver<string?>(_ => MeasureAndApply()));
+            MeasureAndApply();
+        }
+        void OnSizeChanged(object? _, SizeChangedEventArgs e) => Apply(e.NewSize.Width);
+        void OnDetached(object? _, VisualTreeAttachmentEventArgs __)
+        {
+            textSub?.Dispose();
+            textSub = null;
+        }
+        label.AttachedToVisualTree += OnAttached;
+        label.DetachedFromVisualTree += OnDetached;
+        label.SizeChanged += OnSizeChanged;
     }
 
     private sealed class ActionObserver<T>(Action<T> onNext) : IObserver<T>

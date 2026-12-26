@@ -248,6 +248,7 @@ public static class UiMotion
         {
             var canceled = false;
             var finished = false;
+            double? progressValue = null;
             lock (gate)
             {
                 if (completed)
@@ -277,7 +278,7 @@ public static class UiMotion
 
                     frameCount++;
                     var t = Math.Clamp(elapsedMs / durationMs, 0.0, 1.0);
-                    onProgress(easing.Ease(t));
+                    progressValue = easing.Ease(t);
 
                     if (t >= 1.0)
                         finished = true;
@@ -289,6 +290,9 @@ public static class UiMotion
                 Complete(canceled: true);
                 return;
             }
+
+            if (progressValue is double p)
+                onProgress(p);
 
             if (finished)
             {
@@ -397,6 +401,7 @@ public static class UiMotion
         void OnFrame(TimeSpan _)
         {
             var canceled = false;
+            double? nextOpacity = null;
             lock (gate)
             {
                 if (completed)
@@ -421,7 +426,7 @@ public static class UiMotion
                     }
 
                     var wave = 0.5 + 0.5 * Math.Cos(2.0 * Math.PI * phaseMs / periodMs);
-                    target.Opacity = minOpacity + (maxOpacity - minOpacity) * wave;
+                    nextOpacity = minOpacity + (maxOpacity - minOpacity) * wave;
                 }
             }
 
@@ -430,6 +435,9 @@ public static class UiMotion
                 Complete();
                 return;
             }
+
+            if (nextOpacity is double opacity)
+                target.Opacity = opacity;
 
             if (IsCompleted())
                 return;

@@ -127,16 +127,6 @@ public partial class MainWindow : Window
             _idlePrewarmCts = null;
             _idlePrewarmTask = null;
             prewarmCts?.Cancel();
-            if (prewarmTask is not null)
-            {
-                try
-                {
-                    prewarmTask.Wait(TimeSpan.FromMilliseconds(500));
-                }
-                catch (AggregateException)
-                {
-                }
-            }
             prewarmCts?.Dispose();
             _loadingPulseTokens.Dispose();
             ScreenTransition.Dispose();
@@ -698,7 +688,10 @@ public partial class MainWindow : Window
         if (battle.IsNetworked)
         {
             try { await battle.RequestRematchAsync(); }
-            catch { }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Rematch request failed: {error.Message}");
+            }
             SyncResultsNetworkState();
             return;
         }
@@ -717,7 +710,10 @@ public partial class MainWindow : Window
         if (battle is { IsNetworked: true, IsDisconnected: false })
         {
             try { await battle.DeclineRematchAsync(); }
-            catch { }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Decline rematch failed: {error.Message}");
+            }
         }
 
         _contentMenuFocus = battle?.IsNetworked == true ? MenuFocusTarget.Host : MenuFocusTarget.Local;
@@ -820,16 +816,18 @@ public partial class MainWindow : Window
         {
             await session.DisconnectAsync("Отменено до начала боя.").ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
+            System.Diagnostics.Trace.TraceWarning($"Failed to send pre-battle LAN disconnect: {error.Message}");
         }
 
         try
         {
             await session.DisposeAsync().ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
+            System.Diagnostics.Trace.TraceWarning($"Failed to dispose cancelled LAN session: {error.Message}");
         }
     }
 

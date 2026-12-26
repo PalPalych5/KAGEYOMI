@@ -319,26 +319,33 @@ public sealed class InkMeter : ProgressBar
     /// <summary>Фоновая подготовка всех растров HUD до первого кадра боя (вызывается из загрузчика боевой сцены).</summary>
     internal static void Preload(CancellationToken token)
     {
+        lock (ImagesLock)
+            _imagesDisposed = false;
+
         foreach (var name in HudImageNames)
             ImageFor(name, token);
     }
+
+    private static bool _imagesDisposed;
 
     internal static void DisposeImages()
     {
         lock (ImagesLock)
         {
+            _imagesDisposed = true;
             foreach (var bitmap in Images.Values)
                 bitmap.Dispose();
             Images.Clear();
         }
     }
 
-    private static Bitmap ImageFor(string name, CancellationToken token = default)
+    private static Bitmap? ImageFor(string name, CancellationToken token = default)
     {
         lock (ImagesLock)
         {
             // Closed отменяет подготовку до DisposeImages под тем же замком.
             token.ThrowIfCancellationRequested();
+            if (_imagesDisposed) return null;
             if (Images.TryGetValue(name, out var image)) return image;
             using var stream = AssetLoader.Open(new Uri($"avares://KAGEYOMI/Assets/ShadowInk/Hud/Washi/{name}.png"));
             return Images[name] = new Bitmap(stream);
@@ -356,6 +363,7 @@ public sealed class InkMeter : ProgressBar
             var empty = ImageFor("hb_empty");
             var fill = ImageFor($"hb_{color}");
             var outline = ImageFor("hb_outline");
+            if (empty is null || fill is null || outline is null) return;
             var outer = Fit(outline, new Rect(Bounds.Size));
 
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
@@ -379,6 +387,7 @@ public sealed class InkMeter : ProgressBar
         {
             var empty = ImageFor("super_matte_empty");
             var fill = ImageFor($"super_matte_{color}");
+            if (empty is null || fill is null) return;
             var outer = Fit(empty, new Rect(Bounds.Size));
 
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
@@ -404,6 +413,7 @@ public sealed class InkMeter : ProgressBar
             InkGauge.Air => (ImageFor($"air_{set}_{color}"), ImageFor($"air_{set}_empty"), Math.Max(1, (int)Maximum)),
             _ => throw new ArgumentOutOfRangeException(nameof(Gauge))
         };
+        if (full is null || emptyCell is null) return;
 
         int actualCount = (int)Math.Clamp(Math.Round(Value), 0, count);
         int shownCount = ResolveDisplayedDiscreteCount(Value, ForecastValue, _forecastPhase, _hasForecastDelta, count);

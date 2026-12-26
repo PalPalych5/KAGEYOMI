@@ -413,6 +413,7 @@ public class PredictionPanelViewModel : ReactiveObject
         _forecast = BuildForecast();
         this.RaisePropertyChanged(nameof(Forecast));
         this.RaisePropertyChanged(nameof(HasForecast));
+        NotifyHudForecast();
     }
 
     private static string DefaultPlayerNameFor(PlayerId activePlayerId) =>

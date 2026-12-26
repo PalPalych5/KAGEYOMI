@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -33,6 +35,7 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
     };
 
     private static Bitmap? _brushEdgeBitmap;
+    private static bool _brushEdgeLoadAttempted;
     private static readonly object BrushLock = new();
 
     private readonly Border _veil;
@@ -80,16 +83,18 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
     {
         lock (BrushLock)
         {
-            if (_brushEdgeBitmap is not null)
+            if (_brushEdgeLoadAttempted)
                 return _brushEdgeBitmap;
 
+            _brushEdgeLoadAttempted = true;
             try
             {
                 using var stream = AssetLoader.Open(new Uri("avares://KAGEYOMI/Assets/Deck/horizontal.png"));
                 _brushEdgeBitmap = new Bitmap(stream);
             }
-            catch
+            catch (Exception error) when (error is FileNotFoundException or InvalidDataException or IOException or ArgumentException)
             {
+                Trace.TraceWarning($"Failed to load screen transition brush edge: {error.Message}");
                 _brushEdgeBitmap = null;
             }
 

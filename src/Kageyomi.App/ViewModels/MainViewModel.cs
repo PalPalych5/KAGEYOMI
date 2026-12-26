@@ -196,6 +196,7 @@ public class MainViewModel : ReactiveObject, IDisposable
 
     public void Dispose()
     {
+        _settings.PropertyChanged -= OnSettingsPropertyChanged;
         _lanHostSetup?.CancelConnection();
         _lanJoinSetup?.CancelConnection();
         if (_lanConnector is LanMatchConnector connector)

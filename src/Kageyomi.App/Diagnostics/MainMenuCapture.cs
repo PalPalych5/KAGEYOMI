@@ -114,6 +114,23 @@ internal static class MainMenuCapture
                 if (!string.IsNullOrWhiteSpace(RecordDirectory))
                     await RunRecordAsync(window, model, RecordDirectory!);
             }
+            catch (Exception error)
+            {
+                Program.DiagnosticFailed = true;
+                var dir = VerifyResizeDirectory ?? OverlayDirectory ?? ExitDuringLoadDirectory
+                    ?? OutputDirectory ?? BenchmarkDirectory ?? ProfileDirectory ?? RecordDirectory;
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(dir);
+                        File.WriteAllText(Path.Combine(dir, "mainmenu_error.txt"), error.ToString(), Encoding.UTF8);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                }
+            }
             finally
             {
                 window.Close();
