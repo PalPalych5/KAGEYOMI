@@ -259,43 +259,30 @@ public class BattleViewModel : ReactiveObject, IDisposable
     public string PlayerOneName
     {
         get => _playerOneName;
-        set
-        {
-            var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerOne);
-            if (_playerOneName == normalized) return;
-            this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
-            PublishSnapshot(_snapshot, emitAudio: false);
-            RebuildBattleHistory();
-            RefreshPrediction();
-            this.RaisePropertyChanged(nameof(CurrentPlayer));
-            this.RaisePropertyChanged(nameof(ActivePlayerLabel));
-            this.RaisePropertyChanged(nameof(ActiveRibbonText));
-        this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
-            this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
-            this.RaisePropertyChanged(nameof(HandoffMessage));
-            this.RaisePropertyChanged(nameof(TerminalStatus));
-        }
+        set => SetPlayerName(ref _playerOneName, value, BattleText.PlayerOne, nameof(PlayerOneName));
     }
 
     public string PlayerTwoName
     {
         get => _playerTwoName;
-        set
-        {
-            var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerTwo);
-            if (_playerTwoName == normalized) return;
-            this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
-            PublishSnapshot(_snapshot, emitAudio: false);
-            RebuildBattleHistory();
-            RefreshPrediction();
-            this.RaisePropertyChanged(nameof(CurrentPlayer));
-            this.RaisePropertyChanged(nameof(ActivePlayerLabel));
-            this.RaisePropertyChanged(nameof(ActiveRibbonText));
+        set => SetPlayerName(ref _playerTwoName, value, BattleText.PlayerTwo, nameof(PlayerTwoName));
+    }
+
+    private void SetPlayerName(ref string field, string? value, string fallback, string propertyName)
+    {
+        var normalized = MatchConfiguration.NormalizeName(value, fallback);
+        if (field == normalized) return;
+        this.RaiseAndSetIfChanged(ref field, normalized, propertyName);
+        PublishSnapshot(_snapshot, emitAudio: false);
+        RebuildBattleHistory();
+        RefreshPrediction();
+        this.RaisePropertyChanged(nameof(CurrentPlayer));
+        this.RaisePropertyChanged(nameof(ActivePlayerLabel));
+        this.RaisePropertyChanged(nameof(ActiveRibbonText));
         this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
-            this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
-            this.RaisePropertyChanged(nameof(HandoffMessage));
-            this.RaisePropertyChanged(nameof(TerminalStatus));
-        }
+        this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
+        this.RaisePropertyChanged(nameof(HandoffMessage));
+        this.RaisePropertyChanged(nameof(TerminalStatus));
     }
 
     /// <summary>
@@ -815,13 +802,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(DiSelection));
         this.RaisePropertyChanged(nameof(SelectedDirectionPosition));
         this.RaisePropertyChanged(nameof(ArmCancel));
-        this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ShowJump));
-        this.RaisePropertyChanged(nameof(ShowDirection));
-        this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(CanArmCancel));
-        this.RaisePropertyChanged(nameof(HasParameters));
-        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+        RaiseParameterVisibilityChanged();
         this.RaisePropertyChanged(nameof(DecisionCardTitle));
         this.RaisePropertyChanged(nameof(DecisionCardExplanation));
         this.RaisePropertyChanged(nameof(DecisionCardCost));
@@ -1200,12 +1181,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
 
         this.RaiseAndSetIfChanged(ref _inspectedAction, action, nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
-        this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
-        this.RaisePropertyChanged(nameof(SelectedDirection));
-        this.RaisePropertyChanged(nameof(SelectedIntensity));
-        this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
-        this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
-        this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+        ResetDeckSelectionParameters();
         this.RaiseAndSetIfChanged(ref _movementPositions, GetMovementPositions(), nameof(MovementPositions));
         this.RaiseAndSetIfChanged(ref _jumpOptions, GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions, GetDirectionPositions(), nameof(DirectionPositions));
@@ -1215,13 +1191,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
             action.IsSelected = true;
         }
 
-        this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ShowJump));
-        this.RaisePropertyChanged(nameof(ShowDirection));
-        this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(CanArmCancel));
-        this.RaisePropertyChanged(nameof(HasParameters));
-        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+        RaiseParameterVisibilityChanged();
         RefreshDecisionPreview();
     }
 
@@ -1861,14 +1831,24 @@ public class BattleViewModel : ReactiveObject, IDisposable
         previous.IsSelected = false;
         this.RaiseAndSetIfChanged(ref _inspectedAction, null, nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
+        ResetDeckSelectionParameters();
+        this.RaisePropertyChanged(nameof(HasSelectedAction));
+        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+        RaiseParameterVisibilityChanged();
+    }
+
+    private void ResetDeckSelectionParameters()
+    {
         this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
         this.RaisePropertyChanged(nameof(SelectedDirection));
         this.RaisePropertyChanged(nameof(SelectedIntensity));
         this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
         this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
         this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
-        this.RaisePropertyChanged(nameof(HasSelectedAction));
-        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+    }
+
+    private void RaiseParameterVisibilityChanged()
+    {
         this.RaisePropertyChanged(nameof(ShowParameters));
         this.RaisePropertyChanged(nameof(ShowJump));
         this.RaisePropertyChanged(nameof(ShowDirection));
