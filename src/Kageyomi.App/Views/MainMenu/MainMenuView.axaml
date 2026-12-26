@@ -74,10 +74,10 @@
             <Setter Property="Foreground" Value="#DCC39A" />
             <Setter Property="ZIndex" Value="1" />
         </Style>
-        <Style Selector="Button.ink-item.diag-pressed TextBlock, Button.ink-item:pressed TextBlock">
+        <Style Selector="Button.ink-item:pressed TextBlock">
             <Setter Property="Foreground" Value="#DCC39A" />
         </Style>
-        <Style Selector="Button.ink-item.diag-pressed /template/ Image#PART_Stroke, Button.ink-item:pressed /template/ Image#PART_Stroke">
+        <Style Selector="Button.ink-item:pressed /template/ Image#PART_Stroke">
             <Setter Property="Opacity" Value="0.90" />
         </Style>
         <Style Selector="Button.ink-item:disabled">
