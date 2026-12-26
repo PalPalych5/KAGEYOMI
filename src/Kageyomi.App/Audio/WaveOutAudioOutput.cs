@@ -186,8 +186,13 @@ internal class WaveOutAudioOutput : IAudioOutput
 
         uint result;
         IntPtr handle = IntPtr.Zero;
+        bool handleRefAdded = false;
         try
         {
+            // Удерживаем refcount SafeWaitHandle на всё время жизни нативной сессии waveOut,
+            // чтобы нативный драйвер не получил освобождённый дескриптор события.
+            bufferDone.SafeWaitHandle.DangerousAddRef(ref handleRefAdded);
+            session.BufferDoneHandleRefAdded = handleRefAdded;
             result = _native.WaveOutOpen(
                 out handle,
                 WaveOutNativeConstants.WaveMapper,
@@ -221,7 +226,16 @@ internal class WaveOutAudioOutput : IAudioOutput
             {
                 var data = new short[samplesPerBuffer];
                 var dataHandle = GCHandle.Alloc(data, GCHandleType.Pinned);
-                var headerPtr = Marshal.AllocHGlobal(WaveHeaderSize);
+                IntPtr headerPtr;
+                try
+                {
+                    headerPtr = Marshal.AllocHGlobal(WaveHeaderSize);
+                }
+                catch
+                {
+                    dataHandle.Free();
+                    throw;
+                }
                 slots[i] = new BufferSlot(data, dataHandle, headerPtr);
             }
         }
@@ -252,6 +266,11 @@ internal class WaveOutAudioOutput : IAudioOutput
 
     private void ReleaseOpenFailure(DeviceSession session)
     {
+        if (session.BufferDoneHandleRefAdded && session.BufferDone is not null)
+        {
+            session.BufferDoneHandleRefAdded = false;
+            session.BufferDone.SafeWaitHandle.DangerousRelease();
+        }
         session.BufferDone?.Dispose();
         session.BufferDone = null;
         session.Source = null;
@@ -653,6 +672,12 @@ internal class WaveOutAudioOutput : IAudioOutput
                     session.Slots = null;
                 }
 
+                if (session.BufferDoneHandleRefAdded && session.BufferDone is not null)
+                {
+                    session.BufferDoneHandleRefAdded = false;
+                    session.BufferDone.SafeWaitHandle.DangerousRelease();
+                }
+
                 session.BufferDone?.Dispose();
                 session.BufferDone = null;
                 session.Source = null;
@@ -689,6 +714,7 @@ internal class WaveOutAudioOutput : IAudioOutput
 
         public IAudioSampleSource? Source;
         public AutoResetEvent? BufferDone;
+        public bool BufferDoneHandleRefAdded;
         public CancellationTokenSource Cancellation;
         public IntPtr DeviceHandle;
         public BufferSlot?[]? Slots;
@@ -701,6 +727,7 @@ internal class WaveOutAudioOutput : IAudioOutput
     private sealed class BufferSlot : IDisposable
     {
         private IntPtr _headerPtr;
+        private int _disposed;
 
         public BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr)
         {
@@ -717,6 +744,9 @@ internal class WaveOutAudioOutput : IAudioOutput
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
             var ptr = Interlocked.Exchange(ref _headerPtr, IntPtr.Zero);
             if (ptr != IntPtr.Zero)
                 Marshal.FreeHGlobal(ptr);

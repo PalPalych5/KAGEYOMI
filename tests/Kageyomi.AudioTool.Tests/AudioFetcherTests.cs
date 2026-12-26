@@ -360,7 +360,7 @@ public sealed class AudioFetcherTests : IDisposable
             if (url == "https://wafusoundworks.itch.io/dl/1")
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""<div class="upload"><div class="upload_inner">WAFU_Vol63_OGG.zip<a data-upload_id="99">Download</a></div></div>""")
+                    Content = new StringContent($"""<div class="upload"><div class="upload_inner">{entry.Source.FileName}<a data-upload_id="99">Download</a></div></div>""")
                 };
             if (url.Contains("/file/99", StringComparison.Ordinal))
             {
@@ -398,7 +398,7 @@ public sealed class AudioFetcherTests : IDisposable
             if (url.EndsWith("/download_url", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"url":"https://wafusoundworks.itch.io/dl/1"}""") };
             if (url == "https://wafusoundworks.itch.io/dl/1")
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""<div class="upload">WAFU_Vol63_OGG.zip<a data-upload_id="99">Download</a></div></div>""") };
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"""<div class="upload">{entry.Source.FileName}<a data-upload_id="99">Download</a></div></div>""") };
             if (url.Contains("/file/99", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"url":"https://itchio-mirror.abc123.r2.cloudflarestorage.com/pack.zip"}""") };
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent("not-a-zip"u8.ToArray()) };

@@ -199,4 +199,21 @@ public sealed class AudioProcessorTests : IDisposable
         File.WriteAllBytes(badRate, bytes);
         Assert.Throws<InvalidDataException>(() => AudioProcessor.MeasureWav(badRate));
     }
+
+    [Fact]
+    public void Normalize_HandlesSilenceWithoutNaNOrClipping()
+    {
+        var silence = new AudioBuffer(new double[1000], 44100, 1);
+        var normalized = AudioProcessor.Normalize(silence, targetRmsDb: -16.0, peakTargetDb: null, maxPeakDb: -1.0);
+        Assert.All(normalized.Samples, s => Assert.Equal(0.0, s));
+    }
+
+    [Fact]
+    public void Normalize_RespectsMaxPeakCeiling()
+    {
+        var quiet = Sine(44100, 440.0, durationSeconds: 0.1, amplitude: 0.05);
+        var normalized = AudioProcessor.Normalize(quiet, targetRmsDb: 0.0, peakTargetDb: null, maxPeakDb: -3.0);
+        var maxPeakDb = AudioProcessor.ComputePeakDb(normalized.Samples);
+        Assert.InRange(maxPeakDb, -3.1, -2.9);
+    }
 }

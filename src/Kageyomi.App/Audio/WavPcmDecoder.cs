@@ -103,8 +103,19 @@ internal static class WavPcmDecoder
                     throw new InvalidDataException("WAV data chunk exceeds stream length.");
 
                 int sampleCount = checked((int)(chunkSize / sizeof(short)));
-                short[] decoded = new short[sampleCount];
-                stream.ReadExactly(MemoryMarshal.AsBytes(decoded.AsSpan()));
+                short[] decoded;
+                if (canSeek)
+                {
+                    decoded = new short[sampleCount];
+                    stream.ReadExactly(MemoryMarshal.AsBytes(decoded.AsSpan()));
+                }
+                else
+                {
+                    // Для non-seekable потока не выделяем сразу до 512 МБ по заявленному заголовку:
+                    // читаем порциями до 64 КБ, чтобы усечённый/повреждённый поток упал до большой аллокации.
+                    decoded = ReadNonSeekablePcm16(stream, (int)chunkSize, sampleCount);
+                }
+
                 if (!BitConverter.IsLittleEndian)
                 {
                     for (int i = 0; i < decoded.Length; i++)
@@ -160,6 +171,27 @@ internal static class WavPcmDecoder
             total += read;
         }
         return total;
+    }
+
+    private static short[] ReadNonSeekablePcm16(Stream stream, int expectedBytes, int sampleCount)
+    {
+        const int maxChunkBytes = 64 * 1024;
+        var scratch = new byte[Math.Min(expectedBytes, maxChunkBytes)];
+        using var buffer = new MemoryStream(Math.Min(expectedBytes, maxChunkBytes));
+        int remaining = expectedBytes;
+        while (remaining > 0)
+        {
+            int toRead = Math.Min(remaining, scratch.Length);
+            int read = stream.Read(scratch, 0, toRead);
+            if (read == 0)
+                throw new InvalidDataException("Truncated WAV file.");
+            buffer.Write(scratch, 0, read);
+            remaining -= read;
+        }
+
+        short[] decoded = new short[sampleCount];
+        buffer.GetBuffer().AsSpan(0, expectedBytes).CopyTo(MemoryMarshal.AsBytes(decoded.AsSpan()));
+        return decoded;
     }
 
     private static void SkipBytes(Stream stream, long count)

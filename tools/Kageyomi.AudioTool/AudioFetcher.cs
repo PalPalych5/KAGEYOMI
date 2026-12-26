@@ -199,8 +199,11 @@ internal sealed partial class AudioFetcher : IDisposable
         var downloadPageUrl = ExtractItchUrl(downloadUrlJson, "download_url", attempt);
 
         var downloadHtml = await GetStringWithCheckAsync(downloadPageUrl, cancellationToken);
-        var uploadId = ExtractUploadId(downloadHtml, "WAFU_Vol63_OGG.zip")
-            ?? throw new FetchException("WAFU_Vol63_OGG.zip upload not found on itch.io download page", retryable: true);
+        var expectedArchiveName = !string.IsNullOrWhiteSpace(source.FileName)
+            ? source.FileName
+            : throw new InvalidDataException("Missing fileName for itch_free source.");
+        var uploadId = ExtractUploadId(downloadHtml, expectedArchiveName)
+            ?? throw new FetchException($"{expectedArchiveName} upload not found on itch.io download page", retryable: true);
 
         var fileJson = await PostFormJsonAsync(
             packUrl + $"/file/{uploadId}?source=game_download",
@@ -503,7 +506,7 @@ internal sealed partial class AudioFetcher : IDisposable
     {
         foreach (Match block in UploadBlockRegex().Matches(html))
         {
-            if (!block.Value.Contains(fileName, StringComparison.Ordinal))
+            if (!block.Value.Contains(fileName, StringComparison.OrdinalIgnoreCase))
                 continue;
             var idMatch = DataUploadIdRegex().Match(block.Value);
             if (idMatch.Success)
@@ -513,7 +516,7 @@ internal sealed partial class AudioFetcher : IDisposable
         var fallback = Regex.Match(
             html,
             @"data-upload_id=""(\d+)""[^>]*>.*?" + Regex.Escape(fileName),
-            RegexOptions.Singleline,
+            RegexOptions.Singleline | RegexOptions.IgnoreCase,
             TimeSpan.FromSeconds(2));
         return fallback.Success ? fallback.Groups[1].Value : null;
     }
