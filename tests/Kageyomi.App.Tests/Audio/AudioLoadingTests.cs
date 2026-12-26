@@ -581,4 +581,69 @@ public sealed class AudioLoadingTests
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
+
+    [Fact]
+    public void WavPcmDecoder_DecodesNonSeekableStreamWithChunkedReads()
+    {
+        byte[] wav = AudioTestWav.CreatePcm16(new short[128 * 2], 44100, 2);
+        using var stream = new NonSeekableStream(wav, maxChunkSize: 3);
+
+        var clip = WavPcmDecoder.Decode(stream, "non-seek");
+
+        Assert.Equal(44100, clip.SampleRate);
+        Assert.Equal(2, clip.Channels);
+        Assert.Equal(128 * 2, clip.Samples.Length);
+    }
+
+    [Fact]
+    public void WavPcmDecoder_RejectsHugeChunkSizeBeforeAllocation()
+    {
+        byte[] wav = AudioTestWav.CreatePcm16(new short[16 * 2], 44100, 2);
+        // Set data chunk size to 400 MB on a tiny seekable stream (must fail immediately without OOM).
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(wav.AsSpan(40, 4), 400u * 1024u * 1024u);
+        using var stream = new MemoryStream(wav);
+
+        Assert.Throws<InvalidDataException>(() => WavPcmDecoder.Decode(stream, "huge-chunk"));
+    }
+
+    [Fact]
+    public void WavPcmDecoder_RejectsDuplicateDataChunk()
+    {
+        byte[] baseWav = AudioTestWav.CreatePcm16(new short[8 * 2], 44100, 2);
+        byte[] dup = new byte[baseWav.Length + 8 + 32];
+        Array.Copy(baseWav, dup, baseWav.Length);
+        Array.Copy(baseWav, 36, dup, baseWav.Length, 8 + 32);
+        using var stream = new MemoryStream(dup);
+
+        Assert.Throws<InvalidDataException>(() => WavPcmDecoder.Decode(stream, "dup-data"));
+    }
+
+    private sealed class NonSeekableStream(byte[] data, int maxChunkSize) : Stream
+    {
+        private int _pos;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int step = Math.Min(Math.Min(count, maxChunkSize), data.Length - _pos);
+            if (step <= 0) return 0;
+            Array.Copy(data, _pos, buffer, offset, step);
+            _pos += step;
+            return step;
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

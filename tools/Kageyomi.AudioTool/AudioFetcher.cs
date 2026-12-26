@@ -364,16 +364,14 @@ internal sealed partial class AudioFetcher : IDisposable
         ValidateResponseMetadata(diag, source.ArchiveBytes);
         var member = source.ArchiveMember ?? throw new InvalidDataException("Missing archiveMember in manifest.");
 
+        var maxMemberBytes = source.ArchiveMemberBytes ?? 128L * 1024 * 1024;
         byte[] memberBytes;
         try
         {
             using var archive = ZipFile.OpenRead(path);
             var entry = archive.GetEntry(member)
                 ?? throw new InvalidDataException($"Archive does not contain '{member}'.");
-            using var stream = entry.Open();
-            using var ms = new MemoryStream();
-            stream.CopyTo(ms);
-            memberBytes = ms.ToArray();
+            memberBytes = ReadZipEntryBounded(entry, maxMemberBytes, member);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
@@ -448,10 +446,8 @@ internal sealed partial class AudioFetcher : IDisposable
             if (entry is null)
                 return (false, $"missing member '{member}'");
 
-            using var stream = entry.Open();
-            using var ms = new MemoryStream();
-            stream.CopyTo(ms);
-            var bytes = ms.ToArray();
+            var maxMemberBytes = source.ArchiveMemberBytes ?? 128L * 1024 * 1024;
+            var bytes = ReadZipEntryBounded(entry, maxMemberBytes, member);
             if (source.ArchiveMemberBytes.HasValue && bytes.Length != source.ArchiveMemberBytes.Value)
                 return (false, $"member_size={bytes.Length}, expected_size={source.ArchiveMemberBytes.Value}");
 
@@ -514,8 +510,33 @@ internal sealed partial class AudioFetcher : IDisposable
                 return idMatch.Groups[1].Value;
         }
 
-        var fallback = Regex.Match(html, @"data-upload_id=""(\d+)""[^>]*>.*?" + Regex.Escape(fileName), RegexOptions.Singleline);
+        var fallback = Regex.Match(
+            html,
+            @"data-upload_id=""(\d+)""[^>]*>.*?" + Regex.Escape(fileName),
+            RegexOptions.Singleline,
+            TimeSpan.FromSeconds(2));
         return fallback.Success ? fallback.Groups[1].Value : null;
+    }
+
+    private static byte[] ReadZipEntryBounded(ZipArchiveEntry entry, long maxBytes, string member)
+    {
+        if (entry.Length > maxBytes)
+            throw new InvalidDataException($"Archive member '{member}' exceeds size limit ({entry.Length} > {maxBytes}).");
+
+        using var stream = entry.Open();
+        using var ms = new MemoryStream();
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > maxBytes)
+                throw new InvalidDataException($"Archive member '{member}' exceeded size limit ({maxBytes} bytes).");
+            ms.Write(buffer, 0, read);
+        }
+
+        return ms.ToArray();
     }
 
     private async Task RunWithRetriesAsync(

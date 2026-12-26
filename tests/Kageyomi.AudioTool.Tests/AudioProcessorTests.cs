@@ -175,4 +175,28 @@ public sealed class AudioProcessorTests : IDisposable
             samples[i] = amplitude * Math.Sin(2.0 * Math.PI * freq * i / sampleRate);
         return new AudioBuffer(samples, sampleRate, 1);
     }
+
+    [Fact]
+    public void MeasureWav_RejectsTruncatedAndMalformedFiles()
+    {
+        var tiny = Path.Combine(TempDir, "tiny.wav");
+        File.WriteAllBytes(tiny, [1, 2, 3]);
+        Assert.Throws<InvalidDataException>(() => AudioProcessor.MeasureWav(tiny));
+
+        var badRate = Path.Combine(TempDir, "bad_rate.wav");
+        var bytes = new byte[44];
+        System.Text.Encoding.ASCII.GetBytes("RIFF").CopyTo(bytes, 0);
+        BitConverter.GetBytes(36).CopyTo(bytes, 4);
+        System.Text.Encoding.ASCII.GetBytes("WAVE").CopyTo(bytes, 8);
+        System.Text.Encoding.ASCII.GetBytes("fmt ").CopyTo(bytes, 12);
+        BitConverter.GetBytes(16).CopyTo(bytes, 16);
+        BitConverter.GetBytes((short)1).CopyTo(bytes, 20);
+        BitConverter.GetBytes((short)2).CopyTo(bytes, 22);
+        BitConverter.GetBytes(0).CopyTo(bytes, 24); // invalid sampleRate = 0
+        BitConverter.GetBytes((short)16).CopyTo(bytes, 34);
+        System.Text.Encoding.ASCII.GetBytes("data").CopyTo(bytes, 36);
+        BitConverter.GetBytes(0).CopyTo(bytes, 40);
+        File.WriteAllBytes(badRate, bytes);
+        Assert.Throws<InvalidDataException>(() => AudioProcessor.MeasureWav(badRate));
+    }
 }

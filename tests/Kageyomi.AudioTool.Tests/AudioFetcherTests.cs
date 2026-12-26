@@ -490,4 +490,31 @@ public sealed class AudioFetcherTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(handler(request));
     }
+
+    [Fact]
+    public void ValidateItchArchive_RejectsOversizedZipEntry()
+    {
+        var zipPath = Path.Combine(_tempDir, "oversized.zip");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("track.ogg");
+            using var s = entry.Open();
+            var big = new byte[4096];
+            s.Write(big, 0, big.Length);
+        }
+
+        var source = new AudioSourceSpec
+        {
+            Kind = "itch_free",
+            Title = "Oversized",
+            FileName = "oversized.zip",
+            Format = "ogg",
+            ArchiveMember = "track.ogg",
+            ArchiveMemberBytes = 128,
+            Sha256 = new string('0', 64)
+        };
+        var diag = new FetchDiagnostics(1, 200, "https://example.invalid/oversized.zip", "application/zip", null, new FileInfo(zipPath).Length, "test", null);
+        var ex = Assert.Throws<FetchException>(() => AudioFetcher.ValidateItchArchive(zipPath, diag, source));
+        Assert.Contains("size limit", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

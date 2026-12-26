@@ -41,8 +41,23 @@ internal class AudioMixer : IAudioSampleSource
     }
 
     public int OutputSampleRate => _outputRate;
-    public bool IsPaused => _paused;
-    internal AudioSettings Settings => _settings;
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_gate)
+                return _paused;
+        }
+    }
+
+    internal AudioSettings Settings
+    {
+        get
+        {
+            lock (_gate)
+                return _settings;
+        }
+    }
     internal int ActiveVoiceCount
     {
         get
@@ -333,7 +348,7 @@ internal class AudioMixer : IAudioSampleSource
             {
                 if (voice.Loop)
                 {
-                    position -= clipFrames;
+                    position %= clipFrames;
                     index = (int)position;
                 }
                 else

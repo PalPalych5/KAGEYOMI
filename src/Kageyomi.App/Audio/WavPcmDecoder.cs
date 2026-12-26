@@ -44,11 +44,12 @@ internal static class WavPcmDecoder
         ushort bitsPerSample = 0;
         bool hasFormat = false;
         short[]? samples = null;
+        bool canSeek = stream.CanSeek;
         Span<byte> chunkHeader = stackalloc byte[8];
 
         while (true)
         {
-            int read = stream.Read(chunkHeader);
+            int read = ReadChunkHeader(stream, chunkHeader);
             if (read == 0)
                 break;
             if (read < chunkHeader.Length)
@@ -61,12 +62,16 @@ internal static class WavPcmDecoder
 
             uint chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..]);
             var chunkId = chunkHeader[..4];
-            long chunkStart = stream.Position;
+            long chunkStart = canSeek ? stream.Position : 0;
 
             if (chunkId.SequenceEqual("fmt "u8))
             {
+                if (hasFormat)
+                    throw new InvalidDataException("Duplicate WAV fmt chunk.");
                 if (chunkSize < 16 || chunkSize > 1024)
                     throw new InvalidDataException("Invalid WAV fmt chunk size.");
+                if (canSeek && chunkSize > stream.Length - chunkStart)
+                    throw new InvalidDataException("WAV fmt chunk exceeds stream length.");
                 byte[] fmt = new byte[chunkSize];
                 stream.ReadExactly(fmt);
                 formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(0, 2));
@@ -78,6 +83,8 @@ internal static class WavPcmDecoder
             }
             else if (chunkId.SequenceEqual("data"u8))
             {
+                if (samples is not null)
+                    throw new InvalidDataException("Duplicate WAV data chunk.");
                 if (!hasFormat)
                     throw new InvalidDataException("WAV data chunk precedes fmt chunk.");
                 if (formatTag != FormatPcm)
@@ -92,6 +99,8 @@ internal static class WavPcmDecoder
                     throw new InvalidDataException("Unexpected WAV block alignment.");
                 if (chunkSize == 0 || chunkSize % blockAlign != 0 || chunkSize > 512 * 1024 * 1024)
                     throw new InvalidDataException("Invalid WAV data chunk size.");
+                if (canSeek && chunkSize > stream.Length - chunkStart)
+                    throw new InvalidDataException("WAV data chunk exceeds stream length.");
 
                 int sampleCount = checked((int)(chunkSize / sizeof(short)));
                 short[] decoded = new short[sampleCount];
@@ -107,29 +116,50 @@ internal static class WavPcmDecoder
             else
             {
                 // Пропускаем неизвестные чанки (LIST, fact, cue и т.п.).
-                long next = chunkStart + chunkSize + (chunkSize & 1);
-                if (next > stream.Length && stream.CanSeek)
-                    throw new InvalidDataException("WAV chunk exceeds stream length.");
-                if (stream.CanSeek)
-                    stream.Position = next;
+                long skip = chunkSize + (chunkSize & 1);
+                if (canSeek)
+                {
+                    if (skip > stream.Length - chunkStart)
+                        throw new InvalidDataException("WAV chunk exceeds stream length.");
+                    stream.Position = chunkStart + skip;
+                }
                 else
-                    SkipBytes(stream, chunkSize + (chunkSize & 1));
+                {
+                    SkipBytes(stream, skip);
+                }
                 continue;
             }
 
-            long alignedEnd = chunkStart + chunkSize + (chunkSize & 1);
-            if (alignedEnd > stream.Length && stream.CanSeek)
-                throw new InvalidDataException("WAV chunk exceeds stream length.");
-            if (stream.CanSeek)
-                stream.Position = alignedEnd;
+            long alignedSkip = chunkSize + (chunkSize & 1);
+            if (canSeek)
+            {
+                if (alignedSkip > stream.Length - chunkStart)
+                    throw new InvalidDataException("WAV chunk exceeds stream length.");
+                stream.Position = chunkStart + alignedSkip;
+            }
             else
+            {
                 SkipBytes(stream, chunkSize & 1);
+            }
         }
 
         if (!hasFormat || samples is null)
             throw new InvalidDataException("WAV file does not contain PCM data.");
 
         return new PcmClip(id, samples, (int)sampleRate, channels);
+    }
+
+    private static int ReadChunkHeader(Stream stream, Span<byte> destination)
+    {
+        int total = 0;
+        while (total < destination.Length)
+        {
+            int read = stream.Read(destination[total..]);
+            if (read == 0)
+                break;
+            total += read;
+        }
+        return total;
     }
 
     private static void SkipBytes(Stream stream, long count)

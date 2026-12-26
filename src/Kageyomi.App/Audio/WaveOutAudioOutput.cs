@@ -700,23 +700,26 @@ internal class WaveOutAudioOutput : IAudioOutput
 
     private sealed class BufferSlot : IDisposable
     {
+        private IntPtr _headerPtr;
+
         public BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr)
         {
             Data = data;
             DataHandle = dataHandle;
-            HeaderPtr = headerPtr;
+            _headerPtr = headerPtr;
         }
 
         public short[] Data { get; }
         public GCHandle DataHandle { get; }
-        public IntPtr HeaderPtr { get; }
+        public IntPtr HeaderPtr => Volatile.Read(ref _headerPtr);
         public bool Prepared;
         public bool Queued;
 
         public void Dispose()
         {
-            if (HeaderPtr != IntPtr.Zero)
-                Marshal.FreeHGlobal(HeaderPtr);
+            var ptr = Interlocked.Exchange(ref _headerPtr, IntPtr.Zero);
+            if (ptr != IntPtr.Zero)
+                Marshal.FreeHGlobal(ptr);
             if (DataHandle.IsAllocated)
                 DataHandle.Free();
         }

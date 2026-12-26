@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using NLayer;
@@ -382,40 +383,113 @@ internal static class AudioProcessor
 
     internal static AudioRuntimeSpec MeasureWav(string path)
     {
-        var bytes = File.ReadAllBytes(path);
-        var channels = BitConverter.ToInt16(bytes, 22);
-        var sampleRate = BitConverter.ToInt32(bytes, 24);
-        var dataOffset = 12;
-        var dataSize = 0;
-        while (dataOffset + 8 <= bytes.Length)
+        using var fs = File.OpenRead(path);
+        var fileLength = fs.Length;
+        if (fileLength < 44)
+            throw new InvalidDataException($"WAV file is too short ({fileLength} bytes).");
+
+        Span<byte> header = stackalloc byte[12];
+        fs.ReadExactly(header);
+        if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
+            throw new InvalidDataException("Not a RIFF/WAVE file.");
+
+        short channels = 0;
+        int sampleRate = 0;
+        short bitsPerSample = 0;
+        bool hasFmt = false;
+        long dataOffset = 0;
+        int dataSize = 0;
+        bool hasData = false;
+        Span<byte> chunkHeader = stackalloc byte[8];
+        Span<byte> fmtScratch = stackalloc byte[256];
+
+        while (fs.Position + 8 <= fileLength)
         {
-            var id = Encoding.ASCII.GetString(bytes, dataOffset, 4);
-            var size = BitConverter.ToInt32(bytes, dataOffset + 4);
-            if (id == "data")
+            fs.ReadExactly(chunkHeader);
+            var id = chunkHeader[..4];
+            uint rawSize = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..]);
+            long chunkStart = fs.Position;
+            if (rawSize > int.MaxValue || rawSize > fileLength - chunkStart)
+                throw new InvalidDataException("WAV chunk exceeds file length.");
+
+            int size = (int)rawSize;
+            if (id.SequenceEqual("fmt "u8))
             {
-                dataOffset += 8;
-                dataSize = size;
-                break;
+                if (size < 16)
+                    throw new InvalidDataException("Invalid WAV fmt chunk size.");
+                Span<byte> fmt = size <= fmtScratch.Length ? fmtScratch[..size] : new byte[size];
+                fs.ReadExactly(fmt);
+                channels = BinaryPrimitives.ReadInt16LittleEndian(fmt.Slice(2, 2));
+                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(fmt.Slice(4, 4));
+                bitsPerSample = BinaryPrimitives.ReadInt16LittleEndian(fmt.Slice(14, 2));
+                hasFmt = true;
             }
-            dataOffset += 8 + size + (size & 1);
+            else if (id.SequenceEqual("data"u8))
+            {
+                dataOffset = chunkStart;
+                dataSize = size;
+                hasData = true;
+            }
+
+            long alignedNext = chunkStart + rawSize + (rawSize & 1);
+            if (alignedNext > fileLength)
+                throw new InvalidDataException("WAV chunk padding exceeds file length.");
+            fs.Position = alignedNext;
         }
 
-        var totalSamples = dataSize / 2;
-        var samples = new double[totalSamples];
-        for (var i = 0; i < totalSamples; i++)
-            samples[i] = BitConverter.ToInt16(bytes, dataOffset + i * 2) / 32768.0;
+        if (!hasFmt || !hasData)
+            throw new InvalidDataException("WAV file is missing fmt or data chunk.");
+        if (channels <= 0)
+            throw new InvalidDataException($"Invalid WAV channel count: {channels}.");
+        if (sampleRate <= 0)
+            throw new InvalidDataException($"Invalid WAV sample rate: {sampleRate}.");
+        if (bitsPerSample != 16)
+            throw new InvalidDataException($"Unsupported WAV bit depth: {bitsPerSample}.");
+        if (dataSize < 0 || dataSize % 2 != 0)
+            throw new InvalidDataException($"Invalid WAV data size: {dataSize}.");
 
-        var frames = channels > 0 ? totalSamples / channels : 0;
+        var totalSamples = dataSize / 2;
+        fs.Position = dataOffset;
+        double sumSq = 0;
+        double peak = 0;
+        var buffer = new byte[81920];
+        int remaining = dataSize;
+        while (remaining > 0)
+        {
+            int toRead = Math.Min(remaining, buffer.Length);
+            int read = fs.Read(buffer, 0, toRead);
+            if (read == 0)
+                throw new InvalidDataException("Unexpected end of WAV data chunk.");
+            int usable = read & ~1;
+            for (var i = 0; i < usable; i += 2)
+            {
+                double s = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(i, 2)) / 32768.0;
+                sumSq += s * s;
+                double abs = Math.Abs(s);
+                if (abs > peak)
+                    peak = abs;
+            }
+            remaining -= usable;
+            if (read != usable)
+            {
+                // Keep alignment if a stream ever returned an odd byte count.
+                fs.Position -= (read - usable);
+            }
+        }
+
+        var rmsDb = totalSamples == 0 ? -240.0 : 20.0 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sumSq / totalSamples)));
+        var peakDb = peak <= 0 ? -240.0 : 20.0 * Math.Log10(Math.Max(1e-12, peak));
+        var frames = totalSamples / channels;
         return new AudioRuntimeSpec
         {
-            Bytes = bytes.LongLength,
-            Sha256 = AudioFetcher.ComputeSha256(bytes),
+            Bytes = fileLength,
+            Sha256 = AudioFetcher.ComputeSha256File(path),
             DurationSeconds = Math.Round(frames / (double)sampleRate, 6),
             SampleRate = sampleRate,
             Channels = channels,
             Subtype = "PCM_16",
-            RmsDb = Math.Round(ComputeRmsDb(samples), 2),
-            PeakDb = Math.Round(ComputePeakDb(samples), 2)
+            RmsDb = Math.Round(rmsDb, 2),
+            PeakDb = Math.Round(peakDb, 2)
         };
     }
 
