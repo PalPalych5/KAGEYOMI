@@ -332,4 +332,94 @@
     <Style Selector="ScrollViewer.washi-thin-scroll /template/ ScrollBar#PART_VerticalScrollBar Thumb:pressed /template/ Border.washi-scroll-thumb">
         <Setter Property="Background" Value="#CC18110D" />
     </Style>
+
+    <!-- Единая кистевая навигационная кнопка (LanSetup, MatchSetup, Results, HowToPlay).
+         Собственный шаблон исключает прямоугольный Fluent-хром и адорнер фокуса. -->
+    <Style Selector="Button.brush-button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="#18110D" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="Transparent" ClipToBounds="False">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Background="Transparent"
+                                      BorderBrush="Transparent"
+                                      BorderThickness="0"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.brush-button /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.brush-button:focus /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.brush-button Image.brush-surface">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.brush-button:pointerover:not(:disabled) Image.brush-surface">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.brush-button:focus-visible:not(:disabled) Image.brush-surface">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.brush-button:pressed:not(:disabled) Image.brush-surface">
+        <Setter Property="Opacity" Value="0.90" />
+    </Style>
+    <Style Selector="Button.brush-button:disabled">
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.brush-button:disabled Image.brush-surface">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.brush-button-label">
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="56" />
+        <Setter Property="Foreground" Value="#18110D" />
+        <Setter Property="Padding" Value="4,0,10,2" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.brush-button:pointerover:not(:disabled) TextBlock.brush-button-label">
+        <Setter Property="Foreground" Value="#F3E2C2" />
+    </Style>
+    <Style Selector="Button.brush-button:focus-visible:not(:disabled) TextBlock.brush-button-label">
+        <Setter Property="Foreground" Value="#F3E2C2" />
+    </Style>
+    <Style Selector="Button.brush-button:pressed:not(:disabled) TextBlock.brush-button-label">
+        <Setter Property="Foreground" Value="#DCC39A" />
+    </Style>
+    <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
+        <Setter Property="Foreground" Value="#655A4F" />
+    </Style>
 </Styles>
