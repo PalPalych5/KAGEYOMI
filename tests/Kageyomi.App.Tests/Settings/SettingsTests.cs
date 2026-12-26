@@ -188,6 +188,27 @@ public sealed class SettingsTests : IDisposable
         Assert.True(metrics.TitleFontSize >= 40);
     }
 
+    [Fact]
+    public async Task ResetToDefaults_WithPendingDebounceTimer_CancelsTimerAndSavesDefaultsOnce()
+    {
+        using var model = new SettingsViewModel(_path, saveDebounceMs: 250);
+        model.MasterVolume = 15;
+        Assert.True(model.HasPendingSave);
+        Assert.Equal(0, model.SaveCount);
+
+        model.ResetToDefaults();
+
+        Assert.False(model.HasPendingSave);
+        Assert.Equal(1, model.SaveCount);
+        Assert.Equal(UserSettings.Default, UserSettingsStore.Load(_path));
+
+        await Task.Delay(400, TestContext.Current.CancellationToken);
+
+        Assert.False(model.HasPendingSave);
+        Assert.Equal(1, model.SaveCount);
+        Assert.Equal(UserSettings.Default, UserSettingsStore.Load(_path));
+    }
+
     public void Dispose()
     {
         TryDelete(_path);

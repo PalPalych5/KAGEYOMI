@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -265,6 +266,52 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.True(model.OpenLanJoin());
         Assert.Equal(AppScreen.LanJoin, model.CurrentScreen);
         Assert.False(model.LanJoinSetup.IsHost);
+    }
+
+    [Fact]
+    public void MainViewModel_OaphVisibilityProperties_VerifyInitialValuesOrderAndDisposal()
+    {
+        var model = new MainViewModel(_settingsPath);
+        Assert.True(model.IsMainMenuVisible);
+        Assert.False(model.IsPauseVisible);
+        Assert.False(model.IsPauseOverlayVisible);
+
+        var notifications = new List<string?>();
+        model.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        model.IsSettingsOpen = true;
+        Assert.False(model.IsMainMenuVisible);
+        Assert.Contains(nameof(MainViewModel.IsSettingsOpen), notifications);
+        Assert.Contains(nameof(MainViewModel.IsMainMenuVisible), notifications);
+        // ReactiveUI's WhenAnyValue subscription is registered inside the constructor,
+        // before external PropertyChanged listeners, so the derived OAPH notification
+        // fires synchronously during RaiseAndSetIfChanged ahead of later subscribers.
+        Assert.True(notifications.IndexOf(nameof(MainViewModel.IsMainMenuVisible)) <
+                    notifications.IndexOf(nameof(MainViewModel.IsSettingsOpen)));
+
+        model.IsSettingsOpen = false;
+        Assert.True(model.IsMainMenuVisible);
+
+        Assert.True(model.OpenMatchSetup(training: false));
+        model.StartPreparedLocal(model.MatchSetup.BuildConfiguration());
+        notifications.Clear();
+        Assert.False(model.IsMainMenuVisible);
+        Assert.False(model.IsPauseVisible);
+        Assert.False(model.IsPauseOverlayVisible);
+
+        model.IsBattleMenuOpen = true;
+        Assert.True(model.IsPauseVisible);
+        Assert.True(model.IsPauseOverlayVisible);
+        int pauseIdx = notifications.IndexOf(nameof(MainViewModel.IsPauseVisible));
+        int overlayIdx = notifications.IndexOf(nameof(MainViewModel.IsPauseOverlayVisible));
+        Assert.True(pauseIdx >= 0 && overlayIdx >= 0);
+
+        model.Dispose();
+        notifications.Clear();
+        model.IsSettingsOpen = true;
+        Assert.DoesNotContain(nameof(MainViewModel.IsMainMenuVisible), notifications);
+        Assert.DoesNotContain(nameof(MainViewModel.IsPauseVisible), notifications);
+        Assert.DoesNotContain(nameof(MainViewModel.IsPauseOverlayVisible), notifications);
     }
 
     private static async Task SubmitWait(BattleViewModel battle)
