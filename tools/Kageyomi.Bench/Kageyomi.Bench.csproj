@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>KAGEYOMI.Bench</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Kageyomi.App\Kageyomi.App.csproj" />
+    <ProjectReference Include="..\..\src\Kageyomi.Core\Kageyomi.Core.csproj" />
+    <ProjectReference Include="..\..\src\Kageyomi.Rendering\Kageyomi.Rendering.csproj" />
+  </ItemGroup>
+</Project>

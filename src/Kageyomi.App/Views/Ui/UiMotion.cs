@@ -72,9 +72,7 @@ public static class UiMotion
     public static readonly Easing ScreenEase = new CubicEaseInOut();
 
     /// <summary>
-    /// Принудительно завершает переходы за один шаг. Включается только статическими
-    /// диагностиками скриншотов (GameScreensCapture / SettingsCapture), чтобы снимки
-    /// экранов не попадали в середину плавного проявления.
+    /// Принудительно завершает переходы за один шаг (например, для детерминированных прогонов).
     /// </summary>
     internal static bool InstantMode { get; set; }
 

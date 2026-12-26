@@ -14,6 +14,10 @@ namespace Kageyomi.App;
 
 public partial class App : Application
 {
+    // Хук для внешнего проекта профилирования tools/Kageyomi.Bench.
+    internal static Action<MainWindow, MainViewModel>? DiagnosticStartupHook { get; set; }
+    internal static bool SuppressIdlePrewarm { get; set; }
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -24,19 +28,9 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var isSmokeTest = !string.IsNullOrWhiteSpace(Program.SmokeTestOutputDirectory);
-#if DIAGNOSTICS
             // Каждый диагностический запуск получает собственный чистый временный файл настроек,
             // чтобы не влиять на пользовательский settings.json и не наследовать состояние прошлых прогонов.
-            var isDiagnostics = isSmokeTest
-                || Diagnostics.BattlePerformanceBenchmark.CurrentOptions is not null
-                || Diagnostics.MainMenuCapture.IsActive
-                || Diagnostics.GameScreensCapture.IsActive
-                || Diagnostics.LanScreensCapture.IsActive
-                || Diagnostics.SettingsCapture.IsActive
-                || Diagnostics.SetupMemoryBenchmark.IsActive;
-#else
-            var isDiagnostics = isSmokeTest;
-#endif
+            var isDiagnostics = isSmokeTest || DiagnosticStartupHook is not null;
             MainViewModel model;
             if (isDiagnostics)
             {
@@ -63,15 +57,7 @@ public partial class App : Application
             var window = new MainWindow { DataContext = model };
             if (isSmokeTest)
                 AttachSmokeTest(window, model, Program.SmokeTestOutputDirectory!);
-#if DIAGNOSTICS
-            if (Diagnostics.BattlePerformanceBenchmark.CurrentOptions is { } perfOptions)
-                Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
-            Diagnostics.MainMenuCapture.Attach(window, model);
-            Diagnostics.GameScreensCapture.Attach(window, model);
-            Diagnostics.LanScreensCapture.Attach(window, model);
-            Diagnostics.SettingsCapture.Attach(window, model);
-            Diagnostics.SetupMemoryBenchmark.Attach(window, model);
-#endif
+            DiagnosticStartupHook?.Invoke(window, model);
             desktop.MainWindow = window;
         }
 

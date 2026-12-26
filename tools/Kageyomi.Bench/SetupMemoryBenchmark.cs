@@ -43,7 +43,7 @@ internal static class SetupMemoryBenchmark
             }
             catch (Exception error)
             {
-                Program.DiagnosticFailed = true;
+                Kageyomi.Bench.Program.DiagnosticFailed = true;
                 Directory.CreateDirectory(OutputDirectory!);
                 File.WriteAllText(Path.Combine(OutputDirectory!, "setup_memory_report.txt"),
                     "Status=ERROR\n" + error, Encoding.UTF8);

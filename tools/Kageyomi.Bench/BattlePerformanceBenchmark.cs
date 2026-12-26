@@ -31,7 +31,6 @@ public sealed class PerfBenchmarkOptions
     public bool RunAlphaScan { get; init; }
     public bool MeasureGpuFlush { get; init; }
     public bool EnableCulling { get; init; } = true;
-    public bool EnableSkipEmptyInvalidation { get; init; } = true;
     public bool EnableOptE { get; init; } = true;
     public string Label { get; init; } = "default";
     public string OutputDir { get; init; } = Path.Combine(AppContext.BaseDirectory, "perf-results");
@@ -52,7 +51,6 @@ public sealed class PerfBenchmarkOptions
         var runAlphaScan = false;
         var measureGpuFlush = false;
         var enableCulling = true;
-        var enableSkipInv = true;
         var enableOptE = true;
         var label = "default";
         var outDir = Path.Combine(AppContext.BaseDirectory, "perf-results");
@@ -88,9 +86,6 @@ public sealed class PerfBenchmarkOptions
                     break;
                 case "--perf-no-culling":
                     enableCulling = false;
-                    break;
-                case "--perf-no-skip-inv":
-                    enableSkipInv = false;
                     break;
                 case "--perf-no-opt-e":
                     enableOptE = false;
@@ -137,7 +132,6 @@ public sealed class PerfBenchmarkOptions
             RunAlphaScan = runAlphaScan,
             MeasureGpuFlush = measureGpuFlush,
             EnableCulling = enableCulling,
-            EnableSkipEmptyInvalidation = enableSkipInv,
             EnableOptE = enableOptE,
             Label = label,
             OutputDir = outDir,
@@ -193,7 +187,6 @@ public sealed record BenchmarkReport(
     double WindowLogicalHeight,
     double RenderScaling,
     bool EnableCulling,
-    bool EnableSkipEmptyInvalidation,
     bool EnableOptE,
     bool MeasureGpuFlush,
     SkiaBackendSnapshot? BackendBeforeWarmup,
@@ -257,7 +250,7 @@ internal static partial class BattlePerformanceBenchmark
             }
             catch (Exception ex)
             {
-                Program.DiagnosticFailed = true;
+                Kageyomi.Bench.Program.DiagnosticFailed = true;
                 Directory.CreateDirectory(options.OutputDir);
                 await File.WriteAllTextAsync(Path.Combine(options.OutputDir, "error.txt"), ex.ToString());
             }
@@ -374,7 +367,6 @@ internal static partial class BattlePerformanceBenchmark
                 window.Bounds.Height,
                 window.RenderScaling,
                 options.EnableCulling,
-                options.EnableSkipEmptyInvalidation,
                 options.EnableOptE,
                 options.MeasureGpuFlush,
                 backendBefore,
@@ -1026,7 +1018,7 @@ internal static partial class BattlePerformanceBenchmark
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Timestamp:** {report.TimestampUtc}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Build:** {report.BuildConfiguration} (.NET {report.DotNetVersion})");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Flags:** TrimTransparent={report.EnableCulling}, SkipInv={report.EnableSkipEmptyInvalidation}, ResizeGuard={report.EnableOptE}, GpuFlush={report.MeasureGpuFlush}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Flags:** TrimTransparent={report.EnableCulling}, ResizeGuard={report.EnableOptE}, GpuFlush={report.MeasureGpuFlush}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Window:** {report.WindowLogicalWidth:F0}×{report.WindowLogicalHeight:F0} @ {report.RenderScaling:F2}x DPI");
         if (report.BackendAfterWarmup is { } b)
         {

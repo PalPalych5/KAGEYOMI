@@ -163,15 +163,8 @@ public partial class MainWindow : Window
 
     private void ScheduleIdlePrewarm()
     {
-        if (UiMotion.InstantMode)
+        if (UiMotion.InstantMode || App.SuppressIdlePrewarm)
             return;
-#if DIAGNOSTICS
-        if (Diagnostics.SetupMemoryBenchmark.IsActive ||
-            Diagnostics.GameScreensCapture.IsActive ||
-            Diagnostics.SettingsCapture.IsActive ||
-            Diagnostics.LanScreensCapture.IsActive)
-            return;
-#endif
 
         var previous = Interlocked.Exchange(ref _idlePrewarmCts, null);
         try

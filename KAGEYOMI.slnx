@@ -6,5 +6,6 @@
   <Project Path="tests/Kageyomi.Rendering.Tests/Kageyomi.Rendering.Tests.csproj" />
   <Project Path="tests/Kageyomi.App.Tests/Kageyomi.App.Tests.csproj" />
   <Project Path="tools/Kageyomi.AudioTool/Kageyomi.AudioTool.csproj" />
+  <Project Path="tools/Kageyomi.Bench/Kageyomi.Bench.csproj" />
   <Project Path="tests/Kageyomi.AudioTool.Tests/Kageyomi.AudioTool.Tests.csproj" />
 </Solution>
