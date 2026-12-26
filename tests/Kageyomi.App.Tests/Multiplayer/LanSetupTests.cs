@@ -118,7 +118,7 @@ public sealed class LanSetupTests
         var vm = CreateHost(connector);
 
         var task = vm.SubmitPrimaryAsync();
-        await connector.Started.Task;
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(vm.IsBusy);
 
         vm.CancelConnection();
@@ -128,7 +128,7 @@ public sealed class LanSetupTests
         var failing = new ControlledConnector();
         var vm2 = CreateHost(failing);
         var failTask = vm2.SubmitPrimaryAsync();
-        await failing.Started.Task;
+        await failing.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         failing.Fail(new LanConnectionException("Порт занят."));
         await failTask;
         Assert.False(vm2.IsBusy);
@@ -146,7 +146,7 @@ public sealed class LanSetupTests
         vm.HostAddress = " 192.168.1.10 ";
         vm.PortText = " 7777 ";
         var task = vm.SubmitPrimaryAsync();
-        var started = await connector.Started.Task;
+        var started = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal("192.168.1.10", started.Address);
         Assert.Equal(7777, started.Port);
 

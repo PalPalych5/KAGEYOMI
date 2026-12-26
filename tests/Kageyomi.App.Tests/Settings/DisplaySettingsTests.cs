@@ -20,7 +20,7 @@ public sealed class DisplaySettingsTests : IDisposable
         });
         File.WriteAllText(_path, original);
 
-        var model = new MainViewModel(_path);
+        using var model = new MainViewModel(_path);
         Assert.Equal(mode, model.DisplayMode);
         Assert.False(model.ShowActionNames);
         Assert.False(model.ShowArenaGrid);
@@ -29,7 +29,7 @@ public sealed class DisplaySettingsTests : IDisposable
         model.ShowActionNames = true;
         using var saved = JsonDocument.Parse(File.ReadAllText(_path));
         Assert.False(saved.RootElement.TryGetProperty("Theme", out _));
-        var restored = new MainViewModel(_path);
+        using var restored = new MainViewModel(_path);
         Assert.True(restored.ShowActionNames);
         Assert.False(restored.ShowArenaGrid);
         Assert.Equal(mode, restored.DisplayMode);
@@ -45,7 +45,7 @@ public sealed class DisplaySettingsTests : IDisposable
         string json, bool showActionNames, DisplayMode mode)
     {
         File.WriteAllText(_path, json);
-        var model = new MainViewModel(_path);
+        using var model = new MainViewModel(_path);
         Assert.Equal(showActionNames, model.ShowActionNames);
         Assert.Equal(mode, model.DisplayMode);
         Assert.False(model.ShowArenaGrid);
@@ -55,10 +55,11 @@ public sealed class DisplaySettingsTests : IDisposable
     public void FreshProfileStartsWithoutGridAndRetainsExplicitChoice()
     {
         File.Delete(_path);
-        var model = new MainViewModel(_path);
+        using var model = new MainViewModel(_path);
         Assert.False(model.ShowArenaGrid);
         model.ShowArenaGrid = true;
-        Assert.True(new MainViewModel(_path).ShowArenaGrid);
+        using var restored = new MainViewModel(_path);
+        Assert.True(restored.ShowArenaGrid);
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public sealed class DisplaySettingsTests : IDisposable
             Assert.Equal(Path.Combine(root, "Kageyomi", "settings.json"), currentPath);
             Assert.Equal(content, File.ReadAllText(currentPath));
             Assert.Equal(content, File.ReadAllText(legacyPath));
-            var model = new MainViewModel(currentPath);
+            using var model = new MainViewModel(currentPath);
             Assert.Equal(DisplayMode.Windowed, model.DisplayMode);
             Assert.False(model.ShowActionNames);
         }

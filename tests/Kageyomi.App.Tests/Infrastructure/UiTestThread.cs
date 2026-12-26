@@ -58,19 +58,26 @@ internal static class UiTestThread
         private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
         private volatile bool _completed;
 
-        public override void Post(SendOrPostCallback d, object? state)
+        private bool TryPost(SendOrPostCallback d, object? state)
         {
-            ArgumentNullException.ThrowIfNull(d);
             if (_completed)
-                return;
+                return false;
             try
             {
                 _queue.Add((d, state));
+                return true;
             }
             catch (InvalidOperationException)
             {
                 // Очередь уже закрыта после завершения сценария.
+                return false;
             }
+        }
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            ArgumentNullException.ThrowIfNull(d);
+            _ = TryPost(d, state);
         }
 
         public override void Send(SendOrPostCallback d, object? state)
@@ -84,7 +91,7 @@ internal static class UiTestThread
 
             using var signal = new ManualResetEventSlim(false);
             ExceptionDispatchInfo? error = null;
-            Post(_ =>
+            bool posted = TryPost(_ =>
             {
                 try
                 {
@@ -99,7 +106,13 @@ internal static class UiTestThread
                     signal.Set();
                 }
             }, null);
-            signal.Wait();
+
+            if (!posted)
+                throw new InvalidOperationException("UI test thread synchronization context has already completed.");
+
+            if (!signal.Wait(TimeSpan.FromSeconds(10)))
+                throw new TimeoutException("UI test thread Send() timed out waiting for the owner thread.");
+
             error?.Throw();
         }
 
