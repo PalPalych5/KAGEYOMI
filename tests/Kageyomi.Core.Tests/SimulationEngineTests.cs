@@ -534,5 +534,62 @@ namespace Kageyomi.Core.Tests
          Assert.True(prediction.EndpointDecisionWindow.RequiresPlayer(PlayerId.Player2));
          Assert.Equal(0, prediction.FrameAdvantageP1);
       }
+
+      [Fact]
+      public async Task Predict_IsThreadSafeUnderParallelCalls()
+      {
+         var sharedEngine = new SimulationEngine();
+         var baseState = sharedEngine.CreateInitialState();
+         var snapshotBefore = sharedEngine.CreateSnapshot(baseState);
+         var baseline = sharedEngine.Predict(new PredictionRequest
+         {
+            BaseState = baseState,
+            HypotheticalChoices = new[]
+            {
+               new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium)),
+               new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+            },
+            FrameLimit = 12,
+            StopAtNextDecision = false
+         });
+
+         var tasks = Enumerable.Range(0, 16)
+            .Select(i => Task.Run(() => sharedEngine.Predict(new PredictionRequest
+            {
+               BaseState = baseState,
+               HypotheticalChoices = i % 2 == 0
+                  ? new[]
+                  {
+                     new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium)),
+                     new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
+                  }
+                  : new[]
+                  {
+                     new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
+                     new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("high_block"))
+                  },
+               FrameLimit = 12,
+               StopAtNextDecision = false
+            })))
+            .ToArray();
+
+         var results = await Task.WhenAll(tasks);
+
+         for (int i = 0; i < results.Length; i++)
+         {
+            Assert.Equal(12, results[i].FrameSnapshots.Count);
+            if (i % 2 == 0)
+            {
+               Assert.Equal(baseline.FrameAdvantageP1, results[i].FrameAdvantageP1);
+               Assert.Equal(baseline.CombatEvents.Count, results[i].CombatEvents.Count);
+               AssertFighterSnapshotsEqual(baseline.FrameSnapshots[^1].Player1, results[i].FrameSnapshots[^1].Player1);
+               AssertFighterSnapshotsEqual(baseline.FrameSnapshots[^1].Player2, results[i].FrameSnapshots[^1].Player2);
+            }
+         }
+
+         var snapshotAfter = sharedEngine.CreateSnapshot(baseState);
+         AssertFighterSnapshotsEqual(snapshotBefore.Player1, snapshotAfter.Player1);
+         AssertFighterSnapshotsEqual(snapshotBefore.Player2, snapshotAfter.Player2);
+      }
    }
 }
