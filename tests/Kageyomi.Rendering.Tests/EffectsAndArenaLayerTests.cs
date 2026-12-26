@@ -1,12 +1,11 @@
 using Avalonia;
 using Xunit;
-using Kageyomi.App.Models;
 using Kageyomi.Rendering.Controls.Layers;
 using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
 using Kageyomi.Rendering.Renderers;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.Rendering.Tests;
 
 [Collection(AvaloniaUiTestCollection.Name)]
 public sealed class EffectsAndArenaLayerTests

@@ -6,7 +6,7 @@ using Kageyomi.Rendering.Controls;
 using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.Rendering.Tests;
 
 [Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AutomaticCameraTests
