@@ -6,6 +6,9 @@ namespace Kageyomi.App;
 
 internal static class Program
 {
+    internal static string? SmokeTestOutputDirectory { get; private set; }
+    internal static bool SmokeTestFailed { get; set; }
+
 #if DIAGNOSTICS
     // Avalonia задаёт код завершения при штатном закрытии последнего окна.
     internal static bool DiagnosticFailed { get; set; }
@@ -16,6 +19,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        ParseSmokeTestArg(args);
 #if DIAGNOSTICS
         Diagnostics.BattlePerformanceBenchmark.CurrentOptions = Diagnostics.PerfBenchmarkOptions.Parse(args);
         Diagnostics.MainMenuCapture.ParseArgs(args);
@@ -24,10 +28,24 @@ internal static class Program
         Diagnostics.SettingsCapture.ParseArgs(args);
         Diagnostics.SetupMemoryBenchmark.ParseArgs(args);
         var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        return DiagnosticFailed ? 1 : exitCode;
+        return (DiagnosticFailed || SmokeTestFailed) ? 1 : exitCode;
 #else
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        return SmokeTestFailed ? 1 : exitCode;
 #endif
+    }
+
+    private static void ParseSmokeTestArg(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "--smoke-test", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(args[i + 1]))
+            {
+                SmokeTestOutputDirectory = args[i + 1];
+                return;
+            }
+        }
     }
 
     // Конфигурация Avalonia, не удалять; используется также визуальным дизайнером.

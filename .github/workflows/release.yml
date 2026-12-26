@@ -142,7 +142,7 @@ jobs:
         run: |
           $exePath = Join-Path "publish" "stage\KAGEYOMI.exe"
           $smokeDir = Join-Path "publish" "smoke"
-          $p = Start-Process -FilePath (Resolve-Path $exePath) -ArgumentList "--capture-lan-setup", (Join-Path (Get-Location) $smokeDir) -PassThru
+          $p = Start-Process -FilePath (Resolve-Path $exePath) -ArgumentList "--smoke-test", (Join-Path (Get-Location) $smokeDir) -PassThru
           if (-not $p.WaitForExit(60000)) {
             $p.Kill($true)
             throw "Smoke-test timed out after 60s."
@@ -150,7 +150,7 @@ jobs:
           if ($p.ExitCode -ne 0) {
             throw "Published KAGEYOMI.exe smoke-test failed with exit code $($p.ExitCode) (0x$($p.ExitCode.ToString('X8')))."
           }
-          $report = Join-Path $smokeDir "lan_setup_report.txt"
+          $report = Join-Path $smokeDir "smoke_report.txt"
           if (-not (Test-Path $report) -or -not (Get-Content $report -Raw).Contains("Status=OK")) {
             throw "Smoke-test report missing or not OK."
           }
