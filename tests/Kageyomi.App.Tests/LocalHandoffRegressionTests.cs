@@ -126,7 +126,7 @@ public sealed class LocalHandoffRegressionTests
             await Wait(battle);
             battle.AcceptHandoff();
             pending = Wait(battle);
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.True(battle.IsTurnRunning);
             Assert.False(battle.IsHandoff);
             Assert.False(battle.CanAcceptHandoff);
@@ -134,7 +134,7 @@ public sealed class LocalHandoffRegressionTests
             Assert.False(battle.CanEdit);
             battle.AcceptHandoff();
             release.TrySetResult(true);
-            await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.False(battle.IsTurnRunning);
             Assert.Equal(6, battle.Frame);
             Assert.True(battle.IsHandoff);

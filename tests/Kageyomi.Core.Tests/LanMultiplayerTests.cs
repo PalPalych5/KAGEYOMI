@@ -13,6 +13,8 @@ namespace Kageyomi.Core.Tests
 {
    public class LanMultiplayerTests
    {
+      private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
       private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 5000)
       {
          var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
@@ -21,7 +23,7 @@ namespace Kageyomi.Core.Tests
             if (DateTime.UtcNow > deadline)
                throw new TimeoutException("Условие не выполнилось за отведённое время.");
 
-            await Task.Delay(10);
+            await Task.Delay(10, TestToken);
          }
       }
 
@@ -30,13 +32,20 @@ namespace Kageyomi.Core.Tests
       {
          var host = new LanMatchHost("HostPlayer", timeLimitFrames: timeLimitFrames);
          var client = new LanMatchClient("ClientPlayer");
-         host.StartListening(IPAddress.Loopback, port: 0);
-
-         var acceptTask = host.AcceptClientAsync();
-         await client.ConnectAsync("127.0.0.1", host.BoundPort);
-         await acceptTask;
-
-         return (host, client);
+         try
+         {
+            host.StartListening(IPAddress.Loopback, port: 0);
+            var acceptTask = host.AcceptClientAsync(TestToken);
+            await client.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
+            await acceptTask;
+            return (host, client);
+         }
+         catch
+         {
+            await client.DisposeAsync();
+            await host.DisposeAsync();
+            throw;
+         }
       }
 
       [Fact]
@@ -46,9 +55,9 @@ namespace Kageyomi.Core.Tests
          await using var client = new LanMatchClient("Client");
          host.StartListening(IPAddress.Loopback, port: 0);
 
-         var acceptTask = host.AcceptClientAsync();
+         var acceptTask = host.AcceptClientAsync(TestToken);
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", host.BoundPort, protocolVersionOverride: 999));
+             client.ConnectAsync("127.0.0.1", host.BoundPort, TestToken, protocolVersionOverride: 999));
 
          await Assert.ThrowsAsync<InvalidOperationException>(() => acceptTask);
          Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
@@ -129,7 +138,7 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(PlayerId.Player1, host.LocalPlayerId);
          Assert.Equal(PlayerId.Player2, client.LocalPlayerId);
 
-         var hostSubmit = await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
+         var hostSubmit = await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken);
          Assert.True(hostSubmit.IsValid);
          await WaitUntilAsync(() => client.IsOpponentReady);
          Assert.Equal(0, client.CurrentSnapshot!.FrameIndex);
@@ -149,10 +158,10 @@ namespace Kageyomi.Core.Tests
          var clientResolved = new TaskCompletionSource<NetworkResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
          client.TurnResolved += t => clientResolved.TrySetResult(t);
 
-         var clientSubmit = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium));
+         var clientSubmit = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium), TestToken);
          Assert.True(clientSubmit.IsValid);
 
-         var turn1 = await clientResolved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+         var turn1 = await clientResolved.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 6);
 
          Assert.Equal(clientPred.FrameSnapshots.Count, turn1.FrameSnapshots.Count);
@@ -163,9 +172,9 @@ namespace Kageyomi.Core.Tests
 
          var turn2Tcs = new TaskCompletionSource<NetworkResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
          client.TurnResolved += t => turn2Tcs.TrySetResult(t);
-         Assert.True((await host.SubmitLocalChoiceAsync(2, 6, DecisionChoice.StartMove("wait"))).IsValid);
+         Assert.True((await host.SubmitLocalChoiceAsync(2, 6, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
 
-         var turn2 = await turn2Tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+         var turn2 = await turn2Tcs.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
          Assert.Equal(10, turn2.FinalSnapshot.FrameIndex);
          await WaitUntilAsync(() => host.IsFinished && client.IsFinished);
 
@@ -179,14 +188,14 @@ namespace Kageyomi.Core.Tests
          await using var client = new LanMatchClient("Client");
          host.StartListening(IPAddress.Loopback, port: 0);
 
-         var acceptTask = host.AcceptClientAsync();
-         await client.ConnectAsync("127.0.0.1", host.BoundPort);
+         var acceptTask = host.AcceptClientAsync(TestToken);
+         await client.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
          await acceptTask;
 
-         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"))).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
          await WaitUntilAsync(() => host.IsOpponentReady);
 
-         var hostResult = await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
+         var hostResult = await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken);
 
          Assert.False(hostResult.IsValid);
          Assert.Contains("Simulated engine failure", hostResult.ErrorMessage);
@@ -197,39 +206,181 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public async Task Client_DisconnectDuringHandshake_CancelsConnect_AndPreventsParallelOrRepeatConnect()
       {
-         var listener = new TcpListener(IPAddress.Loopback, 0);
+         using var listener = new TcpListener(IPAddress.Loopback, 0);
          listener.Start(backlog: 1);
          int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 
-         using var serverAcceptCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-         var acceptedTask = listener.AcceptTcpClientAsync(serverAcceptCts.Token);
+         using var serverAcceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+         serverAcceptCts.CancelAfter(TimeSpan.FromSeconds(5));
 
          await using var client = new LanMatchClient("Client");
-         var connectTask = client.ConnectAsync("127.0.0.1", port);
+         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         using var peer = await listener.AcceptTcpClientAsync(serverAcceptCts.Token);
 
          await WaitUntilAsync(() => client.Status == NetworkSessionStatus.Handshaking);
 
          // Параллельное повторное подключение должно отклоняться
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", port));
+             client.ConnectAsync("127.0.0.1", port, TestToken));
 
          // Отключение во время рукопожатия должно отменить ConnectAsync и оставить статус Disconnected
          await client.DisconnectAsync("Отмена пользователем.");
-         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask.WaitAsync(TimeSpan.FromSeconds(5)));
+         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+         TestToken.ThrowIfCancellationRequested();
          Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
 
          // Повторное подключение после отключения также запрещено
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", port));
+             client.ConnectAsync("127.0.0.1", port, TestToken));
+      }
 
+      // Контролируем реальный TCP reset и закрытие дескрипторов без новых публичных свойств сессии.
+      [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "_client")]
+      private static extern ref TcpClient? Transport(LanMatchClient client);
+
+      [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "_client")]
+      private static extern ref TcpClient? Transport(LanMatchHost host);
+
+      [Theory]
+      [InlineData(true, false, false)]
+      [InlineData(false, false, false)]
+      [InlineData(true, true, false)]
+      [InlineData(false, true, false)]
+      [InlineData(true, true, true)]
+      [InlineData(false, true, true)]
+      public async Task ReadFailure_PreservesFirstOutcomeAndReleasesSocket(
+          bool onHost, bool disconnectFirst, bool malformedFrame)
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         INetworkMatchSession session = onHost ? host : client;
+         var socket = (onHost ? Transport(host) : Transport(client))!.Client;
+         var peer = (onHost ? Transport(client) : Transport(host))!;
+         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var ended = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+         int notifications = 0;
+         session.Disconnected += reason =>
+         {
+            Interlocked.Increment(ref notifications);
+            ended.TrySetResult(reason);
+         };
+
+         Task closing = Task.CompletedTask;
          try
          {
-            using var peer = await acceptedTask;
+            if (disconnectFirst)
+            {
+               closing = onHost
+                   ? host.DisconnectAsync("local", (_, _) => release.Task)
+                   : client.DisconnectAsync("local", (_, _) => release.Task);
+               Assert.False(closing.IsCompleted);
+            }
+
+            if (malformedFrame)
+               await peer.GetStream().WriteAsync(new byte[4], TestToken); // нулевая длина пакета
+            else
+            {
+               peer.Client.LingerState = new LingerOption(true, 0);
+               peer.Client.Close(0);
+            }
+
+            var reason = await ended.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+            if (disconnectFirst && !malformedFrame)
+            {
+               Assert.Equal(NetworkSessionStatus.Disconnected, session.Status);
+               Assert.Equal("local", reason);
+               Assert.Null(session.LastError);
+            }
+            else
+            {
+               Assert.Equal(NetworkSessionStatus.Faulted, session.Status);
+               Assert.Equal(reason, session.LastError);
+               if (malformedFrame)
+                  Assert.Contains("Недопустимая длина", reason);
+            }
          }
-         catch
+         finally
          {
+            release.TrySetResult();
          }
-         listener.Stop();
+
+         await closing.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+         var outcome = (session.Status, session.LastError);
+         await session.DisconnectAsync();
+         await session.DisposeAsync();
+         Assert.Equal(outcome, (session.Status, session.LastError));
+         Assert.Equal(1, notifications);
+         Assert.True(socket.SafeHandle.IsClosed);
+      }
+
+      [Fact]
+      public async Task BothPeers_DisconnectAndDisposeWhileSendsPending_NotifyOnce()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var hostSocket = Transport(host)!.Client;
+         var clientSocket = Transport(client)!.Client;
+         int hostEvents = 0, clientEvents = 0;
+         host.Disconnected += _ => Interlocked.Increment(ref hostEvents);
+         client.Disconnected += _ => Interlocked.Increment(ref clientEvents);
+
+         var all = Task.WhenAll(
+             host.DisconnectAsync(null, (_, _) => release.Task),
+             client.DisconnectAsync(null, (_, _) => release.Task),
+             host.DisposeAsync().AsTask(), client.DisposeAsync().AsTask());
+         release.SetResult();
+         await all.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+
+         Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+         Assert.Equal(1, hostEvents);
+         Assert.Equal(1, clientEvents);
+         Assert.True(hostSocket.SafeHandle.IsClosed);
+         Assert.True(clientSocket.SafeHandle.IsClosed);
+      }
+
+
+      [Fact]
+      public async Task OldDisconnectCannotCloseReopenedHost()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         host.Disconnected += _ => ended.TrySetResult();
+         var oldClose = host.DisconnectAsync(null, (_, _) => release.Task);
+         try
+         {
+            await client.DisconnectAsync();
+            await ended.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+            host.StartListening(IPAddress.Loopback, 0);
+         }
+         finally
+         {
+            release.TrySetResult();
+         }
+         await oldClose.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+         Assert.Equal(NetworkSessionStatus.Listening, host.Status);
+         await using var next = new LanMatchClient("Next");
+         var accept = host.AcceptClientAsync(TestToken);
+         await next.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
+         await accept;
+         Assert.Equal(NetworkSessionStatus.InMatch, host.Status);
+      }
+
+      [Fact]
+      public async Task NonSocketIoFailureDuringDisconnectIsNotSuppressed()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         await client.DisconnectAsync(null, (_, _) => Task.FromException(new IOException("storage")));
+         Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
+         Assert.Equal("storage", client.LastError);
       }
 
       [Fact]
@@ -237,15 +388,15 @@ namespace Kageyomi.Core.Tests
       {
          var (host, client) = await ConnectLoopbackAsync();
 
-         Assert.True((await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"))).IsValid);
-         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"))).IsValid);
+         Assert.True((await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 6 && client.CurrentSnapshot!.FrameIndex == 6);
 
          await Task.WhenAll(
              host.DisconnectAsync("Закрытие."),
              host.DisposeAsync().AsTask(),
              client.DisconnectAsync("Закрытие."),
-             client.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(5));
+             client.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(5), TestToken);
 
          Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
          Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
@@ -258,20 +409,20 @@ namespace Kageyomi.Core.Tests
          await using var _h = host;
          await using var _c = client;
 
-         await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
-         await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
+         await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken);
+         await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken);
 
          await WaitUntilAsync(() => host.IsFinished && client.IsFinished);
          Assert.Equal(MatchEndReason.TimeExpired, host.CurrentSnapshot!.Outcome.Reason);
          Assert.Equal(MatchEndReason.TimeExpired, client.CurrentSnapshot!.Outcome.Reason);
 
          // Запрос реванша только от клиента ещё не перезапускает матч
-         await client.RequestRematchAsync();
+         await client.RequestRematchAsync(TestToken);
          await WaitUntilAsync(() => host.OpponentRematchRequested);
          Assert.True(host.IsFinished);
 
          // После согласия хоста матч синхронно перезапускается у обоих участников
-         await host.RequestRematchAsync();
+         await host.RequestRematchAsync(TestToken);
          await WaitUntilAsync(() =>
              host.Status == NetworkSessionStatus.InMatch &&
              client.Status == NetworkSessionStatus.InMatch &&
@@ -294,7 +445,7 @@ namespace Kageyomi.Core.Tests
 
          await client.DisconnectAsync("Выход из матча.");
 
-         string reason = await hostDisconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+         string reason = await hostDisconnected.Task.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
          Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
          Assert.False(string.IsNullOrWhiteSpace(reason));
       }
@@ -307,13 +458,13 @@ namespace Kageyomi.Core.Tests
          await using var _c = client;
 
          // Energy Wave при нулевом Super отклоняется
-         var invalid = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("energy_wave"));
+         var invalid = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("energy_wave"), TestToken);
          Assert.False(invalid.IsValid);
          Assert.Equal(UnavailableReason.InsufficientSuper, invalid.Reason);
          Assert.True(client.IsAwaitingLocalChoice);
 
          // После отказа игрок может нормально отправить валидную команду
-         var valid = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"));
+         var valid = await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken);
          Assert.True(valid.IsValid);
       }
       [Fact]
@@ -322,7 +473,7 @@ namespace Kageyomi.Core.Tests
          await using var host = new LanMatchHost("Host");
          host.StartListening(IPAddress.Loopback, port: 0);
 
-         using var acceptCts = new CancellationTokenSource();
+         using var acceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
          var firstAcceptTask = host.AcceptClientAsync(acceptCts.Token);
 
          // Параллельный вызов AcceptClientAsync должен быть отклонён немедленно
@@ -330,6 +481,7 @@ namespace Kageyomi.Core.Tests
 
          acceptCts.Cancel();
          await Assert.ThrowsAnyAsync<OperationCanceledException>(() => firstAcceptTask);
+         TestToken.ThrowIfCancellationRequested();
          Assert.Equal(NetworkSessionStatus.Disconnected, host.Status);
       }
 
@@ -387,20 +539,20 @@ namespace Kageyomi.Core.Tests
          await using var _c = client;
 
          // Сближаем бойцов через Step High (P1 и P2), чтобы Uppercut гарантированно достал
-         Assert.True((await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))).IsValid);
-         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))).IsValid);
+         Assert.True((await host.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High), TestToken)).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High), TestToken)).IsValid);
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 10 && client.CurrentSnapshot!.FrameIndex == 10);
 
          // P1 бьёт Uppercut (активен на кадре 17), P2 ждёт (6 кадров -> кадр 16, затем ещё раз ждёт)
-         Assert.True((await host.SubmitLocalChoiceAsync(2, 10, DecisionChoice.StartMove("uppercut"))).IsValid);
-         Assert.True((await client.SubmitLocalChoiceAsync(2, 10, DecisionChoice.StartMove("wait"))).IsValid);
+         Assert.True((await host.SubmitLocalChoiceAsync(2, 10, DecisionChoice.StartMove("uppercut"), TestToken)).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(2, 10, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 16 && client.CurrentSnapshot!.FrameIndex == 16);
 
-         Assert.True((await client.SubmitLocalChoiceAsync(3, 16, DecisionChoice.StartMove("wait"))).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(3, 16, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 17 && client.CurrentSnapshot!.FrameIndex == 17);
 
          // На кадре 17 у P2 открыто окно HitReaction -> выбираем DI вправо, после чего P1 доигрывает Recovery до кадра 35
-         Assert.True((await client.SubmitLocalChoiceAsync(4, 17, DecisionChoice.ReactWithDI(DIDirection.Right))).IsValid);
+         Assert.True((await client.SubmitLocalChoiceAsync(4, 17, DecisionChoice.ReactWithDI(DIDirection.Right), TestToken)).IsValid);
          await WaitUntilAsync(() => host.CurrentSnapshot!.FrameIndex == 35 && client.CurrentSnapshot!.FrameIndex == 35);
 
          var hostDI = host.GetPublicStateCopy()!.Player2.CumulativeDIHorizontalApplied;
@@ -408,6 +560,103 @@ namespace Kageyomi.Core.Tests
 
          Assert.True(hostDI > 0);
          Assert.Equal(hostDI, clientDI);
+      }
+
+      [Fact]
+      public async Task Client_DisconnectDuringHandshake_ImmediatelyOnHandshakingState_CancelsReliably()
+      {
+         for (int i = 0; i < 30; i++)
+         {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start(backlog: 1);
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+            await using var client = new LanMatchClient("Client");
+            int disconnectStarted = 0;
+            int disconnectedEvents = 0;
+            Task disconnectTask = Task.CompletedTask;
+            client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
+            client.StateChanged += () =>
+            {
+               if (client.Status == NetworkSessionStatus.Handshaking &&
+                   Interlocked.Exchange(ref disconnectStarted, 1) == 0)
+               {
+                  disconnectTask = Task.Run(() => client.DisconnectAsync("Отмена при переходе в Handshaking."));
+               }
+            };
+
+            var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+            using var peer = await listener.AcceptTcpClientAsync(TestToken);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+            await disconnectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+
+            Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+            Assert.Null(client.LastError);
+            Assert.Equal(1, disconnectedEvents);
+            Assert.Null(Transport(client));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                client.ConnectAsync("127.0.0.1", port, TestToken));
+         }
+      }
+
+      [Fact]
+      public async Task Client_DisconnectAfterServerReadsHello_CancelsConnectAndReleasesSocket()
+      {
+         using var listener = new TcpListener(IPAddress.Loopback, 0);
+         listener.Start(backlog: 1);
+         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+         await using var client = new LanMatchClient("Client");
+         int disconnectedEvents = 0;
+         client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
+
+         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         using var peer = await listener.AcceptTcpClientAsync(TestToken);
+         var hello = await TcpMessageFramer.ReadMessageAsync(peer.GetStream(), TestToken);
+         Assert.NotNull(hello);
+         Assert.Equal(NetworkMessageType.Hello, hello!.Type);
+
+         await client.DisconnectAsync("Отмена после отправки Hello.");
+         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+             connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+         Assert.Null(client.LastError);
+         Assert.Equal(1, disconnectedEvents);
+         Assert.Null(Transport(client));
+         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+             client.ConnectAsync("127.0.0.1", port, TestToken));
+      }
+
+      [Fact]
+      public async Task Client_TransportAbortDuringHandshake_FaultsInsteadOfCanceling()
+      {
+         using var listener = new TcpListener(IPAddress.Loopback, 0);
+         listener.Start(backlog: 1);
+         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+         await using var client = new LanMatchClient("Client");
+         int disconnectedEvents = 0;
+         client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
+
+         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         using var peer = await listener.AcceptTcpClientAsync(TestToken);
+         var hello = await TcpMessageFramer.ReadMessageAsync(peer.GetStream(), TestToken);
+         Assert.NotNull(hello);
+
+         peer.Client.LingerState = new LingerOption(true, 0);
+         peer.Close();
+
+         var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+             connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+
+         Assert.IsNotType<OperationCanceledException>(ex);
+         Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
+         Assert.False(string.IsNullOrWhiteSpace(client.LastError));
+         Assert.Equal(1, disconnectedEvents);
+         Assert.Null(Transport(client));
       }
    }
 }

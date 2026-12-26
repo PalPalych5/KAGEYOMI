@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>KAGEYOMI</AssemblyName>
-    <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <AssemblyTitle>KAGEYOMI</AssemblyTitle>
     <Company>KAGEYOMI</Company>
     <Product>KAGEYOMI</Product>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,14 +18,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="ReactiveUI.Avalonia" Version="12.0.3" />
+    <PackageReference Include="ReactiveUI.Avalonia" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,7 +34,42 @@
   </ItemGroup>
 
   <Target Name="CheckRestrictedAudioAssets" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <_RestrictedAudioMissing Condition="!Exists('Assets\Audio\Music\menu_theme.wav') Or !Exists('Assets\Audio\Music\battle_theme.wav') Or !Exists('Assets\Audio\Stingers\match_victory.wav')">true</_RestrictedAudioMissing>
+    </PropertyGroup>
+    <Error Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' == 'true'"
+           Code="KGY001"
+           Text="Restricted audio assets are missing. Run: dotnet run --project tools/Kageyomi.AudioTool" />
+    <Message Importance="high" Condition="'$(_RestrictedAudioMissing)' == 'true' And '$(RequireRestrictedAudio)' != 'true'"
+             Text="KGY001: Restricted audio assets (Music/menu_theme.wav, Music/battle_theme.wav, Stingers/match_victory.wav) are missing. Ordinary builds continue without those 3 tracks; publish builds require them. To fetch them, run: dotnet run --project tools/Kageyomi.AudioTool" />
+    <CallTarget Targets="VerifyRestrictedAudioIntegrity"
+                Condition="'$(_RestrictedAudioMissing)' != 'true' And '$(RequireRestrictedAudio)' == 'true'" />
+  </Target>
+
+  <Target Name="RequireRestrictedAudioAssetsForPublish" BeforeTargets="PrepareForPublish">
     <Error Condition="!Exists('Assets\Audio\Music\menu_theme.wav') Or !Exists('Assets\Audio\Music\battle_theme.wav') Or !Exists('Assets\Audio\Stingers\match_victory.wav')"
-           Text="Restricted audio assets are missing. Run: uv run tools/audio/fetch_restricted_audio.py" />
+           Code="KGY001"
+           Text="Restricted audio assets are required for publishing. Run: dotnet run --project tools/Kageyomi.AudioTool" />
+    <CallTarget Targets="VerifyRestrictedAudioIntegrity" />
+  </Target>
+
+  <Target Name="VerifyRestrictedAudioIntegrity" Condition="'$(_RestrictedAudioIntegrityVerified)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\..\tools\Kageyomi.AudioTool\Kageyomi.AudioTool.csproj"
+             Targets="Build"
+             Properties="Configuration=$(Configuration)"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishDir;OutDir;PublishProfile;TargetFramework">
+      <Output TaskParameter="TargetOutputs" ItemName="_AudioToolAssembly" />
+    </MSBuild>
+    <Exec Command="dotnet &quot;@(_AudioToolAssembly)&quot; --check --output-dir &quot;$(MSBuildProjectDirectory)\Assets\Audio&quot; --manifest &quot;$(MSBuildProjectDirectory)\..\..\tools\audio\restricted-audio.manifest.json&quot;"
+          IgnoreExitCode="true"
+          ConsoleToMSBuild="true">
+      <Output TaskParameter="ExitCode" PropertyName="_AudioCheckExitCode" />
+    </Exec>
+    <Error Condition="'$(_AudioCheckExitCode)' != '0'"
+           Code="KGY002"
+           Text="Restricted audio integrity verification failed. Run: dotnet run --project tools/Kageyomi.AudioTool" />
+    <PropertyGroup>
+      <_RestrictedAudioIntegrityVerified>true</_RestrictedAudioIntegrityVerified>
+    </PropertyGroup>
   </Target>
 </Project>

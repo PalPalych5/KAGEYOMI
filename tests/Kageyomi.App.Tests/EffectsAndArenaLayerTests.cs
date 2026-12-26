@@ -8,6 +8,7 @@ using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class EffectsAndArenaLayerTests
 {
     [Fact]

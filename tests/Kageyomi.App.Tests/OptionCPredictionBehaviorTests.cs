@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
@@ -138,7 +139,7 @@ public sealed class OptionCPredictionBehaviorTests
             battle.IsEditingOpponentHypothesis = false;
 
             Assert.True(battle.CanLockIn);
-            battle.LockInCommand.Execute().Subscribe();
+            ((ICommand)battle.LockInCommand).Execute(null);
             if (battle.IsHandoff)
                 battle.AcceptHandoff();
 

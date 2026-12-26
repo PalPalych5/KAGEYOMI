@@ -7,6 +7,7 @@ using Kageyomi.Rendering.Models;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class SceneIntegrationTests
 {
     [Fact]

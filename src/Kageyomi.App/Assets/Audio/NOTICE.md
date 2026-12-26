@@ -10,8 +10,8 @@ AvaloniaResource. Набор разделён на две группы.
    [CC0-1.0.txt](CC0-1.0.txt).
 2. **Ресурсы с ограничением распространения исходников** — исходные аудиофайлы
    нельзя публиковать в репозитории, поэтому в Git хранятся только скрипт
-   `tools/audio/fetch_restricted_audio.py` и метаданные
-   `tools/audio/restricted-audio.manifest.json`. При сборке скрипт получает
+   утилита `tools/Kageyomi.AudioTool` и метаданные
+   `tools/audio/restricted-audio.manifest.json`. При подготовке релиза утилита получает
    оригиналы с официальных страниц (или из локального кэша), проверяет SHA-256
    и создаёт WAV в игнорируемых Git путях. В готовой сборке игра использует эти
    треки на условиях их лицензий (включая обязательную атрибуцию Mahoroba Stock).
@@ -78,7 +78,7 @@ AvaloniaResource. Набор разделён на две группы.
   SHA-256 и пути зафиксированы в `tools/audio/audio-assets.manifest.json`.
   Для повторной генерации файлов положите оригиналы в
   `design-workspace/audio/source/freesound/` под именами из манифеста.
-- Ограниченные ресурсы получает `tools/audio/fetch_restricted_audio.py`;
+- Ограниченные ресурсы получает `tools/Kageyomi.AudioTool`;
   источник, лицензия, атрибуция, SHA-256 оригинала и runtime-файла записаны в
   `tools/audio/restricted-audio.manifest.json`. Сгенерированные файлы исключены
   в `.gitignore` и не должны коммититься.

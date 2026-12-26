@@ -432,7 +432,7 @@ FodyWeavers.xsd
 /design-workspace/
 
 # Локально генерируемые аудиоресурсы с ограниченной лицензией.
-# Исходники и готовые WAV получает tools/audio/fetch_restricted_audio.py;
+# Исходники и готовые WAV получает tools/Kageyomi.AudioTool;
 # распространять эти файлы через публичный репозиторий запрещено.
 /src/Kageyomi.App/Assets/Audio/Music/menu_theme.wav
 /src/Kageyomi.App/Assets/Audio/Music/battle_theme.wav

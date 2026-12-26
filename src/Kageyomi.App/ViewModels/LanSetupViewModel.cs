@@ -30,7 +30,8 @@ public sealed class LanSetupViewModel : ViewModelBase
     internal const string DefaultFailureDetail = "Соединение не установлено. Попробуйте ещё раз.";
 
     private readonly ILanMatchConnector? _connector;
-    private readonly Lazy<IReadOnlyList<LanAddressOption>>? _addressOptions;
+    private readonly Func<IReadOnlyList<LanAddressCandidate>>? _localAddressProvider;
+    private IReadOnlyList<LanAddressOption>? _cachedAddressOptions;
     private readonly string _defaultPlayerName;
     private readonly string _title;
     private readonly string _actionLabel;
@@ -78,24 +79,7 @@ public sealed class LanSetupViewModel : ViewModelBase
 
         if (mode == LanSetupMode.Host)
         {
-            var provider = localAddressProvider ?? LanSetupRules.DiscoverLocalAddressCandidates;
-            _addressOptions = new Lazy<IReadOnlyList<LanAddressOption>>(() =>
-            {
-                IReadOnlyList<LanAddressCandidate>? provided;
-                try
-                {
-                    provided = provider();
-                }
-                catch (Exception)
-                {
-                    // Сбой поставщика адресов — вспомогательной информации — не должен ронять экран.
-                    provided = null;
-                }
-
-                return LanSetupRules.NormalizeLocalAddressCandidates(provided)
-                    .Select(candidate => new LanAddressOption(candidate))
-                    .ToArray();
-            });
+            _localAddressProvider = localAddressProvider ?? LanSetupRules.DiscoverLocalAddressCandidates;
 
             _title = "Создать матч";
             _actionLabel = "Создать матч";
@@ -270,16 +254,59 @@ public sealed class LanSetupViewModel : ViewModelBase
     public bool HasValidationError => ValidationMessage is not null;
 
     /// <summary>
-    /// Адреса активных интерфейсов для показа хосту: сначала локальные сети, затем
-    /// виртуальные адаптеры, в конце loopback для проверки на одном ПК. В режиме Join
-    /// список пуст и поставщик интерфейсов не вызывается.
+    /// Адреса активных физических интерфейсов для показа хосту. Виртуальные адаптеры,
+    /// VPN и loopback не отображаются, но остаются доступны для ручного ввода на экране
+    /// подключения. В режиме Join список пуст и поставщик не вызывается.
     /// </summary>
-    public IReadOnlyList<LanAddressOption> AddressOptions => _addressOptions?.Value ?? Array.Empty<LanAddressOption>();
+    public IReadOnlyList<LanAddressOption> AddressOptions
+    {
+        get
+        {
+            if (!IsHost)
+                return Array.Empty<LanAddressOption>();
+
+            if (_cachedAddressOptions is null)
+                LoadAddressOptions();
+
+            return _cachedAddressOptions!;
+        }
+    }
+
+    public bool HasLocalAddresses => IsHost && AddressOptions.Count > 0;
+
+    /// <summary>Сообщение, если не найден ни один подходящий физический интерфейс.</summary>
+    public string NoSuitableInterfaceMessage =>
+        IsHost && !HasLocalAddresses
+            ? "Подходящий сетевой интерфейс не найден. Проверьте подключение к Wi‑Fi или Ethernet. Для игры на одном ПК введите 127.0.0.1 на экране подключения."
+            : string.Empty;
+
+    /// <summary>Заголовок правого блока адресов с согласованием числа.</summary>
+    public string AddressSectionTitle =>
+        IsHost && AddressOptions.Count == 1
+            ? "Адрес для подключения"
+            : "Адреса для подключения";
 
     /// <summary>Строковое представление адресов для диагностики и совместимости.</summary>
     public IReadOnlyList<string> LocalAddresses => IsHost
         ? AddressOptions.Select(option => option.Address).ToArray()
         : Array.Empty<string>();
+
+    /// <summary>
+    /// Перечитывает список физических сетевых интерфейсов (например, после подключения
+    /// кабеля или смены Wi‑Fi).
+    /// </summary>
+    public void RefreshLocalAddresses()
+    {
+        if (!IsHost)
+            return;
+
+        LoadAddressOptions();
+        this.RaisePropertyChanged(nameof(AddressOptions));
+        this.RaisePropertyChanged(nameof(LocalAddresses));
+        this.RaisePropertyChanged(nameof(HasLocalAddresses));
+        this.RaisePropertyChanged(nameof(AddressSectionTitle));
+        this.RaisePropertyChanged(nameof(NoSuitableInterfaceMessage));
+    }
 
     /// <summary>
     /// Можно ли запустить действие: есть коннектор, поля корректны и экран не занят
@@ -347,7 +374,11 @@ public sealed class LanSetupViewModel : ViewModelBase
         if (_preparedSettings is not null)
             PreparedSettings = null;
         if (IsHost)
+        {
             ClearCopyConfirmation();
+            if (_cachedAddressOptions is not null)
+                RefreshLocalAddresses();
+        }
 
         if (_phase != LanSetupPhase.Editing)
             SetPhase(LanSetupPhase.Editing);
@@ -393,11 +424,29 @@ public sealed class LanSetupViewModel : ViewModelBase
     /// </summary>
     public void ClearCopyConfirmation()
     {
-        if (_addressOptions is not { IsValueCreated: true })
+        if (_cachedAddressOptions is null)
             return;
 
-        foreach (var option in _addressOptions.Value)
+        foreach (var option in _cachedAddressOptions)
             option.IsCopied = false;
+    }
+
+    private void LoadAddressOptions()
+    {
+        IReadOnlyList<LanAddressCandidate>? provided;
+        try
+        {
+            provided = _localAddressProvider?.Invoke();
+        }
+        catch (Exception)
+        {
+            // Сбой поставщика адресов — вспомогательной информации — не должен ронять экран.
+            provided = null;
+        }
+
+        _cachedAddressOptions = LanSetupRules.NormalizeLocalAddressCandidates(provided)
+            .Select(candidate => new LanAddressOption(candidate))
+            .ToArray();
     }
 
     /// <summary>

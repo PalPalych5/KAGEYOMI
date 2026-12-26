@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- UI и рендеринг -->
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
+    <PackageVersion Include="ReactiveUI.Avalonia" Version="12.1.9" />
+
+    <!-- Подготовка аудиоресурсов (tools/Kageyomi.AudioTool) -->
+    <PackageVersion Include="NLayer" Version="3.1.1" />
+    <PackageVersion Include="NVorbis" Version="0.10.5" />
+
+    <!-- Тестирование (xUnit v3 + Microsoft.Testing.Platform v2) -->
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+</Project>

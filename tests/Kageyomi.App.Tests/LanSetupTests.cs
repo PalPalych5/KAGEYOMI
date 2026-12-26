@@ -19,8 +19,8 @@ public sealed class LanSetupTests
 {
     private static readonly LanAddressCandidate[] SampleCandidates =
     [
-        new("192.168.1.10", "Wi‑Fi", LanAddressKind.LocalNetwork),
-        new("172.24.0.1", "vEthernet (WSL)", LanAddressKind.VirtualAdapter)
+        new("10.24.15.8", "Ethernet", LanAddressKind.LocalNetwork, HasDefaultGateway: true),
+        new("192.168.1.10", "Wi‑Fi", LanAddressKind.LocalNetwork, HasDefaultGateway: true)
     ];
 
     private static LanSetupViewModel CreateHost(
@@ -133,7 +133,7 @@ public sealed class LanSetupTests
         Assert.True(vm.CanUsePrimaryAction);
 
         var submission = vm.SubmitPrimaryAsync();
-        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(new LanEndpointSettings(LanSetupMode.Host, "Игрок 1", string.Empty, 7777), settings);
         Assert.Equal(settings, vm.PreparedSettings);
@@ -152,7 +152,7 @@ public sealed class LanSetupTests
 
         vm.CancelConnection();
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.False(vm.IsBusy);
         Assert.True(vm.IsEditingFormVisible);
@@ -175,7 +175,7 @@ public sealed class LanSetupTests
         Assert.True(vm.CanStart);
 
         var submission = vm.SubmitPrimaryAsync();
-        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Кэн", "127.0.0.1", 8080), settings);
         Assert.Equal(LanSetupPhase.Connecting, vm.Phase);
@@ -189,7 +189,7 @@ public sealed class LanSetupTests
 
         vm.CancelConnection();
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.Equal("Подключиться", vm.PrimaryActionLabel);
         Assert.Equal("  Кэн  ", vm.PlayerName);
@@ -204,10 +204,10 @@ public sealed class LanSetupTests
         var connector = new ControlledConnector();
         var vm = CreateHost(connector);
         var first = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
-        Assert.True(await vm.SubmitPrimaryAsync().WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.False(await first.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await vm.SubmitPrimaryAsync().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+        Assert.False(await first.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.Equal(1, connector.CallCount);
     }
@@ -218,11 +218,11 @@ public sealed class LanSetupTests
         var connector = new ControlledConnector();
         var vm = CreateHost(connector);
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         connector.Fail(new LanConnectionException("Не удалось открыть порт 7777."));
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Failed, vm.Phase);
         Assert.True(vm.IsFailed);
         Assert.False(vm.IsBusy);
@@ -250,11 +250,11 @@ public sealed class LanSetupTests
         var vm = CreateJoin(connector);
         vm.HostAddress = "192.168.1.10";
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         connector.Fail(new LanConnectionException("Соперник не отвечает."));
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.True(vm.IsFailed);
         Assert.Equal("Не удалось подключиться", vm.ErrorTitle);
         Assert.Equal("Соперник не отвечает.", vm.ErrorDetail);
@@ -270,11 +270,11 @@ public sealed class LanSetupTests
         var vm = CreateJoin(connector);
         vm.HostAddress = "192.168.1.10";
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         connector.Fail(new InvalidOperationException("socket exploded at 0xDEADBEEF"));
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupViewModel.DefaultFailureDetail, vm.ErrorDetail);
         Assert.DoesNotContain("socket", vm.ErrorDetail, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DEADBEEF", vm.ErrorDetail, StringComparison.Ordinal);
@@ -295,10 +295,10 @@ public sealed class LanSetupTests
         };
 
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         connector.Complete();
 
-        Assert.True(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(1, succeeded);
         Assert.Equal(new LanEndpointSettings(LanSetupMode.Join, "Игрок 2", "127.0.0.1", 7777), received[0]);
         Assert.Equal(received[0], vm.PreparedSettings);
@@ -313,10 +313,10 @@ public sealed class LanSetupTests
         vm.HostAddress = "127.0.0.1";
 
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         external.Cancel();
 
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.True(vm.IsFailed);
         Assert.Equal(LanSetupViewModel.DefaultFailureDetail, vm.ErrorDetail);
         Assert.Equal("Подключиться", vm.PrimaryActionLabel);
@@ -344,16 +344,16 @@ public sealed class LanSetupTests
         Assert.True(vm.ShowAddressError);
 
         var submission = vm.SubmitPrimaryAsync();
-        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await submission.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
         vm.HostAddress = "127.0.0.1";
         var pending = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.True(vm.IsBusy);
 
         vm.PrepareForOpen();
 
-        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.Equal(LanSetupPhase.Editing, vm.Phase);
         Assert.False(vm.ShowAddressError);
         Assert.False(vm.ShowPortError);
@@ -620,43 +620,236 @@ public sealed class LanSetupTests
     // --- Адреса интерфейсов и копирование ---
 
     [Fact]
-    public void NormalizeCandidates_OrdersLocalVirtualLoopbackAndDeduplicatesPreferringLocal()
+    public void NormalizeCandidates_KeepsOnlyPhysicalAddressesAndDeduplicatesPreferringGateway()
     {
         LanAddressCandidate?[] input =
         [
             new("127.0.0.1", "Loopback Pseudo-Interface", LanAddressKind.Loopback),
             new("172.24.0.1", "vEthernet (WSL)", LanAddressKind.VirtualAdapter),
-            new("192.168.1.20", "Ethernet", LanAddressKind.LocalNetwork),
-            new("172.24.0.1", "Ethernet alias", LanAddressKind.LocalNetwork),
+            new("192.168.1.20", "Wi‑Fi", LanAddressKind.LocalNetwork, HasDefaultGateway: false),
+            new("192.168.1.20", "Ethernet", LanAddressKind.LocalNetwork, HasDefaultGateway: true),
             new("fe80::1", "Ethernet", LanAddressKind.LocalNetwork),
             new("256.1.1.1", "bad", LanAddressKind.LocalNetwork),
-            new("10.0.0.7", "Wi‑Fi", LanAddressKind.VirtualAdapter),
+            new("10.0.0.7", "University LAN", LanAddressKind.LocalNetwork, HasDefaultGateway: true),
             new("127.1", "loopback short", LanAddressKind.LocalNetwork),
             null
         ];
 
         var result = LanSetupRules.NormalizeLocalAddressCandidates(input);
 
-        Assert.Equal(
-            ["172.24.0.1", "192.168.1.20", "10.0.0.7", "127.0.0.1"],
-            result.Select(item => item.Address).ToArray());
-        Assert.Equal(
-            [LanAddressKind.LocalNetwork, LanAddressKind.LocalNetwork,
-             LanAddressKind.VirtualAdapter, LanAddressKind.Loopback],
-            result.Select(item => item.Kind).ToArray());
-        // Повтор виртуального адреса на локальном адаптере классифицируется как локальный.
-        Assert.Equal("Ethernet alias", result[0].InterfaceName);
-        Assert.Equal("Ethernet", result[1].InterfaceName);
+        Assert.Equal(["192.168.1.20", "10.0.0.7"], result.Select(item => item.Address).ToArray());
+        Assert.All(result, item => Assert.Equal(LanAddressKind.LocalNetwork, item.Kind));
+        Assert.Equal("Ethernet", result[0].InterfaceName);
+        Assert.True(result[0].HasDefaultGateway);
+    }
+
+    [Theory]
+    [InlineData("10.24.15.8")]
+    [InlineData("172.16.4.2")]
+    [InlineData("192.168.1.42")]
+    public void SelectPhysical_SupportsAllRfc1918Ranges(string address)
+    {
+        var interfaces = new[]
+        {
+            new LanNetworkInterfaceInfo("Ethernet", "Realtek PCIe GbE",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                [address], HasIPv4Gateway: true)
+        };
+
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(interfaces);
+
+        var only = Assert.Single(result);
+        Assert.Equal(address, only.Address);
+        Assert.Equal(LanAddressKind.LocalNetwork, only.Kind);
     }
 
     [Fact]
-    public void NoCandidates_StillOffersLoopbackForSinglePcCheck()
+    public void SelectPhysical_MultiplePhysicalInterfaces_ShowsCompactList()
     {
-        var result = LanSetupRules.NormalizeLocalAddressCandidates(Array.Empty<LanAddressCandidate>());
+        var interfaces = new[]
+        {
+            new LanNetworkInterfaceInfo("Wi-Fi", "Intel Wi-Fi 6",
+                System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["192.168.1.50"], HasIPv4Gateway: true),
+            new LanNetworkInterfaceInfo("Ethernet", "Realtek PCIe GbE",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["10.24.15.8"], HasIPv4Gateway: true)
+        };
+
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(interfaces);
+
+        Assert.Equal(["10.24.15.8", "192.168.1.50"], result.Select(x => x.Address).ToArray());
+        Assert.All(result, item => Assert.Equal(LanAddressKind.LocalNetwork, item.Kind));
+    }
+
+    [Fact]
+    public void SelectPhysical_ExcludesVpnDockerWslHyperVAndLoopback()
+    {
+        var interfaces = new[]
+        {
+            new LanNetworkInterfaceInfo("Tailscale", "Tailscale Tunnel",
+                System.Net.NetworkInformation.NetworkInterfaceType.Tunnel,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["100.88.12.5"], HasIPv4Gateway: false),
+            new LanNetworkInterfaceInfo("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["172.24.0.1"], HasIPv4Gateway: false),
+            new LanNetworkInterfaceInfo("docker0", "Docker Bridge",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["172.17.0.1"], HasIPv4Gateway: false),
+            new LanNetworkInterfaceInfo("Loopback Pseudo-Interface 1", "Loopback",
+                System.Net.NetworkInformation.NetworkInterfaceType.Loopback,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["127.0.0.1"], HasIPv4Gateway: false),
+            new LanNetworkInterfaceInfo("Wi-Fi", "Intel Wi-Fi 6",
+                System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["192.168.0.15"], HasIPv4Gateway: true)
+        };
+
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(interfaces);
 
         var only = Assert.Single(result);
-        Assert.Equal(LanSetupRules.LoopbackAddress, only.Address);
-        Assert.Equal(LanAddressKind.Loopback, only.Kind);
+        Assert.Equal("192.168.0.15", only.Address);
+    }
+
+    [Fact]
+    public void SelectPhysical_IncludesDirectEthernetWithoutGateway()
+    {
+        var interfaces = new[]
+        {
+            new LanNetworkInterfaceInfo("Ethernet", "Realtek PCIe GbE",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["10.10.0.1"], HasIPv4Gateway: false)
+        };
+
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(interfaces);
+
+        var only = Assert.Single(result);
+        Assert.Equal("10.10.0.1", only.Address);
+        Assert.False(only.HasDefaultGateway);
+    }
+
+    [Fact]
+    public void SelectPhysical_CgnatOnPhysicalAdapterIsKept_WhileTunnelIsExcluded()
+    {
+        var interfaces = new[]
+        {
+            new LanNetworkInterfaceInfo("WWAN", "Mobile Broadband Adapter",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["100.64.10.5"], HasIPv4Gateway: true),
+            new LanNetworkInterfaceInfo("Tailscale", "Tailscale Tunnel",
+                System.Net.NetworkInformation.NetworkInterfaceType.Tunnel,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["100.88.12.5"], HasIPv4Gateway: false)
+        };
+
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(interfaces);
+
+        var only = Assert.Single(result);
+        Assert.Equal("100.64.10.5", only.Address);
+    }
+
+    [Fact]
+    public void SelectPhysical_ApipaOnPhysicalAdapterIsKeptAfterPrivateLan()
+    {
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(
+        [
+            new LanNetworkInterfaceInfo("Ethernet", "Realtek PCIe GbE",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["169.254.12.34"], HasIPv4Gateway: false),
+            new LanNetworkInterfaceInfo("Wi-Fi", "Intel Wi-Fi 6",
+                System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["192.168.1.33"], HasIPv4Gateway: true)
+        ]);
+
+        Assert.Equal(["192.168.1.33", "169.254.12.34"], result.Select(x => x.Address).ToArray());
+        Assert.Contains("APIPA", new LanAddressOption(result[1]).Descriptor);
+    }
+
+    [Fact]
+    public void SelectPhysical_NoSuitableInterfaces_ReturnsEmptyAndShowsNotice()
+    {
+        var interfaces = new[]
+        {
+            new LanNetworkInterfaceInfo("Ethernet", "Realtek PCIe GbE",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Down,
+                ["192.168.1.99"], HasIPv4Gateway: true),
+            new LanNetworkInterfaceInfo("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter",
+                System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["172.24.0.1"], HasIPv4Gateway: false),
+            new LanNetworkInterfaceInfo("Loopback Pseudo-Interface 1", "Loopback",
+                System.Net.NetworkInformation.NetworkInterfaceType.Loopback,
+                System.Net.NetworkInformation.OperationalStatus.Up,
+                ["127.0.0.1"], HasIPv4Gateway: false)
+        };
+
+        var result = LanSetupRules.SelectPhysicalLocalAddresses(interfaces);
+        Assert.Empty(result);
+
+        var vm = CreateHost(provider: () => result);
+        Assert.False(vm.HasLocalAddresses);
+        Assert.Empty(vm.AddressOptions);
+        Assert.False(string.IsNullOrWhiteSpace(vm.NoSuitableInterfaceMessage));
+    }
+
+    [Fact]
+    public void Join_StillAllowsManualVpnAndLoopbackAddresses()
+    {
+        var vm = CreateJoin(new ImmediateConnector());
+        foreach (var address in new[] { "127.0.0.1", "100.88.12.5", "10.8.0.2", "192.168.1.10" })
+        {
+            vm.HostAddress = address;
+            Assert.Null(vm.AddressError);
+            Assert.True(vm.CanStart);
+        }
+    }
+
+    [Fact]
+    public void Host_RefreshAndPrepareForOpen_ReflectInterfaceStateChanges()
+    {
+        var isConnected = false;
+        var vm = CreateHost(provider: () =>
+            isConnected
+                ? LanSetupRules.SelectPhysicalLocalAddresses(
+                [
+                    new LanNetworkInterfaceInfo("Ethernet", "Realtek PCIe GbE",
+                        System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,
+                        System.Net.NetworkInformation.OperationalStatus.Up,
+                        ["10.24.15.8"], HasIPv4Gateway: true)
+                ])
+                : Array.Empty<LanAddressCandidate>());
+
+        Assert.False(vm.HasLocalAddresses);
+        Assert.Empty(vm.LocalAddresses);
+
+        isConnected = true;
+        vm.RefreshLocalAddresses();
+        Assert.True(vm.HasLocalAddresses);
+        Assert.Equal(["10.24.15.8"], vm.LocalAddresses);
+
+        isConnected = false;
+        vm.PrepareForOpen();
+        Assert.False(vm.HasLocalAddresses);
+        Assert.Empty(vm.LocalAddresses);
+    }
+
+    [Fact]
+    public void NoCandidates_ReturnsEmptyListForHost()
+    {
+        var result = LanSetupRules.NormalizeLocalAddressCandidates(Array.Empty<LanAddressCandidate>());
+        Assert.Empty(result);
     }
 
     [Theory]
@@ -668,7 +861,7 @@ public sealed class LanSetupTests
     [InlineData("VPN", "WireGuard Tunnel")]
     [InlineData("Ethernet 4", "OpenVPN Data Channel Offload")]
     [InlineData("Ethernet 5", "AnyConnect Virtual Miniport")]
-    public void VirtualAdapters_AreClassifiedButNotDiscarded(string name, string description)
+    public void VirtualAdapters_AreDetectedForFiltering(string name, string description)
     {
         Assert.True(LanSetupRules.IsVirtualAdapter(name, description,
             System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
@@ -678,9 +871,23 @@ public sealed class LanSetupTests
     [InlineData("Wi‑Fi", "Intel(R) Wi-Fi 6 AX201 160MHz")]
     [InlineData("Ethernet", "Realtek PCIe GbE Family Controller")]
     [InlineData("Ethernet 2", "USB GbE Adapter")]
-    public void PhysicalAdapters_AreClassifiedAsLocalNetwork(string name, string description)
+    [InlineData("Ethernet 3", "Technical USB Ethernet")]
+    [InlineData("Ethernet 4", "Impulse Gigabit LAN")]
+    public void PhysicalAdapters_AreNotMarkedVirtual(string name, string description)
     {
         Assert.False(LanSetupRules.IsVirtualAdapter(name, description,
+            System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
+    }
+
+    [Theory]
+    [InlineData("docker0", "Docker Bridge")]
+    [InlineData("br-a1b2c3", "Linux Bridge")]
+    [InlineData("veth1234", "Container veth")]
+    [InlineData("cni0", "CNI Interface")]
+    [InlineData("VPN", "Pulse Secure Virtual Adapter")]
+    public void ContainerAndVpnPrefixMarkers_AreFilteredOut(string name, string description)
+    {
+        Assert.True(LanSetupRules.IsVirtualAdapter(name, description,
             System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
     }
 
@@ -694,18 +901,29 @@ public sealed class LanSetupTests
     }
 
     [Fact]
-    public void Host_AddressOptionsDescribeLocalVirtualAndLoopbackWithoutPickingPrimary()
+    public void Host_AddressOptionsShowOnlyPhysicalInterfaces()
     {
         var vm = CreateHost(provider: () => SampleCandidates.Reverse().ToArray());
 
         var options = vm.AddressOptions;
 
-        Assert.Equal(["192.168.1.10", "172.24.0.1", "127.0.0.1"], options.Select(item => item.Address).ToArray());
-        Assert.Equal("Wi‑Fi · локальная сеть", options[0].Descriptor);
-        Assert.Equal("vEthernet (WSL) · виртуальный адаптер", options[1].Descriptor);
-        Assert.Equal("Этот же компьютер", options[2].Descriptor);
-        Assert.Equal(["192.168.1.10", "172.24.0.1", "127.0.0.1"], vm.LocalAddresses);
+        Assert.Equal(["10.24.15.8", "192.168.1.10"], options.Select(item => item.Address).ToArray());
+        Assert.Equal("Ethernet", options[0].Descriptor);
+        Assert.Equal("Wi‑Fi", options[1].Descriptor);
+        Assert.Equal("Адреса для подключения", vm.AddressSectionTitle);
+        Assert.Equal(["10.24.15.8", "192.168.1.10"], vm.LocalAddresses);
         Assert.Null(typeof(LanSetupViewModel).GetProperty("PrimaryLocalAddress"));
+    }
+
+    [Fact]
+    public void Host_AddressSectionTitle_MatchesAddressCount()
+    {
+        var single = CreateHost(provider: () =>
+            [new LanAddressCandidate("10.24.15.8", "Ethernet", LanAddressKind.LocalNetwork, HasDefaultGateway: true)]);
+        Assert.Equal("Адрес для подключения", single.AddressSectionTitle);
+
+        var none = CreateHost(provider: () => Array.Empty<LanAddressCandidate>());
+        Assert.Equal("Адреса для подключения", none.AddressSectionTitle);
     }
 
     [Fact]
@@ -714,13 +932,12 @@ public sealed class LanSetupTests
         var connector = new ControlledConnector();
         var vm = CreateHost(connector);
         var submission = vm.SubmitPrimaryAsync();
-        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var settings = await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, settings.Address);
-        Assert.Equal(3, vm.AddressOptions.Count);
+        Assert.Equal(2, vm.AddressOptions.Count);
+        Assert.Contains("10.24.15.8", vm.LocalAddresses);
         Assert.Contains("192.168.1.10", vm.LocalAddresses);
-        Assert.Contains("172.24.0.1", vm.LocalAddresses);
-        Assert.Contains("127.0.0.1", vm.LocalAddresses);
         vm.CancelConnection();
         await submission;
     }
@@ -759,28 +976,26 @@ public sealed class LanSetupTests
     }
 
     [Fact]
-    public void Host_AddressProviderFailure_FallsBackToLoopbackInsteadOfBreakingTheScreen()
+    public void Host_AddressProviderFailure_ShowsEmptyListInsteadOfBreakingTheScreen()
     {
         var vm = new LanSetupViewModel(
             LanSetupMode.Host,
             localAddressProvider: () => throw new InvalidOperationException("interfaces unavailable"));
 
-        var only = Assert.Single(vm.AddressOptions);
-        Assert.Equal("127.0.0.1", only.Address);
-        Assert.Equal(LanAddressKind.Loopback, only.Kind);
+        Assert.Empty(vm.AddressOptions);
+        Assert.False(vm.HasLocalAddresses);
+        Assert.False(string.IsNullOrWhiteSpace(vm.NoSuitableInterfaceMessage));
     }
 
     [Fact]
-    public void Host_DefaultProvider_ReturnsValidDistinctIPv4WithLoopbackLast()
+    public void Host_DefaultProvider_ReturnsOnlyValidDistinctNonLoopbackIPv4()
     {
         var candidates = LanSetupRules.DiscoverLocalAddressCandidates();
 
-        Assert.NotEmpty(candidates);
-        Assert.Equal(LanSetupRules.LoopbackAddress, candidates[^1].Address);
-        Assert.Equal(LanAddressKind.Loopback, candidates[^1].Kind);
         Assert.All(candidates, item => Assert.True(LanSetupRules.TryParseIPv4(item.Address, out _), item.Address));
+        Assert.All(candidates, item => Assert.Equal(LanAddressKind.LocalNetwork, item.Kind));
+        Assert.All(candidates, item => Assert.NotEqual(LanSetupRules.LoopbackAddress, item.Address));
         Assert.Equal(candidates.Count, candidates.Select(item => item.Address).Distinct(StringComparer.Ordinal).Count());
-        Assert.All(candidates, item => Assert.NotEqual(string.Empty, item.Kind.ToString()));
     }
 
     [Fact]
@@ -810,7 +1025,7 @@ public sealed class LanSetupTests
         Assert.False(first.IsCopied);
         Assert.True(second.IsCopied);
         Assert.DoesNotContain(":", clipboard, StringComparison.Ordinal);
-        Assert.Equal("Копировать адрес 192.168.1.10", first.CopyAutomationName);
+        Assert.Equal("Копировать адрес 10.24.15.8", first.CopyAutomationName);
     }
 
     [Fact]
@@ -884,7 +1099,7 @@ public sealed class LanSetupTests
         vm.PropertyChanged += (_, change) => properties.Add(change.PropertyName);
 
         var submission = vm.SubmitPrimaryAsync();
-        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await connector.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         foreach (var property in new[]
                  {

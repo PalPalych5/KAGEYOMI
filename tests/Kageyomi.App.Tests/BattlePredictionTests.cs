@@ -39,7 +39,7 @@ public sealed class BattlePredictionTests
         if (!training)
             Assert.True(session.AcceptHandoff());
         Submit(session, PlayerId.Player2, Wait);
-        var actual = await session.ResolveAsync();
+        var actual = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(actual.FrameSnapshots.Count, forecast.FrameSnapshots.Count);
         for (int i = 0; i < actual.FrameSnapshots.Count; i++)
@@ -97,7 +97,7 @@ public sealed class BattlePredictionTests
         Submit(session, PlayerId.Player1, Step);
         Assert.True(session.AcceptHandoff());
         Submit(session, PlayerId.Player2, Wait);
-        await session.ResolveAsync();
+        await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(PlayerId.Player2, session.ActivePlayer);
         Assert.False(session.CurrentWindow!.RequiresPlayer(PlayerId.Player1));
@@ -108,7 +108,7 @@ public sealed class BattlePredictionTests
             out var forecast, out var error), error);
         Assert.NotNull(forecast);
         Submit(session, PlayerId.Player2, Wait);
-        var actual = await session.ResolveAsync();
+        var actual = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(actual.FinalSnapshot.FrameIndex, forecast.FinalState!.FrameIndex);
         Assert.Equal(actual.FinalSnapshot.Player1.Position, forecast.FinalState.Player1.Position);

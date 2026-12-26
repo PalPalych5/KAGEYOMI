@@ -41,13 +41,13 @@ public sealed class MatchRecordingTests
         Assert.True(session.AcceptHandoff());
         Assert.True(Submit(session, PlayerId.Player2, DecisionChoice.StartMove("wait")).IsValid);
 
-        var first = await session.ResolveAsync();
+        var first = await session.ResolveAsync(TestContext.Current.CancellationToken);
         Assert.Null(session.CompletedRecord);
         Assert.False(session.IsFinished);
         Assert.Equal(PlayerId.Player2, session.ActivePlayer);
 
         CompleteWindow(session);
-        var second = await session.ResolveAsync();
+        var second = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.True(session.IsFinished);
         var record = Assert.IsType<MatchRecord>(session.CompletedRecord);
@@ -91,7 +91,7 @@ public sealed class MatchRecordingTests
         Assert.Null(adapter.GetMatchRecordCopy());
 
         CompleteWindow(session);
-        await session.ResolveAsync();
+        await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         var a = Assert.IsType<MatchRecord>(adapter.GetMatchRecordCopy());
         Assert.Equal(Enumerable.Range(0, 5), a.FrameSnapshots.Select(f => f.FrameIndex));
@@ -122,7 +122,7 @@ public sealed class MatchRecordingTests
         Assert.Equal(0, session.Snapshot.FrameIndex);
         Assert.True(session.CanResolve);
 
-        var resolved = await session.ResolveAsync();
+        var resolved = await session.ResolveAsync(TestContext.Current.CancellationToken);
         var record = Assert.IsType<MatchRecord>(session.CompletedRecord);
         Assert.Equal(2, record.DecisionLog.Count);
         Assert.Equal(Enumerable.Range(0, 5), record.FrameSnapshots.Select(f => f.FrameIndex));

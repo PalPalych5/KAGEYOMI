@@ -110,12 +110,12 @@ public sealed class WaveOutAudioOutputTests
             Assert.True(output.TryStart(source, Format));
             Assert.True(source.WaitUntilEntered(TimeSpan.FromSeconds(2)));
 
-            var disposeTask = Task.Run(output.Dispose);
-            await Task.Delay(50);
+            var disposeTask = Task.Run(output.Dispose, TestContext.Current.CancellationToken);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
             Assert.False(disposeTask.IsCompleted);
 
             source.Release();
-            await disposeTask.WaitAsync(TimeSpan.FromSeconds(2));
+            await disposeTask.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
             Assert.False(resetWhileRendering);
             Assert.Equal(1, api.CloseCalls);
@@ -144,7 +144,7 @@ public sealed class WaveOutAudioOutputTests
             Assert.True(source.WaitUntilEntered(TimeSpan.FromSeconds(2)));
 
             var watch = Stopwatch.StartNew();
-            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Run(output.Dispose, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.InRange(watch.ElapsedMilliseconds, 30, 1000);
@@ -449,7 +449,7 @@ public sealed class WaveOutAudioOutputTests
             .ToArray();
         gate.Set();
         output.Dispose();
-        await Task.WhenAll(contenders).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(contenders).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, api.OpenCalls);
         Assert.InRange(api.CloseCalls, 0, 1);
@@ -488,7 +488,7 @@ public sealed class WaveOutAudioOutputTests
             var extraStarts = Enumerable.Range(0, 8)
                 .Select(_ => Task.Run(() => output.TryStart(new ZeroAudioSource(), Format)))
                 .ToArray();
-            await Task.WhenAll(extraStarts).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.WhenAll(extraStarts).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.All(extraStarts, task => Assert.False(task.Result));
             Assert.Equal(1, api.OpenCalls);
 
@@ -503,7 +503,7 @@ public sealed class WaveOutAudioOutputTests
             Assert.False(output.ResourcesReleased);
 
             blockedOpen.Release();
-            Assert.False(await startTask.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.False(await startTask.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.True(
                 SpinWait.SpinUntil(() => output.ResourcesReleased, TimeSpan.FromSeconds(2)),
                 "Deferred cleanup did not finish after waveOutOpen returned.");
@@ -536,7 +536,7 @@ public sealed class WaveOutAudioOutputTests
             Assert.True(blockedPrepare.WaitUntilEntered(TimeSpan.FromSeconds(2)));
 
             var watch = Stopwatch.StartNew();
-            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Run(output.Dispose, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
@@ -577,7 +577,7 @@ public sealed class WaveOutAudioOutputTests
             Assert.True(blockedWrite.WaitUntilEntered(TimeSpan.FromSeconds(2)));
 
             var watch = Stopwatch.StartNew();
-            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Run(output.Dispose, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.True(watch.ElapsedMilliseconds < 1000, $"Dispose blocked for {watch.ElapsedMilliseconds} ms.");
@@ -617,7 +617,7 @@ public sealed class WaveOutAudioOutputTests
 
             using var blockedUnprepare = api.BlockCall("unprepare");
             var watch = Stopwatch.StartNew();
-            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Run(output.Dispose, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.True(blockedUnprepare.WaitUntilEntered(TimeSpan.FromSeconds(1)));
@@ -655,7 +655,7 @@ public sealed class WaveOutAudioOutputTests
 
             using var blockedReset = api.BlockCall("reset");
             var watch = Stopwatch.StartNew();
-            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Run(output.Dispose, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.True(blockedReset.WaitUntilEntered(TimeSpan.FromSeconds(1)));
@@ -697,7 +697,7 @@ public sealed class WaveOutAudioOutputTests
 
             using var blockedClose = api.BlockCall("close");
             var watch = Stopwatch.StartNew();
-            await Task.Run(output.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Run(output.Dispose, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.True(blockedClose.WaitUntilEntered(TimeSpan.FromSeconds(1)));
@@ -742,7 +742,7 @@ public sealed class WaveOutAudioOutputTests
             var disposals = Enumerable.Range(0, 4)
                 .Select(_ => Task.Run(output.Dispose))
                 .ToArray();
-            await Task.WhenAll(disposals).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.WhenAll(disposals).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.True(watch.ElapsedMilliseconds < 1000, $"Concurrent Dispose blocked for {watch.ElapsedMilliseconds} ms.");

@@ -111,14 +111,14 @@ public sealed class BattleLifecycleTests
         var pending = SubmitWait(battle);
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.True(battle.IsTurnRunning);
             Assert.True(battle.ShowResolutionStatus);
             Assert.False(battle.CanEdit);
             Assert.Equal(0, battle.Frame);
             if (restart) battle.RestartMatch();
             else battle.Stop();
-            await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(0, battle.Frame);
             Assert.False(battle.IsTurnRunning);
             Assert.False(battle.ShowResolutionStatus);
@@ -152,11 +152,11 @@ public sealed class BattleLifecycleTests
         var pending = SubmitWait(battle);
         try
         {
-            await simulator.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await simulator.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.True(battle.IsTurnRunning);
             battle.RestartMatch();
             // Фоновый расчёт намеренно остаётся заблокированным.
-            await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.True(battle.IsBlueActive);
             Assert.Equal(0, battle.Frame);
             await SubmitWait(battle);
@@ -164,7 +164,7 @@ public sealed class BattleLifecycleTests
             await SubmitWait(battle);
             Assert.Equal(6, battle.Frame);
             simulator.Release.Set();
-            await simulator.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await simulator.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(6, battle.Frame);
             Assert.Equal(2, battle.Turn);
             Assert.Null(battle.TurnError);

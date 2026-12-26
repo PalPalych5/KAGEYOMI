@@ -13,6 +13,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class UiMotionAndTransitionsTests
 {
     [Theory]
