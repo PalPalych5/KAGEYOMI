@@ -170,13 +170,15 @@ public partial class MainWindow : Window
 
     private void ScheduleIdlePrewarm()
     {
-        if (UiMotion.InstantMode ||
-            Diagnostics.SetupMemoryBenchmark.IsActive ||
+        if (UiMotion.InstantMode)
+            return;
+#if DIAGNOSTICS
+        if (Diagnostics.SetupMemoryBenchmark.IsActive ||
             Diagnostics.GameScreensCapture.IsActive ||
             Diagnostics.SettingsCapture.IsActive ||
-            Diagnostics.SetupLiveDiagnostics.IsActive ||
             Diagnostics.LanScreensCapture.IsActive)
             return;
+#endif
 
         _idlePrewarmCts?.Cancel();
         _idlePrewarmCts?.Dispose();

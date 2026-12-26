@@ -19,7 +19,6 @@ namespace Kageyomi.App.Views;
 
 public partial class BattleView : UserControl
 {
-    internal static bool EnableInputCoalescing { get; set; } = false;
     internal static bool EnableResizeGuard { get; set; } = true;
 
     private bool _confirmOnSpaceRelease;
@@ -27,10 +26,6 @@ public partial class BattleView : UserControl
     private IPointer? _cameraPointer;
     private double _cameraPointerX;
     private bool _cameraDragged;
-    private double _pendingPanDelta;
-    private double _pendingZoomDelta;
-    private double _pendingZoomX;
-    private bool _cameraFlushScheduled;
     private double _lastActionWidth = -1;
     private double _lastTileWidth = -1;
     private double _lastExpandedWidth = -1;
@@ -483,63 +478,12 @@ public partial class BattleView : UserControl
 
     private void ResetCameraAndPendingInput()
     {
-        _pendingPanDelta = 0;
-        _pendingZoomDelta = 0;
         BattleScene.ResetCamera();
     }
 
-    private void QueueCameraPan(double delta)
-    {
-        if (!EnableInputCoalescing)
-        {
-            BattleScene.PanBy(delta);
-            return;
-        }
-        _pendingPanDelta += delta;
-        ScheduleCameraFlush();
-    }
+    private void QueueCameraPan(double delta) => BattleScene.PanBy(delta);
 
-    private void QueueCameraZoom(double wheelDelta, double viewportX)
-    {
-        if (!EnableInputCoalescing)
-        {
-            BattleScene.ZoomAt(wheelDelta, viewportX);
-            return;
-        }
-        _pendingZoomDelta += wheelDelta;
-        _pendingZoomX = viewportX;
-        ScheduleCameraFlush();
-    }
-
-    private void ScheduleCameraFlush()
-    {
-        if (_cameraFlushScheduled)
-            return;
-
-        if (TopLevel.GetTopLevel(this) is not { } topLevel)
-        {
-            FlushPendingCameraInput();
-            return;
-        }
-
-        _cameraFlushScheduled = true;
-        topLevel.RequestAnimationFrame(_ => FlushPendingCameraInput());
-    }
-
-    private void FlushPendingCameraInput()
-    {
-        _cameraFlushScheduled = false;
-        var pan = _pendingPanDelta;
-        var zoom = _pendingZoomDelta;
-        var zoomX = _pendingZoomX;
-        _pendingPanDelta = 0;
-        _pendingZoomDelta = 0;
-
-        if (zoom != 0)
-            BattleScene.ZoomAt(zoom, zoomX);
-        if (pan != 0)
-            BattleScene.PanBy(pan);
-    }
+    private void QueueCameraZoom(double wheelDelta, double viewportX) => BattleScene.ZoomAt(wheelDelta, viewportX);
 
     private void OnCancelKey(object? sender, KeyEventArgs e)
     {
@@ -557,9 +501,7 @@ public partial class BattleView : UserControl
 
         UiAudio.Request(this, AudioUiCue.Back);
         var closedTooltip = CloseTooltips();
-        if (DataContext is BattleViewModel battle && battle.CancelCurrentSelection())
-            Focus();
-        else if (!closedTooltip)
+        if (!closedTooltip)
             MenuRequested?.Invoke(this, e);
 
         e.Handled = true;

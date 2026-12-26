@@ -17,17 +17,9 @@ namespace Kageyomi.Core
 
    public sealed record ActionCancelRules
    {
-      private readonly IReadOnlyList<string> _hitCancelTargetIds = ImmutableArray<string>.Empty;
-
       public bool AllowFreeCancel { get; init; }
       public int FreeCancelMinFrame { get; init; }
       public bool AllowHitCancel { get; init; }
-
-      public IReadOnlyList<string> HitCancelTargetIds
-      {
-         get => _hitCancelTargetIds;
-         init => _hitCancelTargetIds = ImmutableHelpers.Freeze(value);
-      }
    }
 
    public sealed record ActionParamSchema

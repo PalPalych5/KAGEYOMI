@@ -199,7 +199,6 @@ namespace Kageyomi.Core
       Ground = 1,
       Air = 2,
       Hitstun = 4,
-      Blockstun = 8,
       Knockdown = 16
    }
 
@@ -224,8 +223,7 @@ namespace Kageyomi.Core
    {
       Strike,
       Throw,
-      Burst,
-      Projectile
+      Burst
    }
 
    public enum FighterAnimationState

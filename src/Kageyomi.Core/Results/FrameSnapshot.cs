@@ -166,11 +166,6 @@ namespace Kageyomi.Core
          if (fighter.BlockstunFrames > 0)
             return FighterAnimationState.Blockstun;
 
-         if (outcome?.Winner is not null)
-            return outcome.Winner == fighter.Id
-                ? FighterAnimationState.Victory
-                : FighterAnimationState.Defeat;
-
          if (action is not null)
          {
             if (action.Category is ActionCategory.Attack or ActionCategory.Super)

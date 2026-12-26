@@ -989,9 +989,7 @@ public sealed class PredictionPresentationTests
 
         string battleView = Path.Combine(appRoot, "Views", "BattleView.axaml");
         string battleViewModel = Path.Combine(appRoot, "ViewModels", "BattleViewModel.cs");
-        // The HUD selector binds to PredictionPanelViewModel only on the battle screen.
-        string opponentPicker = Path.Combine(appRoot, "Views", "Ui", "OpponentForecastPicker.axaml");
-        var expected = ownFiles.Concat(new[] { battleView, battleViewModel, opponentPicker })
+        var expected = ownFiles.Concat(new[] { battleView, battleViewModel })
             .Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         Assert.Contains("x:Name=\"DeckModeSwitch\"", File.ReadAllText(battleView));
@@ -1049,51 +1047,10 @@ public sealed class PredictionPresentationTests
         Assert.Contains("return;", handler[cancel..pause]);
     }
 
-    [Fact]
-    public void PredictionPanelXaml_UsesLocalShadowInkStylesAndExposesRequiredStates()
-    {
-        string xaml = File.ReadAllText(Path.Combine(
-            FindRepoRoot(), "src", "Kageyomi.App", "Views", "Ui", "PredictionPanel.axaml"));
-
-        Assert.Contains("x:Class=\"Kageyomi.App.Views.Ui.PredictionPanel\"", xaml);
-        Assert.Contains("ScrollViewer", xaml);
-        Assert.Contains("Text=\"Прогноз\"", xaml);
-        Assert.Contains("DisplayFont", xaml);
-        Assert.Contains("UiFont", xaml);
-        Assert.Contains("Text=\"Ваше действие\"", xaml);
-        Assert.Contains("Text=\"Действие соперника\"", xaml);
-        Assert.Contains("Text=\"Кадровое преимущество\"", xaml);
-        Assert.Contains("Text=\"Изменение ресурсов\"", xaml);
-        Assert.Contains("Text=\"События\"", xaml);
-        Assert.Contains("Content=\"Очистить прогноз\"", xaml);
-        Assert.Contains("SelectedItem=\"{Binding SelectedOpponent, Mode=TwoWay}\"", xaml);
-        Assert.Contains("{Binding EmptyStateText}", xaml);
-        Assert.Contains("{Binding IsStale}", xaml);
-        Assert.Contains("{Binding Forecast.FrameAdvantageText}", xaml);
-        Assert.Contains("{Binding Forecast.TruncationWarning}", xaml);
-        Assert.Contains("{Binding Forecast.PlayerChanges}", xaml);
-        Assert.Contains("{Binding Forecast.OpponentChanges}", xaml);
-        Assert.DoesNotContain("WashiUiStyles", xaml);
-        Assert.DoesNotContain("StyleInclude", xaml);
-        Assert.DoesNotContain("BattleView", xaml);
-
-        // Панель не имеет жёсткой высоты: корневой Border только с MinWidth и общим ScrollViewer.
-        int rootStart = xaml.IndexOf("<Border x:Name=\"PanelRoot\"", StringComparison.Ordinal);
-        Assert.True(rootStart >= 0, "Корневой Border#PanelRoot не найден.");
-        int rootEnd = xaml.IndexOf('>', rootStart);
-        Assert.True(rootEnd > rootStart);
-        string rootTag = xaml[rootStart..rootEnd];
-        Assert.Contains("MinWidth=\"280\"", rootTag);
-        Assert.DoesNotContain("Height=", rootTag);
-        Assert.DoesNotContain("MaxHeight=", rootTag);
-    }
-
     private static string[] ProductionPredictionFilePaths(string appRoot) =>
     [
         Path.Combine(appRoot, "Models", "PredictionPresentation.cs"),
-        Path.Combine(appRoot, "ViewModels", "PredictionPanelViewModel.cs"),
-        Path.Combine(appRoot, "Views", "Ui", "PredictionPanel.axaml"),
-        Path.Combine(appRoot, "Views", "Ui", "PredictionPanel.axaml.cs")
+        Path.Combine(appRoot, "ViewModels", "PredictionPanelViewModel.cs")
     ];
 
     private static string[] ReadProductionPredictionFiles()

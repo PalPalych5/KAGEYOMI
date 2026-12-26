@@ -66,7 +66,6 @@ public sealed class BattleViewModel : ViewModelBase
         DecisionChoice? BuiltDecision);
     private bool _showActionNames = true;
     private bool _matchFinishedSignaled;
-    private bool _isPredictionOpen;
     private bool _refreshingPrediction;
     private (IBattleSession Session, PlayerId Player, int Turn, int Frame)? _predictionContext;
     private DecisionChoice? _lastPredictedChoice;
@@ -960,19 +959,6 @@ public sealed class BattleViewModel : ViewModelBase
 
     public PredictionPanelViewModel PredictionPanel { get; } = new() { UsesExternalHypothesisPicker = true };
 
-    public bool IsPredictionOpen
-    {
-        get => _isPredictionOpen;
-        set
-        {
-            if (_isPredictionOpen == value || (value && !CanEdit))
-                return;
-
-            this.RaiseAndSetIfChanged(ref _isPredictionOpen, value);
-            RefreshPrediction();
-        }
-    }
-
     private void ResetPrediction()
     {
         bool wasEditingOpponent = _isEditingOpponentHypothesis;
@@ -1003,8 +989,6 @@ public sealed class BattleViewModel : ViewModelBase
     private void ResetPredictionAndClose()
     {
         ResetPrediction();
-        if (_isPredictionOpen)
-            this.RaiseAndSetIfChanged(ref _isPredictionOpen, false, nameof(IsPredictionOpen));
     }
 
     private void RefreshPrediction()
@@ -1587,7 +1571,6 @@ public sealed class BattleViewModel : ViewModelBase
     {
         if (_stopped || !_session.CanRestartInMatch) return;
 
-        IsPredictionOpen = false;
         _predictionContext = null;
         CancelTurn();
         SelectAction(null);
@@ -1754,7 +1737,6 @@ public sealed class BattleViewModel : ViewModelBase
         _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         CancelTurn();
-        IsPredictionOpen = false;
         _predictionContext = null;
         SelectAction(null);
         _playback = _createPlayback();

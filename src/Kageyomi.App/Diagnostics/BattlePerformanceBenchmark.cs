@@ -275,9 +275,6 @@ internal static partial class BattlePerformanceBenchmark
         // Применяем флаги абляции перед входом в бой.
         SakuraArena.TrimTransparentMargins = options.TrimTransparent;
         SakuraArena.RuntimeMaxLayerWidth = options.MaxLayerWidth;
-        ArenaLayer.SkipEmptyInvalidation = options.EnableSkipEmptyInvalidation;
-        EffectsLayer.SkipEmptyInvalidation = options.EnableSkipEmptyInvalidation;
-        BattleView.EnableInputCoalescing = false;
         BattleView.EnableResizeGuard = options.EnableOptE;
 
         if (options.RunAlphaScan)

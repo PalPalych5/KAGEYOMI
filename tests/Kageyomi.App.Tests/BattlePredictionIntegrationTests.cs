@@ -51,7 +51,6 @@ public sealed class BattlePredictionIntegrationTests
         try
         {
             var initial = battle.Snapshot;
-            Assert.False(battle.IsPredictionOpen);
             Assert.True(battle.PredictionPanel.HasOpponentOptions);
             Assert.Equal(DecisionChoice.StartMove("wait"), battle.PredictionPanel.SelectedOpponent?.DecisionChoice);
             Assert.False(battle.PredictionPanel.HasForecast);
@@ -89,8 +88,6 @@ public sealed class BattlePredictionIntegrationTests
             Assert.Equal(frames[^1].Player1.Position.X / (double)SimulationConstants.UnitsPerWorldUnit, final.Player1.X);
             Assert.Equal(frames[^1].Player2.Position.X / (double)SimulationConstants.UnitsPerWorldUnit, final.Player2.X);
 
-            battle.IsPredictionOpen = true;
-            battle.IsPredictionOpen = false;
             Assert.True(battle.PredictionPanel.HasForecast);
             Assert.Same(frames, battle.PredictionPanel.ForecastFrames);
             Assert.True(battle.CancelCurrentSelection());
@@ -178,7 +175,6 @@ public sealed class BattlePredictionIntegrationTests
         var battle = CreateBattle();
         try
         {
-            battle.IsPredictionOpen = true;
             battle.SelectAction(Action(battle, "step"));
             battle.SelectedPosition = battle.MovementPositions.First(position =>
                 !position.IsNeutral && !position.PointsLeft && position.Intensity?.Level == 2);
@@ -187,14 +183,12 @@ public sealed class BattlePredictionIntegrationTests
 
             await battle.LockInAsync();
             Assert.True(battle.IsHandoff);
-            Assert.False(battle.IsPredictionOpen);
             Assert.False(battle.PredictionPanel.HasForecast);
             Assert.Empty(battle.PredictionPanel.ForecastFrames);
             Assert.Null(battle.PredictionPanel.SelectedOpponent);
             Assert.Empty(battle.PredictionPanel.OpponentOptions);
 
             battle.AcceptHandoff();
-            Assert.False(battle.IsPredictionOpen);
             battle.SelectAction(Action(battle, "wait"));
             Assert.Equal(DecisionChoice.StartMove("wait"), battle.PredictionPanel.SelectedOpponent?.DecisionChoice);
             var forecast = battle.PredictionPanel.Forecast;
@@ -227,7 +221,6 @@ public sealed class BattlePredictionIntegrationTests
             await battle.LockInAsync();
 
             Assert.True(battle.CanEdit);
-            battle.IsPredictionOpen = true;
             Assert.False(battle.PredictionPanel.OpponentRequiresChoice);
             Assert.Empty(battle.PredictionPanel.OpponentOptions);
 

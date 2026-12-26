@@ -20,16 +20,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+#if DIAGNOSTICS
             // Каждый диагностический запуск получает собственный чистый временный файл настроек,
             // чтобы не влиять на пользовательский settings.json и не наследовать состояние прошлых прогонов.
             var isDiagnostics = Diagnostics.BattlePerformanceBenchmark.CurrentOptions is not null
                 || Diagnostics.MainMenuCapture.IsActive
                 || Diagnostics.GameScreensCapture.IsActive
-                || Diagnostics.UiAnimationsCapture.IsActive
                 || Diagnostics.LanScreensCapture.IsActive
                 || Diagnostics.SettingsCapture.IsActive
-                || Diagnostics.SetupMemoryBenchmark.IsActive
-                || Diagnostics.SetupLiveDiagnostics.IsActive;
+                || Diagnostics.SetupMemoryBenchmark.IsActive;
             MainViewModel model;
             if (isDiagnostics)
             {
@@ -45,6 +44,12 @@ public partial class App : Application
                 model.AttachGameAudio(audio);
                 audio.StartPreload();
             }
+#else
+            var model = new MainViewModel();
+            var audio = GameAudioDirector.CreateDefault();
+            model.AttachGameAudio(audio);
+            audio.StartPreload();
+#endif
             Resources["BattleShowArenaGrid"] = model.ShowArenaGrid;
             model.PropertyChanged += (_, change) =>
             {
@@ -53,15 +58,15 @@ public partial class App : Application
             };
 
             var window = new MainWindow { DataContext = model };
+#if DIAGNOSTICS
             if (Diagnostics.BattlePerformanceBenchmark.CurrentOptions is { } perfOptions)
                 Diagnostics.BattlePerformanceBenchmark.Attach(window, perfOptions);
             Diagnostics.MainMenuCapture.Attach(window, model);
             Diagnostics.GameScreensCapture.Attach(window, model);
-            Diagnostics.UiAnimationsCapture.Attach(window, model);
             Diagnostics.LanScreensCapture.Attach(window, model);
             Diagnostics.SettingsCapture.Attach(window, model);
             Diagnostics.SetupMemoryBenchmark.Attach(window, model);
-            Diagnostics.SetupLiveDiagnostics.Attach(window, model);
+#endif
             desktop.MainWindow = window;
         }
 

@@ -6,18 +6,6 @@ namespace Kageyomi.Core
 {
    public sealed class SimulationEngine : IGameSimulator
    {
-      private const bool FreeCancelEnabled = true;
-
-      private static readonly HashSet<string> ImplementedActionIds =
-          new(StringComparer.Ordinal)
-          {
-             "step", "wait", "dash", "jump", "air_dash",
-             "dodge", "getup", "tech_roll",
-             "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab",
-             "energy_wave",
-             "high_block", "low_block", "air_block"
-          };
-
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
 
@@ -740,7 +728,7 @@ namespace Kageyomi.Core
              : null;
          fighter.CurrentMoveDirection = direction;
          fighter.CurrentMoveIntensity = intensity;
-         fighter.IsFreeCancelArmed = FreeCancelEnabled && armFreeCancel;
+         fighter.IsFreeCancelArmed = armFreeCancel;
          fighter.FreeCancelOfferedInCurrentWindow = false;
          fighter.HasPendingHitReaction = false;
          fighter.HasPendingHitCancel = false;
@@ -1508,7 +1496,6 @@ namespace Kageyomi.Core
       }
 
       private static bool CanOfferFreeCancel(FighterState fighter, ActionDefinition currentAction) =>
-          FreeCancelEnabled &&
           fighter.CurrentMoveId is not null &&
           fighter.IsFreeCancelArmed &&
           fighter.FreeCancelCharges > 0 &&
@@ -1530,19 +1517,12 @@ namespace Kageyomi.Core
 
       private void AddHitCancelChoices(FighterState fighter, ActionDefinition currentAction, List<AvailableChoice> choices)
       {
-         var targetIds = currentAction.CancelRules.HitCancelTargetIds;
-
          foreach (var action in _catalog.GetAll())
          {
             if (action.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
                continue;
 
-            if (targetIds.Count > 0)
-            {
-               if (!targetIds.Contains(action.Id, StringComparer.Ordinal))
-                  continue;
-            }
-            else if (action.Category is not (ActionCategory.Attack or ActionCategory.Super or ActionCategory.Movement))
+            if (action.Category is not (ActionCategory.Attack or ActionCategory.Super or ActionCategory.Movement))
             {
                continue;
             }
@@ -1564,11 +1544,9 @@ namespace Kageyomi.Core
                continue;
             }
 
-            var (reason, message) = !ImplementedActionIds.Contains(action.Id)
-                ? (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.")
-                : fighter.FreeCancelCharges <= 0
-                    ? (UnavailableReason.NoFreeCancelCharges, "Недостаточно зарядов Free Cancel.")
-                    : (UnavailableReason.MoveNotCancelable, "Окно Free Cancel сейчас недоступно.");
+            var (reason, message) = fighter.FreeCancelCharges <= 0
+                ? (UnavailableReason.NoFreeCancelCharges, "Недостаточно зарядов Free Cancel.")
+                : (UnavailableReason.MoveNotCancelable, "Окно Free Cancel сейчас недоступно.");
 
             choices.Add(new AvailableChoice
             {
@@ -1600,7 +1578,7 @@ namespace Kageyomi.Core
             UnavailableMessage = message,
             AllowedDirections = action.ParamSchema.AllowedDirections,
             AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
+            CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
          };
       }
 
@@ -1622,7 +1600,7 @@ namespace Kageyomi.Core
             UnavailableMessage = message,
             AllowedDirections = action.ParamSchema.AllowedDirections,
             AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && remainingChargesAfterCancel > 0
+            CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && remainingChargesAfterCancel > 0
          };
       }
 
@@ -1630,9 +1608,6 @@ namespace Kageyomi.Core
           FighterState fighter,
           ActionDefinition action)
       {
-         if (!ImplementedActionIds.Contains(action.Id))
-            return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
-
          if (fighter.CurrentMoveId is not null)
             return (UnavailableReason.MoveInProgress, "Персонаж уже выполняет действие.");
 
@@ -1678,9 +1653,6 @@ namespace Kageyomi.Core
           FighterState fighter,
           ActionDefinition action)
       {
-         if (!ImplementedActionIds.Contains(action.Id))
-            return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
-
          bool groundOk = fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Ground);
          bool airOk = !fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Air);
 
