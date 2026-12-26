@@ -100,14 +100,25 @@ internal sealed class ProjectileRenderer
         return InkEffectBrush.Build(At, moving ? 64 : 36, 419);
     }
 
-    private static LinearGradientBrush FlightPigment(InkEffectShape shape, Point[] contour,
+    private static LinearGradientBrush FlightPigment(InkEffectShape shape, Point[][] contours,
         Color color, double opacity)
     {
         // Градиент задаётся относительно границ рисуемой геометрии, а не
         // окна. У волокон свои границы, но та же мировая ось затухания.
-        double left = contour.Min(p => p.X), top = contour.Min(p => p.Y);
-        double width = Math.Max(1e-8, contour.Max(p => p.X) - left);
-        double height = Math.Max(1e-8, contour.Max(p => p.Y) - top);
+        double left = double.PositiveInfinity, top = double.PositiveInfinity;
+        double right = double.NegativeInfinity, bottom = double.NegativeInfinity;
+        foreach (var contour in contours)
+        {
+            foreach (var p in contour)
+            {
+                if (p.X < left) left = p.X;
+                if (p.X > right) right = p.X;
+                if (p.Y < top) top = p.Y;
+                if (p.Y > bottom) bottom = p.Y;
+            }
+        }
+        double width = Math.Max(1e-8, right - left);
+        double height = Math.Max(1e-8, bottom - top);
         RelativePoint Relative(Point p) => new((p.X - left) / width,
             (p.Y - top) / height, RelativeUnit.Relative);
         Color Alpha(double amount) => Color.FromArgb(
@@ -139,7 +150,7 @@ internal sealed class ProjectileRenderer
 
         // Прозрачность меняется по единой оси, без полупрозрачных
         // перекрывающихся мазков. При исчезновении Core-снаряда шлейф исчезает с ним.
-        InkEffectBrush.Draw(context, shape, FlightPigment(shape, shape.Body, Ink, .95),
-            FlightPigment(shape, shape.Fibers.SelectMany(c => c).ToArray(), Pigment, .82));
+        InkEffectBrush.Draw(context, shape, FlightPigment(shape, [shape.Body], Ink, .95),
+            FlightPigment(shape, shape.Fibers, Pigment, .82));
     }
 }

@@ -75,15 +75,8 @@ internal static class BattleDecisionAdapter
         var selected = option ?? BattleParameters.GetDiOption(DIDirection.Neutral);
         if (!BattleParameters.Di.Contains(selected)) return null;
 
-        DIDirection direction;
-        try
-        {
-            direction = BattleParameters.GetDiDirection(selected);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
+        if (!BattleParameters.TryGetDiDirection(selected, out var direction))
             return null;
-        }
 
         if (choice.AllowedDIDirections.Count > 0 && !choice.AllowedDIDirections.Contains(direction))
             return null;
@@ -113,26 +106,14 @@ internal static class BattleDecisionAdapter
                 if (position is null || position.IsNeutral || position.Intensity is null) return null;
                 direction = position.PointsLeft == (facing == FacingDirection.Left)
                     ? MoveDirection.Forward : MoveDirection.Backward;
-                try
-                {
-                    intensity = BattleParameters.FromIntensityLevel(position.Intensity.Level);
-                }
-                catch (ArgumentOutOfRangeException)
-                {
+                if (!BattleParameters.TryFromIntensityLevel(position.Intensity.Level, out intensity))
                     return null;
-                }
                 break;
             case PickerKind.Jump:
                 if (jump is null) return null;
-                try
-                {
-                    direction = BattleParameters.GetJumpDirection(jump);
-                    intensity = BattleParameters.GetJumpIntensity(jump);
-                }
-                catch (ArgumentOutOfRangeException)
-                {
+                if (!BattleParameters.TryGetJumpDirection(jump, out direction) ||
+                    !BattleParameters.TryGetJumpIntensity(jump, out intensity))
                     return null;
-                }
                 break;
             case PickerKind.Direction:
                 if (directionPosition is null) return null;

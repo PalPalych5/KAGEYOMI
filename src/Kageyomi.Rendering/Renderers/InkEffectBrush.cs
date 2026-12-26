@@ -11,26 +11,6 @@ internal static class InkEffectBrush
     internal static double Pressure(double t) =>
         Math.Pow(Math.Max(0, Math.Sin(Math.PI * t)), .62) * (.66 + .66 * t);
 
-    public static InkEffectShape Line(Point tail, Point tip, double halfWidth, double bend, int seed,
-        bool loadedAtTail = false, int orientation = 1)
-    {
-        double dx = tip.X - tail.X, dy = tip.Y - tail.Y;
-        double length = Math.Sqrt(dx * dx + dy * dy);
-        double nx = length > 0 ? -orientation * dy / length : 0;
-        double ny = length > 0 ? orientation * dx / length : orientation;
-        Point At(double t, double w)
-        {
-            // Удар выбрасывает тушь из плотного начального пятна в
-            // вытянутый тонкий конец. Обычная кисть сужается с обеих сторон.
-            double pressure = loadedAtTail
-                ? (.64 + .65 * Math.Sin(Math.PI * t)) * Math.Pow(Math.Max(0, 1 - t), .64)
-                : Pressure(t);
-            double offset = bend * Math.Sin(Math.PI * t) + halfWidth * w * pressure;
-            return new(tail.X + dx * t + nx * offset, tail.Y + dy * t + ny * offset);
-        }
-        return Build(At, 30, seed);
-    }
-
     /// <summary>Открытый каллиграфический изгиб. Direction отражает весь рисунок по X.</summary>
     public static InkEffectShape Arc(Point center, double radius, double verticalStretch, double halfWidth,
         double angle, double sweep, int direction, int seed, double roughness = .035)
@@ -131,7 +111,7 @@ internal static class InkEffectBrush
             At(.71, -.45), At(.35, -.30)]]);
     }
 
-    private static void Fill(DrawingContext context, Color color, double opacity, Point[][] contours,
+    internal static void Fill(DrawingContext context, Color color, double opacity, Point[][] contours,
         Point[][]? gaps = null)
     {
         if (opacity <= 0) return;

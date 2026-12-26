@@ -1,36 +1,17 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
-using Avalonia.Controls;
-using Avalonia.Interactivity;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
-using Kageyomi.App.Views.Screens;
 using Kageyomi.Core;
-using SkiaSharp;
 using Xunit;
 
 namespace Kageyomi.App.Tests;
 
 public sealed class ResultsTests
 {
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KAGEYOMI.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
-    }
-
     /// <summary>
-    /// Финальный снимок через Core-маппер: нокаут и ничья пока не рассчитываются текущим
-    /// SimulationEngine, поэтому состояние финального кадра задаётся явно, а снимок
-    /// формируется тем же SnapshotMapper, что и в реальном матче.
+    /// Финальный снимок через Core-маппер для проверки всех исходов матча (включая нокаут и ничью).
     /// </summary>
     private static FrameSnapshot CreateFinalSnapshot(
         MatchOutcome outcome,

@@ -16,7 +16,7 @@ namespace Kageyomi.Core
       private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = ImmutableArray<FrameSnapshot>.Empty;
       private readonly IReadOnlyList<CombatEvent> _combatEvents = ImmutableArray<CombatEvent>.Empty;
 
-      public string RulesetVersion { get; init; } = "0.1.0";
+      public string RulesetVersion { get; init; } = Multiplayer.NetworkProtocolConstants.RulesetVersion;
 
       public required GameState InitialState
       {

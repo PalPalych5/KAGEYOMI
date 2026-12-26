@@ -168,44 +168,10 @@ internal static class AttackTrailRenderer
     // между кадрами, не зависит от масштаба камеры или случайных часов.
     private static double Noise(int seed, int index)
     {
-        unchecked
-        {
-            uint x = (uint)(seed * 747796405 + index * 2891336453L);
-            x ^= x >> 16;
-            x *= 2246822519u;
-            x ^= x >> 13;
-            x *= 3266489917u;
-            x ^= x >> 16;
-            return (x & 0xFFFFu) / 65535.0;
-        }
+        return InkEffectBrush.Noise(seed, index);
     }
 
     private static void Fill(DrawingContext context, Color color, double opacity, Point[][] contours,
-        Point[][]? gaps = null)
-    {
-        var geometry = new StreamGeometry();
-        using (var path = geometry.Open())
-        {
-            path.SetFillRule(FillRule.NonZero);
-            foreach (var points in contours)
-            {
-                path.BeginFigure(points[0], true);
-                for (int i = 1; i < points.Length; i++) path.LineTo(points[i]);
-                path.EndFigure(true);
-            }
-            if (gaps is not null)
-            {
-                foreach (var points in gaps)
-                {
-                    // Противоположное направление контура вычитает просвет
-                    // из основного мазка при NonZero fill rule.
-                    path.BeginFigure(points[^1], true);
-                    for (int i = points.Length - 2; i >= 0; i--) path.LineTo(points[i]);
-                    path.EndFigure(true);
-                }
-            }
-        }
-        byte alpha = (byte)Math.Round(255 * Math.Clamp(opacity, 0, 1));
-        context.DrawGeometry(new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B)), null, geometry);
-    }
+        Point[][]? gaps = null) =>
+        InkEffectBrush.Fill(context, color, opacity, contours, gaps);
 }

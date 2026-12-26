@@ -141,21 +141,11 @@ internal static class SetupMemoryBenchmark
             report.AppendLine($"  {label}: decode_count={count}");
     }
 
-    private static int? TryGetDecodeCount()
-    {
-        var type = Type.GetType("Kageyomi.App.Views.Screens.MatchSetupAssets");
-        if (type is null) return null;
-        var property = type.GetProperty("DecodeCount", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-        return property?.GetValue(null) as int?;
-    }
+    private static int? TryGetDecodeCount() => Kageyomi.App.Views.Screens.MatchSetupAssets.DecodeCount;
 
     private static bool TryDisposeSetupCache()
     {
-        var type = Type.GetType("Kageyomi.App.Views.Screens.MatchSetupAssets");
-        if (type is null) return false;
-        var method = type.GetMethod("Dispose", BindingFlags.Static | BindingFlags.NonPublic);
-        if (method is null) return false;
-        method.Invoke(null, null);
+        Kageyomi.App.Views.Screens.MatchSetupAssets.Dispose();
         return true;
     }
 

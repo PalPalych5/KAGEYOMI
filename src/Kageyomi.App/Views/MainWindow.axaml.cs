@@ -20,6 +20,7 @@ namespace Kageyomi.App.Views;
 public partial class MainWindow : Window
 {
     private enum MenuFocusTarget { Local, Host, Join, HowToPlay, Settings, Exit }
+    private enum ConfirmReturnTarget { None, Pause, Settings }
 
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
     private readonly Button[] _pauseMenuButtons;
@@ -44,8 +45,7 @@ public partial class MainWindow : Window
     private bool _overlayBackdropLoaded;
     private bool _pauseAssetsLoaded;
     private bool _confirmAssetsLoaded;
-    private bool _confirmReturnsToPause;
-    private bool _confirmReturnsToSettings;
+    private ConfirmReturnTarget _confirmReturnTarget;
     private MenuFocusTarget _contentMenuFocus = MenuFocusTarget.Local;
     private CancellationTokenSource? _preparation;
     private bool _isClosed;
@@ -1041,8 +1041,11 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel model) return;
         EnsureConfirmAssets();
         _pendingNavigation = action;
-        _confirmReturnsToPause = fromPause && model.IsPauseVisible;
-        _confirmReturnsToSettings = fromSettings && model.IsSettingsOpen;
+        _confirmReturnTarget = fromPause && model.IsPauseVisible
+            ? ConfirmReturnTarget.Pause
+            : fromSettings && model.IsSettingsOpen
+                ? ConfirmReturnTarget.Settings
+                : ConfirmReturnTarget.None;
         var animateScrim = !(fromPause && PauseOverlay.IsVisible);
         model.IsConfirmVisible = true;
         PauseOverlay.IsVisible = true;
@@ -1073,15 +1076,13 @@ public partial class MainWindow : Window
     {
         _pendingNavigation = null;
         _confirmHighlight.Reset();
-        var returnsToSettings = _confirmReturnsToSettings;
-        var returnsToPause = _confirmReturnsToPause;
-        _confirmReturnsToPause = false;
-        _confirmReturnsToSettings = false;
+        var returnTarget = _confirmReturnTarget;
+        _confirmReturnTarget = ConfirmReturnTarget.None;
 
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
 
-        if (returnsToSettings && DataContext is MainViewModel { IsSettingsOpen: true })
+        if (returnTarget == ConfirmReturnTarget.Settings && DataContext is MainViewModel { IsSettingsOpen: true })
         {
             PauseOverlay.IsHitTestVisible = false;
             _ = _confirmAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
@@ -1094,7 +1095,7 @@ public partial class MainWindow : Window
             });
             SettingsScreen.FocusInitial();
         }
-        else if (returnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
+        else if (returnTarget == ConfirmReturnTarget.Pause && DataContext is MainViewModel { IsPauseVisible: true })
         {
             PauseOverlay.IsVisible = true;
             PauseOverlay.IsHitTestVisible = true;
@@ -1160,8 +1161,7 @@ public partial class MainWindow : Window
         ConfirmNavigation.IsVisible = false;
         _confirmHighlight.Reset();
         PauseItems.IsVisible = false;
-        _confirmReturnsToPause = false;
-        _confirmReturnsToSettings = false;
+        _confirmReturnTarget = ConfirmReturnTarget.None;
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
         action?.Invoke();
