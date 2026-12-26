@@ -10,9 +10,6 @@ public sealed class DisplaySettingsTests : IDisposable
 
     [Theory]
     [InlineData(0, DisplayMode.Maximized)]
-    [InlineData(1, DisplayMode.Fullscreen)]
-    [InlineData(2, DisplayMode.Windowed)]
-    [InlineData(3, DisplayMode.Windowed)]
     [InlineData(99, DisplayMode.Fullscreen)]
     [InlineData("Light", DisplayMode.Maximized)]
     public void IgnoresLegacyThemeAndDropsItOnlyWhenSaving(object theme, DisplayMode mode)

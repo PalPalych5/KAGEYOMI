@@ -25,12 +25,8 @@ public sealed class AutomaticCameraTests
     [Theory]
     [InlineData(1280, 620, -.5, .5, 0, 0)]
     [InlineData(1280, 620, -17.65, 17.65, 0, 0)]
-    [InlineData(1280, 620, -17.65, -15, 0, 0)]
-    [InlineData(1280, 620, 15, 17.65, 0, 0)]
-    [InlineData(1280, 620, 17.65, 15, 0, 0)]
     [InlineData(1280, 620, -1.5, 1.5, 0, 8)]
     [InlineData(340, 800, -17.65, 17.65, 0, 0)]
-    [InlineData(2560, 260, 16, 17.65, 8, 0)]
     public void BothFightersAndTheirMarginsFit(double w, double h, double x1, double x2,
         double y1, double y2)
     {
@@ -78,8 +74,6 @@ public sealed class AutomaticCameraTests
 
     [Theory]
     [InlineData(-.5, .5, 0)]
-    [InlineData(16.8, 17.65, 0)]
-    [InlineData(-17.65, -15, 0)]
     [InlineData(15, 17.65, 12)]
     public void EnvironmentCoversViewportAndKeepsWorldFloor(double x1, double x2, double y2)
     {

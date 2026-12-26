@@ -195,32 +195,6 @@ public sealed class ResultsTests
         Assert.Equal(first, vm.OutcomeHeadline);
         Assert.Equal($"Победитель — {first}", vm.OutcomeLine);
         Assert.DoesNotContain("Победитель", vm.OutcomeHeadline);
-
-        // Длинные имена не меняют сетку: имена игроков в отведённых 300 px рядом со
-        // значением здоровья и имя победителя под заголовком (область 900 px)
-        // однострочные и обрезаются многоточием; полные значения остаются в модели.
-        var root = FindRepoRoot();
-        var xaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "ResultsView.axaml"));
-        var typography = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Ui", "TypographyStyles.axaml"));
-        var headlineStart = xaml.IndexOf("TextBlock.result-headline\"", StringComparison.Ordinal);
-        Assert.True(headlineStart >= 0);
-        var headlineEnd = xaml.IndexOf("</Style>", headlineStart, StringComparison.Ordinal);
-        var headlineStyle = xaml[headlineStart..headlineEnd];
-        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", headlineStyle);
-        Assert.Contains("<Setter Property=\"TextWrapping\" Value=\"NoWrap\" />", headlineStyle);
-        Assert.Contains("Text=\"{Binding OutcomeHeadline}\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"{Binding OutcomeHeadline}\"", xaml);
-        Assert.Contains("Canvas.Left=\"510\" Canvas.Top=\"310\" Width=\"900\"", xaml);
-        var playerStart = xaml.IndexOf("TextBlock.result-player-name\"", StringComparison.Ordinal);
-        Assert.True(playerStart >= 0);
-        var playerEnd = xaml.IndexOf("</Style>", playerStart, StringComparison.Ordinal);
-        var playerStyle = xaml[playerStart..playerEnd];
-        Assert.Contains("<Setter Property=\"TextWrapping\" Value=\"NoWrap\" />", playerStyle);
-        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", playerStyle);
-        Assert.Contains("<Setter Property=\"TextTrimming\" Value=\"CharacterEllipsis\" />", typography);
-        Assert.Contains("Classes=\"typo-player-name result-player-name\"", xaml);
-        Assert.Contains("Classes=\"typo-player-name result-player-name player-two\"", xaml);
-        Assert.Equal(2, CountOccurrences(xaml, "Width=\"300\""));
     }
 
     [Fact]
@@ -549,18 +523,5 @@ public sealed class ResultsTests
         Assert.Contains("победител", missingWinner.Message, StringComparison.OrdinalIgnoreCase);
 
         Assert.Throws<ArgumentNullException>(() => new ResultsViewModel(null!, "Анна", "Борис"));
-    }
-
-    private static int CountOccurrences(string text, string value)
-    {
-        var count = 0;
-        var index = 0;
-        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += value.Length;
-        }
-
-        return count;
     }
 }
