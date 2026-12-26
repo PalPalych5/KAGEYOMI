@@ -216,6 +216,13 @@ namespace Kageyomi.Core.Multiplayer
             await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
             throw;
          }
+         catch (Exception ex) when (ex is ObjectDisposedException or IOException &&
+             (cancellationToken.IsCancellationRequested || sessionCts.IsCancellationRequested))
+         {
+            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
+            var token = cancellationToken.IsCancellationRequested ? cancellationToken : sessionCts.Token;
+            throw new OperationCanceledException("Подключение отменено или истекло время ожидания.", ex, token);
+         }
          catch (Exception ex)
          {
             await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
@@ -367,6 +374,7 @@ namespace Kageyomi.Core.Multiplayer
       internal Task DisconnectAsync(string? reason, Func<NetworkStream, string?, Task> send)
       {
          NetworkStream? stream;
+         CancellationTokenSource? sessionCts;
          TaskCompletionSource completion;
          lock (_sync)
          {
@@ -376,11 +384,17 @@ namespace Kageyomi.Core.Multiplayer
             if (_disconnect is not null)
                return _inReceiveLoop.Value ? Task.CompletedTask : _disconnect.Task;
 
-            stream = _stream;
+            // Во время рукопожатия не отправляем Disconnect по сети и сразу отменяем ожидание,
+            // чтобы ConnectAsync завершился OperationCanceledException, а не ObjectDisposedException.
+            // В InMatch/Finished не отменяем sessionCts досрочно, чтобы не потерять первый исход чтения.
+            bool inHandshake = _status is NetworkSessionStatus.Connecting or NetworkSessionStatus.Handshaking;
+            stream = inHandshake ? null : _stream;
+            sessionCts = inHandshake ? _sessionCts : null;
             _disconnectReason = reason ?? "Сессия завершена.";
             completion = _disconnect = new(TaskCreationOptions.RunContinuationsAsynchronously);
          }
 
+         try { sessionCts?.Cancel(); } catch (ObjectDisposedException) { }
          return DisconnectCoreAsync(stream, reason, completion, send);
       }
 

@@ -561,5 +561,102 @@ namespace Kageyomi.Core.Tests
          Assert.True(hostDI > 0);
          Assert.Equal(hostDI, clientDI);
       }
+
+      [Fact]
+      public async Task Client_DisconnectDuringHandshake_ImmediatelyOnHandshakingState_CancelsReliably()
+      {
+         for (int i = 0; i < 30; i++)
+         {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start(backlog: 1);
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+            await using var client = new LanMatchClient("Client");
+            int disconnectStarted = 0;
+            int disconnectedEvents = 0;
+            Task disconnectTask = Task.CompletedTask;
+            client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
+            client.StateChanged += () =>
+            {
+               if (client.Status == NetworkSessionStatus.Handshaking &&
+                   Interlocked.Exchange(ref disconnectStarted, 1) == 0)
+               {
+                  disconnectTask = Task.Run(() => client.DisconnectAsync("Отмена при переходе в Handshaking."));
+               }
+            };
+
+            var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+            using var peer = await listener.AcceptTcpClientAsync(TestToken);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+            await disconnectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+
+            Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+            Assert.Null(client.LastError);
+            Assert.Equal(1, disconnectedEvents);
+            Assert.Null(Transport(client));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                client.ConnectAsync("127.0.0.1", port, TestToken));
+         }
+      }
+
+      [Fact]
+      public async Task Client_DisconnectAfterServerReadsHello_CancelsConnectAndReleasesSocket()
+      {
+         using var listener = new TcpListener(IPAddress.Loopback, 0);
+         listener.Start(backlog: 1);
+         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+         await using var client = new LanMatchClient("Client");
+         int disconnectedEvents = 0;
+         client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
+
+         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         using var peer = await listener.AcceptTcpClientAsync(TestToken);
+         var hello = await TcpMessageFramer.ReadMessageAsync(peer.GetStream(), TestToken);
+         Assert.NotNull(hello);
+         Assert.Equal(NetworkMessageType.Hello, hello!.Type);
+
+         await client.DisconnectAsync("Отмена после отправки Hello.");
+         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+             connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+         Assert.Null(client.LastError);
+         Assert.Equal(1, disconnectedEvents);
+         Assert.Null(Transport(client));
+         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+             client.ConnectAsync("127.0.0.1", port, TestToken));
+      }
+
+      [Fact]
+      public async Task Client_TransportAbortDuringHandshake_FaultsInsteadOfCanceling()
+      {
+         using var listener = new TcpListener(IPAddress.Loopback, 0);
+         listener.Start(backlog: 1);
+         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+         await using var client = new LanMatchClient("Client");
+         int disconnectedEvents = 0;
+         client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
+
+         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         using var peer = await listener.AcceptTcpClientAsync(TestToken);
+         var hello = await TcpMessageFramer.ReadMessageAsync(peer.GetStream(), TestToken);
+         Assert.NotNull(hello);
+
+         peer.Client.LingerState = new LingerOption(true, 0);
+         peer.Close();
+
+         var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+             connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
+
+         Assert.IsNotType<OperationCanceledException>(ex);
+         Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
+         Assert.False(string.IsNullOrWhiteSpace(client.LastError));
+         Assert.Equal(1, disconnectedEvents);
+         Assert.Null(Transport(client));
+      }
    }
 }
