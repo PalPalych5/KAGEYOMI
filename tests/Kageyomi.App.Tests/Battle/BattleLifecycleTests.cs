@@ -21,7 +21,7 @@ public sealed class BattleLifecycleTests
     [Fact]
     public async Task PauseBlocksInputAndHandoffWithoutLosingSelection()
     {
-        var battle = CreateBattle();
+        using var battle = CreateBattle();
         var wait = battle.ActionGroups.SelectMany(g => g.Options).Single(a => a.Key == "wait");
         battle.SelectAction(wait);
         battle.SetPlaybackPaused(true);
@@ -48,7 +48,7 @@ public sealed class BattleLifecycleTests
     [Fact]
     public async Task RestartClearsHiddenChoicesAndPauseStateIsPreserved()
     {
-        var battle = CreateBattle();
+        using var battle = CreateBattle();
         await SubmitWait(battle);
         Assert.True(battle.IsHandoff);
         battle.SetPlaybackPaused(true);
@@ -70,7 +70,7 @@ public sealed class BattleLifecycleTests
     [Fact]
     public async Task TimeoutPublishesOutcomeAndRestartAllowsNewMatch()
     {
-        var battle = CreateBattle(4);
+        using var battle = CreateBattle(4);
         await SubmitWait(battle);
         battle.AcceptHandoff();
         await SubmitWait(battle);
@@ -142,9 +142,9 @@ public sealed class BattleLifecycleTests
     [Fact]
     public async Task RestartDuringCoreCalculationDoesNotWaitForOldWorker()
     {
-        var simulator = new BlockingSimulator();
+        using var simulator = new BlockingSimulator();
         int sessions = 0;
-        var battle = new BattleViewModel(() => ++sessions == 1
+        using var battle = new BattleViewModel(() => ++sessions == 1
                 ? new LocalMatchSession(simulator) : new LocalMatchSession(),
             () => new FramePlaybackController((_, _) => Task.CompletedTask));
         await SubmitWait(battle);
@@ -179,10 +179,10 @@ public sealed class BattleLifecycleTests
     [Fact]
     public async Task SimulationFailureRequiresRestartAndShowsAnError()
     {
-        var simulator = new BlockingSimulator { ThrowOnResolve = true };
+        using var simulator = new BlockingSimulator { ThrowOnResolve = true };
         simulator.Release.Set();
         int sessions = 0;
-        var battle = new BattleViewModel(() => ++sessions == 1
+        using var battle = new BattleViewModel(() => ++sessions == 1
                 ? new LocalMatchSession(simulator) : new LocalMatchSession(),
             () => new FramePlaybackController((_, _) => Task.CompletedTask));
         await SubmitWait(battle);
@@ -199,13 +199,14 @@ public sealed class BattleLifecycleTests
         Assert.True(battle.CanEdit);
     }
 
-    private sealed class BlockingSimulator : IGameSimulator
+    private sealed class BlockingSimulator : IGameSimulator, IDisposable
     {
         private readonly SimulationEngine _engine = new();
         public TaskCompletionSource<bool> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<bool> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public ManualResetEventSlim Release { get; } = new(false);
         public bool ThrowOnResolve { get; init; }
+        public void Dispose() => Release.Dispose();
 
         public GameState CreateInitialState(int timeLimitFrames = SimulationConstants.DefaultMatchTimeLimitFrames) =>
             _engine.CreateInitialState(timeLimitFrames);

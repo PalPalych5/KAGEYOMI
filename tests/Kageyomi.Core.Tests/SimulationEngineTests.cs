@@ -338,6 +338,10 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(MatchEndReason.TimeExpired, drawResult.Outcome.Reason);
          Assert.True(drawResult.State.IsDraw);
          Assert.Contains(drawResult.CombatEvents, e => e.Type == CombatEventType.Draw);
+         Assert.Equal(FighterAnimationState.Idle, drawResult.FrameSnapshots[^1].Player1.AnimationState);
+         Assert.Equal(FighterAnimationState.Idle, drawResult.FrameSnapshots[^1].Player2.AnimationState);
+         Assert.NotEqual(FighterAnimationState.Victory, drawResult.FrameSnapshots[^1].Player1.AnimationState);
+         Assert.NotEqual(FighterAnimationState.Defeat, drawResult.FrameSnapshots[^1].Player2.AnimationState);
       }
 
       [Fact]

@@ -89,31 +89,29 @@ internal static class UiTestThread
                 return;
             }
 
-            using var signal = new ManualResetEventSlim(false);
-            ExceptionDispatchInfo? error = null;
+            // TaskCompletionSource вместо ManualResetEventSlim: после таймаута Wait(10s)
+            // нет объекта ОС, который можно преждевременно Dispose() до выполнения делегата.
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             bool posted = TryPost(_ =>
             {
                 try
                 {
                     d(state);
+                    completion.TrySetResult();
                 }
                 catch (Exception caught)
                 {
-                    error = ExceptionDispatchInfo.Capture(caught);
-                }
-                finally
-                {
-                    signal.Set();
+                    completion.TrySetException(caught);
                 }
             }, null);
 
             if (!posted)
                 throw new InvalidOperationException("UI test thread synchronization context has already completed.");
 
-            if (!signal.Wait(TimeSpan.FromSeconds(10)))
+            if (!completion.Task.Wait(TimeSpan.FromSeconds(10)))
                 throw new TimeoutException("UI test thread Send() timed out waiting for the owner thread.");
 
-            error?.Throw();
+            completion.Task.GetAwaiter().GetResult();
         }
 
         public void PumpUntilCompleted(Task task)
