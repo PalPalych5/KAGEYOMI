@@ -8,9 +8,9 @@ namespace Kageyomi.App.ViewModels;
 /// <summary>
 /// ViewModel экрана настроек: управляет параметрами экрана, игры и звука,
 /// отложенным сохранением громкости при перетаскивании ползунков и
-/// точкой подключения звуковой подсистемы (Issue #45).
+/// и подключением звуковой подсистемы.
 /// </summary>
-public sealed class SettingsViewModel : ReactiveObject, IDisposable
+public class SettingsViewModel : ReactiveObject, IDisposable
 {
     public const int DefaultSaveDebounceMs = 250;
 
@@ -160,7 +160,7 @@ public sealed class SettingsViewModel : ReactiveObject, IDisposable
 
     /// <summary>
     /// Есть ли отложенная запись громкости после перетаскивания ползунка.
-    /// Секция «Звук» показывается всегда; звуковая подсистема (Issue #45)
+    /// Секция «Звук» показывается всегда; звуковая подсистема
     /// подключается через наблюдателя и получает актуальные значения.
     /// </summary>
     public bool HasPendingSave
@@ -180,7 +180,7 @@ public sealed class SettingsViewModel : ReactiveObject, IDisposable
     public void ToggleActionNames() => ShowActionNames = !ShowActionNames;
 
     /// <summary>
-    /// Подключает наблюдателя звуковой подсистемы (Issue #45) и немедленно передаёт
+    /// Подключает наблюдателя звуковой подсистемы и немедленно передаёт
     /// ему текущие настройки.
     /// </summary>
     public void AttachAudioObserver(IAudioSettingsObserver observer)

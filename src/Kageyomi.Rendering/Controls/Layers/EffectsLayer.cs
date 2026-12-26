@@ -10,11 +10,8 @@ namespace Kageyomi.Rendering.Controls.Layers;
 /// <summary>
 /// Независимый слой визуальных эффектов.
 /// </summary>
-internal sealed class EffectsLayer : Control
+internal class EffectsLayer : Control
 {
-
-    internal static bool SkipEmptyInvalidation { get; set; } = true;
-
     private readonly FrameEffectsRenderer _renderer = new();
 
     private RenderFrame _frame;
@@ -41,7 +38,7 @@ internal sealed class EffectsLayer : Control
     public void UpdateCamera(in CoordinateTransform camera)
     {
         _camera = camera;
-        if (!SkipEmptyInvalidation || _frame.Impact is { IsVisible: true } ||
+        if (_frame.Impact is { IsVisible: true } ||
             _frame.CombatEffects is { Count: > 0 } || _frame.Projectiles is { Count: > 0 } ||
             _frame.Player1.AttackTrail.HasStroke || _frame.Player2.AttackTrail.HasStroke)
             InvalidateVisual();

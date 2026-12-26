@@ -9,7 +9,7 @@ namespace Kageyomi.App.ViewModels;
 /// Состояние экрана результатов матча для биндинга. Все подписи и значения вычисляются
 /// один раз из <see cref="MatchResultSummary"/>; экран не запрашивает Core и не меняет матч.
 /// </summary>
-public sealed class ResultsViewModel : ReactiveObject
+public class ResultsViewModel : ReactiveObject
 {
     private bool _localRematchRequested;
     private bool _opponentRematchRequested;

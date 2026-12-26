@@ -12,7 +12,7 @@ namespace Kageyomi.App.Audio;
 /// нативных вызовов: если драйвер завис, Dispose возвращается по тайм-ауту, а безопасная
 /// очистка выполняется отложенно после возвращения вызова.
 /// </summary>
-internal sealed class WaveOutAudioOutput : IAudioOutput
+internal class WaveOutAudioOutput : IAudioOutput
 {
     private const int DefaultBufferCount = 3;
     private const int DefaultBufferMilliseconds = 15;

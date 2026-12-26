@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -12,7 +12,7 @@ namespace Kageyomi.Core.Multiplayer
    /// Клиент LAN-матча (Player2). Принимает авторитетные кадры, события и состояния от хоста,
    /// сохраняя идентичную историю MatchRecord и предоставляя копию публичного состояния для Predict.
    /// </summary>
-   public sealed class LanMatchClient : INetworkMatchSession
+   public class LanMatchClient : INetworkMatchSession
    {
       private readonly IGameSimulator _simulator;
       private readonly IActionCatalog _catalog;

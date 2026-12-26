@@ -294,7 +294,8 @@ public partial class BattleView : UserControl
                 Dispatcher.UIThread.Post(() =>
                 {
                     _tooltipCloseQueued = false;
-                    CloseTooltips();
+                    if (this.IsAttachedToVisualTree())
+                        CloseTooltips();
                 });
             }
         }

@@ -7,7 +7,7 @@ namespace Kageyomi.App.Multiplayer;
 
 // Состояние UI-потока для упорядоченного набора участников из окна решений.
 // Подтверждённые выборы никогда не попадают в публичное состояние представления.
-internal sealed class LocalDecisionCollection<TPlayer, TChoice>
+internal class LocalDecisionCollection<TPlayer, TChoice>
     where TPlayer : notnull
 {
     private readonly TPlayer[] _players;

@@ -26,8 +26,7 @@ public sealed class EffectsAndArenaLayerTests
             Player2: new RenderFighter(1.5, 0, -1),
             Impact: null);
 
-        // Без эффекта удара обновление камеры безопасно пропускается даже при SkipEmptyInvalidation = true.
-        EffectsLayer.SkipEmptyInvalidation = true;
+        // Без эффекта удара обновление камеры безопасно пропускается.
         layer.UpdateFrame(in baseFrame);
         layer.UpdateCamera(in camera);
 
@@ -61,7 +60,6 @@ public sealed class EffectsAndArenaLayerTests
         var layer = new ArenaLayer();
         var camera = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9);
 
-        ArenaLayer.SkipEmptyInvalidation = true;
         layer.UpdateCamera(in camera, showGrid: false);
         layer.UpdateCamera(in camera, showGrid: true);
         layer.UpdateCamera(in camera, showGrid: false);

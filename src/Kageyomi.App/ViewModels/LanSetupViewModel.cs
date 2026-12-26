@@ -25,7 +25,7 @@ public enum LanSetupPhase
 /// основное действие недоступно, и экран ничего не имитирует. Ожидание, подключение,
 /// отмена и ошибка являются реальными состояниями ожидания коннектора.
 /// </summary>
-public sealed class LanSetupViewModel : ReactiveObject
+public class LanSetupViewModel : ReactiveObject
 {
     internal const string DefaultFailureDetail = "Соединение не установлено. Попробуйте ещё раз.";
 
@@ -54,7 +54,7 @@ public sealed class LanSetupViewModel : ReactiveObject
 
     /// <param name="mode">Создание матча (Host) или подключение к хосту (Join).</param>
     /// <param name="connector">
-    /// Контракт будущей сетевой сессии Issue #35. Пока он не передан, основное действие
+    /// Контракт сетевого подключения. Пока он не передан, основное действие
     /// недоступно: ожидание и подключение не изображаются без реального транспорта.
     /// </param>
     /// <param name="localAddressProvider">

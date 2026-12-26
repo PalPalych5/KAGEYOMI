@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,7 +13,7 @@ namespace Kageyomi.Core.Multiplayer
    /// Авторитетный хост LAN-матча (управляет Player1 и рассчитывает симуляцию через IGameSimulator).
    /// Подтверждённый выбор хоста никогда не отправляется клиенту до разрешения окна.
    /// </summary>
-   public sealed class LanMatchHost : INetworkMatchSession
+   public class LanMatchHost : INetworkMatchSession
    {
       private readonly IGameSimulator _simulator;
       private readonly int _timeLimitFrames;

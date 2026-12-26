@@ -5,10 +5,8 @@ using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.Rendering.Controls.Layers;
 
-internal sealed class ArenaLayer : Control
+internal class ArenaLayer : Control
 {
-    internal static bool SkipEmptyInvalidation { get; set; } = true;
-
     private CoordinateTransform _camera;
     private bool _showGrid;
 
@@ -19,7 +17,7 @@ internal sealed class ArenaLayer : Control
 
     public void UpdateCamera(in CoordinateTransform camera, bool showGrid)
     {
-        var shouldRedraw = !SkipEmptyInvalidation || showGrid || _showGrid;
+        var shouldRedraw = showGrid || _showGrid;
         _camera = camera;
         _showGrid = showGrid;
         if (shouldRedraw)

@@ -61,7 +61,7 @@ internal interface IWaveOutNativeApi
     uint WaveOutReset(IntPtr device);
 }
 
-internal sealed class WinMmWaveOutNativeApi : IWaveOutNativeApi
+internal class WinMmWaveOutNativeApi : IWaveOutNativeApi
 {
     public uint WaveOutOpen(
         out IntPtr device,

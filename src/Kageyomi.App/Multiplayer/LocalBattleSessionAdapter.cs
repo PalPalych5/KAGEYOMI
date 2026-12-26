@@ -9,7 +9,7 @@ namespace Kageyomi.App.Multiplayer;
 /// Адаптер локальной сессии <see cref="LocalMatchSession"/> к единому контракту <see cref="IBattleSession"/>.
 /// Сохраняет исходное поведение локального матча и передачи управления.
 /// </summary>
-internal sealed class LocalBattleSessionAdapter : IBattleSession
+internal class LocalBattleSessionAdapter : IBattleSession
 {
     private readonly LocalMatchSession _session;
 

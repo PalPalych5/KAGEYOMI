@@ -12,7 +12,7 @@ namespace Kageyomi.App.Audio;
 /// события по логическому ключу кадра и при перемотке/перезапуске синхронизирует
 /// детектор без воспроизведения пропущенного звукового ряда.
 /// </summary>
-internal sealed class ReplayAudioAdapter : IDisposable
+internal class ReplayAudioAdapter : IDisposable
 {
     private readonly BattleAudioFeed _feed;
     private readonly ReplayViewModel _replay;

@@ -20,7 +20,7 @@ public enum AudioChannel
 
 /// <summary>
 /// Модель пользовательских настроек звука (0–100% на канал).
-/// Значения хранятся независимо от звуковой подсистемы (Issue #45).
+/// Значения хранятся независимо от звуковой подсистемы.
 /// </summary>
 public sealed record AudioSettings(
     int MasterVolume,
@@ -84,7 +84,7 @@ public sealed record AudioSettings(
 }
 
 /// <summary>
-/// Точка подключения будущей звуковой подсистемы (Issue #45).
+/// Наблюдатель изменений настроек громкости.
 /// Наблюдатель получает актуальные значения каналов при подключении и изменениях.
 /// </summary>
 public interface IAudioSettingsObserver

@@ -15,7 +15,7 @@ using Kageyomi.Core;
 
 namespace Kageyomi.App.ViewModels;
 
-public sealed class BattleViewModel : ReactiveObject
+public class BattleViewModel : ReactiveObject
 {
     private readonly Func<IBattleSession> _createSession;
     private readonly Func<FramePlaybackController> _createPlayback;

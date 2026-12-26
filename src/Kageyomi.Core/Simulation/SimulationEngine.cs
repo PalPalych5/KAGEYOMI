@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Kageyomi.Core
 {
-   public sealed class SimulationEngine : IGameSimulator
+   public class SimulationEngine : IGameSimulator
    {
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();

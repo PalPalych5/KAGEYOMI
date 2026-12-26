@@ -10,9 +10,9 @@ namespace Kageyomi.App.ViewModels;
 /// <summary>
 /// Состояние панели прогноза для привязки данных. Панель показывает только то, что передал
 /// внешний контроллер: готовый PredictionResult, базовый снимок и выбранную гипотезу.
-/// Расчёт прогноза, набор доступных гипотез и подписи действий остаются за контроллером (Issue #40).
+/// Расчёт прогноза, набор доступных гипотез и подписи действий остаются за контроллером.
 /// </summary>
-public sealed class PredictionPanelViewModel : ReactiveObject
+public class PredictionPanelViewModel : ReactiveObject
 {
     public const string DefaultEmptyStateText = "Прогноз ещё не рассчитан.";
     public const string StaleMessage = "Условия изменились — прогноз устарел. Выполните расчёт заново.";

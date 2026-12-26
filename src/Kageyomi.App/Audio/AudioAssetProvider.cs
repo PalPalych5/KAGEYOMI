@@ -14,7 +14,7 @@ internal interface IAudioAssetProvider
 }
 
 /// <summary>Загружает WAV-файлы из Avalonia-ресурсов сборки приложения.</summary>
-internal sealed class AvaloniaAudioAssetProvider : IAudioAssetProvider
+internal class AvaloniaAudioAssetProvider : IAudioAssetProvider
 {
     public Stream Open(string relativePath) =>
         AssetLoader.Open(new Uri(AudioCatalog.AssetRoot + relativePath));
@@ -26,7 +26,7 @@ internal sealed class AvaloniaAudioAssetProvider : IAudioAssetProvider
 /// одного файла объединяются, неудачная загрузка временно кэшируется с ограниченным
 /// экспоненциальным backoff и после истечения задержки допускает повтор.
 /// </summary>
-internal sealed class AudioClipRepository : IDisposable
+internal class AudioClipRepository : IDisposable
 {
     private readonly IAudioAssetProvider _provider;
     private readonly object _gate = new();

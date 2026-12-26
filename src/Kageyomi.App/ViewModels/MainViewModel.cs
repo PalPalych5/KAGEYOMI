@@ -30,7 +30,7 @@ public enum AppScreen
     Replay
 }
 
-public sealed class MainViewModel : ReactiveObject, IDisposable
+public class MainViewModel : ReactiveObject, IDisposable
 {
     private const string SettingsDirectoryName = "Kageyomi";
     private const string LegacySettingsDirectoryName = "YomiLite";
@@ -165,7 +165,7 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
     }
 
     /// <summary>
-    /// Точка подключения будущей звуковой подсистемы (Issue #45).
+    /// Подключает наблюдателя звуковой подсистемы.
     /// Наблюдатель сразу получает актуальные значения; секция «Звук» видна всегда.
     /// </summary>
     public void AttachAudioSettingsObserver(IAudioSettingsObserver observer) =>
@@ -311,7 +311,7 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
         return true;
     }
 
-    /// <summary>Открывает экран создания LAN-матча. Сетевой транспорт подключается отдельно (Issue #35).</summary>
+    /// <summary>Открывает экран создания LAN-матча.</summary>
     public bool OpenLanHost()
     {
         if (Battle is not null || IsSettingsOpen)

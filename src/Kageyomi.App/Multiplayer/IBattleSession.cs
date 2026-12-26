@@ -55,7 +55,7 @@ internal interface IBattleSession : IAsyncDisposable
 
     /// <summary>
     /// Возвращает изолированную копию публичного <see cref="GameState"/> без скрытых
-    /// решений соперника (точка расширения для прогнозирования, Issue #40).
+    /// решений соперника для расчёта прогноза.
     /// </summary>
     GameState? GetPublicStateCopy();
 
@@ -66,7 +66,7 @@ internal interface IBattleSession : IAsyncDisposable
     PredictionResult Predict(PredictionRequest request) => new SimulationEngine().Predict(request);
 
     /// <summary>
-    /// Возвращает копию истории матча для повтора и проверки синхронизации (Issue #41).
+    /// Возвращает копию истории матча для повтора и проверки синхронизации.
     /// </summary>
     MatchRecord? GetMatchRecordCopy();
 

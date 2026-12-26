@@ -6,7 +6,7 @@ using Avalonia.Interactivity;
 namespace Kageyomi.App.Audio;
 
 /// <summary>Аргументы запроса звука интерфейса через визуальное дерево.</summary>
-public sealed class UiAudioRequestedEventArgs : RoutedEventArgs
+public class UiAudioRequestedEventArgs : RoutedEventArgs
 {
     public UiAudioRequestedEventArgs(RoutedEvent routedEvent, AudioUiCue cue)
         : base(routedEvent)

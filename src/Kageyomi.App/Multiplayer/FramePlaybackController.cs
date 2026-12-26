@@ -12,7 +12,7 @@ namespace Kageyomi.App.Multiplayer;
 /// Все операции выполняются в контексте владельца (в приложении — UI-поток).
 /// Не рассчитывает игровые правила, не зависит от Avalonia и не хранит GameState.
 /// </summary>
-internal sealed class FramePlaybackController
+internal class FramePlaybackController
 {
     private static readonly double FrameIntervalMs =
         1000.0 / SimulationConstants.FramesPerSecond;

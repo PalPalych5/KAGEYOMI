@@ -8,7 +8,7 @@ namespace Kageyomi.App.ViewModels;
 /// Строка адреса на экране создания матча. Хранит происхождение адреса для компактной
 /// подписи и локальное состояние копирования, не открывая сетевых соединений.
 /// </summary>
-public sealed class LanAddressOption : ReactiveObject
+public class LanAddressOption : ReactiveObject
 {
     private bool _isCopied;
 
