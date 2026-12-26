@@ -8,6 +8,8 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
 using ReactiveUI;
+using ReactiveUI.Binding;
+using ReactiveUI.Primitives;
 
 namespace Kageyomi.App.ViewModels;
 
@@ -48,6 +50,9 @@ public class MainViewModel : ReactiveObject, IDisposable
     private readonly ILanMatchConnector _lanConnector;
     private LanSetupViewModel? _lanHostSetup;
     private LanSetupViewModel? _lanJoinSetup;
+    private readonly ObservableAsPropertyHelper<bool> _isMainMenuVisible;
+    private readonly ObservableAsPropertyHelper<bool> _isPauseVisible;
+    private readonly ObservableAsPropertyHelper<bool> _isPauseOverlayVisible;
 
     private readonly SettingsViewModel _settings;
     private IGameAudio? _audio;
@@ -106,6 +111,16 @@ public class MainViewModel : ReactiveObject, IDisposable
             },
             saveDebounceMs: settingsSaveDebounceMs);
         _settings.PropertyChanged += OnSettingsPropertyChanged;
+
+        _isMainMenuVisible = this.WhenAnyValue(x => x.CurrentScreen, x => x.IsSettingsOpen,
+                (screen, settingsOpen) => screen == AppScreen.MainMenu && !settingsOpen)
+            .ToProperty(this, x => x.IsMainMenuVisible);
+        _isPauseVisible = this.WhenAnyValue(x => x.CurrentScreen, x => x.IsBattleMenuOpen, x => x.IsSettingsOpen,
+                (screen, menuOpen, settingsOpen) => screen == AppScreen.Battle && menuOpen && !settingsOpen)
+            .ToProperty(this, x => x.IsPauseVisible);
+        _isPauseOverlayVisible = this.WhenAnyValue(x => x.IsPauseVisible, x => x.IsConfirmVisible,
+                (pauseVisible, confirmVisible) => pauseVisible || confirmVisible)
+            .ToProperty(this, x => x.IsPauseOverlayVisible);
     }
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -152,9 +167,6 @@ public class MainViewModel : ReactiveObject, IDisposable
             this.RaiseAndSetIfChanged(ref _isSettingsOpen, value);
             if (!value)
                 _settings.FlushPendingSave();
-            this.RaisePropertyChanged(nameof(IsMainMenuVisible));
-            this.RaisePropertyChanged(nameof(IsPauseVisible));
-            this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         }
     }
 
@@ -197,6 +209,9 @@ public class MainViewModel : ReactiveObject, IDisposable
     public void Dispose()
     {
         _settings.PropertyChanged -= OnSettingsPropertyChanged;
+        _isMainMenuVisible.Dispose();
+        _isPauseVisible.Dispose();
+        _isPauseOverlayVisible.Dispose();
         _lanHostSetup?.CancelConnection();
         _lanJoinSetup?.CancelConnection();
         if (_lanConnector is LanMatchConnector connector)
@@ -233,7 +248,6 @@ public class MainViewModel : ReactiveObject, IDisposable
             this.RaiseAndSetIfChanged(ref _battle, value);
             this.RaisePropertyChanged(nameof(HasBattle));
             this.RaisePropertyChanged(nameof(CanRestartCurrentMatch));
-            this.RaisePropertyChanged(nameof(IsMainMenuVisible));
             this.RaisePropertyChanged(nameof(IsBattleVisible));
             BattleChanged?.Invoke(value);
         }
@@ -247,7 +261,7 @@ public class MainViewModel : ReactiveObject, IDisposable
     public LanSetupViewModel LanHostSetup => _lanHostSetup ??= new LanSetupViewModel(LanSetupMode.Host, _lanConnector);
     public LanSetupViewModel LanJoinSetup => _lanJoinSetup ??= new LanSetupViewModel(LanSetupMode.Join, _lanConnector);
 
-    public bool IsMainMenuVisible => CurrentScreen == AppScreen.MainMenu && !IsSettingsOpen;
+    public bool IsMainMenuVisible => _isMainMenuVisible.Value;
 
     public bool HasBattle => Battle is not null;
 
@@ -267,14 +281,12 @@ public class MainViewModel : ReactiveObject, IDisposable
             if (_isBattleMenuOpen == value) return;
             this.RaiseAndSetIfChanged(ref _isBattleMenuOpen, value);
             Battle?.SetPlaybackPaused(value);
-            this.RaisePropertyChanged(nameof(IsPauseVisible));
-            this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
             BattlePauseChanged?.Invoke(value);
         }
     }
 
-    public bool IsPauseVisible => CurrentScreen == AppScreen.Battle && IsBattleMenuOpen && !IsSettingsOpen;
-    public bool IsPauseOverlayVisible => IsPauseVisible || IsConfirmVisible;
+    public bool IsPauseVisible => _isPauseVisible.Value;
+    public bool IsPauseOverlayVisible => _isPauseOverlayVisible.Value;
 
     /// <summary>
     /// Общий диалог подтверждения. Может открываться как поверх паузы, так и поверх
@@ -287,7 +299,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         {
             if (_isConfirmVisible == value) return;
             this.RaiseAndSetIfChanged(ref _isConfirmVisible, value);
-            this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         }
     }
 
@@ -548,11 +559,8 @@ public class MainViewModel : ReactiveObject, IDisposable
         var previous = _currentScreen;
         _currentScreen = screen;
         this.RaisePropertyChanged(nameof(CurrentScreen));
-        this.RaisePropertyChanged(nameof(IsMainMenuVisible));
         this.RaisePropertyChanged(nameof(IsBattleVisible));
         this.RaisePropertyChanged(nameof(IsContentScreenVisible));
-        this.RaisePropertyChanged(nameof(IsPauseVisible));
-        this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         ScreenChanged?.Invoke(previous, screen);
     }
 }

@@ -21,6 +21,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable
 
     private Timer? _debounceTimer;
     private bool _hasPendingSave;
+    private bool _suppressSave;
     private bool _disposed;
 
     private bool _showActionNames;
@@ -198,76 +199,27 @@ public class SettingsViewModel : ReactiveObject, IDisposable
     {
         var defaults = UserSettings.Default;
         var audio = defaults.Audio;
+        var previousAudio = AudioSettings;
 
-        var modeChanged = _displayMode != defaults.Mode;
-        var gridChanged = _showArenaGrid != defaults.ShowArenaGrid;
-        var namesChanged = _showActionNames != defaults.ShowActionNames;
-
-        var masterChanged = _masterVolume != audio.MasterVolume;
-        var musicChanged = _musicVolume != audio.MusicVolume;
-        var ambienceChanged = _ambienceVolume != audio.AmbienceVolume;
-        var combatChanged = _combatSfxVolume != audio.CombatSfxVolume;
-        var uiChanged = _uiSfxVolume != audio.UiSfxVolume;
-
-        _displayMode = defaults.Mode;
-        _showArenaGrid = defaults.ShowArenaGrid;
-        _showActionNames = defaults.ShowActionNames;
-
-        _masterVolume = audio.MasterVolume;
-        _musicVolume = audio.MusicVolume;
-        _ambienceVolume = audio.AmbienceVolume;
-        _combatSfxVolume = audio.CombatSfxVolume;
-        _uiSfxVolume = audio.UiSfxVolume;
-
-        if (modeChanged)
+        _suppressSave = true;
+        try
         {
-            this.RaisePropertyChanged(nameof(DisplayMode));
-            this.RaisePropertyChanged(nameof(DisplayModeLabel));
+            DisplayMode = defaults.Mode;
+            ShowArenaGrid = defaults.ShowArenaGrid;
+            ShowActionNames = defaults.ShowActionNames;
+            MasterVolume = audio.MasterVolume;
+            MusicVolume = audio.MusicVolume;
+            AmbienceVolume = audio.AmbienceVolume;
+            CombatSfxVolume = audio.CombatSfxVolume;
+            UiSfxVolume = audio.UiSfxVolume;
         }
-        if (gridChanged)
+        finally
         {
-            this.RaisePropertyChanged(nameof(ShowArenaGrid));
-            this.RaisePropertyChanged(nameof(ArenaGridLabel));
-        }
-        if (namesChanged)
-        {
-            this.RaisePropertyChanged(nameof(ShowActionNames));
-            this.RaisePropertyChanged(nameof(ActionNamesLabel));
-            _onActionNamesChanged?.Invoke(_showActionNames);
+            _suppressSave = false;
         }
 
-        if (masterChanged)
-        {
-            this.RaisePropertyChanged(nameof(MasterVolume));
-            this.RaisePropertyChanged(nameof(MasterVolumeLabel));
-        }
-        if (musicChanged)
-        {
-            this.RaisePropertyChanged(nameof(MusicVolume));
-            this.RaisePropertyChanged(nameof(MusicVolumeLabel));
-        }
-        if (ambienceChanged)
-        {
-            this.RaisePropertyChanged(nameof(AmbienceVolume));
-            this.RaisePropertyChanged(nameof(AmbienceVolumeLabel));
-        }
-        if (combatChanged)
-        {
-            this.RaisePropertyChanged(nameof(CombatSfxVolume));
-            this.RaisePropertyChanged(nameof(CombatSfxVolumeLabel));
-        }
-        if (uiChanged)
-        {
-            this.RaisePropertyChanged(nameof(UiSfxVolume));
-            this.RaisePropertyChanged(nameof(UiSfxVolumeLabel));
-        }
-
-        var anyAudioChanged = masterChanged || musicChanged || ambienceChanged || combatChanged || uiChanged;
-        if (anyAudioChanged)
-        {
-            this.RaisePropertyChanged(nameof(AudioSettings));
+        if (AudioSettings != previousAudio)
             _audioObserver?.Apply(AudioSettings);
-        }
 
         SaveImmediately();
     }
@@ -298,12 +250,16 @@ public class SettingsViewModel : ReactiveObject, IDisposable
         this.RaiseAndSetIfChanged(ref field, clamped, propertyName);
         this.RaisePropertyChanged(labelPropertyName);
         this.RaisePropertyChanged(nameof(AudioSettings));
-        _audioObserver?.Apply(AudioSettings);
+        if (!_suppressSave)
+            _audioObserver?.Apply(AudioSettings);
         ScheduleDebouncedSave();
     }
 
     private void ScheduleDebouncedSave()
     {
+        if (_suppressSave)
+            return;
+
         if (_saveDebounce == TimeSpan.Zero)
         {
             SaveImmediately();
@@ -321,6 +277,9 @@ public class SettingsViewModel : ReactiveObject, IDisposable
 
     private void SaveImmediately()
     {
+        if (_suppressSave)
+            return;
+
         lock (_saveSync)
         {
             _debounceTimer?.Change(Timeout.Infinite, Timeout.Infinite);
