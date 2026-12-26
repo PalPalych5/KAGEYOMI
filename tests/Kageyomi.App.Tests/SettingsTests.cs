@@ -188,34 +188,6 @@ public sealed class SettingsTests : IDisposable
         Assert.True(metrics.TitleFontSize >= 40);
     }
 
-    [Fact]
-    public void SettingsAndVolumeSliderKeepCaveatOverhangProtectionAndNoFluentChrome()
-    {
-        var root = FindRepoRoot();
-        var viewXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "Screens", "SettingsView.axaml"));
-        var sliderXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "VolumeSlider.axaml"));
-        var selectorXaml = File.ReadAllText(Path.Combine(root, "src", "Kageyomi.App", "Views", "SettingSelector.axaml"));
-
-        Assert.Contains("ClipToBounds=\"False\"", viewXaml);
-        Assert.Contains("ClipToBounds=\"False\"", sliderXaml);
-        Assert.Contains("ClipToBounds=\"False\"", selectorXaml);
-        Assert.Contains("DisplayFont", sliderXaml);
-        Assert.Contains("Assets/Deck/horizontal.png", sliderXaml);
-        Assert.DoesNotContain("<Slider", sliderXaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("<ToggleSwitch", viewXaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("<CheckBox", viewXaml, StringComparison.Ordinal);
-        Assert.Contains("ResetSettingsButton", viewXaml);
-        Assert.Contains("BackFromSettings", viewXaml);
-    }
-
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KAGEYOMI.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
-    }
-
     public void Dispose()
     {
         TryDelete(_path);

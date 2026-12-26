@@ -522,10 +522,7 @@ public sealed class AudioIntegrationTests : IDisposable
         panel.Children.Add(view);
         UiAudioRouting.Attach(panel, cue => cues.Add(cue));
 
-        typeof(Button).GetMethod(
-            "OnClick",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .Invoke(button, null);
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         UiAudio.Request(view, AudioUiCue.Confirm);
         UiAudio.Request(button, AudioUiCue.Back);
 

@@ -6,7 +6,7 @@ namespace Kageyomi.App.Tests;
 
 public sealed class DisplaySettingsTests : IDisposable
 {
-    private readonly string _path = Path.GetTempFileName();
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"kageyomi-display-{Guid.NewGuid():N}.json");
 
     [Theory]
     [InlineData(0, DisplayMode.Maximized)]

@@ -4,17 +4,24 @@ namespace Kageyomi.AudioTool.Tests;
 
 public sealed class AudioProcessorTests : IDisposable
 {
-    private readonly string _tempDir;
+    private string? _tempDir;
 
-    public AudioProcessorTests()
+    private string TempDir
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), $"kageyomi-audioproc-tests-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_tempDir);
+        get
+        {
+            if (_tempDir is null)
+            {
+                _tempDir = Path.Combine(Path.GetTempPath(), $"kageyomi-audioproc-tests-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(_tempDir);
+            }
+            return _tempDir;
+        }
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_tempDir))
+        if (_tempDir is not null && Directory.Exists(_tempDir))
             Directory.Delete(_tempDir, recursive: true);
     }
 
@@ -110,8 +117,8 @@ public sealed class AudioProcessorTests : IDisposable
     public void WriteWavPcm16Atomic_IsDeterministicAndRoundTripsMetrics()
     {
         var buffer = Sine(22050, 440.0, durationSeconds: 0.25, amplitude: 0.5);
-        var path1 = Path.Combine(_tempDir, "out1.wav");
-        var path2 = Path.Combine(_tempDir, "out2.wav");
+        var path1 = Path.Combine(TempDir, "out1.wav");
+        var path2 = Path.Combine(TempDir, "out2.wav");
 
         AudioProcessor.WriteWavPcm16Atomic(path1, buffer);
         AudioProcessor.WriteWavPcm16Atomic(path2, buffer);
@@ -152,7 +159,7 @@ public sealed class AudioProcessorTests : IDisposable
     [Fact]
     public void DecodeMp3AndOgg_RejectCorruptData()
     {
-        var badMp3 = Path.Combine(_tempDir, "bad.mp3");
+        var badMp3 = Path.Combine(TempDir, "bad.mp3");
         File.WriteAllBytes(badMp3, "<!DOCTYPE html><html>not mp3</html>"u8.ToArray());
         Assert.ThrowsAny<Exception>(() => AudioProcessor.DecodeMp3(badMp3));
 
