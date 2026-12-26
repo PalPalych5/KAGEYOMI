@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 [assembly: InternalsVisibleTo("Kageyomi.Core.Tests")]
 
 namespace Kageyomi.Core
@@ -95,10 +96,10 @@ namespace Kageyomi.Core
    /// </summary>
    public readonly record struct IntRect(int X, int Y, int Width, int Height)
    {
-      public int Right => X + Width;
-      public int Top => Y + Height;
-      public bool HasArea => Width > 0 && Height > 0;
-      public IntVector2 Center => new(X + Width / 2, Y + Height / 2);
+      [JsonIgnore] public int Right => X + Width;
+      [JsonIgnore] public int Top => Y + Height;
+      [JsonIgnore] public bool HasArea => Width > 0 && Height > 0;
+      [JsonIgnore] public IntVector2 Center => new(X + Width / 2, Y + Height / 2);
 
       public bool Intersects(IntRect other) =>
           HasArea &&

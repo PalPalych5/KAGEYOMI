@@ -185,8 +185,8 @@ namespace Kageyomi.Core.Multiplayer
                throw new InvalidOperationException("Несовместимая версия протокола или правил хоста.");
             }
 
-            var initialState = NetworkMapper.ToDomain(accepted.InitialState, _catalog);
-            var initialSnapshot = NetworkMapper.ToDomain(accepted.InitialSnapshot, _catalog);
+            var initialState = NetworkMapper.ToDomain(accepted.InitialState);
+            var initialSnapshot = NetworkMapper.Required(accepted.InitialSnapshot, nameof(HelloAcceptedPayload.InitialSnapshot));
 
             lock (_sync)
             {
@@ -584,12 +584,12 @@ namespace Kageyomi.Core.Multiplayer
          NetworkMapper.Required(payload.CombatEvents, nameof(TurnResolvedPayload.CombatEvents));
          NetworkMapper.Defined(payload.StopReason, nameof(TurnResolvedPayload.StopReason));
 
-         var resolvedWindow = NetworkMapper.ToDomain(payload.ResolvedWindow, _catalog);
+         var resolvedWindow = NetworkMapper.Required(payload.ResolvedWindow, nameof(TurnResolvedPayload.ResolvedWindow));
          var appliedChoices = payload.AppliedChoices.Select(NetworkMapper.ToDomain).ToArray();
-         var snapshots = payload.FrameSnapshots.Select(s => NetworkMapper.ToDomain(s, _catalog)).ToArray();
-         var events = payload.CombatEvents.Select(NetworkMapper.ToDomain).ToArray();
-         var resultState = NetworkMapper.ToDomain(payload.ResultState, _catalog);
-         var outcome = NetworkMapper.ToDomain(payload.Outcome);
+         var snapshots = payload.FrameSnapshots.ToArray();
+         var events = payload.CombatEvents.ToArray();
+         var resultState = NetworkMapper.ToDomain(payload.ResultState);
+         var outcome = NetworkMapper.Required(payload.Outcome, nameof(TurnResolvedPayload.Outcome));
 
          var resolved = new ResolvedTurn(
              resolvedWindow,
@@ -631,8 +631,8 @@ namespace Kageyomi.Core.Multiplayer
       internal void HandleRematchStarted(RematchStartedPayload payload)
       {
          NetworkMapper.Required(payload, nameof(RematchStartedPayload));
-         var initialState = NetworkMapper.ToDomain(payload.InitialState, _catalog);
-         var initialSnapshot = NetworkMapper.ToDomain(payload.InitialSnapshot, _catalog);
+         var initialState = NetworkMapper.ToDomain(payload.InitialState);
+         var initialSnapshot = NetworkMapper.Required(payload.InitialSnapshot, nameof(RematchStartedPayload.InitialSnapshot));
 
          bool shouldNotify = false;
          lock (_sync)

@@ -202,7 +202,7 @@ namespace Kageyomi.Core.Multiplayer
                    HostPlayerName,
                    clientName,
                    NetworkMapper.ToDto(initialState),
-                   NetworkMapper.ToDto(initialSnapshot))
+                   initialSnapshot)
             };
 
             await TcpMessageFramer.WriteMessageAsync(stream, acceptEnvelope, _sendLock, handshakeCts.Token)
@@ -752,13 +752,13 @@ namespace Kageyomi.Core.Multiplayer
                    {
                       Type = NetworkMessageType.TurnResolved,
                       TurnResolved = new TurnResolvedPayload(
-                          NetworkMapper.ToDto(window),
+                          window,
                           choices.Select(NetworkMapper.ToDto).ToArray(),
-                          simResult.FrameSnapshots.Select(NetworkMapper.ToDto).ToArray(),
-                          simResult.CombatEvents.Select(NetworkMapper.ToDto).ToArray(),
+                          simResult.FrameSnapshots.ToArray(),
+                          simResult.CombatEvents.ToArray(),
                           NetworkMapper.ToDto(simResult.State),
                           simResult.StopReason,
-                          NetworkMapper.ToDto(simResult.Outcome))
+                          simResult.Outcome)
                    },
                    _sendLock,
                    token).ConfigureAwait(false);
@@ -823,7 +823,7 @@ namespace Kageyomi.Core.Multiplayer
                    Type = NetworkMessageType.RematchStarted,
                    RematchStarted = new RematchStartedPayload(
                        NetworkMapper.ToDto(initialState),
-                       NetworkMapper.ToDto(initialSnapshot))
+                       initialSnapshot)
                 },
                 _sendLock,
                 token).ConfigureAwait(false);

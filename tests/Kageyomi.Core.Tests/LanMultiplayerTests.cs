@@ -495,20 +495,20 @@ namespace Kageyomi.Core.Tests
          var simulator = new SimulationEngine();
          var initialRecord = client.GetMatchRecordCopy()!;
          var dummyState = NetworkMapper.ToDto(initialRecord.InitialState);
-         var dummySnapshot = NetworkMapper.ToDto(simulator.CreateSnapshot(initialRecord.InitialState));
+         var dummySnapshot = simulator.CreateSnapshot(initialRecord.InitialState);
 
          await client.DisconnectAsync("Пользователь вышел из игры.");
          Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
 
          // Сообщение TurnResolved, пришедшее после отключения, не должно переводить сессию в Finished
          var dummyTurn = new TurnResolvedPayload(
-             NetworkMapper.ToDto(initialRecord.InitialState.PendingDecisionWindow!),
+             initialRecord.InitialState.PendingDecisionWindow!,
              Array.Empty<PlayerChoiceDto>(),
              new[] { dummySnapshot },
-             Array.Empty<CombatEventDto>(),
+             Array.Empty<CombatEvent>(),
              dummyState,
              SimulationStopReason.MatchFinished,
-             new MatchOutcomeDto(MatchOutcomeType.Draw, null, MatchEndReason.DoubleKnockout));
+             MatchOutcome.DoubleKnockout());
 
          client.HandleTurnResolved(dummyTurn);
          Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
@@ -529,7 +529,7 @@ namespace Kageyomi.Core.Tests
          sampleState.Player1.CumulativeDIHorizontalApplied = SimulationConstants.DIMaxHorizontalCumulative;
          sampleState.Player2.CumulativeDIHorizontalApplied = -SimulationConstants.DIMaxHorizontalCumulative;
 
-         var roundTripped = NetworkMapper.ToDomain(NetworkMapper.ToDto(sampleState), catalog);
+         var roundTripped = NetworkMapper.ToDomain(NetworkMapper.ToDto(sampleState));
          Assert.Equal(SimulationConstants.DIMaxHorizontalCumulative, roundTripped.Player1.CumulativeDIHorizontalApplied);
          Assert.Equal(-SimulationConstants.DIMaxHorizontalCumulative, roundTripped.Player2.CumulativeDIHorizontalApplied);
 
@@ -667,13 +667,13 @@ namespace Kageyomi.Core.Tests
          await using var client = new LanMatchClient("Client", engine);
 
          var payload = new TurnResolvedPayload(
-             NetworkMapper.ToDto(state.PendingDecisionWindow!),
+             state.PendingDecisionWindow!,
              Array.Empty<PlayerChoiceDto>(),
-             Array.Empty<FrameSnapshotDto>(),
-             Array.Empty<CombatEventDto>(),
+             Array.Empty<FrameSnapshot>(),
+             Array.Empty<CombatEvent>(),
              NetworkMapper.ToDto(state),
              SimulationStopReason.NextDecisionWindow,
-             NetworkMapper.ToDto(MatchOutcome.None));
+             MatchOutcome.None);
 
          Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(payload));
       }
@@ -687,52 +687,55 @@ namespace Kageyomi.Core.Tests
          await using var client = new LanMatchClient("Client", engine);
 
          var nullChoices = new TurnResolvedPayload(
-             NetworkMapper.ToDto(state.PendingDecisionWindow!),
+             state.PendingDecisionWindow!,
              null!,
-             new[] { NetworkMapper.ToDto(snapshot) },
-             Array.Empty<CombatEventDto>(),
+             new[] { snapshot },
+             Array.Empty<CombatEvent>(),
              NetworkMapper.ToDto(state),
              SimulationStopReason.NextDecisionWindow,
-             NetworkMapper.ToDto(MatchOutcome.None));
+             MatchOutcome.None);
          Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(nullChoices));
 
          var badStopReason = new TurnResolvedPayload(
-             NetworkMapper.ToDto(state.PendingDecisionWindow!),
+             state.PendingDecisionWindow!,
              Array.Empty<PlayerChoiceDto>(),
-             new[] { NetworkMapper.ToDto(snapshot) },
-             Array.Empty<CombatEventDto>(),
+             new[] { snapshot },
+             Array.Empty<CombatEvent>(),
              NetworkMapper.ToDto(state),
              (SimulationStopReason)999,
-             NetworkMapper.ToDto(MatchOutcome.None));
+             MatchOutcome.None);
          Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(badStopReason));
       }
 
       [Fact]
-      public void NetworkMapper_RejectsNullFieldsUnknownActionAndUndefinedEnums()
+      public void NetworkMapper_AndFramer_RejectNullFieldsUnknownActionExtraFieldsAndInvalidEnums()
       {
          var catalog = new DefaultActionCatalog();
-         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((ArenaStateDto)null!));
-         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((MatchOutcomeDto)null!));
+         var options = TcpMessageFramer.CreateOptions(catalog);
+
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((GameStateDto)null!));
          Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((PlayerChoiceDto)null!));
-         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((CombatEventDto)null!));
          Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((FighterStateDto)null!));
 
-         var badOutcome = new MatchOutcomeDto((MatchOutcomeType)999, null, MatchEndReason.None);
-         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain(badOutcome));
+         // Неопределённый enum в виде числа должен отклоняться (allowIntegerValues: false).
+         var numericEnumJson = """{"type":"MatchOutcome","winner":null,"reason":"None"}""";
+         Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<MatchOutcome>("""{"type":999,"winner":null,"reason":"None"}""", options));
+         Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<MatchOutcome>(numericEnumJson, options));
 
-         var unknownAction = new AvailableChoiceDto(
-             ChoiceKind.StartMove,
-             "nonexistent_action_id",
-             "Name",
-             "Desc",
-             true,
-             UnavailableReason.None,
-             null,
-             Array.Empty<MoveDirection>(),
-             Array.Empty<MoveIntensity>(),
-             Array.Empty<DIDirection>(),
-             false);
-         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain(unknownAction, catalog));
+         // Неизвестное поле должно отклоняться (UnmappedMemberHandling.Disallow).
+         Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<ArenaState>("""{"floorY":0,"leftBound":-18000,"rightBound":18000,"extra":1}""", options));
+
+         // Неизвестный ActionId должен отклоняться ActionDefinitionByIdConverter.
+         Assert.Throws<InvalidDataException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<AvailableChoice>(
+                 """{"kind":"StartMove","action":"nonexistent_action_id","displayName":"Name","description":"Desc"}""", options));
+
+         // Элемент null в IReadOnlyList<T> должен отклоняться NonNullReadOnlyListConverterFactory.
+         Assert.Throws<InvalidDataException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<IReadOnlyList<string>>("""["ok",null]""", options));
       }
    }
 }
