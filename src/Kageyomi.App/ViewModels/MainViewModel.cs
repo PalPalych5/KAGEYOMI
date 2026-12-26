@@ -30,7 +30,7 @@ public enum AppScreen
     Replay
 }
 
-public sealed class MainViewModel : ViewModelBase, IDisposable
+public sealed class MainViewModel : ReactiveObject, IDisposable
 {
     private const string SettingsDirectoryName = "Kageyomi";
     private const string LegacySettingsDirectoryName = "YomiLite";

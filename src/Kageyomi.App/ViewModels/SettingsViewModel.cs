@@ -10,7 +10,7 @@ namespace Kageyomi.App.ViewModels;
 /// отложенным сохранением громкости при перетаскивании ползунков и
 /// точкой подключения звуковой подсистемы (Issue #45).
 /// </summary>
-public sealed class SettingsViewModel : ViewModelBase, IDisposable
+public sealed class SettingsViewModel : ReactiveObject, IDisposable
 {
     public const int DefaultSaveDebounceMs = 250;
 

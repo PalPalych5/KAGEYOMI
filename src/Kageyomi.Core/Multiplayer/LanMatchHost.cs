@@ -50,7 +50,7 @@ namespace Kageyomi.Core.Multiplayer
           IGameSimulator? simulator = null,
           int timeLimitFrames = SimulationConstants.DefaultMatchTimeLimitFrames)
       {
-         HostPlayerName = NormalizeName(hostPlayerName, "Игрок 1");
+         HostPlayerName = LanSessionHelpers.NormalizeName(hostPlayerName, "Игрок 1");
          _simulator = simulator ?? new SimulationEngine();
          _timeLimitFrames = timeLimitFrames;
       }
@@ -188,7 +188,7 @@ namespace Kageyomi.Core.Multiplayer
                throw new InvalidOperationException(reason);
             }
 
-            string clientName = NormalizeName(hello.Hello.PlayerName, "Игрок 2");
+            string clientName = LanSessionHelpers.NormalizeName(hello.Hello.PlayerName, "Игрок 2");
             var initialState = _simulator.CreateInitialState(_timeLimitFrames);
             var initialSnapshot = _simulator.CreateSnapshot(initialState);
 
@@ -467,11 +467,7 @@ namespace Kageyomi.Core.Multiplayer
          using var sendCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
          await TcpMessageFramer.WriteMessageAsync(
              stream,
-             new NetworkEnvelope
-             {
-                Type = NetworkMessageType.Disconnect,
-                Disconnect = new DisconnectPayload(reason ?? "Хост завершил сессию.")
-             },
+             LanSessionHelpers.CreateDisconnectEnvelope(reason ?? "Хост завершил сессию."),
              _sendLock,
              sendCts.Token).ConfigureAwait(false);
       }
@@ -486,7 +482,7 @@ namespace Kageyomi.Core.Multiplayer
                await send(stream, reason).ConfigureAwait(false);
          }
          catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException ||
-             IsTransportAbort(ex))
+             LanSessionHelpers.IsTransportAbort(ex))
          {
             // Уведомить уже отключившегося участника невозможно.
          }
@@ -505,10 +501,6 @@ namespace Kageyomi.Core.Multiplayer
             completion.TrySetResult();
          }
       }
-
-      private static bool IsTransportAbort(Exception error) =>
-          error is IOException { InnerException: SocketException
-              { SocketErrorCode: SocketError.ConnectionAborted or SocketError.ConnectionReset } };
 
       public async ValueTask DisposeAsync()
       {
@@ -546,7 +538,7 @@ namespace Kageyomi.Core.Multiplayer
                {
                   envelope = await TcpMessageFramer.ReadMessageAsync(stream, token).ConfigureAwait(false);
                }
-               catch (IOException ex) when (IsTransportAbort(ex))
+               catch (IOException ex) when (LanSessionHelpers.IsTransportAbort(ex))
                {
                   await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}",
                       source: stream, abortedRead: true).ConfigureAwait(false);
@@ -931,12 +923,6 @@ namespace Kageyomi.Core.Multiplayer
             Disconnected?.Invoke(reason);
             StateChanged?.Invoke();
          }
-      }
-
-      private static string NormalizeName(string? name, string fallback)
-      {
-         string trimmed = (name ?? string.Empty).Trim();
-         return string.IsNullOrEmpty(trimmed) ? fallback : trimmed;
       }
    }
 }

@@ -28,6 +28,7 @@ public partial class BattleView : UserControl
     private bool _cameraDragged;
     private double _lastActionWidth = -1;
     private double _lastTileWidth = -1;
+    private bool _tooltipCloseQueued;
     private double _lastExpandedWidth = -1;
     private double _lastSuperWidth = -1;
     private string? _lastHudBreakpoint;
@@ -287,7 +288,15 @@ public partial class BattleView : UserControl
             or nameof(BattleViewModel.IsMatchFinished)
             or nameof(BattleViewModel.TurnError))
         {
-            CloseTooltips();
+            if (!_tooltipCloseQueued)
+            {
+                _tooltipCloseQueued = true;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _tooltipCloseQueued = false;
+                    CloseTooltips();
+                });
+            }
         }
     }
 

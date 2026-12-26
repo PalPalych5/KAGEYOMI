@@ -10,7 +10,7 @@ using ReactiveUI;
 namespace Kageyomi.App.ViewModels;
 
 /// <summary>Модель экрана повтора. Не управляет состоянием сыгранного матча.</summary>
-public sealed class ReplayViewModel : ViewModelBase
+public sealed class ReplayViewModel : ReactiveObject
 {
     private readonly ReplayPresentation _replay;
     private ReplayPresentationFrame _current;

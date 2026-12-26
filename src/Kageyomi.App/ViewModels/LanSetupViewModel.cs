@@ -25,7 +25,7 @@ public enum LanSetupPhase
 /// основное действие недоступно, и экран ничего не имитирует. Ожидание, подключение,
 /// отмена и ошибка являются реальными состояниями ожидания коннектора.
 /// </summary>
-public sealed class LanSetupViewModel : ViewModelBase
+public sealed class LanSetupViewModel : ReactiveObject
 {
     internal const string DefaultFailureDetail = "Соединение не установлено. Попробуйте ещё раз.";
 

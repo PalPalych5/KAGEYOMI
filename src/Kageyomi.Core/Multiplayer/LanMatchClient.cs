@@ -47,7 +47,7 @@ namespace Kageyomi.Core.Multiplayer
           IGameSimulator? simulator = null,
           IActionCatalog? catalog = null)
       {
-         ClientPlayerName = NormalizeName(clientPlayerName, "Игрок 2");
+         ClientPlayerName = LanSessionHelpers.NormalizeName(clientPlayerName, "Игрок 2");
          _catalog = catalog ?? new DefaultActionCatalog();
          _simulator = simulator ?? new SimulationEngine(_catalog);
       }
@@ -403,11 +403,7 @@ namespace Kageyomi.Core.Multiplayer
          using var sendCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
          await TcpMessageFramer.WriteMessageAsync(
              stream,
-             new NetworkEnvelope
-             {
-                Type = NetworkMessageType.Disconnect,
-                Disconnect = new DisconnectPayload(reason ?? "Клиент завершил сессию.")
-             },
+             LanSessionHelpers.CreateDisconnectEnvelope(reason ?? "Клиент завершил сессию."),
              _sendLock,
              sendCts.Token).ConfigureAwait(false);
       }
@@ -422,7 +418,7 @@ namespace Kageyomi.Core.Multiplayer
                await send(stream, reason).ConfigureAwait(false);
          }
          catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException ||
-             IsTransportAbort(ex))
+             LanSessionHelpers.IsTransportAbort(ex))
          {
             // Уведомить уже отключившегося участника невозможно.
          }
@@ -441,10 +437,6 @@ namespace Kageyomi.Core.Multiplayer
             completion.TrySetResult();
          }
       }
-
-      private static bool IsTransportAbort(Exception error) =>
-          error is IOException { InnerException: SocketException
-              { SocketErrorCode: SocketError.ConnectionAborted or SocketError.ConnectionReset } };
 
       public async ValueTask DisposeAsync()
       {
@@ -482,7 +474,7 @@ namespace Kageyomi.Core.Multiplayer
                {
                   envelope = await TcpMessageFramer.ReadMessageAsync(stream, token).ConfigureAwait(false);
                }
-               catch (IOException ex) when (IsTransportAbort(ex))
+               catch (IOException ex) when (LanSessionHelpers.IsTransportAbort(ex))
                {
                   await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}",
                       source: stream, abortedRead: true).ConfigureAwait(false);
@@ -730,12 +722,6 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          return IPAddress.TryParse(trimmed, out address!);
-      }
-
-      private static string NormalizeName(string? name, string fallback)
-      {
-         string trimmed = (name ?? string.Empty).Trim();
-         return string.IsNullOrEmpty(trimmed) ? fallback : trimmed;
       }
    }
 }

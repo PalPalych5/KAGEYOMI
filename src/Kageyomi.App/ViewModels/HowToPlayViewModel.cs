@@ -10,7 +10,7 @@ namespace Kageyomi.App.ViewModels;
 /// переходы между разделами. Никакой зависимости от Avalonia, поэтому API
 /// удобно использовать в модульных тестах.
 /// </summary>
-public sealed class HowToPlayViewModel : ViewModelBase
+public sealed class HowToPlayViewModel : ReactiveObject
 {
     private int _selectedIndex;
 
