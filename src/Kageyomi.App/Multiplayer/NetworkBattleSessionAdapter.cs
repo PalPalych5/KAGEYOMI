@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -188,9 +189,10 @@ internal class NetworkBattleSessionAdapter : IBattleSession
             {
                 await _session.DisconnectAsync(PeerLeftReason).ConfigureAwait(false);
             }
-            catch
+            catch (Exception error)
             {
                 // Не блокируем освобождение ресурсов при сбое отправки уведомления о выходе.
+                Trace.TraceWarning($"Disconnect notification failed during dispose: {error.Message}");
             }
         }
 
@@ -242,10 +244,17 @@ internal class NetworkBattleSessionAdapter : IBattleSession
     {
         DispatchIfActive(() =>
         {
-            if (_session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted && !_isDisconnected)
+            if (_session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
             {
-                _isDisconnected = true;
-                _disconnectReason = NormalizeDisconnectReason(_session.LastError);
+                bool becameDisconnected;
+                lock (_disposeGate)
+                {
+                    becameDisconnected = !_isDisconnected;
+                    _isDisconnected = true;
+                }
+
+                if (becameDisconnected)
+                    _disconnectReason = NormalizeDisconnectReason(_session.LastError);
             }
 
             StateChanged?.Invoke();
@@ -297,7 +306,8 @@ internal class NetworkBattleSessionAdapter : IBattleSession
     {
         DispatchIfActive(() =>
         {
-            _isDisconnected = true;
+            lock (_disposeGate)
+                _isDisconnected = true;
 
             // Состояние отключения и факт доставки уведомления разделены:
             // StateChanged мог обработаться раньше и уже выставить _isDisconnected,

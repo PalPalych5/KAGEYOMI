@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -22,6 +23,8 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
     private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;
 
+    private bool _disposed;
+
     internal event Action<int>? HostListening;
 
     public LanMatchConnector()
@@ -42,6 +45,7 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             await DiscardEstablishedSessionLockedAsync().ConfigureAwait(false);
 
             INetworkMatchSession? created = null;
@@ -100,9 +104,10 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                 {
                     HostListening?.Invoke(host.BoundPort);
                 }
-                catch
+                catch (Exception error)
                 {
                     // Наблюдательный хук не должен срывать установление соединения.
+                    Trace.TraceWarning($"HostListening subscriber failed: {error.Message}");
                 }
                 await host.AcceptClientAsync(cancellationToken).ConfigureAwait(false);
                 return host;
@@ -168,6 +173,10 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Не освобождаем _operationGate (SemaphoreSlim), так как конкурентные ожидающие ConnectAsync
+        // могут всё ещё ждать WaitAsync; _disposed предотвращает запуск новых подключений.
+        lock (_sync)
+            _disposed = true;
         await DiscardPendingSessionAsync().ConfigureAwait(false);
     }
 
@@ -232,9 +241,10 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         {
             await session.DisposeAsync().ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
             // Освобождение отменённой или сбойной сессии не должно скрывать исходную ошибку.
+            Trace.TraceWarning($"Failed to dispose LAN session cleanly: {error.Message}");
         }
     }
 }

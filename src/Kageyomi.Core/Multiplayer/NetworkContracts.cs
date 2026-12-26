@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -45,7 +46,10 @@ namespace Kageyomi.Core.Multiplayer
        SimulationStopReason StopReason,
        MatchOutcome Outcome)
    {
-      public FrameSnapshot FinalSnapshot => FrameSnapshots[^1];
+      public FrameSnapshot FinalSnapshot =>
+          FrameSnapshots.Count > 0
+              ? FrameSnapshots[^1]
+              : throw new InvalidDataException("NetworkResolvedTurn contains no FrameSnapshots.");
       public DecisionWindow? NextDecisionWindow => FinalSnapshot.ActiveDecisionWindow;
    }
 

@@ -370,13 +370,24 @@ namespace Kageyomi.Core.Multiplayer
               p.Reasons.ToArray(),
               p.AvailableChoices.Select(ToDto).ToArray())).ToArray());
 
-      public static DecisionWindow ToDomain(DecisionWindowDto d, IActionCatalog catalog) => new(
-          d.TurnIndex,
-          d.FrameIndex,
-          d.Prompts.Select(p => new PlayerDecisionPrompt(
-              p.PlayerId,
-              p.Reasons,
-              p.AvailableChoices.Select(c => ToDomain(c, catalog)).ToArray())).ToArray());
+      public static DecisionWindow ToDomain(DecisionWindowDto d, IActionCatalog catalog)
+      {
+         if (d is null || d.Prompts is null)
+            throw new System.IO.InvalidDataException("Получено некорректное окно решений DecisionWindowDto.");
+
+         return new(
+             d.TurnIndex,
+             d.FrameIndex,
+             d.Prompts.Select(p =>
+             {
+                if (p is null || p.Reasons is null || p.AvailableChoices is null)
+                   throw new System.IO.InvalidDataException("Получено некорректное описание игрока в DecisionWindowDto.");
+                return new PlayerDecisionPrompt(
+                    p.PlayerId,
+                    p.Reasons,
+                    p.AvailableChoices.Select(c => ToDomain(c, catalog)).ToArray());
+             }).ToArray());
+      }
 
       public static CombatEventDto ToDto(CombatEvent e) => new(
           e.FrameIndex,
@@ -498,33 +509,44 @@ namespace Kageyomi.Core.Multiplayer
           s.PendingDecisionWindow is not null ? ToDto(s.PendingDecisionWindow) : null,
           ToDto(s.Outcome));
 
-      public static GameState ToDomain(GameStateDto d, IActionCatalog catalog) => new()
+      public static GameState ToDomain(GameStateDto d, IActionCatalog catalog)
       {
-         FrameIndex = d.FrameIndex,
-         TurnIndex = d.TurnIndex,
-         RemainingMatchFrames = d.RemainingMatchFrames,
-         NextProjectileId = d.NextProjectileId,
-         MatchStatus = d.MatchStatus,
-         Arena = ToDomain(d.Arena),
-         Player1 = ToDomain(d.Player1),
-         Player2 = ToDomain(d.Player2),
-         Projectiles = d.Projectiles.Select(p => new ProjectileState
+         if (d is null || d.Arena is null || d.Player1 is null || d.Player2 is null || d.Projectiles is null || d.Outcome is null)
+            throw new System.IO.InvalidDataException("Получен некорректный GameStateDto с отсутствующими полями.");
+
+         return new()
          {
-            Id = p.Id,
-            OwnerId = p.OwnerId,
-            Position = ToDomain(p.Position),
-            Velocity = ToDomain(p.Velocity),
-            Damage = p.Damage,
-            HitstunFrames = p.HitstunFrames,
-            BlockstunFrames = p.BlockstunFrames,
-            Knockback = ToDomain(p.Knockback),
-            LocalHitbox = ToDomain(p.LocalHitbox),
-            HasHit = p.HasHit,
-            RemainingLifetimeFrames = p.RemainingLifetimeFrames
-         }).ToList(),
-         PendingDecisionWindow = d.PendingDecisionWindow is not null ? ToDomain(d.PendingDecisionWindow, catalog) : null,
-         Outcome = ToDomain(d.Outcome)
-      };
+            FrameIndex = d.FrameIndex,
+            TurnIndex = d.TurnIndex,
+            RemainingMatchFrames = d.RemainingMatchFrames,
+            NextProjectileId = d.NextProjectileId,
+            MatchStatus = d.MatchStatus,
+            Arena = ToDomain(d.Arena),
+            Player1 = ToDomain(d.Player1),
+            Player2 = ToDomain(d.Player2),
+            Projectiles = d.Projectiles.Select(p =>
+            {
+               if (p is null || p.Position is null || p.Velocity is null || p.Knockback is null || p.LocalHitbox is null)
+                  throw new System.IO.InvalidDataException("Получен некорректный ProjectileStateDto.");
+               return new ProjectileState
+               {
+                  Id = p.Id,
+                  OwnerId = p.OwnerId,
+                  Position = ToDomain(p.Position),
+                  Velocity = ToDomain(p.Velocity),
+                  Damage = p.Damage,
+                  HitstunFrames = p.HitstunFrames,
+                  BlockstunFrames = p.BlockstunFrames,
+                  Knockback = ToDomain(p.Knockback),
+                  LocalHitbox = ToDomain(p.LocalHitbox),
+                  HasHit = p.HasHit,
+                  RemainingLifetimeFrames = p.RemainingLifetimeFrames
+               };
+            }).ToList(),
+            PendingDecisionWindow = d.PendingDecisionWindow is not null ? ToDomain(d.PendingDecisionWindow, catalog) : null,
+            Outcome = ToDomain(d.Outcome)
+         };
+      }
 
       public static FighterSnapshotDto ToDto(FighterSnapshot f) => new(
           f.Id,
@@ -555,36 +577,42 @@ namespace Kageyomi.Core.Multiplayer
           f.WorldHurtboxes.Select(ToDto).ToArray(),
           f.WorldHitboxes.Select(ToDto).ToArray());
 
-      public static FighterSnapshot ToDomain(FighterSnapshotDto d) => new()
+      public static FighterSnapshot ToDomain(FighterSnapshotDto d)
       {
-         Id = d.Id,
-         Position = ToDomain(d.Position),
-         Velocity = ToDomain(d.Velocity),
-         FrameDisplacement = ToDomain(d.FrameDisplacement),
-         Facing = d.Facing,
-         Grounded = d.Grounded,
-         Health = d.Health,
-         MaxHealth = d.MaxHealth,
-         SuperMeter = d.SuperMeter,
-         BurstMeter = d.BurstMeter,
-         BurstAvailable = d.BurstAvailable,
-         FreeCancelCharges = d.FreeCancelCharges,
-         AirOptionsRemaining = d.AirOptionsRemaining,
-         AnimationState = d.AnimationState,
-         StateFrame = d.StateFrame,
-         CurrentActionId = d.CurrentActionId,
-         MoveFrame = d.MoveFrame,
-         MovePhase = d.MovePhase,
-         HitstunFrames = d.HitstunFrames,
-         BlockstunFrames = d.BlockstunFrames,
-         KnockdownFrames = d.KnockdownFrames,
-         IsKnockedDown = d.IsKnockedDown,
-         InvulnerabilityFrames = d.InvulnerabilityFrames,
-         DISelection = d.DISelection,
-         ComboHitCount = d.ComboHitCount,
-         WorldHurtboxes = d.WorldHurtboxes.Select(ToDomain).ToArray(),
-         WorldHitboxes = d.WorldHitboxes.Select(ToDomain).ToArray()
-      };
+         if (d is null || d.Position is null || d.Velocity is null || d.FrameDisplacement is null || d.WorldHurtboxes is null || d.WorldHitboxes is null)
+            throw new System.IO.InvalidDataException("Получен некорректный FighterSnapshotDto.");
+
+         return new()
+         {
+            Id = d.Id,
+            Position = ToDomain(d.Position),
+            Velocity = ToDomain(d.Velocity),
+            FrameDisplacement = ToDomain(d.FrameDisplacement),
+            Facing = d.Facing,
+            Grounded = d.Grounded,
+            Health = d.Health,
+            MaxHealth = d.MaxHealth,
+            SuperMeter = d.SuperMeter,
+            BurstMeter = d.BurstMeter,
+            BurstAvailable = d.BurstAvailable,
+            FreeCancelCharges = d.FreeCancelCharges,
+            AirOptionsRemaining = d.AirOptionsRemaining,
+            AnimationState = d.AnimationState,
+            StateFrame = d.StateFrame,
+            CurrentActionId = d.CurrentActionId,
+            MoveFrame = d.MoveFrame,
+            MovePhase = d.MovePhase,
+            HitstunFrames = d.HitstunFrames,
+            BlockstunFrames = d.BlockstunFrames,
+            KnockdownFrames = d.KnockdownFrames,
+            IsKnockedDown = d.IsKnockedDown,
+            InvulnerabilityFrames = d.InvulnerabilityFrames,
+            DISelection = d.DISelection,
+            ComboHitCount = d.ComboHitCount,
+            WorldHurtboxes = d.WorldHurtboxes.Select(ToDomain).ToArray(),
+            WorldHitboxes = d.WorldHitboxes.Select(ToDomain).ToArray()
+         };
+      }
 
       public static FrameSnapshotDto ToDto(FrameSnapshot s) => new(
           s.FrameIndex,
@@ -604,24 +632,35 @@ namespace Kageyomi.Core.Multiplayer
           s.ActiveDecisionWindow is not null ? ToDto(s.ActiveDecisionWindow) : null,
           ToDto(s.Outcome));
 
-      public static FrameSnapshot ToDomain(FrameSnapshotDto d, IActionCatalog catalog) => new()
+      public static FrameSnapshot ToDomain(FrameSnapshotDto d, IActionCatalog catalog)
       {
-         FrameIndex = d.FrameIndex,
-         TurnIndex = d.TurnIndex,
-         RemainingMatchFrames = d.RemainingMatchFrames,
-         MatchStatus = d.MatchStatus,
-         Arena = ToDomain(d.Arena),
-         Player1 = ToDomain(d.Player1),
-         Player2 = ToDomain(d.Player2),
-         Projectiles = d.Projectiles.Select(p => new ProjectileSnapshot(
-             p.Id,
-             p.OwnerId,
-             ToDomain(p.Position),
-             ToDomain(p.Velocity),
-             ToDomain(p.WorldHitbox))).ToArray(),
-         Events = d.Events.Select(ToDomain).ToArray(),
-         ActiveDecisionWindow = d.ActiveDecisionWindow is not null ? ToDomain(d.ActiveDecisionWindow, catalog) : null,
-         Outcome = ToDomain(d.Outcome)
-      };
+         if (d is null || d.Arena is null || d.Player1 is null || d.Player2 is null || d.Projectiles is null || d.Events is null || d.Outcome is null)
+            throw new System.IO.InvalidDataException("Получен некорректный FrameSnapshotDto.");
+
+         return new()
+         {
+            FrameIndex = d.FrameIndex,
+            TurnIndex = d.TurnIndex,
+            RemainingMatchFrames = d.RemainingMatchFrames,
+            MatchStatus = d.MatchStatus,
+            Arena = ToDomain(d.Arena),
+            Player1 = ToDomain(d.Player1),
+            Player2 = ToDomain(d.Player2),
+            Projectiles = d.Projectiles.Select(p =>
+            {
+               if (p is null || p.Position is null || p.Velocity is null || p.WorldHitbox is null)
+                  throw new System.IO.InvalidDataException("Получен некорректный ProjectileSnapshotDto.");
+               return new ProjectileSnapshot(
+                   p.Id,
+                   p.OwnerId,
+                   ToDomain(p.Position),
+                   ToDomain(p.Velocity),
+                   ToDomain(p.WorldHitbox));
+            }).ToArray(),
+            Events = d.Events.Select(ToDomain).ToArray(),
+            ActiveDecisionWindow = d.ActiveDecisionWindow is not null ? ToDomain(d.ActiveDecisionWindow, catalog) : null,
+            Outcome = ToDomain(d.Outcome)
+         };
+      }
    }
 }

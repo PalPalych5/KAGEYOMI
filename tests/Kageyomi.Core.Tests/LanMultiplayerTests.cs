@@ -658,5 +658,24 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(1, disconnectedEvents);
          Assert.Null(Transport(client));
       }
+
+      [Fact]
+      public async Task Client_HandleTurnResolved_RejectsEmptyFrameSnapshots()
+      {
+         var engine = new SimulationEngine();
+         var state = engine.CreateInitialState();
+         await using var client = new LanMatchClient("Client", engine);
+
+         var payload = new TurnResolvedPayload(
+             NetworkMapper.ToDto(state.PendingDecisionWindow!),
+             Array.Empty<PlayerChoiceDto>(),
+             Array.Empty<FrameSnapshotDto>(),
+             Array.Empty<CombatEventDto>(),
+             NetworkMapper.ToDto(state),
+             SimulationStopReason.NextDecisionWindow,
+             NetworkMapper.ToDto(MatchOutcome.None));
+
+         Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(payload));
+      }
    }
 }

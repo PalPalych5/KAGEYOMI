@@ -577,6 +577,9 @@ namespace Kageyomi.Core.Multiplayer
 
       internal void HandleTurnResolved(TurnResolvedPayload payload)
       {
+         if (payload.FrameSnapshots is null || payload.FrameSnapshots.Count == 0)
+            throw new InvalidDataException("Получен пустой TurnResolved без кадров.");
+
          var resolvedWindow = NetworkMapper.ToDomain(payload.ResolvedWindow, _catalog);
          var appliedChoices = payload.AppliedChoices.Select(NetworkMapper.ToDomain).ToArray();
          var snapshots = payload.FrameSnapshots.Select(s => NetworkMapper.ToDomain(s, _catalog)).ToArray();
