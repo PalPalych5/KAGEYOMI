@@ -577,8 +577,12 @@ namespace Kageyomi.Core.Multiplayer
 
       internal void HandleTurnResolved(TurnResolvedPayload payload)
       {
+         NetworkMapper.Required(payload, nameof(TurnResolvedPayload));
          if (payload.FrameSnapshots is null || payload.FrameSnapshots.Count == 0)
             throw new InvalidDataException("Получен пустой TurnResolved без кадров.");
+         NetworkMapper.Required(payload.AppliedChoices, nameof(TurnResolvedPayload.AppliedChoices));
+         NetworkMapper.Required(payload.CombatEvents, nameof(TurnResolvedPayload.CombatEvents));
+         NetworkMapper.Defined(payload.StopReason, nameof(TurnResolvedPayload.StopReason));
 
          var resolvedWindow = NetworkMapper.ToDomain(payload.ResolvedWindow, _catalog);
          var appliedChoices = payload.AppliedChoices.Select(NetworkMapper.ToDomain).ToArray();
@@ -626,6 +630,7 @@ namespace Kageyomi.Core.Multiplayer
 
       internal void HandleRematchStarted(RematchStartedPayload payload)
       {
+         NetworkMapper.Required(payload, nameof(RematchStartedPayload));
          var initialState = NetworkMapper.ToDomain(payload.InitialState, _catalog);
          var initialSnapshot = NetworkMapper.ToDomain(payload.InitialSnapshot, _catalog);
 

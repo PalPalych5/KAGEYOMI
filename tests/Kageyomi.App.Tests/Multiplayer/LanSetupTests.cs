@@ -5,6 +5,7 @@ using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.App.Models;
+using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Xunit;
 
@@ -190,6 +191,18 @@ public sealed class LanSetupTests
                 OperationalStatus.Up, ["100.64.0.1"], HasIPv4Gateway: false),
         ]);
         Assert.Equal(["192.168.1.42"], filtered.Select(x => x.Address).ToArray());
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_DisposeAsyncIsIdempotentAndBlocksConnectAsync()
+    {
+        var connector = new LanMatchConnector();
+        await connector.DisposeAsync();
+        await connector.DisposeAsync();
+
+        var settings = new LanEndpointSettings(LanSetupMode.Join, "Tester", "127.0.0.1", 7777);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            connector.ConnectAsync(settings, TestContext.Current.CancellationToken));
     }
 
     private sealed class ControlledConnector : ILanMatchConnector

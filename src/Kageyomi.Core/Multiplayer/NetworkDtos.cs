@@ -239,19 +239,77 @@ namespace Kageyomi.Core.Multiplayer
 
    internal sealed record PlayerChoiceDto(PlayerId PlayerId, DecisionChoiceDto Choice);
 
+   /// <summary>
+   /// Двусторонний маппер между доменными типами Core и сетевыми DTO.
+   /// <para>
+   /// Все методы <c>ToDomain</c> работают на границе доверия: DTO получены через
+   /// <c>JsonSerializer.Deserialize</c>, поэтому nullable-аннотации C# здесь ничего не гарантируют —
+   /// любое ссылочное поле может оказаться <c>null</c>, а любое перечисление — содержать
+   /// неопределённое числовое значение. Каждое нарушение формата превращается в
+   /// <see cref="System.IO.InvalidDataException"/>, которую цикл приёма сессии переводит в
+   /// состояние <c>Faulted</c>. Некорректные данные не должны доходить до UI и рендеринга,
+   /// где неизвестное значение enum может вызвать исключение уже на UI-потоке.
+   /// </para>
+   /// </summary>
    internal static class NetworkMapper
    {
+      internal static T Required<T>(T? value, string field) where T : class =>
+         value ?? throw new System.IO.InvalidDataException($"Сетевое сообщение не содержит обязательное поле {field}.");
+
+      internal static TEnum Defined<TEnum>(TEnum value, string field) where TEnum : struct, Enum =>
+         Enum.IsDefined(value)
+            ? value
+            : throw new System.IO.InvalidDataException($"Сетевое сообщение содержит недопустимое значение {field}: {value}.");
+
+      private static TEnum[] DefinedAll<TEnum>(IReadOnlyList<TEnum>? values, string field) where TEnum : struct, Enum
+      {
+         var source = Required(values, field);
+         var result = new TEnum[source.Count];
+         for (int i = 0; i < result.Length; i++)
+            result[i] = Defined(source[i], field);
+         return result;
+      }
+
+      private static TResult[] MapAll<TSource, TResult>(IReadOnlyList<TSource>? items, string field, Func<TSource, TResult> map)
+         where TSource : class
+      {
+         var source = Required(items, field);
+         var result = new TResult[source.Count];
+         for (int i = 0; i < result.Length; i++)
+            result[i] = map(Required(source[i], field + "[" + i + "]"));
+         return result;
+      }
+
       public static IntVector2Dto ToDto(IntVector2 v) => new(v.X, v.Y);
-      public static IntVector2 ToDomain(IntVector2Dto d) => new(d.X, d.Y);
+      public static IntVector2 ToDomain(IntVector2Dto d)
+      {
+         Required(d, nameof(IntVector2Dto));
+         return new(d.X, d.Y);
+      }
 
       public static IntRectDto ToDto(IntRect r) => new(r.X, r.Y, r.Width, r.Height);
-      public static IntRect ToDomain(IntRectDto d) => new(d.X, d.Y, d.Width, d.Height);
+      public static IntRect ToDomain(IntRectDto d)
+      {
+         Required(d, nameof(IntRectDto));
+         return new(d.X, d.Y, d.Width, d.Height);
+      }
 
       public static ArenaStateDto ToDto(ArenaState a) => new(a.FloorY, a.LeftBound, a.RightBound);
-      public static ArenaState ToDomain(ArenaStateDto d) => new(d.FloorY, d.LeftBound, d.RightBound);
+      public static ArenaState ToDomain(ArenaStateDto d)
+      {
+         Required(d, nameof(ArenaStateDto));
+         return new(d.FloorY, d.LeftBound, d.RightBound);
+      }
 
       public static MatchOutcomeDto ToDto(MatchOutcome o) => new(o.Type, o.Winner, o.Reason);
-      public static MatchOutcome ToDomain(MatchOutcomeDto d) => new(d.Type, d.Winner, d.Reason);
+      public static MatchOutcome ToDomain(MatchOutcomeDto d)
+      {
+         Required(d, nameof(MatchOutcomeDto));
+         return new(
+             Defined(d.Type, nameof(MatchOutcomeDto.Type)),
+             d.Winner is { } winner ? Defined(winner, nameof(MatchOutcomeDto.Winner)) : null,
+             Defined(d.Reason, nameof(MatchOutcomeDto.Reason)));
+      }
 
       public static DecisionChoiceDto ToDto(DecisionChoice choice) => choice switch
       {
@@ -328,10 +386,11 @@ namespace Kageyomi.Core.Multiplayer
 
       public static PlayerChoice ToDomain(PlayerChoiceDto dto)
       {
+         Required(dto, nameof(PlayerChoiceDto));
          if (!TryToDomain(dto.Choice, out var choice, out var error) || choice is null)
-            throw new InvalidOperationException(error ?? "Некорректная сетевая команда.");
+            throw new System.IO.InvalidDataException(error ?? "Некорректная сетевая команда.");
 
-         return new PlayerChoice(dto.PlayerId, choice);
+         return new PlayerChoice(Defined(dto.PlayerId, nameof(PlayerChoiceDto.PlayerId)), choice);
       }
 
       public static AvailableChoiceDto ToDto(AvailableChoice c) => new(
@@ -347,20 +406,31 @@ namespace Kageyomi.Core.Multiplayer
           c.AllowedDIDirections.ToArray(),
           c.CanArmFreeCancel);
 
-      public static AvailableChoice ToDomain(AvailableChoiceDto d, IActionCatalog catalog) => new()
+      public static AvailableChoice ToDomain(AvailableChoiceDto d, IActionCatalog catalog)
       {
-         Kind = d.Kind,
-         Action = d.ActionId is not null ? catalog.GetById(d.ActionId) : null,
-         DisplayName = d.DisplayName,
-         Description = d.Description,
-         IsAvailable = d.IsAvailable,
-         UnavailableReason = d.UnavailableReason,
-         UnavailableMessage = d.UnavailableMessage,
-         AllowedDirections = d.AllowedDirections,
-         AllowedIntensities = d.AllowedIntensities,
-         AllowedDIDirections = d.AllowedDIDirections,
-         CanArmFreeCancel = d.CanArmFreeCancel
-      };
+         Required(d, nameof(AvailableChoiceDto));
+         // Неизвестный идентификатор нельзя молча превращать в Action = null:
+         // UI построил бы карточку приёма без определения действия.
+         var action = d.ActionId is null
+             ? null
+             : catalog.GetById(d.ActionId)
+               ?? throw new System.IO.InvalidDataException($"Сетевое сообщение ссылается на неизвестное действие '{d.ActionId}'.");
+
+         return new()
+         {
+            Kind = Defined(d.Kind, nameof(AvailableChoiceDto.Kind)),
+            Action = action,
+            DisplayName = Required(d.DisplayName, nameof(AvailableChoiceDto.DisplayName)),
+            Description = Required(d.Description, nameof(AvailableChoiceDto.Description)),
+            IsAvailable = d.IsAvailable,
+            UnavailableReason = Defined(d.UnavailableReason, nameof(AvailableChoiceDto.UnavailableReason)),
+            UnavailableMessage = d.UnavailableMessage,
+            AllowedDirections = DefinedAll(d.AllowedDirections, nameof(AvailableChoiceDto.AllowedDirections)),
+            AllowedIntensities = DefinedAll(d.AllowedIntensities, nameof(AvailableChoiceDto.AllowedIntensities)),
+            AllowedDIDirections = DefinedAll(d.AllowedDIDirections, nameof(AvailableChoiceDto.AllowedDIDirections)),
+            CanArmFreeCancel = d.CanArmFreeCancel
+         };
+      }
 
       public static DecisionWindowDto ToDto(DecisionWindow w) => new(
           w.TurnIndex,
@@ -372,21 +442,14 @@ namespace Kageyomi.Core.Multiplayer
 
       public static DecisionWindow ToDomain(DecisionWindowDto d, IActionCatalog catalog)
       {
-         if (d is null || d.Prompts is null)
-            throw new System.IO.InvalidDataException("Получено некорректное окно решений DecisionWindowDto.");
-
+         Required(d, nameof(DecisionWindowDto));
          return new(
              d.TurnIndex,
              d.FrameIndex,
-             d.Prompts.Select(p =>
-             {
-                if (p is null || p.Reasons is null || p.AvailableChoices is null)
-                   throw new System.IO.InvalidDataException("Получено некорректное описание игрока в DecisionWindowDto.");
-                return new PlayerDecisionPrompt(
-                    p.PlayerId,
-                    p.Reasons,
-                    p.AvailableChoices.Select(c => ToDomain(c, catalog)).ToArray());
-             }).ToArray());
+             MapAll(d.Prompts, nameof(DecisionWindowDto.Prompts), p => new PlayerDecisionPrompt(
+                 Defined(p.PlayerId, nameof(PlayerDecisionPromptDto.PlayerId)),
+                 DefinedAll(p.Reasons, nameof(PlayerDecisionPromptDto.Reasons)),
+                 MapAll(p.AvailableChoices, nameof(PlayerDecisionPromptDto.AvailableChoices), c => ToDomain(c, catalog)))));
       }
 
       public static CombatEventDto ToDto(CombatEvent e) => new(
@@ -399,17 +462,21 @@ namespace Kageyomi.Core.Multiplayer
           e.DamageDealt,
           e.Message);
 
-      public static CombatEvent ToDomain(CombatEventDto d) => new()
+      public static CombatEvent ToDomain(CombatEventDto d)
       {
-         FrameIndex = d.FrameIndex,
-         Type = d.Type,
-         ActorId = d.ActorId,
-         TargetId = d.TargetId,
-         ActionId = d.ActionId,
-         Position = d.Position is { } pos ? ToDomain(pos) : null,
-         DamageDealt = d.DamageDealt,
-         Message = d.Message
-      };
+         Required(d, nameof(CombatEventDto));
+         return new()
+         {
+            FrameIndex = d.FrameIndex,
+            Type = Defined(d.Type, nameof(CombatEventDto.Type)),
+            ActorId = Defined(d.ActorId, nameof(CombatEventDto.ActorId)),
+            TargetId = d.TargetId is { } target ? Defined(target, nameof(CombatEventDto.TargetId)) : null,
+            ActionId = d.ActionId,
+            Position = d.Position is { } pos ? ToDomain(pos) : null,
+            DamageDealt = d.DamageDealt,
+            Message = d.Message
+         };
+      }
 
       public static FighterStateDto ToDto(FighterState f) => new(
           f.Id,
@@ -447,13 +514,17 @@ namespace Kageyomi.Core.Multiplayer
           new ComboStateDto(f.Combo.HitCount, f.Combo.DamageScalingMilli),
           f.AttackHitRegistry.ToArray());
 
-      public static FighterState ToDomain(FighterStateDto d) => new()
+      public static FighterState ToDomain(FighterStateDto d)
       {
-         Id = d.Id,
+         Required(d, nameof(FighterStateDto));
+         var combo = Required(d.Combo, nameof(FighterStateDto.Combo));
+         return new()
+      {
+         Id = Defined(d.Id, nameof(FighterStateDto.Id)),
          Position = ToDomain(d.Position),
          Velocity = ToDomain(d.Velocity),
          FrameDisplacement = ToDomain(d.FrameDisplacement),
-         Facing = d.Facing,
+         Facing = Defined(d.Facing, nameof(FighterStateDto.Facing)),
          Grounded = d.Grounded,
          Health = d.Health,
          MaxHealth = d.MaxHealth,
@@ -464,9 +535,9 @@ namespace Kageyomi.Core.Multiplayer
          AirOptionsRemaining = d.AirOptionsRemaining,
          CurrentMoveId = d.CurrentMoveId,
          MoveFrame = d.MoveFrame,
-         MovePhase = d.MovePhase,
-         CurrentMoveDirection = d.CurrentMoveDirection,
-         CurrentMoveIntensity = d.CurrentMoveIntensity,
+         MovePhase = Defined(d.MovePhase, nameof(FighterStateDto.MovePhase)),
+         CurrentMoveDirection = Defined(d.CurrentMoveDirection, nameof(FighterStateDto.CurrentMoveDirection)),
+         CurrentMoveIntensity = Defined(d.CurrentMoveIntensity, nameof(FighterStateDto.CurrentMoveIntensity)),
          IsFreeCancelArmed = d.IsFreeCancelArmed,
          FreeCancelOfferedInCurrentWindow = d.FreeCancelOfferedInCurrentWindow,
          StateFrame = d.StateFrame,
@@ -476,14 +547,15 @@ namespace Kageyomi.Core.Multiplayer
          IsKnockedDown = d.IsKnockedDown,
          InvulnerabilityFrames = d.InvulnerabilityFrames,
          BlockStartedFrame = d.BlockStartedFrame,
-         DISelection = d.DISelection,
-         AppliedDIDuringCurrentStun = d.AppliedDIDuringCurrentStun,
+         DISelection = Defined(d.DISelection, nameof(FighterStateDto.DISelection)),
+         AppliedDIDuringCurrentStun = Defined(d.AppliedDIDuringCurrentStun, nameof(FighterStateDto.AppliedDIDuringCurrentStun)),
          CumulativeDIHorizontalApplied = d.CumulativeDIHorizontalApplied,
          HasPendingHitReaction = d.HasPendingHitReaction,
          HasPendingHitCancel = d.HasPendingHitCancel,
-         Combo = new ComboState { HitCount = d.Combo.HitCount, DamageScalingMilli = d.Combo.DamageScalingMilli },
-         AttackHitRegistry = new HashSet<PlayerId>(d.AttackHitRegistry)
+         Combo = new ComboState { HitCount = combo.HitCount, DamageScalingMilli = combo.DamageScalingMilli },
+         AttackHitRegistry = new HashSet<PlayerId>(DefinedAll(d.AttackHitRegistry, nameof(FighterStateDto.AttackHitRegistry)))
       };
+      }
 
       public static GameStateDto ToDto(GameState s) => new(
           s.FrameIndex,
@@ -511,27 +583,23 @@ namespace Kageyomi.Core.Multiplayer
 
       public static GameState ToDomain(GameStateDto d, IActionCatalog catalog)
       {
-         if (d is null || d.Arena is null || d.Player1 is null || d.Player2 is null || d.Projectiles is null || d.Outcome is null)
-            throw new System.IO.InvalidDataException("Получен некорректный GameStateDto с отсутствующими полями.");
-
+         Required(d, nameof(GameStateDto));
          return new()
          {
             FrameIndex = d.FrameIndex,
             TurnIndex = d.TurnIndex,
             RemainingMatchFrames = d.RemainingMatchFrames,
             NextProjectileId = d.NextProjectileId,
-            MatchStatus = d.MatchStatus,
+            MatchStatus = Defined(d.MatchStatus, nameof(GameStateDto.MatchStatus)),
             Arena = ToDomain(d.Arena),
             Player1 = ToDomain(d.Player1),
             Player2 = ToDomain(d.Player2),
-            Projectiles = d.Projectiles.Select(p =>
+            Projectiles = MapAll(d.Projectiles, nameof(GameStateDto.Projectiles), p =>
             {
-               if (p is null || p.Position is null || p.Velocity is null || p.Knockback is null || p.LocalHitbox is null)
-                  throw new System.IO.InvalidDataException("Получен некорректный ProjectileStateDto.");
                return new ProjectileState
                {
                   Id = p.Id,
-                  OwnerId = p.OwnerId,
+                  OwnerId = Defined(p.OwnerId, nameof(ProjectileStateDto.OwnerId)),
                   Position = ToDomain(p.Position),
                   Velocity = ToDomain(p.Velocity),
                   Damage = p.Damage,
@@ -579,16 +647,14 @@ namespace Kageyomi.Core.Multiplayer
 
       public static FighterSnapshot ToDomain(FighterSnapshotDto d)
       {
-         if (d is null || d.Position is null || d.Velocity is null || d.FrameDisplacement is null || d.WorldHurtboxes is null || d.WorldHitboxes is null)
-            throw new System.IO.InvalidDataException("Получен некорректный FighterSnapshotDto.");
-
+         Required(d, nameof(FighterSnapshotDto));
          return new()
          {
-            Id = d.Id,
+            Id = Defined(d.Id, nameof(FighterSnapshotDto.Id)),
             Position = ToDomain(d.Position),
             Velocity = ToDomain(d.Velocity),
             FrameDisplacement = ToDomain(d.FrameDisplacement),
-            Facing = d.Facing,
+            Facing = Defined(d.Facing, nameof(FighterSnapshotDto.Facing)),
             Grounded = d.Grounded,
             Health = d.Health,
             MaxHealth = d.MaxHealth,
@@ -597,20 +663,20 @@ namespace Kageyomi.Core.Multiplayer
             BurstAvailable = d.BurstAvailable,
             FreeCancelCharges = d.FreeCancelCharges,
             AirOptionsRemaining = d.AirOptionsRemaining,
-            AnimationState = d.AnimationState,
+            AnimationState = Defined(d.AnimationState, nameof(FighterSnapshotDto.AnimationState)),
             StateFrame = d.StateFrame,
             CurrentActionId = d.CurrentActionId,
             MoveFrame = d.MoveFrame,
-            MovePhase = d.MovePhase,
+            MovePhase = Defined(d.MovePhase, nameof(FighterSnapshotDto.MovePhase)),
             HitstunFrames = d.HitstunFrames,
             BlockstunFrames = d.BlockstunFrames,
             KnockdownFrames = d.KnockdownFrames,
             IsKnockedDown = d.IsKnockedDown,
             InvulnerabilityFrames = d.InvulnerabilityFrames,
-            DISelection = d.DISelection,
+            DISelection = Defined(d.DISelection, nameof(FighterSnapshotDto.DISelection)),
             ComboHitCount = d.ComboHitCount,
-            WorldHurtboxes = d.WorldHurtboxes.Select(ToDomain).ToArray(),
-            WorldHitboxes = d.WorldHitboxes.Select(ToDomain).ToArray()
+            WorldHurtboxes = MapAll(d.WorldHurtboxes, nameof(FighterSnapshotDto.WorldHurtboxes), ToDomain),
+            WorldHitboxes = MapAll(d.WorldHitboxes, nameof(FighterSnapshotDto.WorldHitboxes), ToDomain)
          };
       }
 
@@ -634,30 +700,23 @@ namespace Kageyomi.Core.Multiplayer
 
       public static FrameSnapshot ToDomain(FrameSnapshotDto d, IActionCatalog catalog)
       {
-         if (d is null || d.Arena is null || d.Player1 is null || d.Player2 is null || d.Projectiles is null || d.Events is null || d.Outcome is null)
-            throw new System.IO.InvalidDataException("Получен некорректный FrameSnapshotDto.");
-
+         Required(d, nameof(FrameSnapshotDto));
          return new()
          {
             FrameIndex = d.FrameIndex,
             TurnIndex = d.TurnIndex,
             RemainingMatchFrames = d.RemainingMatchFrames,
-            MatchStatus = d.MatchStatus,
+            MatchStatus = Defined(d.MatchStatus, nameof(FrameSnapshotDto.MatchStatus)),
             Arena = ToDomain(d.Arena),
             Player1 = ToDomain(d.Player1),
             Player2 = ToDomain(d.Player2),
-            Projectiles = d.Projectiles.Select(p =>
-            {
-               if (p is null || p.Position is null || p.Velocity is null || p.WorldHitbox is null)
-                  throw new System.IO.InvalidDataException("Получен некорректный ProjectileSnapshotDto.");
-               return new ProjectileSnapshot(
-                   p.Id,
-                   p.OwnerId,
-                   ToDomain(p.Position),
-                   ToDomain(p.Velocity),
-                   ToDomain(p.WorldHitbox));
-            }).ToArray(),
-            Events = d.Events.Select(ToDomain).ToArray(),
+            Projectiles = MapAll(d.Projectiles, nameof(FrameSnapshotDto.Projectiles), p => new ProjectileSnapshot(
+                p.Id,
+                Defined(p.OwnerId, nameof(ProjectileSnapshotDto.OwnerId)),
+                ToDomain(p.Position),
+                ToDomain(p.Velocity),
+                ToDomain(p.WorldHitbox))),
+            Events = MapAll(d.Events, nameof(FrameSnapshotDto.Events), ToDomain),
             ActiveDecisionWindow = d.ActiveDecisionWindow is not null ? ToDomain(d.ActiveDecisionWindow, catalog) : null,
             Outcome = ToDomain(d.Outcome)
          };

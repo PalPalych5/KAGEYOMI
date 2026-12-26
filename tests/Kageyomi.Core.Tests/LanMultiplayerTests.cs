@@ -677,5 +677,62 @@ namespace Kageyomi.Core.Tests
 
          Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(payload));
       }
+
+      [Fact]
+      public async Task Client_HandleTurnResolved_RejectsNullAppliedChoicesAndInvalidEnum()
+      {
+         var engine = new SimulationEngine();
+         var state = engine.CreateInitialState();
+         var snapshot = engine.CreateSnapshot(state);
+         await using var client = new LanMatchClient("Client", engine);
+
+         var nullChoices = new TurnResolvedPayload(
+             NetworkMapper.ToDto(state.PendingDecisionWindow!),
+             null!,
+             new[] { NetworkMapper.ToDto(snapshot) },
+             Array.Empty<CombatEventDto>(),
+             NetworkMapper.ToDto(state),
+             SimulationStopReason.NextDecisionWindow,
+             NetworkMapper.ToDto(MatchOutcome.None));
+         Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(nullChoices));
+
+         var badStopReason = new TurnResolvedPayload(
+             NetworkMapper.ToDto(state.PendingDecisionWindow!),
+             Array.Empty<PlayerChoiceDto>(),
+             new[] { NetworkMapper.ToDto(snapshot) },
+             Array.Empty<CombatEventDto>(),
+             NetworkMapper.ToDto(state),
+             (SimulationStopReason)999,
+             NetworkMapper.ToDto(MatchOutcome.None));
+         Assert.Throws<InvalidDataException>(() => client.HandleTurnResolved(badStopReason));
+      }
+
+      [Fact]
+      public void NetworkMapper_RejectsNullFieldsUnknownActionAndUndefinedEnums()
+      {
+         var catalog = new DefaultActionCatalog();
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((ArenaStateDto)null!));
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((MatchOutcomeDto)null!));
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((PlayerChoiceDto)null!));
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((CombatEventDto)null!));
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((FighterStateDto)null!));
+
+         var badOutcome = new MatchOutcomeDto((MatchOutcomeType)999, null, MatchEndReason.None);
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain(badOutcome));
+
+         var unknownAction = new AvailableChoiceDto(
+             ChoiceKind.StartMove,
+             "nonexistent_action_id",
+             "Name",
+             "Desc",
+             true,
+             UnavailableReason.None,
+             null,
+             Array.Empty<MoveDirection>(),
+             Array.Empty<MoveIntensity>(),
+             Array.Empty<DIDirection>(),
+             false);
+         Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain(unknownAction, catalog));
+      }
    }
 }

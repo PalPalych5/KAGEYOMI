@@ -21,7 +21,7 @@ internal class NetworkBattleSessionAdapter : IBattleSession
     private FrameSnapshot _snapshot;
     // Начальный авторитетный снимок приходит с handshake и при реванше.
     private FrameSnapshot _initialSnapshot;
-    private bool _isDisconnected;
+    private volatile bool _isDisconnected;
     private bool _disconnectNotified;
     private string? _disconnectReason;
     private volatile bool _disposed;

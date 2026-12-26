@@ -23,7 +23,7 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
     private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;
 
-    private bool _disposed;
+    private volatile bool _disposed;
 
     internal event Action<int>? HostListening;
 
@@ -60,10 +60,25 @@ internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
+                bool disposedDuringEstablish = false;
                 lock (_sync)
                 {
-                    _establishedSession = created;
+                    if (_disposed)
+                    {
+                        disposedDuringEstablish = true;
+                    }
+                    else
+                    {
+                        _establishedSession = created;
+                        created = null;
+                    }
+                }
+
+                if (disposedDuringEstablish)
+                {
+                    await DisposeSafelyAsync(created).ConfigureAwait(false);
                     created = null;
+                    throw new ObjectDisposedException(nameof(LanMatchConnector));
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
