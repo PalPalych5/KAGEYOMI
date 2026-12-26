@@ -1,16 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using Kageyomi.App.ViewModels;
+using Kageyomi.App.Models;
 using Kageyomi.Core;
 
-namespace Kageyomi.App.Models;
+namespace Kageyomi.App.ViewModels;
 
 /// <summary>
-/// Состояние редактирования боевой колоды: переключение между собственным ходом и гипотезой соперника,
-/// хранение снимков выбора и преобразование параметров приёма в/из <see cref="DecisionChoice"/>.
-/// Не зависит от Avalonia и ReactiveUI.
+/// Чистые вспомогательные функции сопоставления снимков колоды и <see cref="DecisionChoice"/>
+/// с доступными <see cref="ActionOption"/> и параметрами выбора.
+/// Живёт в <c>Kageyomi.App.ViewModels</c>, чтобы не создавать обратную зависимость
+/// <c>Models -&gt; ViewModels</c>. Не хранит изменяемого состояния и не зависит от Avalonia/ReactiveUI.
 /// </summary>
-internal sealed class BattleDeckSelection
+internal static class BattleDeckSelection
 {
     public sealed record Snapshot(
         string? ActionKey,
@@ -26,19 +27,6 @@ internal sealed class BattleDeckSelection
         SpatialOption? Spatial,
         DirectionPosition? DirectionPosition,
         bool ArmCancel);
-
-    public bool IsEditingOpponentHypothesis { get; set; }
-    public Snapshot? OwnSnapshot { get; set; }
-    public Snapshot? OpponentSnapshot { get; set; }
-
-    public bool ResetModeAndSnapshots()
-    {
-        bool wasEditingOpponent = IsEditingOpponentHypothesis;
-        IsEditingOpponentHypothesis = false;
-        OwnSnapshot = null;
-        OpponentSnapshot = null;
-        return wasEditingOpponent;
-    }
 
     public static ActionOption? FindAvailableOption(
         IReadOnlyList<ActionGroup> actionGroups,

@@ -54,7 +54,9 @@ public class BattleViewModel : ReactiveObject, IDisposable
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
-    private readonly BattleDeckSelection _deckSelection = new();
+    private bool _isEditingOpponentHypothesis;
+    private BattleDeckSelection.Snapshot? _savedOwnSelection;
+    private BattleDeckSelection.Snapshot? _savedOpponentSelection;
     private bool _suppressDeckForecastUpdate;
     private bool _showActionNames = true;
     private bool _matchFinishedSignaled;
@@ -742,24 +744,6 @@ public class BattleViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(CanLockIn));
         this.RaisePropertyChanged(nameof(ConfirmationHelp));
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
-    }
-
-    private bool _isEditingOpponentHypothesis
-    {
-        get => _deckSelection.IsEditingOpponentHypothesis;
-        set => _deckSelection.IsEditingOpponentHypothesis = value;
-    }
-
-    private BattleDeckSelection.Snapshot? _savedOwnSelection
-    {
-        get => _deckSelection.OwnSnapshot;
-        set => _deckSelection.OwnSnapshot = value;
-    }
-
-    private BattleDeckSelection.Snapshot? _savedOpponentSelection
-    {
-        get => _deckSelection.OpponentSnapshot;
-        set => _deckSelection.OpponentSnapshot = value;
     }
 
     private BattleDeckSelection.Snapshot CaptureDeckSelection() => new(
