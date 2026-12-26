@@ -29,7 +29,7 @@ namespace Kageyomi.App.Views.Screens;
 public partial class LanSetupView : UserControl
 {
     private static readonly TimeSpan CopyFeedbackLifetime = TimeSpan.FromSeconds(2);
-    private readonly UiMotion.TransitionTokenSource _pulseTokens = new();
+    private UiMotion.TransitionTokenSource _pulseTokens = new();
     private DispatcherTimer? _copyFeedbackTimer;
     private TextBox[]? _inputFields;
     private LanSetupViewModel? _observedModel;
@@ -106,6 +106,8 @@ public partial class LanSetupView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         StopStatusPulse();
+        _pulseTokens.Dispose();
+        _pulseTokens = new();
         DetachModel();
         _copyFeedbackTimer?.Stop();
         _copyFeedbackTimer = null;

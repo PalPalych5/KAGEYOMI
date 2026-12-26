@@ -15,7 +15,7 @@ using Kageyomi.Core;
 
 namespace Kageyomi.App.ViewModels;
 
-public class BattleViewModel : ReactiveObject
+public class BattleViewModel : ReactiveObject, IDisposable
 {
     private readonly Func<IBattleSession> _createSession;
     private readonly Func<FramePlaybackController> _createPlayback;
@@ -511,7 +511,9 @@ public class BattleViewModel : ReactiveObject
     public ActionOption Getup => FindContextAction(BattleActionCatalog.Getup);
     public ActionOption TechRoll => FindContextAction(BattleActionCatalog.TechRoll);
 
-    private ActionOption FindContextAction(string key) => ContextActions.Single(action => action.Key == key);
+    private ActionOption FindContextAction(string key) =>
+        ContextActions.FirstOrDefault(action => action.Key == key)
+        ?? throw new InvalidOperationException($"Контекстное действие '{key}' не найдено.");
 
     public DirectionOption? SelectedDirection => SelectedPosition?.Direction;
     public IntensityOption? SelectedIntensity => SelectedPosition?.Intensity;
@@ -1369,7 +1371,7 @@ public class BattleViewModel : ReactiveObject
         var session = _session;
         var playback = _playback;
         var cancellation = new CancellationTokenSource();
-        _turnCancellation = cancellation;
+        ReplaceTurnCancellation(cancellation);
         var token = cancellation.Token;
 
         Task<ResolvedMatchTurn>? resolution = null;
@@ -1386,14 +1388,14 @@ public class BattleViewModel : ReactiveObject
             await playback.PlayAsync(turn.FrameSnapshots,
                 frame =>
                 {
-                    if (ReferenceEquals(_turnCancellation, cancellation) &&
+                    if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) &&
                         !token.IsCancellationRequested)
                     {
                         PublishSnapshot(frame);
                     }
                 }, token);
 
-            if (!ReferenceEquals(_turnCancellation, cancellation) || token.IsCancellationRequested)
+            if (!ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) || token.IsCancellationRequested)
                 return;
 
             RecordCombatEvents(turn.CombatEvents, emitFeedback: false);
@@ -1409,7 +1411,7 @@ public class BattleViewModel : ReactiveObject
         catch (Exception error)
         {
             Trace.TraceError("Ошибка расчёта/воспроизведения хода: {0}", error);
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation))
             {
                 // Не позволяем играть из состояния, которое могло разойтись
                 // с последним показанным кадром. Требуется перезапуск матча.
@@ -1419,14 +1421,28 @@ public class BattleViewModel : ReactiveObject
         }
         finally
         {
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _turnCancellation, null, cancellation), cancellation))
             {
-                _turnCancellation = null;
                 LoadPlayerOptions();
                 RefreshWindow();
             }
 
             cancellation.Dispose();
+        }
+    }
+
+    private void ReplaceTurnCancellation(CancellationTokenSource next)
+    {
+        var previous = Interlocked.Exchange(ref _turnCancellation, next);
+        if (previous is null || ReferenceEquals(previous, next))
+            return;
+
+        try
+        {
+            previous.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 
@@ -1450,11 +1466,21 @@ public class BattleViewModel : ReactiveObject
 
     private void CancelTurn()
     {
-        // CTS освобождается только владельцем незавершённой операции.
-        var cancellation = _turnCancellation;
-        _turnCancellation = null;
-        cancellation?.Cancel();
+        // CTS освобождается только владельцем операции в блоке finally.
+        var cancellation = Interlocked.Exchange(ref _turnCancellation, null);
+        if (cancellation is null)
+            return;
+
+        try
+        {
+            cancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
+
+    public void Dispose() => Stop();
 
     internal void Stop()
     {
@@ -1578,7 +1604,7 @@ public class BattleViewModel : ReactiveObject
         var session = _session;
         var playback = _playback;
         var cancellation = new CancellationTokenSource();
-        _turnCancellation = cancellation;
+        ReplaceTurnCancellation(cancellation);
         var token = cancellation.Token;
 
         try
@@ -1587,7 +1613,7 @@ public class BattleViewModel : ReactiveObject
             RefreshWindow();
             while (!_stopped &&
                    ReferenceEquals(_session, session) &&
-                   ReferenceEquals(_turnCancellation, cancellation) &&
+                   ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) &&
                    _pendingNetworkTurns.TryDequeue(out var turn))
             {
                 _activeNetworkTurn = turn;
@@ -1595,7 +1621,7 @@ public class BattleViewModel : ReactiveObject
                     turn.FrameSnapshots,
                     frame =>
                     {
-                        if (ReferenceEquals(_turnCancellation, cancellation) &&
+                        if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) &&
                             !token.IsCancellationRequested)
                         {
                             PublishSnapshot(frame);
@@ -1605,7 +1631,7 @@ public class BattleViewModel : ReactiveObject
 
                 if (_stopped ||
                     !ReferenceEquals(_session, session) ||
-                    !ReferenceEquals(_turnCancellation, cancellation) ||
+                    !ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) ||
                     token.IsCancellationRequested)
                 {
                     break;
@@ -1624,7 +1650,7 @@ public class BattleViewModel : ReactiveObject
         catch (Exception error)
         {
             Trace.TraceError("Ошибка воспроизведения сетевого хода: {0}", error);
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation))
             {
                 _turnError = "Ошибка воспроизведения хода.";
                 _turnErrorFromDisconnect = false;
@@ -1632,11 +1658,10 @@ public class BattleViewModel : ReactiveObject
         }
         finally
         {
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _turnCancellation, null, cancellation), cancellation))
             {
                 _activeNetworkTurn = null;
                 _isPlayingNetworkTurns = false;
-                _turnCancellation = null;
                 LoadPlayerOptions();
                 RefreshWindow();
             }

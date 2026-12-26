@@ -241,7 +241,8 @@ internal sealed class MainMenuSceneResources : IDisposable
         // одновременно живёт не более одного источника + итоговая поверхность,
         // а не три полноразмерных RGBA-копии сразу (пик загрузки меню).
         var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var surface = SKSurface.Create(info);
+        using var surface = SKSurface.Create(info)
+            ?? throw new InvalidOperationException("Failed to create Skia surface.");
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
@@ -294,7 +295,8 @@ internal sealed class MainMenuSceneResources : IDisposable
         using var brComp = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
 
         var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var surface = SKSurface.Create(info);
+        using var surface = SKSurface.Create(info)
+            ?? throw new InvalidOperationException("Failed to create Skia surface.");
         var canvas = surface.Canvas;
 
         // Шаг 1: чистый эталон

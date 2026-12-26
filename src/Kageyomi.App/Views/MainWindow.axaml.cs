@@ -122,12 +122,15 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _isClosed = true;
-            var prewarmCts = _idlePrewarmCts;
-            var prewarmTask = _idlePrewarmTask;
-            _idlePrewarmCts = null;
+            var prewarmCts = Interlocked.Exchange(ref _idlePrewarmCts, null);
             _idlePrewarmTask = null;
-            prewarmCts?.Cancel();
-            prewarmCts?.Dispose();
+            try
+            {
+                prewarmCts?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
             _loadingPulseTokens.Dispose();
             ScreenTransition.Dispose();
             _pauseAnimator.Dispose();
@@ -170,8 +173,14 @@ public partial class MainWindow : Window
             return;
 #endif
 
-        _idlePrewarmCts?.Cancel();
-        _idlePrewarmCts?.Dispose();
+        var previous = Interlocked.Exchange(ref _idlePrewarmCts, null);
+        try
+        {
+            previous?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
         var cts = new CancellationTokenSource();
         _idlePrewarmCts = cts;
         var token = cts.Token;
@@ -180,7 +189,11 @@ public partial class MainWindow : Window
             try
             {
                 await Task.Delay(450, token).ConfigureAwait(false);
+                if (_isClosed)
+                    return;
                 WashiUiAssets.Preload(token);
+                if (_isClosed)
+                    return;
                 MatchSetupAssets.Preload(token);
             }
             catch (OperationCanceledException)
@@ -189,6 +202,11 @@ public partial class MainWindow : Window
             catch (Exception error)
             {
                 System.Diagnostics.Trace.TraceWarning($"Idle asset prewarm skipped: {error.Message}");
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _idlePrewarmCts, null, cts);
+                cts.Dispose();
             }
         }, token);
     }

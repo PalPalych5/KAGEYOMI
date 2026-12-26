@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using Kageyomi.App.ViewModels;
@@ -176,12 +177,14 @@ internal static class UserSettingsStore
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
+            Trace.TraceWarning($"Failed to load settings from '{path}': {error.Message}");
             return UserSettings.Default;
         }
     }
 
     public static void Save(string path, UserSettings settings)
     {
+        var tmpPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             var directory = Path.GetDirectoryName(path);
@@ -195,13 +198,25 @@ internal static class UserSettingsStore
                 normalized.ShowArenaGrid,
                 normalized.Audio);
 
-            var tmpPath = path + ".tmp";
             File.WriteAllText(tmpPath, JsonSerializer.Serialize(persisted));
             File.Move(tmpPath, path, overwrite: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // Настройки в памяти остаются доступными до конца текущего запуска.
+            Trace.TraceWarning($"Failed to save settings to '{path}': {error.Message}");
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                    File.Delete(tmpPath);
+            }
+            catch (Exception cleanupError) when (cleanupError is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning($"Failed to clean up temp settings file '{tmpPath}': {cleanupError.Message}");
+            }
         }
     }
 

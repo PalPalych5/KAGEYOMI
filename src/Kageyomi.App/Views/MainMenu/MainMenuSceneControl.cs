@@ -330,11 +330,13 @@ public sealed class MainMenuSceneControl : Control
             elapsedMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
         }
 
+        Action<double>? frameRendered;
         lock (_diagnosticsLock)
         {
             _backendInfo = backend;
-            _frameRendered?.Invoke(elapsedMs);
+            frameRendered = _frameRendered;
         }
+        frameRendered?.Invoke(elapsedMs);
     }
 
     private void DrawClouds(SKCanvas canvas, MainMenuSceneResources r, double time, MainMenuAnimationConfig config)

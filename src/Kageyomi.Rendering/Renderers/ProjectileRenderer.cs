@@ -100,11 +100,24 @@ internal sealed class ProjectileRenderer
         return InkEffectBrush.Build(At, moving ? 64 : 36, 419);
     }
 
+    private static LinearGradientBrush FlightPigment(InkEffectShape shape, Point[] contour,
+        Color color, double opacity)
+    {
+        double left = double.PositiveInfinity, top = double.PositiveInfinity;
+        double right = double.NegativeInfinity, bottom = double.NegativeInfinity;
+        foreach (var p in contour)
+        {
+            if (p.X < left) left = p.X;
+            if (p.X > right) right = p.X;
+            if (p.Y < top) top = p.Y;
+            if (p.Y > bottom) bottom = p.Y;
+        }
+        return BuildFlightPigment(shape, left, top, right, bottom, color, opacity);
+    }
+
     private static LinearGradientBrush FlightPigment(InkEffectShape shape, Point[][] contours,
         Color color, double opacity)
     {
-        // Градиент задаётся относительно границ рисуемой геометрии, а не
-        // окна. У волокон свои границы, но та же мировая ось затухания.
         double left = double.PositiveInfinity, top = double.PositiveInfinity;
         double right = double.NegativeInfinity, bottom = double.NegativeInfinity;
         foreach (var contour in contours)
@@ -117,6 +130,14 @@ internal sealed class ProjectileRenderer
                 if (p.Y > bottom) bottom = p.Y;
             }
         }
+        return BuildFlightPigment(shape, left, top, right, bottom, color, opacity);
+    }
+
+    private static LinearGradientBrush BuildFlightPigment(InkEffectShape shape,
+        double left, double top, double right, double bottom, Color color, double opacity)
+    {
+        // Градиент задаётся относительно границ рисуемой геометрии, а не
+        // окна. У волокон свои границы, но та же мировая ось затухания.
         double width = Math.Max(1e-8, right - left);
         double height = Math.Max(1e-8, bottom - top);
         RelativePoint Relative(Point p) => new((p.X - left) / width,
@@ -150,7 +171,7 @@ internal sealed class ProjectileRenderer
 
         // Прозрачность меняется по единой оси, без полупрозрачных
         // перекрывающихся мазков. При исчезновении Core-снаряда шлейф исчезает с ним.
-        InkEffectBrush.Draw(context, shape, FlightPigment(shape, [shape.Body], Ink, .95),
+        InkEffectBrush.Draw(context, shape, FlightPigment(shape, shape.Body, Ink, .95),
             FlightPigment(shape, shape.Fibers, Pigment, .82));
     }
 }
