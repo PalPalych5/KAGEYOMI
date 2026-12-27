@@ -618,8 +618,6 @@ namespace Kageyomi.Core.Simulation
 
          if (willBeAirborne && knockY != 0)
             defender.Grounded = false;
-         else if (attack.Knockback.Y > 0)
-            defender.Grounded = false;
 
          defender.Velocity = new IntVector2(knockX, knockY);
          defender.AppliedDIDuringCurrentStun = defender.DISelection;

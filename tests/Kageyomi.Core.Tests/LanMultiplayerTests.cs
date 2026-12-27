@@ -727,11 +727,13 @@ namespace Kageyomi.Core.Tests
          Assert.Throws<InvalidDataException>(() => NetworkMapper.ToDomain((FighterStateDto)null!));
 
          // Неопределённый enum в виде числа должен отклоняться (allowIntegerValues: false).
-         var numericEnumJson = """{"type":"MatchOutcome","winner":null,"reason":"None"}""";
+         var invalidEnumNameJson = """{"type":"MatchOutcome","winner":null,"reason":"None"}""";
          Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
              System.Text.Json.JsonSerializer.Deserialize<MatchOutcome>("""{"type":999,"winner":null,"reason":"None"}""", options));
          Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
-             System.Text.Json.JsonSerializer.Deserialize<MatchOutcome>(numericEnumJson, options));
+             System.Text.Json.JsonSerializer.Deserialize<MatchOutcome>("""{"type":"Knockout","winner":1,"reason":"Knockout"}""", options));
+         Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
+             System.Text.Json.JsonSerializer.Deserialize<MatchOutcome>(invalidEnumNameJson, options));
 
          // Неизвестное поле должно отклоняться (UnmappedMemberHandling.Disallow).
          Assert.ThrowsAny<System.Text.Json.JsonException>(() =>

@@ -60,8 +60,6 @@
 - **Управление:** мышь и клавиатура.
 - **Разрешение:** от `800×600`; рекомендуется `1920×1080`.
 
-*Примечание:* для Linux используется протокол PulseAudio/PipeWire. Сборка и запуск проверены в CI, WSL2/WSLg (Ubuntu 24.04) и Xvfb; полная приёмка на нативном десктопе Linux ещё не выполнена.
-
 ## Загрузка и запуск
 
 Скачайте дистрибутив для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime не требуется.
@@ -87,7 +85,7 @@ dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 ```
 
-Для публикации и локальной сборки с полным саундтреком требуются три музыкальных трека с ограниченной лицензией — порядок их получения описан в [tools/audio/README.md](tools/audio/README.md). Подробности о разработке, Linux/WSLg и упаковке доступны в [CONTRIBUTING.md](CONTRIBUTING.md).
+Для публикации и локальной сборки с полным саундтреком требуются три музыкальных трека с ограниченной лицензией — порядок их получения описан в [tools/audio/README.md](tools/audio/README.md). Подробности о разработке и упаковке доступны в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Технологии
 

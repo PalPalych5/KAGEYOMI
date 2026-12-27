@@ -46,7 +46,7 @@
    - сверит тег с `Directory.Build.props`;
    - соберёт решение и запустит тесты в `Release` с тремя ограниченными WAV;
    - соберёт и проверит `KAGEYOMI-vX.Y.Z-win-x64.exe` (`ProductVersion`, `FileVersion`, отсутствие `.pdb` и тестов, smoke-тест);
-   - соберёт и проверит `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz` (`tools/package-linux.sh`, `desktop-file-validate`, SHA-256, Xvfb smoke-тест; полная приёмка на нативном десктопе Linux ещё не выполнена);
+   - соберёт и проверит `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz` (`tools/package-linux.sh`, `desktop-file-validate`, SHA-256, Xvfb smoke-тест);
    - создаст GitHub Release с артефактами Windows, Linux, их `.sha256`, `THIRD_PARTY_NOTICES.md` и заметками из `CHANGELOG.md`.
 8. Удалите завершённую ветку задачи.
 

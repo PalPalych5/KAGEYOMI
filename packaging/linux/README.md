@@ -23,6 +23,3 @@ install -Dm644 THIRD_PARTY_NOTICES.md "$HOME/.local/share/doc/KAGEYOMI/THIRD_PAR
 
 Убедитесь, что `$HOME/.local/bin` входит в `PATH` графического сеанса.
 После первого создания этой папки в Ubuntu может потребоваться повторный вход.
-
-Проверка Linux x64 выполнена в CI, WSL2/WSLg (Ubuntu 24.04) и Xvfb;
-полная приёмка на нативном десктопе Linux ещё не выполнена.

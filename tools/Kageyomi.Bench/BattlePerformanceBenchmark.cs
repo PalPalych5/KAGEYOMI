@@ -190,6 +190,7 @@ public sealed record BenchmarkReport(
     bool EnableCulling,
     bool EnableOptE,
     bool MeasureGpuFlush,
+    bool TrimTransparent,
     SkiaBackendSnapshot? BackendBeforeWarmup,
     SkiaBackendSnapshot? BackendAfterWarmup,
     List<ScenarioRunResult> Runs);
@@ -372,6 +373,7 @@ internal static partial class BattlePerformanceBenchmark
                 options.EnableCulling,
                 options.EnableOptE,
                 options.MeasureGpuFlush,
+                options.TrimTransparent,
                 backendBefore,
                 backendAfter,
                 results);
@@ -1012,7 +1014,7 @@ internal static partial class BattlePerformanceBenchmark
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Timestamp:** {report.TimestampUtc}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Build:** {report.BuildConfiguration} (.NET {report.DotNetVersion})");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Flags:** TrimTransparent={report.EnableCulling}, ResizeGuard={report.EnableOptE}, GpuFlush={report.MeasureGpuFlush}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Flags:** Culling={report.EnableCulling}, TrimTransparent={report.TrimTransparent}, ResizeGuard={report.EnableOptE}, GpuFlush={report.MeasureGpuFlush}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Window:** {report.WindowLogicalWidth:F0}×{report.WindowLogicalHeight:F0} @ {report.RenderScaling:F2}x DPI");
         if (report.BackendAfterWarmup is { } b)
         {

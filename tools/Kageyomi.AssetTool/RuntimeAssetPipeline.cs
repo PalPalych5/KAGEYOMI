@@ -126,7 +126,7 @@ internal static class RuntimeAssetPipeline
                 ?? throw new InvalidDataException($"Cannot read image header: {path}");
             var target = RuntimeAssetRules.ComputeTargetSize(rule, codec.Info.Width, codec.Info.Height);
             if (target is { } t)
-                problems.Add($"{rule.Path}: требуется правайзинг {codec.Info.Width}x{codec.Info.Height} -> {t.Width}x{t.Height}");
+                problems.Add($"{rule.Path}: требуется ресайзинг {codec.Info.Width}x{codec.Info.Height} -> {t.Width}x{t.Height}");
 
             if (!manifest.Files.ContainsKey(rule.Path))
                 problems.Add($"{rule.Path}: нет записи в манифесте");
@@ -135,7 +135,7 @@ internal static class RuntimeAssetPipeline
         foreach (var rel in RuntimeAssetRules.KeepOriginal.Keys)
         {
             if (!manifest.Files.ContainsKey(rel))
-                problems.Add($"{rel}: нет записи в манифесте (исключение из правайзинга)");
+                problems.Add($"{rel}: нет записи в манифесте (исключение из ресайзинга)");
         }
 
         foreach (var (rel, entry) in manifest.Files.OrderBy(static kv => kv.Key, StringComparer.Ordinal))

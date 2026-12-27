@@ -142,9 +142,16 @@ internal static class UiTestThread
                 }
             }
 
-            task.GetAwaiter().GetResult();
-            callbackError?.Throw();
-            _completed = true;
+            try
+            {
+                task.GetAwaiter().GetResult();
+                callbackError?.Throw();
+            }
+            finally
+            {
+                _completed = true;
+                _queue.CompleteAdding();
+            }
         }
     }
 }
