@@ -18,12 +18,16 @@ KAGEYOMI/
 ├── tests/
 │   ├── Kageyomi.Core.Tests/     # Проверки правил и симуляции
 │   ├── Kageyomi.Rendering.Tests/# Проверки камеры, слоёв и рендеринга
+│   ├── Kageyomi.AssetTool.Tests/# Проверки утилиты подготовки графики и иконки
 │   ├── Kageyomi.AudioTool.Tests/# Проверки утилиты загрузки/обработки аудио
 │   └── Kageyomi.App.Tests/      # Интеграция Core/Rendering, UI, LAN, аудио, повторов
 └── tools/
-    ├── Kageyomi.AudioTool/      # Загрузка и проверка целостности restricted-аудио
+    ├── Kageyomi.AssetTool/      # Автономный C# CLI: AppIcon.ico, правайзинг PNG, проверка манифеста (SkiaSharp)
+    ├── Kageyomi.AudioTool/      # Автономный C# CLI: WAV/MP3/OGG подготовка, проверка CC0 и restricted-аудио
     ├── Kageyomi.Bench/          # Профилирование FPS, памяти, GPU-кэша и alpha-scan (вынесено из App/Diagnostics)
-    └── assets/audio/branding/main-menu/ # Офлайн Python-пайплайны подготовки ресурсов
+    ├── assets/                  # Манифест runtime-assets.manifest.json и README
+    ├── audio/                   # Манифесты audio-assets.manifest.json, restricted-audio.manifest.json и README
+    └── branding/source/         # Утверждённые исходники бренда (KAGEYOMI-K-mark.png, KAGEYOMI-logo.png)
 ```
 
 Существующие проекты и ссылки уже проверены по репозиторию:
@@ -36,10 +40,12 @@ flowchart TD
     TestsCore["Kageyomi.Core.Tests<br/>xUnit"] --> Core
     TestsRendering["Kageyomi.Rendering.Tests<br/>xUnit"] --> Rendering
     TestsApp["Kageyomi.App.Tests<br/>xUnit"] --> App
+    TestsAssetTool["Kageyomi.AssetTool.Tests<br/>xUnit"] --> AssetTool["tools/Kageyomi.AssetTool<br/>CLI (не runtime-зависимость)"]
+    TestsAudioTool["Kageyomi.AudioTool.Tests<br/>xUnit"] --> AudioTool["tools/Kageyomi.AudioTool<br/>CLI (не runtime-зависимость)"]
     Bench["tools/Kageyomi.Bench<br/>профилирование"] -.->|InternalsVisibleTo| App
 ```
 
-**Запрещённые зависимости:** `Core` от Avalonia, ReactiveUI, `App` или `Rendering`; `Rendering` от `App`; `Core` от тестового проекта.
+**Запрещённые зависимости:** `Core` от Avalonia, ReactiveUI, `App` или `Rendering`; `Rendering` от `App`; `Core` от тестового проекта; `App` от `tools/Kageyomi.AssetTool` или `tools/Kageyomi.AudioTool`.
 
 **Правило ответственности:** расчёт попаданий, физических положений и доступности приёмов выполняется только в `Core`. Интерфейс управляет выбором, а графика отображает полученные результаты.
 
@@ -50,6 +56,8 @@ flowchart TD
 | `Core` | `GameState`, `FighterState` (`ClearActiveMove`), `ActionDefinition`, `DecisionWindow`, `DecisionChoice`, `SimulationEngine` (`FinishStep`), правила боя, прогноз, снимки кадров, запись матча и LAN-протокол (`LanMatchHost`, `LanMatchClient`, `LanSessionCore`, гибридный `TcpMessageFramer`/`NetworkDtos`) | Не создаёт окон, не использует UI-потоки |
 | `Rendering` | `BattleSceneControl`, слои арены/бойцов/эффектов/прогноза, процедурные анимации, чернильные эффекты, снаряды, автоматическая камера и `CoordinateTransform`, адаптер `FrameSnapshot` → `RenderFrame` | Не изменяет HP, игровые координаты и правила; не управляет навигацией |
 | `App` | `MainWindow`, экраны меню/подготовки/справочника/LAN/боя/результатов/повтора/настроек, ViewModel, аудиоподсистема, адаптеры боевых сессий, запись и воспроизведение повторов | Не определяет победителя или физику |
+| `AssetTool` | Автономная CLI-утилита подготовки графики (`icon`, `runtime`, `resize`, Lanczos-3, сохранение PNG-чанков, опциональный `oxipng`) | Не является runtime-зависимостью игры и не запускается при сборке |
+| `AudioTool` | Автономная CLI-утилита подготовки и проверки аудио (`prepare`, `check-cc0`, restricted audio fetch) | Не является runtime-зависимостью игры |
 | `Core.Tests` | Тесты кадров, движения, состояния, контрактов, прогноза, боевых механик, LAN-протокола и границ времени | Не зависит от UI |
 | `App.Tests` | Интеграционные проверки `FrameSnapshot` → `RenderFrame`, анимаций, эффектов, камеры, прогноза, повторов, аудио, локальных и LAN-сессий, навигации и экранов | Не заменяет боевые тесты Core |
 
