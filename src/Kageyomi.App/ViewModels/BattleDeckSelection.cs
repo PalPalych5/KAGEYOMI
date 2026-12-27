@@ -127,7 +127,7 @@ internal static class BattleDeckSelection
             var position = movementPositions.FirstOrDefault(p =>
                 (direction == MoveDirection.Neutral && p.IsNeutral)
                 || (!p.IsNeutral && p.PointsLeft == wantLeft && p.Intensity?.Level == IntensityLevel(intensity)))
-                ?? movementPositions.FirstOrDefault();
+                ?? movementPositions[0];
             return (position, null, null);
         }
 
@@ -136,7 +136,7 @@ internal static class BattleDeckSelection
             var spatial = jumpOptions.FirstOrDefault(j =>
                 BattleDecisionAdapter.CreateDecision(option, null, facing, armCancel, jump: j)
                 is DecisionChoice.StartMoveChoice jc && jc.Direction == direction && jc.Intensity == intensity)
-                ?? jumpOptions.FirstOrDefault();
+                ?? jumpOptions[0];
             return (null, spatial, null);
         }
 
@@ -145,7 +145,7 @@ internal static class BattleDeckSelection
             var directionPosition = directionPositions.FirstOrDefault(d =>
                 (direction == MoveDirection.Neutral && !d.PointsLeft)
                 || (direction != MoveDirection.Neutral && d.PointsLeft == wantLeft))
-                ?? directionPositions.FirstOrDefault();
+                ?? directionPositions[0];
             return (null, null, directionPosition);
         }
 

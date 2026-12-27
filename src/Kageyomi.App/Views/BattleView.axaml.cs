@@ -660,13 +660,13 @@ public partial class BattleView : UserControl
         var (_, translate) = UiMotion.EnsureMotionTransform(ActionLayout, RelativePoint.TopLeft);
         ActionLayout.Opacity = 0.0;
         translate.Y = 5.0;
-        _ = RunActionLayoutRevealAsync(generation, token, translate);
+        _ = RunActionLayoutRevealAsync(generation, translate, token);
     }
 
     private async System.Threading.Tasks.Task RunActionLayoutRevealAsync(
         int generation,
-        System.Threading.CancellationToken token,
-        Avalonia.Media.TranslateTransform translate)
+        Avalonia.Media.TranslateTransform translate,
+        System.Threading.CancellationToken token)
     {
         try
         {

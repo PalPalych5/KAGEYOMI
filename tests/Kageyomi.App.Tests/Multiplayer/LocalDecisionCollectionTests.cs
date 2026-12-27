@@ -48,7 +48,7 @@ public sealed class LocalDecisionCollectionTests
         Assert.Equal(2, decisions.Count);
         Assert.Equal("wait", decisions["blue"]);
         Assert.Equal("jump", decisions["red"]);
-        var dictionary = Assert.IsAssignableFrom<IDictionary<string, string>>(decisions);
+        var dictionary = Assert.IsType<IDictionary<string, string>>(decisions, exactMatch: false);
         Assert.Throws<NotSupportedException>(() => dictionary["blue"] = "step");
         Assert.Equal("wait", decisions["blue"]);
     }

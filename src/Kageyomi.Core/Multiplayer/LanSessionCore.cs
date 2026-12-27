@@ -122,9 +122,9 @@ namespace Kageyomi.Core.Multiplayer
       }
 
       public async Task DeclineRematchAsync(
-          CancellationToken cancellationToken,
           Action onStateChanged,
-          Func<NetworkSessionStatus, string, DisconnectKind, Task> onFault)
+          Func<NetworkSessionStatus, string, DisconnectKind, Task> onFault,
+          CancellationToken cancellationToken = default)
       {
          NetworkStream? stream;
          lock (Sync)
@@ -187,7 +187,7 @@ namespace Kageyomi.Core.Multiplayer
          await SendAsync(stream, CreateDisconnectEnvelope(reason ?? defaultReason), sendCts.Token).ConfigureAwait(false);
       }
 
-      private async Task DisconnectCoreAsync(
+      private static async Task DisconnectCoreAsync(
           NetworkStream? stream,
           string? reason,
           DisconnectKind kind,

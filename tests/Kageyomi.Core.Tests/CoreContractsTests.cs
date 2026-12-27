@@ -88,8 +88,8 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(0, original.Player1.Combo.HitCount);
          Assert.Equal(1000, original.Player1.Combo.DamageScalingMilli);
          Assert.Empty(original.Player1.AttackHitRegistry);
-         Assert.Single(original.Projectiles);
-         Assert.False(original.Projectiles[0].HasHit);
+         var item = Assert.Single(original.Projectiles);
+            Assert.False(item.HasHit);
          Assert.Equal(100, original.Projectiles[0].Position.X);
       }
 
@@ -140,8 +140,8 @@ namespace Kageyomi.Core.Tests
          Assert.Single(snapshot.ActiveDecisionWindow!.Prompts);
          var p1Prompt = snapshot.ActiveDecisionWindow.GetPrompt(PlayerId.Player1)!;
          Assert.Single(p1Prompt.Reasons);
-         Assert.Single(p1Prompt.AvailableChoices);
-         Assert.Single(p1Prompt.AvailableChoices[0].AllowedDirections);
+         var item = Assert.Single(p1Prompt.AvailableChoices);
+            Assert.Single(item.AllowedDirections);
       }
 
       [Fact]

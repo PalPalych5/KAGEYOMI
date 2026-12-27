@@ -10,8 +10,9 @@ namespace Kageyomi.Core.Tests
    {
       private readonly DefaultActionCatalog _catalog = new();
       private readonly IGameSimulator _simulator;
+        private static readonly int[] expected = new[] { 6, 5, 4, 3, 2 };
 
-      public AdvancedCombatTests()
+        public AdvancedCombatTests()
       {
          _simulator = new SimulationEngine(_catalog);
       }
@@ -402,7 +403,7 @@ namespace Kageyomi.Core.Tests
             Assert.Equal(hit + 1, current.Player1.Combo.HitCount);
          }
 
-         Assert.Equal(new[] { 6, 5, 4, 3, 2 }, damages);
+         Assert.Equal(expected, damages);
 
          var dropTurn = _simulator.ApplyChoicesAndSimulate(current,
          [
@@ -634,8 +635,8 @@ namespace Kageyomi.Core.Tests
          ]);
 
          Assert.Single(res.CombatEvents, e => e.Type == CombatEventType.Clash && e.ActionId == "energy_wave");
-         Assert.Single(res.FrameSnapshots[0].Projectiles);
-         Assert.Equal(PlayerId.Player2, res.FrameSnapshots[0].Projectiles[0].OwnerId);
+         var item = Assert.Single(res.FrameSnapshots[0].Projectiles);
+            Assert.Equal(PlayerId.Player2, item.OwnerId);
          Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActorId == PlayerId.Player2 && e.ActionId == "energy_wave");
       }
 

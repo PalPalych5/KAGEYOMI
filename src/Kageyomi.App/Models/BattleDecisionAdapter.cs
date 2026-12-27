@@ -62,7 +62,7 @@ internal static class BattleDecisionAdapter
         };
     }
 
-    private static DecisionChoice? CreateDiDecision(AvailableChoice choice, SpatialOption? option)
+    private static DecisionChoice.ReactWithDIChoice? CreateDiDecision(AvailableChoice choice, SpatialOption? option)
     {
         // В радиальной схеме нейтраль показана выбранной по умолчанию,
         // поэтому отсутствие явного выбора означает нейтральное направление.

@@ -38,8 +38,8 @@ public sealed class AudioIntegrationTests : IDisposable
             model.AttachGameAudio(audio);
             Assert.Equal(new[] { AudioMusicTrack.Menu }, audio.Music);
             Assert.Equal(new[] { AudioAmbienceTrack.Menu }, audio.Ambience);
-            Assert.Single(audio.AppliedSettings);
-            Assert.Equal(AudioSettings.Default, audio.AppliedSettings[0]);
+            var item = Assert.Single(audio.AppliedSettings);
+            Assert.Equal(AudioSettings.Default, item);
 
             Assert.True(model.OpenMatchSetup(training: false));
             Assert.All(audio.Music, track => Assert.Equal(AudioMusicTrack.Menu, track));
@@ -125,8 +125,8 @@ public sealed class AudioIntegrationTests : IDisposable
         model.AttachGameAudio(first);
         try
         {
-            Assert.Single(first.AppliedSettings);
-            Assert.Equal(AudioSettings.Default, first.AppliedSettings[0]);
+            var item = Assert.Single(first.AppliedSettings);
+            Assert.Equal(AudioSettings.Default, item);
 
             model.Settings.MusicVolume = 33;
             model.Settings.CombatSfxVolume = 44;

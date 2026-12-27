@@ -81,8 +81,7 @@ public sealed class ReplayController
     /// </summary>
     public IReadOnlyList<FrameSnapshot> Advance(TimeSpan elapsed)
     {
-        if (elapsed < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(elapsed));
+        ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
 
         if (!IsPlaying || elapsed == TimeSpan.Zero)
             return Array.Empty<FrameSnapshot>();

@@ -34,8 +34,7 @@ internal class AudioMixer : IAudioSampleSource
 
     public AudioMixer(int outputSampleRate = AudioFormat.OutputSampleRate, Func<long>? clockMs = null)
     {
-        if (outputSampleRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(outputSampleRate));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputSampleRate);
         _outputRate = outputSampleRate;
         _clockMs = clockMs ?? (() => Environment.TickCount64);
     }
@@ -282,7 +281,7 @@ internal class AudioMixer : IAudioSampleSource
         _mixRight = new float[capacity];
     }
 
-    private double ComputeBusGain(AudioBus bus, AudioSettings settings, double pauseDuck)
+    private static double ComputeBusGain(AudioBus bus, AudioSettings settings, double pauseDuck)
     {
         double gain = bus switch
         {

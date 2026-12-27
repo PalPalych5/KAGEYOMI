@@ -34,8 +34,8 @@ internal sealed class FighterLayer : Control
 
         // Оба маркера рисуются до обоих бойцов, чтобы подсветка одного
         // игрока не перекрывала силуэт другого при сближении.
-        _renderer.DrawGroundMarker(context, in _camera, _frame.Player1.X, _frame.Player1.Y, true);
-        _renderer.DrawGroundMarker(context, in _camera, _frame.Player2.X, _frame.Player2.Y, false);
+        FighterRenderer.DrawGroundMarker(context, in _camera, _frame.Player1.X, _frame.Player1.Y, true);
+        FighterRenderer.DrawGroundMarker(context, in _camera, _frame.Player2.X, _frame.Player2.Y, false);
         DrawFighter(context, _frame.Player1, true);
         DrawFighter(context, _frame.Player2, false);
     }

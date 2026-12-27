@@ -39,14 +39,14 @@ public sealed class WashiSheetAnimator(
         }
 
         var (generation, token) = _tokens.Begin();
-        return RunOpenAsync(generation, token, animateScrim, onCompleted);
+        return RunOpenAsync(generation, animateScrim, onCompleted, token);
     }
 
     private async Task RunOpenAsync(
         int generation,
-        CancellationToken token,
         bool animateScrim,
-        Action? onCompleted)
+        Action? onCompleted,
+        CancellationToken token)
     {
         var origin = _direction == WashiUnfurlDirection.Vertical
             ? new RelativePoint(0.5, 0.16, RelativeUnit.Relative)
@@ -119,14 +119,14 @@ public sealed class WashiSheetAnimator(
         }
 
         var (generation, token) = _tokens.Begin();
-        return RunCloseAsync(generation, token, animateScrim, onCompleted);
+        return RunCloseAsync(generation, animateScrim, onCompleted, token);
     }
 
     private async Task RunCloseAsync(
         int generation,
-        CancellationToken token,
         bool animateScrim,
-        Action? onCompleted)
+        Action? onCompleted,
+        CancellationToken token)
     {
         // Сразу отключаем hit-test, чтобы клики во время закрытия проходили к экрану ниже.
         _sheet.IsHitTestVisible = false;

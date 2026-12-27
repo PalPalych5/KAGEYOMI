@@ -64,14 +64,10 @@ internal class WaveOutAudioOutput : IAudioOutput
         int shutdownTimeoutMilliseconds = DefaultShutdownTimeoutMilliseconds)
     {
         ArgumentNullException.ThrowIfNull(native);
-        if (bufferCount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(bufferCount));
-        if (bufferMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(bufferMilliseconds));
-        if (waitTimeoutMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(waitTimeoutMilliseconds));
-        if (shutdownTimeoutMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(shutdownTimeoutMilliseconds));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferCount);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitTimeoutMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shutdownTimeoutMilliseconds);
 
         _native = native;
         _platformSupported = platformSupported;

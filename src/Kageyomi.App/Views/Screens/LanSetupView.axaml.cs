@@ -459,7 +459,7 @@ public partial class LanSetupView : UserControl
         }
     }
 
-    private async Task SubmitFromKeyboardAsync(LanSetupViewModel model)
+    private static async Task SubmitFromKeyboardAsync(LanSetupViewModel model)
     {
         try
         {

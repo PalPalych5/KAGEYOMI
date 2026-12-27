@@ -74,8 +74,7 @@ internal class PcmClip
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Clip id is required.", nameof(id));
         ArgumentNullException.ThrowIfNull(samples);
-        if (sampleRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         if (channels is not (1 or 2))
             throw new ArgumentOutOfRangeException(nameof(channels), "Only mono and stereo PCM clips are supported.");
         if (samples.Length % channels != 0)

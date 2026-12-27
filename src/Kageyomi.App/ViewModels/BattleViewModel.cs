@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -425,11 +427,14 @@ public class BattleViewModel : ReactiveObject, IDisposable
     /// Подпись активного выбора в верхней ленте. В тренировке явно показывает режим,
     /// чтобы один человек понимал, что скрытой передачи управления нет.
     /// </summary>
+    private static readonly CompositeFormat ActiveFighterFormat = CompositeFormat.Parse(BattleText.ActiveFighter);
+    private static readonly CompositeFormat HandoffToFormat = CompositeFormat.Parse(BattleText.HandoffTo);
+
     public string ActivePlayerLabel =>
         CanEdit && _session.ActivePlayer is { } player
             ? IsTraining
                 ? $"Тренировка · {GetPlayerName(player)}"
-                : string.Format(BattleText.ActiveFighter, GetPlayerName(player))
+                : string.Format(CultureInfo.CurrentCulture, ActiveFighterFormat, GetPlayerName(player))
             : string.Empty;
 
     /// <summary>
@@ -461,7 +466,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
     public bool HandoffToSecondPlayer => IsHandoff && _session.NextPlayer == PlayerId.Player2;
     public string? HandoffMessage =>
         IsHandoff && _session.NextPlayer is { } player
-            ? string.Format(BattleText.HandoffTo, GetPlayerName(player))
+            ? string.Format(CultureInfo.CurrentCulture, HandoffToFormat, GetPlayerName(player))
             : null;
 
     public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;

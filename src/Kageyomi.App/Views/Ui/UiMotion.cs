@@ -170,18 +170,18 @@ public static class UiMotion
             duration,
             easing,
             onProgress,
-            cancellationToken,
             perfLabel,
-            callback => topLevel.RequestAnimationFrame(callback));
+            callback => topLevel.RequestAnimationFrame(callback),
+            cancellationToken);
     }
 
     internal static Task RunTimelineCoreAsync(
         TimeSpan duration,
         Easing easing,
         Action<double> onProgress,
-        CancellationToken cancellationToken,
         string? perfLabel,
-        Action<Action<TimeSpan>> requestFrame)
+        Action<Action<TimeSpan>> requestFrame,
+        CancellationToken cancellationToken)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var durationMs = duration.TotalMilliseconds;
@@ -345,8 +345,8 @@ public static class UiMotion
             minOpacity,
             maxOpacity,
             period,
-            cancellationToken,
-            callback => topLevel.RequestAnimationFrame(callback));
+            callback => topLevel.RequestAnimationFrame(callback),
+            cancellationToken);
     }
 
     internal static Task RunPulseCoreAsync(
@@ -354,8 +354,8 @@ public static class UiMotion
         double minOpacity,
         double maxOpacity,
         TimeSpan period,
-        CancellationToken cancellationToken,
-        Action<Action<TimeSpan>> requestFrame)
+        Action<Action<TimeSpan>> requestFrame,
+        CancellationToken cancellationToken)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var periodMs = period.TotalMilliseconds;

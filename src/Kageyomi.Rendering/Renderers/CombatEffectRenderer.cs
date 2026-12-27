@@ -16,7 +16,7 @@ internal readonly record struct CombatEffectVisual(
 /// </summary>
 internal sealed class CombatEffectRenderer
 {
-    public void Draw(DrawingContext context, in CoordinateTransform camera, in RenderCombatEffect effect)
+    public static void Draw(DrawingContext context, in CoordinateTransform camera, in RenderCombatEffect effect)
     {
         if (!camera.IsValid || !effect.IsVisible) return;
 

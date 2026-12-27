@@ -65,7 +65,7 @@ public sealed class FighterRenderer
         return new GroundMarkerLayout(center, MarkerHalfWidth * scale * spread, MarkerHalfHeight * scale);
     }
 
-    public void DrawGroundMarker(DrawingContext context, in CoordinateTransform transform,
+    public static void DrawGroundMarker(DrawingContext context, in CoordinateTransform transform,
         double x, double y, bool isPlayerOne)
     {
         if (!transform.IsValid)

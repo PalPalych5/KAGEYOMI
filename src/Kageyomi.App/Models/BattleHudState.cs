@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using Kageyomi.App.Localization;
 using Kageyomi.Core;
 
@@ -146,7 +147,9 @@ public sealed record FighterHudDisplay(
     /// многоточием только на самом тесном размере; полное имя остаётся в ToolTip
     /// и AutomationProperties.Name.
     /// </summary>
+    private static readonly CompositeFormat HealthFormat = CompositeFormat.Parse(BattleText.Health);
+
     public bool HasLongName => Name.Length > 12;
-    public string HealthText => string.Format(BattleText.Health, Health, MaxHealth);
+    public string HealthText => string.Format(CultureInfo.CurrentCulture, HealthFormat, Health, MaxHealth);
     public string DiDirectionName => BattleParameters.GetDiDirectionName(DiSelection);
 }

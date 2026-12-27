@@ -298,9 +298,9 @@ namespace Kageyomi.Core.Multiplayer
 
       public Task DeclineRematchAsync(CancellationToken cancellationToken = default) =>
           _core.DeclineRematchAsync(
-              cancellationToken,
               () => StateChanged?.Invoke(),
-              (st, rsn, kind) => TerminateSessionAsync(st, rsn, kind));
+              (st, rsn, kind) => TerminateSessionAsync(st, rsn, kind),
+              cancellationToken);
 
       public Task DisconnectAsync(string? reason = null) =>
           DisconnectAsync(reason, (stream, r) => _core.SendDisconnectAsync(stream, r, "Клиент завершил сессию."));

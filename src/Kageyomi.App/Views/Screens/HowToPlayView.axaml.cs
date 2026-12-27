@@ -313,13 +313,13 @@ public partial class HowToPlayView : UserControl
         SectionContentHost.Opacity = 0.18;
         translate.Y = 6.0;
 
-        _ = RunSectionRevealAsync(generation, token, translate);
+        _ = RunSectionRevealAsync(generation, translate, token);
     }
 
     private async System.Threading.Tasks.Task RunSectionRevealAsync(
         int generation,
-        System.Threading.CancellationToken token,
-        TranslateTransform translate)
+        TranslateTransform translate,
+        System.Threading.CancellationToken token)
     {
         try
         {

@@ -117,15 +117,15 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
 
         _currentIncoming = incoming;
         var (generation, token) = _tokens.Begin();
-        return RunTransitionAsync(kind, incoming, generation, token, perfLabel);
+        return RunTransitionAsync(kind, incoming, generation, perfLabel, token);
     }
 
     private async Task RunTransitionAsync(
         ScreenTransitionKind kind,
         Control? incoming,
         int generation,
-        CancellationToken token,
-        string? perfLabel)
+        string? perfLabel,
+        CancellationToken token)
     {
         ActiveKind = kind;
         IsVisible = true;

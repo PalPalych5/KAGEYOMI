@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
@@ -132,7 +133,7 @@ public sealed class InkMeter : ProgressBar
         double current = Value;
         double? future = ForecastValue;
         double delta = future.GetValueOrDefault(current) - current;
-        string signed = delta.ToString("+0;-0;0").Replace('-', '−');
+        string signed = delta.ToString("+0;-0;0", CultureInfo.CurrentCulture).Replace('-', '−');
         bool changed = future.HasValue && Math.Abs(delta) >= 0.5;
         string arrowText = changed && future is double predVal ? $"→ {predVal:0}{unit}" : string.Empty;
         string tip = $"{name}\nСейчас: {current:0}{unit} / {Maximum:0}{unit}";

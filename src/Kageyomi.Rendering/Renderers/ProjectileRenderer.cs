@@ -159,7 +159,7 @@ internal sealed class ProjectileRenderer
         };
     }
 
-    public void Draw(DrawingContext context, in CoordinateTransform camera, in RenderProjectile projectile)
+    public static void Draw(DrawingContext context, in CoordinateTransform camera, in RenderProjectile projectile)
     {
         if (Sample(in camera, in projectile) is not { } v) return;
         var shape = CreateBrush(in v);

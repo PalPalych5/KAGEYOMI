@@ -241,6 +241,9 @@ public sealed class BattleHistoryTests
         AssertEntry(entries[3], "Ая", BattleHistoryTone.PlayerOne, "Быстрый удар", 6, "размен");
     }
 
+    private static readonly int[] expected = new[] { 4, 5, 6 };
+    private static readonly bool[] expectedArray = new[] { false, false, true };
+
     [Fact]
     public void KeepsOnlyNewestThreeEntriesAndMarksLatest()
     {
@@ -259,8 +262,8 @@ public sealed class BattleHistoryTests
 
         Assert.Equal(3, BattleHistoryFormatter.DefaultEntryLimit);
         Assert.Equal(3, entries.Count);
-        Assert.Equal(new[] { 4, 5, 6 }, entries.Select(e => e.FrameIndex).ToArray());
-        Assert.Equal(new[] { false, false, true }, entries.Select(e => e.IsLatest).ToArray());
+        Assert.Equal(expected, entries.Select(e => e.FrameIndex).ToArray());
+        Assert.Equal(expectedArray, entries.Select(e => e.IsLatest).ToArray());
     }
 
     [Fact]
@@ -284,6 +287,8 @@ public sealed class BattleHistoryTests
         Assert.Null(entries[1].Consequence);
         Assert.Equal("Ая: Снаряд исчез", entries[1].PlainText);
     }
+
+    private static readonly int[] expectedArray0 = new[] { 1, 3, 4 };
 
     [Fact]
     public void TechnicalProjectileEventsDoNotDisplaceCombatEvents()
@@ -309,7 +314,7 @@ public sealed class BattleHistoryTests
         // Свободный слот добирается самой свежей технической записью.
         Assert.Contains(entries, entry => entry.FrameIndex == 4 && entry.EventText == "Снаряд исчез");
         Assert.DoesNotContain(entries, entry => entry.FrameIndex == 2);
-        Assert.Equal(new[] { 1, 3, 4 }, entries.Select(entry => entry.FrameIndex).ToArray());
+        Assert.Equal(expectedArray0, entries.Select(entry => entry.FrameIndex).ToArray());
         Assert.True(entries[^1].IsLatest);
     }
 
@@ -328,6 +333,8 @@ public sealed class BattleHistoryTests
         AssertEntry(entry, "Ая", BattleHistoryTone.PlayerOne, "Всплеск", null, null);
     }
 
+    private static readonly int[] expectedArray1 = new[] { 10, 120 };
+
     [Fact]
     public void KeepsTwoDistinctBurstActivationsAsSeparateEntries()
     {
@@ -342,7 +349,7 @@ public sealed class BattleHistoryTests
         var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн", limit: 10);
 
         Assert.Equal(2, entries.Count);
-        Assert.Equal(new[] { 10, 120 }, entries.Select(e => e.FrameIndex).ToArray());
+        Assert.Equal(expectedArray1, entries.Select(e => e.FrameIndex).ToArray());
         Assert.All(entries, e => Assert.Equal("Всплеск", e.EventText));
     }
 

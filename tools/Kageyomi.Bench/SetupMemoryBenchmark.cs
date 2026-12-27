@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
@@ -104,7 +105,7 @@ internal static class SetupMemoryBenchmark
         report.AppendLine("- 02_setup_open minus 01_menu: decoded background + four brush textures + view tree.");
         report.AppendLine("- 04_setup_reopened vs 02_setup_open: should stay flat when images are decoded once.");
         report.AppendLine("- decode_count: number of MatchSetupAssets bitmap decodes for the current setup screen.");
-        report.AppendLine($"- cache_dispose_supported={disposed}; 05 vs 03 shows memory held by the intentional setup cache.");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- cache_dispose_supported={disposed}; 05 vs 03 shows memory held by the intentional setup cache.");
         report.AppendLine("Status=OK");
         File.WriteAllText(Path.Combine(dir, "setup_memory_report.txt"), report.ToString(), Encoding.UTF8);
     }
@@ -127,8 +128,9 @@ internal static class SetupMemoryBenchmark
     {
         var delta = previous is not { } before
             ? ""
-            : $"  ΔWS={sample.WorkingSetMb - before.WorkingSetMb:+0.0;-0.0;0.0} MB  ΔPrivate={sample.PrivateMb - before.PrivateMb:+0.0;-0.0;0.0} MB";
+            : string.Create(CultureInfo.InvariantCulture, $"  ΔWS={sample.WorkingSetMb - before.WorkingSetMb:+0.0;-0.0;0.0} MB  ΔPrivate={sample.PrivateMb - before.PrivateMb:+0.0;-0.0;0.0} MB");
         report.AppendLine(
+            CultureInfo.InvariantCulture,
             $"{label,-18} WS={sample.WorkingSetMb,6:F1} MB  Private={sample.PrivateMb,6:F1} MB  " +
             $"PeakWS={sample.PeakWorkingSetMb,6:F1} MB  Managed={sample.ManagedMb,6:F1} MB{delta}");
     }
@@ -137,7 +139,7 @@ internal static class SetupMemoryBenchmark
     {
         var count = TryGetDecodeCount();
         if (count is not null)
-            report.AppendLine($"  {label}: decode_count={count}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"  {label}: decode_count={count}");
     }
 
     private static int? TryGetDecodeCount() => Kageyomi.App.Views.Screens.MatchSetupAssets.DecodeCount;

@@ -11,5 +11,5 @@ internal static class ArenaPalette
     internal static readonly Pen EdgeShadow = new(Brush("#C418110D"), 3.6);
     internal static readonly Pen Edge = new(Brush("#F2EDD098"), 1.8);
 
-    private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
+    private static SolidColorBrush Brush(string color) => new(Color.Parse(color));
 }
