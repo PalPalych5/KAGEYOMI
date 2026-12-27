@@ -13,11 +13,15 @@ namespace Kageyomi.Core.Multiplayer
    /// Авторитетный хост LAN-матча (управляет Player1 и рассчитывает симуляцию через IGameSimulator).
    /// Подтверждённый выбор хоста никогда не отправляется клиенту до разрешения окна.
    /// </summary>
-   public class LanMatchHost : INetworkMatchSession
+   public class LanMatchHost(
+       string hostPlayerName,
+       IGameSimulator? simulator = null,
+       int timeLimitFrames = SimulationConstants.DefaultMatchTimeLimitFrames,
+       IActionCatalog? catalog = null) : INetworkMatchSession
    {
-      private readonly IGameSimulator _simulator;
-      private readonly int _timeLimitFrames;
-      private readonly LanSessionCore _core;
+      private readonly IGameSimulator _simulator = simulator ?? new SimulationEngine();
+      private readonly int _timeLimitFrames = timeLimitFrames;
+      private readonly LanSessionCore _core = new(catalog ?? new DefaultActionCatalog());
       private readonly Dictionary<PlayerId, DecisionChoice> _submittedChoices = [];
 
       private TcpListener? _listener;
@@ -25,23 +29,11 @@ namespace Kageyomi.Core.Multiplayer
       private bool _isResolving;
       private string _clientPlayerName = string.Empty;
 
-      public LanMatchHost(
-          string hostPlayerName,
-          IGameSimulator? simulator = null,
-          int timeLimitFrames = SimulationConstants.DefaultMatchTimeLimitFrames,
-          IActionCatalog? catalog = null)
-      {
-         HostPlayerName = LanSessionCore.NormalizeName(hostPlayerName, "Игрок 1");
-         _simulator = simulator ?? new SimulationEngine();
-         _timeLimitFrames = timeLimitFrames;
-         _core = new LanSessionCore(catalog ?? new DefaultActionCatalog());
-      }
-
       internal TcpClient? TransportClient => _core.Client;
 
       public NetworkSessionRole Role => NetworkSessionRole.Host;
       public PlayerId LocalPlayerId => PlayerId.Player1;
-      public string HostPlayerName { get; }
+      public string HostPlayerName { get; } = LanSessionCore.NormalizeName(hostPlayerName, "Игрок 1");
       public int BoundPort { get; private set; }
 
       public string ClientPlayerName { get { lock (_core.Sync) return _clientPlayerName; } }

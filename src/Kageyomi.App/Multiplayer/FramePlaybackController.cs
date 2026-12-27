@@ -12,20 +12,15 @@ namespace Kageyomi.App.Multiplayer;
 /// Все операции выполняются в контексте владельца (в приложении — UI-поток).
 /// Не рассчитывает игровые правила, не зависит от Avalonia и не хранит GameState.
 /// </summary>
-internal class FramePlaybackController
+internal class FramePlaybackController(
+    Func<TimeSpan, CancellationToken, Task>? delay = null)
 {
     private static readonly double FrameIntervalMs =
         1000.0 / SimulationConstants.FramesPerSecond;
 
-    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? ((duration, token) => Task.Delay(duration, token));
     private TaskCompletionSource<bool>? _resume;
     private long _pauseRevision;
-
-    public FramePlaybackController(
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
-    {
-        _delay = delay ?? ((duration, token) => Task.Delay(duration, token));
-    }
 
     public bool IsPlaying { get; private set; }
     public bool IsPaused => _resume is not null;

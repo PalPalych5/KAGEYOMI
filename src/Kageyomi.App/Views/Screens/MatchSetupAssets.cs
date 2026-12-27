@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
@@ -14,7 +15,7 @@ public static class MatchSetupAssets
 {
     private const string Root = "avares://KAGEYOMI/Assets/Screens/MatchSetup/";
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
     private static Bitmap? _background;
     private static Bitmap? _buttonBack;
     private static Bitmap? _buttonStart;

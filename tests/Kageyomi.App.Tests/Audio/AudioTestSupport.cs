@@ -76,7 +76,7 @@ internal sealed class FakeAudioOutput : IAudioOutput
 
 internal sealed class BlockingAudioOutput : IAudioOutput, IDisposable
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private bool _disposed;
     private bool _running;
 

@@ -23,7 +23,7 @@ public sealed record SkiaBackendSnapshot(
 
 internal sealed class RenderBackendProbe : Control
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly List<double> _renderIntervalsMs = [with(2048)];
     private readonly List<double> _renderOpDurationMs = [with(2048)];
     private readonly List<double> _gpuFlushMs = [with(2048)];

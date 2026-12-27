@@ -17,7 +17,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable
     private readonly string _settingsPath;
     private readonly TimeSpan _saveDebounce;
     private readonly Action<bool>? _onActionNamesChanged;
-    private readonly object _saveSync = new();
+    private readonly Lock _saveSync = new();
 
     private Timer? _debounceTimer;
     private bool _hasPendingSave;

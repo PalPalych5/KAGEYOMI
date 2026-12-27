@@ -36,7 +36,7 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
 
     private static Bitmap? _brushEdgeBitmap;
     private static bool _brushEdgeLoadAttempted;
-    private static readonly object BrushLock = new();
+    private static readonly Lock BrushLock = new();
 
     private readonly Border _veil;
     private readonly Image _brushBand;

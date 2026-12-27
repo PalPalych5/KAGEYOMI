@@ -218,7 +218,7 @@ internal static partial class BattlePerformanceBenchmark
     /// </summary>
     private sealed class PeakMemorySampler : IDisposable
     {
-        private readonly object _sync = new();
+        private readonly Lock _sync = new();
         private readonly CancellationTokenSource _cts = new();
         private readonly Task _task;
         private long _private;

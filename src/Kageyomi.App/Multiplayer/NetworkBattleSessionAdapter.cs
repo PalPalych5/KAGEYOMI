@@ -17,7 +17,7 @@ internal class NetworkBattleSessionAdapter : IBattleSession
 {
     private readonly INetworkMatchSession _session;
     private readonly Action<Action> _dispatch;
-    private readonly object _disposeGate = new();
+    private readonly Lock _disposeGate = new();
     private FrameSnapshot _snapshot;
     private volatile bool _isDisconnected;
     private bool _disconnectNotified;

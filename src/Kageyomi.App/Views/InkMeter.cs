@@ -35,7 +35,7 @@ public sealed class InkMeter : ProgressBar
     // Растры HUD декодируются один раз. Словарь заполняется фоновой предзагрузкой при входе в бой,
     // чтобы первый кадр боя с текущим оформлением не декодировал PNG.
     private static readonly Dictionary<string, Bitmap> Images = [];
-    private static readonly object ImagesLock = new();
+    private static readonly Lock ImagesLock = new();
 
     // Растры, которые HUD реально запрашивает в текущих ветках Render (оба цвета и все индикаторы).
     private static readonly string[] HudImageNames =

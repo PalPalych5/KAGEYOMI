@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
@@ -16,7 +17,7 @@ public static class ResultsAssets
 {
     private const string Root = "avares://KAGEYOMI/Assets/Screens/Results/";
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
     private static Bitmap? _background;
     private static Bitmap? _azureVictory;
     private static Bitmap? _azureDraw;

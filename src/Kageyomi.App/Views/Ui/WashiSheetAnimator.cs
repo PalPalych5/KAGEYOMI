@@ -12,26 +12,18 @@ namespace Kageyomi.App.Views.Ui;
 /// Использует compositor-синхронизированный <see cref="UiMotion.RunTimelineAsync"/>, поддерживает
 /// прерываемый разворот в середине анимации и не блокирует ввод при закрытии.
 /// </summary>
-public sealed class WashiSheetAnimator : IDisposable
+public sealed class WashiSheetAnimator(
+    Control sheet,
+    Control? scrim,
+    WashiUnfurlDirection direction,
+    string? label = null) : IDisposable
 {
-    private readonly Control _sheet;
-    private readonly Control? _scrim;
-    private readonly WashiUnfurlDirection _direction;
-    private readonly string _label;
+    private readonly Control _sheet = sheet;
+    private readonly Control? _scrim = scrim;
+    private readonly WashiUnfurlDirection _direction = direction;
+    private readonly string _label = label ?? sheet.Name ?? "Sheet";
     private readonly UiMotion.TransitionTokenSource _tokens = new();
     private bool _disposed;
-
-    public WashiSheetAnimator(
-        Control sheet,
-        Control? scrim,
-        WashiUnfurlDirection direction,
-        string? label = null)
-    {
-        _sheet = sheet;
-        _scrim = scrim;
-        _direction = direction;
-        _label = label ?? sheet.Name ?? "Sheet";
-    }
 
     public Task PlayOpenAsync(bool animateScrim = true, Action? onCompleted = null)
     {

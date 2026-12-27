@@ -11,7 +11,7 @@ namespace Kageyomi.App.Tests;
 /// </summary>
 internal static class AvaloniaDispatcherTestHost
 {
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
     private static bool _started;
     private static Exception? _startupError;
 

@@ -25,8 +25,8 @@ internal class WaveOutAudioOutput : IAudioOutput
     private readonly int _bufferMilliseconds;
     private readonly int _waitTimeoutMilliseconds;
     private readonly int _shutdownTimeoutMilliseconds;
-    private readonly object _stateGate = new();
-    private readonly object _nativeGate = new();
+    private readonly Lock _stateGate = new();
+    private readonly Lock _nativeGate = new();
     private static readonly int WaveHeaderSize = Marshal.SizeOf<WaveOutHeader>();
 
     private enum LifecycleState
@@ -702,19 +702,12 @@ internal class WaveOutAudioOutput : IAudioOutput
         }
     }
 
-    private sealed class DeviceSession
+    private sealed class DeviceSession(IAudioSampleSource source)
     {
-        public DeviceSession(IAudioSampleSource source)
-        {
-            Source = source;
-            BufferDone = new AutoResetEvent(false);
-            Cancellation = new CancellationTokenSource();
-        }
-
-        public IAudioSampleSource? Source;
-        public AutoResetEvent? BufferDone;
+        public IAudioSampleSource? Source = source;
+        public AutoResetEvent? BufferDone = new(false);
         public bool BufferDoneHandleRefAdded;
-        public CancellationTokenSource Cancellation;
+        public CancellationTokenSource Cancellation = new();
         public IntPtr DeviceHandle;
         public BufferSlot?[]? Slots;
         public Thread? Thread;
@@ -723,20 +716,13 @@ internal class WaveOutAudioOutput : IAudioOutput
         public volatile bool CleanupReleased;
     }
 
-    private sealed class BufferSlot : IDisposable
+    private sealed class BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr) : IDisposable
     {
-        private IntPtr _headerPtr;
+        private IntPtr _headerPtr = headerPtr;
         private int _disposed;
 
-        public BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr)
-        {
-            Data = data;
-            DataHandle = dataHandle;
-            _headerPtr = headerPtr;
-        }
-
-        public short[] Data { get; }
-        public GCHandle DataHandle { get; }
+        public short[] Data { get; } = data;
+        public GCHandle DataHandle { get; } = dataHandle;
         public IntPtr HeaderPtr => Volatile.Read(ref _headerPtr);
         public bool Prepared;
         public bool Queued;

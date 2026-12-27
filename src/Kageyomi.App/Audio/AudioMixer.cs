@@ -17,7 +17,7 @@ internal class AudioMixer : IAudioSampleSource
     public const double PauseDuckGain = 0.35;
     public const int PauseRampMilliseconds = 120;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<Voice> _voices = [];
     private readonly Dictionary<string, Voice> _loopVoices = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, LastStart> _lastStartMs = [with(StringComparer.Ordinal)];
@@ -453,36 +453,24 @@ internal class AudioMixer : IAudioSampleSource
         };
     }
 
-    private sealed class Voice
+    private sealed class Voice(
+        PcmClip clip,
+        AudioBus bus,
+        float gain,
+        int outputSampleRate,
+        bool loop,
+        int fadeInFrames,
+        AudioCueOwnership? ownership)
     {
-        public Voice(
-            PcmClip clip,
-            AudioBus bus,
-            float gain,
-            int outputSampleRate,
-            bool loop,
-            int fadeInFrames,
-            AudioCueOwnership? ownership)
-        {
-            Clip = clip;
-            Bus = bus;
-            Gain = gain;
-            Loop = loop;
-            Ownership = ownership;
-            Step = clip.SampleRate / (double)outputSampleRate;
-            FadeGain = fadeInFrames > 0 ? 0f : 1f;
-            FadeDelta = fadeInFrames > 0 ? 1f / fadeInFrames : 0f;
-        }
-
-        public PcmClip Clip { get; }
-        public AudioBus Bus { get; }
-        public bool Loop { get; }
-        public AudioCueOwnership? Ownership { get; }
-        public double Step { get; }
+        public PcmClip Clip { get; } = clip;
+        public AudioBus Bus { get; } = bus;
+        public bool Loop { get; } = loop;
+        public AudioCueOwnership? Ownership { get; } = ownership;
+        public double Step { get; } = clip.SampleRate / (double)outputSampleRate;
         public double PositionFrames;
-        public float Gain;
-        public float FadeGain;
-        public float FadeDelta;
+        public float Gain = gain;
+        public float FadeGain = fadeInFrames > 0 ? 0f : 1f;
+        public float FadeDelta = fadeInFrames > 0 ? 1f / fadeInFrames : 0f;
         public bool Retiring;
 
         public void Retire(int fadeFrames)

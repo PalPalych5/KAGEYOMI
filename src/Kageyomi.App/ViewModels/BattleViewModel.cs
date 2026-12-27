@@ -28,7 +28,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
     private bool _isPlayingNetworkTurns;
     private bool _isSubmitting;
     private bool _isPaused;
-    private readonly object _sessionDisposeGate = new();
+    private readonly Lock _sessionDisposeGate = new();
     private Task? _sessionDisposeTask;
     private bool _stopped;
     private int _choiceRejectionVersion;

@@ -10,18 +10,11 @@ namespace Kageyomi.App.Views.MainMenu;
 /// <summary>
 /// Обрезанная по фактическому ненулевому bounding-box одноканальная маска (1 байт/пиксель Alpha8).
 /// </summary>
-internal sealed class CroppedMask : IDisposable
+internal sealed class CroppedMask(SKImage image, SKRect bounds, SKShader? shader) : IDisposable
 {
-    public SKImage Image { get; }
-    public SKRect Bounds { get; }
-    public SKShader? Shader { get; }
-
-    public CroppedMask(SKImage image, SKRect bounds, SKShader? shader)
-    {
-        Image = image;
-        Bounds = bounds;
-        Shader = shader;
-    }
+    public SKImage Image { get; } = image;
+    public SKRect Bounds { get; } = bounds;
+    public SKShader? Shader { get; } = shader;
 
     public void Dispose()
     {

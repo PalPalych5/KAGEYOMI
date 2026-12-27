@@ -77,8 +77,8 @@ internal class GameAudioDirector : IGameAudio
         PcmClip Clip,
         AudioCueContext Context);
 
-    private readonly object _controlGate = new();
-    private readonly object _pendingGate = new();
+    private readonly Lock _controlGate = new();
+    private readonly Lock _pendingGate = new();
     private readonly HashSet<Task> _pending = [];
     private readonly List<DeferredStinger> _deferredStingers = [];
     private readonly AudioMixer _mixer;
@@ -94,22 +94,15 @@ internal class GameAudioDirector : IGameAudio
     private bool _paused;
     private long _pauseGeneration;
 
-    private sealed class LoopChannel<TTrack> where TTrack : struct, Enum
+    private sealed class LoopChannel<TTrack>(string slot, AudioBus bus, Func<TTrack, AudioLoopSpec?> specLookup) where TTrack : struct, Enum
     {
-        public string Slot { get; }
-        public AudioBus Bus { get; }
-        public Func<TTrack, AudioLoopSpec?> SpecLookup { get; }
+        public string Slot { get; } = slot;
+        public AudioBus Bus { get; } = bus;
+        public Func<TTrack, AudioLoopSpec?> SpecLookup { get; } = specLookup;
         public TTrack Current;
         public bool Loaded;
         public long RequestId;
         public CancellationTokenSource? LoadCts;
-
-        public LoopChannel(string slot, AudioBus bus, Func<TTrack, AudioLoopSpec?> specLookup)
-        {
-            Slot = slot;
-            Bus = bus;
-            SpecLookup = specLookup;
-        }
     }
 
     private readonly LoopChannel<AudioMusicTrack> _musicChannel = new("music", AudioBus.Music, AudioCatalog.GetMusic);

@@ -47,7 +47,7 @@ internal sealed class BlockingNativeCall : IDisposable
 
 internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<string> _calls = [];
     private readonly Dictionary<string, int> _callCounts = [with(StringComparer.Ordinal)];
     private readonly List<BlockedCallRegistration> _blockers = [];

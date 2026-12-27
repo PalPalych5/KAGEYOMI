@@ -28,7 +28,7 @@ internal static class SakuraArena
     internal static int? RuntimeMaxLayerWidth { get; set; }
     internal static bool TrimTransparentMargins { get; set; } = true;
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
     private static IReadOnlyList<ArenaPlane>? _layers;
     private static Task<IReadOnlyList<ArenaPlane>>? _loadTask;
     private static CancellationTokenSource? _loadCts;

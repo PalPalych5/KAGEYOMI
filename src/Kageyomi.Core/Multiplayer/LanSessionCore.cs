@@ -12,7 +12,7 @@ namespace Kageyomi.Core.Multiplayer
    /// Общий компонент транспорта, жизненного цикла и записи матча для <see cref="LanMatchHost"/>
    /// и <see cref="LanMatchClient"/>. Переиспользуется через композицию, без наследования ролей.
    /// </summary>
-   internal sealed class LanSessionCore
+   internal sealed class LanSessionCore(IActionCatalog catalog)
    {
       private readonly List<DecisionLogEntry> _decisionLog = [];
       private readonly List<FrameSnapshot> _recordedSnapshots = [];
@@ -21,7 +21,7 @@ namespace Kageyomi.Core.Multiplayer
 
       public object Sync { get; } = new();
       public SemaphoreSlim SendLock { get; } = new(1, 1);
-      public JsonSerializerOptions JsonOptions { get; }
+      public JsonSerializerOptions JsonOptions { get; } = TcpMessageFramer.CreateOptions(catalog);
 
       public TcpClient? Client;
       public NetworkStream? Stream;
@@ -39,11 +39,6 @@ namespace Kageyomi.Core.Multiplayer
       public bool LocalRematchRequested;
       public bool OpponentRematchRequested;
       public bool Disposed;
-
-      public LanSessionCore(IActionCatalog catalog)
-      {
-         JsonOptions = TcpMessageFramer.CreateOptions(catalog);
-      }
 
       public static bool IsTransportAbort(Exception error) =>
           error is IOException

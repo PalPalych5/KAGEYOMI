@@ -18,7 +18,7 @@ namespace Kageyomi.App.Multiplayer;
 /// </summary>
 internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;

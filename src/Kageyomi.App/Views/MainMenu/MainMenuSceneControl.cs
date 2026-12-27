@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -21,7 +22,7 @@ public sealed class MainMenuSceneControl : Control
 
     // Подписчики только записывают замеры, без ожидания UI. Снятие подписки
     // дожидается последней записи, прежде чем диагностика начнет читать список.
-    private readonly object _diagnosticsLock = new();
+    private readonly Lock _diagnosticsLock = new();
     private Action<double>? _frameRendered;
     internal Action<double>? FrameRendered
     {
@@ -41,7 +42,7 @@ public sealed class MainMenuSceneControl : Control
     /// </summary>
     internal double PetalsPositionSignature => _petals is null ? 0.0 : ComputePetalsSignature();
 
-    private readonly object _renderLock = new();
+    private readonly Lock _renderLock = new();
     private bool _disposed;
     private MainMenuSceneResources? _resources;
     private SakuraPetalSystem? _petals;
