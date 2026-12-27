@@ -439,29 +439,13 @@
                 <Ellipse x:Name="HostContentWash"
                          Classes="content-paper-wash"
                          Width="1560" Height="620"
-                         IsVisible="{Binding IsHost}">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                             RadiusX="50%" RadiusY="50%">
-                            <GradientStop Color="#E6F6F0E2" Offset="0" />
-                            <GradientStop Color="#D6F5EEDF" Offset="0.70" />
-                            <GradientStop Color="#00F5EEDF" Offset="1" />
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
+                         Fill="{DynamicResource WashiContentPaperWash}"
+                         IsVisible="{Binding IsHost}" />
                 <Ellipse x:Name="JoinContentWash"
                          Classes="content-paper-wash"
                          Width="960" Height="650"
-                         IsVisible="{Binding IsJoin}">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                             RadiusX="50%" RadiusY="50%">
-                            <GradientStop Color="#E6F6F0E2" Offset="0" />
-                            <GradientStop Color="#D6F5EEDF" Offset="0.70" />
-                            <GradientStop Color="#00F5EEDF" Offset="1" />
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
+                         Fill="{DynamicResource WashiContentPaperWash}"
+                         IsVisible="{Binding IsJoin}" />
 
                 <!-- СОЗДАТЬ МАТЧ -->
                 <Grid x:Name="HostContent"
@@ -783,16 +767,8 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           ClipToBounds="False">
                         <Ellipse x:Name="BackWash" Classes="button-paper-wash" Width="340" Height="84"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                     RadiusX="50%" RadiusY="50%">
-                                    <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                    <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                    <GradientStop Color="#00F3E8D6" Offset="1" />
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
+                                 Fill="{DynamicResource WashiButtonPaperWash}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -816,16 +792,8 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           ClipToBounds="False">
                         <Ellipse x:Name="PrimaryWash" Classes="button-paper-wash" Width="340" Height="84"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                     RadiusX="50%" RadiusY="50%">
-                                    <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                    <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                    <GradientStop Color="#00F3E8D6" Offset="1" />
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
+                                 Fill="{DynamicResource WashiButtonPaperWash}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />

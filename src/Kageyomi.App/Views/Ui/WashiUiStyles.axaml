@@ -11,6 +11,18 @@
         <SolidColorBrush x:Key="WashiVermilion">#923526</SolidColorBrush>
         <SolidColorBrush x:Key="WashiVermilionPressed">#6E2419</SolidColorBrush>
         <SolidColorBrush x:Key="WashiScrim">#B8120C09</SolidColorBrush>
+        <RadialGradientBrush x:Key="WashiButtonPaperWash" Center="50%,50%" GradientOrigin="50%,50%"
+                             RadiusX="50%" RadiusY="50%">
+            <GradientStop Color="#F2F3E8D6" Offset="0" />
+            <GradientStop Color="#E6F3E8D6" Offset="0.65" />
+            <GradientStop Color="#00F3E8D6" Offset="1" />
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="WashiContentPaperWash" Center="50%,50%" GradientOrigin="50%,50%"
+                             RadiusX="50%" RadiusY="50%">
+            <GradientStop Color="#E6F6F0E2" Offset="0" />
+            <GradientStop Color="#D6F5EEDF" Offset="0.70" />
+            <GradientStop Color="#00F5EEDF" Offset="1" />
+        </RadialGradientBrush>
     </Styles.Resources>
 
     <!-- Тонкое кистевое подчёркивание заголовка на светлом листе васи -->

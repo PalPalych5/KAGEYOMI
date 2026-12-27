@@ -359,16 +359,8 @@
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                     Fill="{DynamicResource WashiButtonPaperWash}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -387,16 +379,8 @@
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                     Fill="{DynamicResource WashiButtonPaperWash}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -418,16 +402,8 @@
                             <Grid MinWidth="460" Height="100"
                                   HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Ellipse Classes="button-paper-wash"
-                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,4">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                             RadiusX="50%" RadiusY="50%">
-                                            <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                            <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                            <GradientStop Color="#00F3E8D6" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
+                                         Fill="{DynamicResource WashiButtonPaperWash}"
+                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,4" />
                                 <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                        Classes="brush-surface" Stretch="Fill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
