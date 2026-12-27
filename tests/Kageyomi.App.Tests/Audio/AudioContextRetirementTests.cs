@@ -180,6 +180,41 @@ public sealed class AudioContextRetirementTests
     }
 
     [Fact]
+    public async Task BattleMusicIsReloadedAfterCrossfadeAndDisposalLeavesNoActiveVoices()
+    {
+        var provider = CreateLongCueProvider();
+        var output = new FakeAudioOutput();
+        var battlePath = AudioCatalog.GetMusic(AudioMusicTrack.Battle)!.RelativePath;
+        using var director = new GameAudioDirector(provider, output);
+        await director.WaitForPendingLoadsAsync();
+
+        director.SetMusic(AudioMusicTrack.Battle);
+        await director.WaitForPendingLoadsAsync();
+        Render(output, AudioFormat.OutputSampleRate);
+        Assert.Equal(1, provider.OpenCount(battlePath));
+
+        director.SetMusic(AudioMusicTrack.Menu);
+        await director.WaitForPendingLoadsAsync();
+        // Завершаем полный кроссфейд, чтобы микшер отпустил голос музыки боя.
+        int fadeSamples = AudioCatalog.LoopCrossfadeMs * AudioFormat.OutputSampleRate / 1000 + 64;
+        Render(output, fadeSamples);
+        Assert.Equal(1, director.Mixer.ActiveVoiceCount);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        director.SetMusic(AudioMusicTrack.Battle);
+        await director.WaitForPendingLoadsAsync();
+        Render(output, fadeSamples);
+        Assert.Equal(1, director.Mixer.ActiveVoiceCount);
+        Assert.Equal(2, provider.OpenCount(battlePath));
+
+        director.Dispose();
+        Assert.Equal(0, director.Mixer.ActiveVoiceCount);
+    }
+
+    [Fact]
     public async Task MusicAmbienceAndUiVoicesSurviveCombatContextRetirement()
     {
         var provider = CreateLongCueProvider();

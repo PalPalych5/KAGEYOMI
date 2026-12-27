@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -107,7 +108,10 @@ internal static class WavPcmDecoder
                 if (canSeek)
                 {
                     decoded = new short[sampleCount];
-                    stream.ReadExactly(MemoryMarshal.AsBytes(decoded.AsSpan()));
+                    // Avalonia SlicedStream не переопределяет Read(Span<byte>), из-за чего
+                    // ReadExactly(Span<byte>) арендует временный буфер полного размера в ArrayPool
+                    // (32 МиБ LOH для 22 МиБ battle_theme.wav). Читаем порциями через Read(byte[]).
+                    ReadSeekablePcm16(stream, MemoryMarshal.AsBytes(decoded.AsSpan()));
                 }
                 else
                 {
@@ -171,6 +175,30 @@ internal static class WavPcmDecoder
             total += read;
         }
         return total;
+    }
+
+    private static void ReadSeekablePcm16(Stream stream, Span<byte> destination)
+    {
+        const int maxChunkBytes = 64 * 1024;
+        int chunkLength = Math.Min(destination.Length, maxChunkBytes);
+        byte[] scratch = ArrayPool<byte>.Shared.Rent(chunkLength);
+        try
+        {
+            int offset = 0;
+            while (offset < destination.Length)
+            {
+                int toRead = Math.Min(destination.Length - offset, chunkLength);
+                int read = stream.Read(scratch, 0, toRead);
+                if (read == 0)
+                    throw new InvalidDataException("Truncated WAV file.");
+                scratch.AsSpan(0, read).CopyTo(destination.Slice(offset, read));
+                offset += read;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
     }
 
     private static short[] ReadNonSeekablePcm16(Stream stream, int expectedBytes, int sampleCount)

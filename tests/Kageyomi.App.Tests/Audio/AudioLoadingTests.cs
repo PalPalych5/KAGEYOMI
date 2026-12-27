@@ -618,6 +618,43 @@ public sealed class AudioLoadingTests
     }
 
     [Fact]
+    public void WavPcmDecoder_DecodesSeekableStreamWithoutSpanOverrideIdenticallyWithoutLargeTempBuffer()
+    {
+        var samples = new short[512 * 1024]; // 1 MiB PCM (> 64 KiB chunk size)
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = unchecked((short)((i * 37) ^ (i >> 3)));
+
+        byte[] wav = AudioTestWav.CreatePcm16(samples, 44100, 2);
+        using var directStream = new MemoryStream(wav);
+        var expected = WavPcmDecoder.Decode(directStream, "direct");
+
+        // Прогреваем пул перед замером, чтобы проверить отсутствие аренды буфера полного размера.
+        using (var warmup = new SeekableNoSpanStream(wav))
+            _ = WavPcmDecoder.Decode(warmup, "warmup");
+
+        using var stream = new SeekableNoSpanStream(wav);
+        long beforeAlloc = GC.GetAllocatedBytesForCurrentThread();
+        var actual = WavPcmDecoder.Decode(stream, "seek-no-span");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - beforeAlloc;
+
+        Assert.Equal(expected.SampleRate, actual.SampleRate);
+        Assert.Equal(expected.Channels, actual.Channels);
+        Assert.Equal(expected.Samples, actual.Samples);
+        long pcmBytes = samples.Length * sizeof(short);
+        Assert.True(allocated < pcmBytes + 128 * 1024,
+            $"Expected allocations close to PCM size ({pcmBytes} B), got {allocated} B.");
+    }
+
+    [Fact]
+    public void WavPcmDecoder_RejectsTruncatedSeekableStream()
+    {
+        byte[] wav = AudioTestWav.CreatePcm16(new short[256 * 2], 44100, 2);
+        using var stream = new TruncatedReadSeekableStream(wav, maxReadableBytes: 100);
+
+        Assert.Throws<InvalidDataException>(() => WavPcmDecoder.Decode(stream, "truncated-seek"));
+    }
+
+    [Fact]
     public void WavPcmDecoder_RejectsDuplicateDataChunk()
     {
         byte[] baseWav = AudioTestWav.CreatePcm16(new short[8 * 2], 44100, 2);
@@ -654,6 +691,54 @@ public sealed class AudioLoadingTests
 
         public override void Flush() { }
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class SeekableNoSpanStream(byte[] data) : Stream
+    {
+        private readonly MemoryStream _inner = new(data, writable: false);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+        public override long Length => _inner.Length;
+        public override long Position
+        {
+            get => _inner.Position;
+            set => _inner.Position = value;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class TruncatedReadSeekableStream(byte[] data, int maxReadableBytes) : Stream
+    {
+        private readonly MemoryStream _inner = new(data, writable: false);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+        public override long Length => _inner.Length;
+        public override long Position
+        {
+            get => _inner.Position;
+            set => _inner.Position = value;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            long remaining = maxReadableBytes - _inner.Position;
+            if (remaining <= 0) return 0;
+            return _inner.Read(buffer, offset, (int)Math.Min(count, remaining));
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
