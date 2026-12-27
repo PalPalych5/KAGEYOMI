@@ -13,13 +13,13 @@
 <p>
   <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><img src="https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat&amp;labelColor=231F1B&amp;color=B54A3C&amp;label=Release" alt="Release" height="20" /></a>
   <a href="https://github.com/PalPalych5/KAGEYOMI/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&amp;style=flat&amp;labelColor=231F1B&amp;label=CI" alt="CI" height="20" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20x64-3B6E8C?style=flat&amp;labelColor=231F1B" alt="Platform: Windows x64" height="20" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20x64-3B6E8C?style=flat&amp;labelColor=231F1B" alt="Platform: Windows | Linux x64" height="20" />
   <img src="https://img.shields.io/badge/.NET-11-685A78?style=flat&amp;labelColor=231F1B" alt=".NET 11" height="20" />
   <img src="https://img.shields.io/badge/UI-Avalonia%2012-8C6A4A?style=flat&amp;labelColor=231F1B" alt="UI: Avalonia 12" height="20" />
 </p>
 
 <p>
-  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><strong>Скачать для Windows (x64)</strong></a>
+  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><strong>Скачать (Windows / Linux x64)</strong></a>
   &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Руководство разработчика</a>
   &nbsp;·&nbsp;
@@ -52,9 +52,10 @@
 
 ## Загрузка и запуск
 
-Скачайте последний исполняемый файл для Windows (x64) на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) и запустите его — установка .NET Runtime не требуется.
+Скачайте архив или исполняемый файл для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime не требуется.
 
-- **Платформа:** Windows 10 / 11 (x64).
+- **Windows:** Windows 10 / 11 (x64), автономный single-file `KAGEYOMI.exe`.
+- **Linux:** Ubuntu 24.04 и совместимые дистрибутивы (x64, X11/XWayland, системный `libpulse0` / PipeWire с протоколом PulseAudio), архив `tar.gz`. Подробности и зависимости описаны в [docs/CROSS_PLATFORM_SUPPORT.md](docs/CROSS_PLATFORM_SUPPORT.md).
 - **Управление:** мышь и клавиатура.
 - **Рекомендуемое разрешение:** 1920×1080.
 
@@ -85,7 +86,7 @@ dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 | Платформа и язык | .NET 11, C# |
 | Интерфейс | Avalonia UI 12.2, ReactiveUI.Avalonia 12.1 |
 | Графика и рендеринг | SkiaSharp 3.119 |
-| Аудиовывод | WinMM (`waveOut`) через source-generated `[LibraryImport]` |
+| Аудиовывод | Windows: WinMM (`waveOut`); Linux: PulseAudio / PipeWire (`libpulse-simple.so.0`) через `[LibraryImport]` |
 | Тестирование | xUnit v3, Microsoft.Testing.Platform v2 |
 
 ## Архитектура
@@ -105,6 +106,7 @@ dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 - [Руководство разработчика](CONTRIBUTING.md)
 - [Игровые механики и дизайн](docs/GAME_DESIGN.md)
 - [Архитектура проекта](docs/ARCHITECTURE.md)
+- [Поддержка Windows и Linux](docs/CROSS_PLATFORM_SUPPORT.md)
 - [Подготовка графических ресурсов](tools/assets/README.md)
 - [Подготовка аудиоресурсов](tools/audio/README.md)
 - [История обновлений](CHANGELOG.md)

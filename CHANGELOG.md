@@ -6,6 +6,21 @@
 
 ## [Unreleased]
 
+### Добавлено
+
+- **Поддержка Linux x64**:
+  - `PulseAudioOutput` на базе системной библиотеки `libpulse-simple.so.0` (PulseAudio или PipeWire с протоколом PulseAudio) с одним фоновым потоком записи и безопасным освобождением дескриптора;
+  - профиль публикации `linux-x64`, скрипт упаковки `tools/package-linux.sh` (`.tar.gz`, иконка, `.desktop`, `THIRD_PARTY_NOTICES.md`, проверка ELF и SHA-256) и документация `docs/CROSS_PLATFORM_SUPPORT.md`;
+  - матрица Windows/Linux в `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `.github/workflows/strict-audio.yml` с приватным виртуальным сервером PulseAudio (`.github/scripts/ci-pulse.sh`), проверкой `.desktop` через `desktop-file-validate` и smoke-тестом автономной сборки Linux через Xvfb;
+  - тесты `PulseAudioOutputTests` (включая проверку освобождения устройства после сбоя рендера и корректного завершения потока).
+
+### Исправлено
+
+- Обработка `EPIPE` (`IOException` с `SocketError.Shutdown`) при отправке финального уведомления о закрытии LAN-соединения на Linux.
+- Устранено зависание и гонка в `PulseAudioOutput.TryStart` при конкурентном вызове `Dispose`: открытие `pa_simple_new` вынесено за пределы блокировки `_gate` с состоянием `_opening` и гарантированным `pa_simple_free` при отменённой передаче потоку.
+- Зафиксирована версия SDK `11.0.101` в `global.json` (во избежание NU1004 на `Microsoft.NET.ILLink.Tasks` в locked mode); workflow переведены на `global-json-file: global.json`.
+- Устранены нестабильности (ThreadPool starvation и активное ожидание `SpinWait.SpinUntil`) в асинхронных тестах `AudioFreshnessTests` и `AudioLoadingTests` через `AsyncAudioGate` и `AudioTestData.WaitUntilAsync`.
+
 ## [1.0.0] - 2026-12-23
 
 Первый стабильный релиз **KAGEYOMI**: завершена запланированная функциональность игры, включая сетевой режим LAN, интерактивное прогнозирование, полные повторы матчей, звуковое сопровождение, анимации бойцов и интерфейса, боевые эффекты с динамической камерой и художественную полировку экранов. Версия приложения обновлена до `1.0.0`; версии сетевого протокола (`ProtocolVersion = 1`) и правил симуляции (`RulesetVersion = 0.1.0`) не изменялись.
