@@ -139,7 +139,7 @@ public sealed class PredictionPresentation
     public IReadOnlyList<PredictionResourceChange> OpponentChanges { get; private init; } = EmptyChanges;
     /// <summary>False, если ResourceDeltas пуст: строки тогда показывают «—», а не выдуманный ноль.</summary>
     public bool HasResourceData { get; private init; }
-    public string ResourceDataMissingText => NoResourceDataText;
+    public string ResourceDataMissingText { get; } = NoResourceDataText;
 
     /// <summary>
     /// Преимущество активного игрока в кадрах (&gt;0 — раньше получает решение активный игрок,
@@ -166,7 +166,7 @@ public sealed class PredictionPresentation
 
     public IReadOnlyList<PredictionEventDisplay> Events { get; private init; } = EmptyEvents;
     public bool HasEvents => Events.Count > 0;
-    public string EventsEmptyText => NoEventsText;
+    public string EventsEmptyText { get; } = NoEventsText;
 
     public bool IsTruncated { get; private init; }
     /// <summary>Предупреждение об усечении или null, если прогноз не усечён.</summary>

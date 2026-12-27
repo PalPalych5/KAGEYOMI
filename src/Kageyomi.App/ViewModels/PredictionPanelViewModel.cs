@@ -176,8 +176,13 @@ public class PredictionPanelViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(HasNonZeroAdvantage));
     }
 
+    public PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
+    {
+        UsesExternalHypothesisPicker = usesExternalHypothesisPicker;
+    }
+
     /// <summary>Боевой экран размещает компактный выбор гипотезы рядом с ареной.</summary>
-    public bool UsesExternalHypothesisPicker { get; init; }
+    public bool UsesExternalHypothesisPicker { get; }
 
 
     /// <summary>Текст пустого состояния; можно переопределить из хоста.</summary>
@@ -199,7 +204,7 @@ public class PredictionPanelViewModel : ReactiveObject
     public bool IsStale => _isStale;
 
     /// <summary>Подпись для состояния IsStale.</summary>
-    public string StaleText => StaleMessage;
+    public string StaleText { get; } = StaleMessage;
 
     /// <summary>Подпись на случай пустого списка гипотез.</summary>
     public string NoOpponentOptionsText => OpponentRequiresChoice

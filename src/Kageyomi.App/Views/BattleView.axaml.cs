@@ -56,6 +56,7 @@ public partial class BattleView : UserControl
     public BattleView()
     {
         InitializeComponent();
+        DiPicker.ChoiceInvoked += (_, option) => OnDiChoice(option);
         BattleScene.EnvironmentLayers = SakuraArena.Layers;
         EnvironmentHost.Child = BattleScene.DetachEnvironment();
         AddHandler(KeyDownEvent, OnCancelKey, RoutingStrategies.Tunnel);
@@ -383,7 +384,7 @@ public partial class BattleView : UserControl
         }
     }
 
-    private void OnDiChoice(object? sender, Kageyomi.App.Models.SpatialOption option)
+    private void OnDiChoice(Kageyomi.App.Models.SpatialOption option)
     {
         if (DataContext is BattleViewModel battle && battle.IsDiAvailable)
             battle.DiSelection = option;

@@ -550,7 +550,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
     /// </summary>
     public bool ShowParameterDescription => HasParameters && !ShowJump;
     public IReadOnlyList<SpatialOption> JumpOptions => _jumpOptions;
-    public IReadOnlyList<SpatialOption> DiOptions => BattleParameters.Di;
+    public IReadOnlyList<SpatialOption> DiOptions { get; } = BattleParameters.Di;
     public SpatialOption DiSelection
     {
         get => ShowDi && SpatialSelection is { } option ? option : BattleParameters.Di[4];
@@ -835,7 +835,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
             _session, Snapshot, choice, opponentHypothesis, out result, out error);
     }
 
-    public PredictionPanelViewModel PredictionPanel { get; } = new() { UsesExternalHypothesisPicker = true };
+    public PredictionPanelViewModel PredictionPanel { get; } = new(usesExternalHypothesisPicker: true);
 
     private void ResetPrediction()
     {

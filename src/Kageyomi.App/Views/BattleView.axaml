@@ -851,7 +851,6 @@
                             <views:BattleSpatialPicker x:Name="DiPicker" Grid.Row="1" IsRadial="True" HorizontalAlignment="Center"
                                                             ItemsSource="{Binding DiOptions}"
                                                             SelectedItem="{Binding DiSelection, Mode=OneWay}"
-                                                            ChoiceInvoked="OnDiChoice"
                                                             IsEnabled="{Binding IsDiAvailable}"
                                                             AutomationProperties.Name="Влияние на отбрасывание"
                                                             ToolTip.Tip="Влияние на отбрасывание: выберите направление. Правая кнопка — нейтраль. Esc — сбросить выбор." />

@@ -41,7 +41,7 @@ public sealed record IntensityOption(string Name, int Level)
 
 public sealed record DirectionPosition(string Name, MoveDirection Direction, bool PointsLeft)
 {
-    public string MarkerKey => "distance-1";
+    public string MarkerKey { get; } = "distance-1";
 
     public override string ToString() => Name;
 }

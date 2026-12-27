@@ -723,7 +723,7 @@ internal sealed partial class AudioFetcher : IDisposable
     [GeneratedRegex(@"<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex HtmlTitleRegex();
 
-    [GeneratedRegex(@"<(script|style|noscript)\b[^>]*>.*?</\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex(@"<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<noscript\b[^>]*>.*?</noscript>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex HtmlScriptStyleRegex();
 
     [GeneratedRegex(@"<[^>]+>")]
