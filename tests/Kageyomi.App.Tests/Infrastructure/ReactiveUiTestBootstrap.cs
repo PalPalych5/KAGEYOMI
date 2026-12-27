@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using ReactiveUI;
 using ReactiveUI.Builder;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Infrastructure;
 
 internal static class ReactiveUiTestBootstrap
 {

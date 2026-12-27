@@ -4,7 +4,7 @@ using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Audio;
 
 public sealed class AudioContextRetirementTests
 {

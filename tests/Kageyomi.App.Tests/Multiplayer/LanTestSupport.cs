@@ -6,7 +6,7 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Multiplayer;
 
 internal sealed class FakeBattleSession(FrameSnapshot snapshot) : IBattleSession
 {

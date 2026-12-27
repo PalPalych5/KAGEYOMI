@@ -9,7 +9,7 @@ using Kageyomi.App.Views;
 using Kageyomi.Rendering.Models;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Rendering;
 
 /// <summary>
 /// Регрессии жизненного цикла ленивой загрузки растров арены: однократная подготовка,

@@ -1,9 +1,9 @@
-﻿
+
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Multiplayer;
 
 public sealed class LocalMatchSessionTests
 {

@@ -2,7 +2,7 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Replay;
 
 /// <summary>Подготовка повтора через настоящую локальную сессию и авторитетные кадры Core.</summary>
 internal static class ReplayTestMatch

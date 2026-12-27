@@ -1,7 +1,7 @@
 using Kageyomi.App.Multiplayer;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Multiplayer;
 
 public sealed class LocalDecisionCollectionTests
 {

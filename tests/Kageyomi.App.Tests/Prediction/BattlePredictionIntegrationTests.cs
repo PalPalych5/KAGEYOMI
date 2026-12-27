@@ -7,7 +7,7 @@ using Kageyomi.Core;
 using Kageyomi.Rendering.Models;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Prediction;
 
 public sealed class BattlePredictionIntegrationTests
 {

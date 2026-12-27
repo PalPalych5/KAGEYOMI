@@ -5,7 +5,7 @@ using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Battle;
 
 public sealed class BattleDeckSelectionTests
 {

@@ -6,7 +6,7 @@ using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Navigation;
 
 /// <summary>
 /// Ключевые контракты справки: наличие 6 разделов, точность чисел относительно DefaultActionCatalog

@@ -2,7 +2,7 @@ using Kageyomi.App.Models.Replay;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Replay;
 
 public sealed class ReplayControllerTests
 {

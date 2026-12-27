@@ -1,7 +1,7 @@
 using Kageyomi.App.Views;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Battle;
 
 public sealed class InkMeterForecastSyncTests
 {

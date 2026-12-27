@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using Kageyomi.Core;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Battle;
 
 internal static class MatchClockExpectation
 {

@@ -8,7 +8,7 @@ using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Navigation;
 
 public sealed class GameScreensNavigationTests : IDisposable
 {

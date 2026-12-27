@@ -9,7 +9,7 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Multiplayer;
 
 /// <summary>
 /// Компактные проверки контрактов LAN-экранов по классам эквивалентности:

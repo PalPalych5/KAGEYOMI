@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Threading;
 using Avalonia.Threading;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Infrastructure;
 
 /// <summary>
 /// Поднимает реальный Avalonia Dispatcher на выделенном UI-потоке для проверки

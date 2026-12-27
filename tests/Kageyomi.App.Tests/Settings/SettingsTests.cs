@@ -7,7 +7,7 @@ using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Screens;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Settings;
 
 public sealed class SettingsTests : IDisposable
 {

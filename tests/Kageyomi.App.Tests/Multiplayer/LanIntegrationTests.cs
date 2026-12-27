@@ -14,7 +14,7 @@ using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Multiplayer;
 
 public sealed class LanIntegrationTests
 {

@@ -4,7 +4,7 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Infrastructure;
 
 /// <summary>
 /// Запускает тестовый сценарий на выделенном потоке с однопоточным

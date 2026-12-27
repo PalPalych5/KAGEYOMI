@@ -3,7 +3,7 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Replay;
 
 public sealed class MatchRecordingTests
 {

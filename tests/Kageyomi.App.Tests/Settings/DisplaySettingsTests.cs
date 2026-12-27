@@ -2,7 +2,7 @@ using System.Text.Json;
 using Kageyomi.App.ViewModels;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Settings;
 
 public sealed class DisplaySettingsTests : IDisposable
 {

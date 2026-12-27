@@ -5,7 +5,7 @@ using Kageyomi.Core;
 using Kageyomi.Rendering.Models;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Battle;
 
 /// <summary>
 /// Сквозная проверка App -> Core -> App -> Rendering.

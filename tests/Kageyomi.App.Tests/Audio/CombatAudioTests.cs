@@ -6,7 +6,7 @@ using Kageyomi.App.Audio;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Audio;
 
 public sealed class CombatAudioTests
 {

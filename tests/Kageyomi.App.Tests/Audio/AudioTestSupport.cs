@@ -7,7 +7,7 @@ using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Audio;
 
 internal sealed class RecordingGameAudio : IGameAudio
 {

@@ -15,4 +15,11 @@
     <PackageReference Include="xunit.v3.mtp-v2" />
     <ProjectReference Include="..\..\src\Kageyomi.App\Kageyomi.App.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Kageyomi.App.Tests.Audio" />
+    <Using Include="Kageyomi.App.Tests.Battle" />
+    <Using Include="Kageyomi.App.Tests.Infrastructure" />
+    <Using Include="Kageyomi.App.Tests.Multiplayer" />
+    <Using Include="Kageyomi.App.Tests.Replay" />
+  </ItemGroup>
 </Project>

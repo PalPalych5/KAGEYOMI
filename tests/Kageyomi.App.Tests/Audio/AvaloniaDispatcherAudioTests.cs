@@ -10,7 +10,7 @@ using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Audio;
 
 [Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AvaloniaDispatcherAudioTests

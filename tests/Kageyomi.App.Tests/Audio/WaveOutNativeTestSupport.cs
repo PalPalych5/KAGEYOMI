@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Kageyomi.App.Audio;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Audio;
 
 /// <summary>
 /// Управляемая подмена WinMM waveOut: записывает порядок вызовов, проверяет

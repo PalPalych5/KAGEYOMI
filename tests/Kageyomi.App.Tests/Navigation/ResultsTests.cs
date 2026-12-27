@@ -6,7 +6,7 @@ using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
 using Xunit;
 
-namespace Kageyomi.App.Tests;
+namespace Kageyomi.App.Tests.Navigation;
 
 public sealed class ResultsTests
 {
