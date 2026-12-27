@@ -148,14 +148,14 @@ internal sealed class ProjectileRenderer
         {
             StartPoint = Relative(shape.Spine[0]),
             EndPoint = Relative(shape.Spine[^1]),
-            GradientStops = new GradientStops
-            {
+            GradientStops =
+            [
                 new GradientStop(Alpha(0), 0),
                 new GradientStop(Alpha(.18), .22),
                 new GradientStop(Alpha(.55), .48),
                 new GradientStop(Alpha(1), .72),
                 new GradientStop(Alpha(1), 1)
-            }
+            ]
         };
     }
 

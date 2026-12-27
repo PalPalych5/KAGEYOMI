@@ -8,7 +8,7 @@ namespace Kageyomi.Core
       public static IReadOnlyList<T> Freeze<T>(IEnumerable<T>? source) => source switch
       {
          null => ImmutableArray<T>.Empty,
-         ImmutableArray<T> imm => imm.IsDefault ? ImmutableArray<T>.Empty : imm,
+         ImmutableArray<T> imm => imm.IsDefault ? [] : imm,
          IImmutableList<T> immList => immList,
          IReadOnlyCollection<T> col when col.Count == 0 => ImmutableArray<T>.Empty,
          _ => source.ToImmutableArray()

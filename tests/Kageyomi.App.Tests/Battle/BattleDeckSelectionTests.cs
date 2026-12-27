@@ -25,7 +25,7 @@ public sealed class BattleDeckSelectionTests
         var unavailable = new ActionOption("wait", "Wait", null, "desc", unavailableReason: "blocked");
         var available = new ActionOption("step", "Step", null, "desc");
         var di = new ActionOption(BattleActionCatalog.Di, "DI", null, "desc", picker: PickerKind.Di);
-        var groups = new[] { new ActionGroup("Move", new[] { unavailable, available }) };
+        var groups = new[] { new ActionGroup("Move", [unavailable, available]) };
         var context = new[] { di };
 
         Assert.Null(BattleDeckSelection.FindAvailableOption(groups, context, null));

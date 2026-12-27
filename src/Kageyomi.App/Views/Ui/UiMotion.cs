@@ -187,7 +187,7 @@ public static class UiMotion
         var durationMs = duration.TotalMilliseconds;
         var startRequestTimestamp = Stopwatch.GetTimestamp();
         var recordPerf = perfLabel is not null && PerfSampleRecorded is not null;
-        List<double>? deltas = recordPerf ? new List<double>(32) : null;
+        List<double>? deltas = recordPerf ? [with(32)] : null;
         long firstFrameTimestamp = 0;
         long lastFrameTimestamp = 0;
         double elapsedMs = 0.0;

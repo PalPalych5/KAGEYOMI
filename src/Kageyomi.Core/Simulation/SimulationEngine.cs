@@ -54,17 +54,16 @@ namespace Kageyomi.Core
          state.PendingDecisionWindow = new DecisionWindow(
              state.TurnIndex,
              state.FrameIndex,
-             new[]
-             {
+             [
                     new PlayerDecisionPrompt(
                         PlayerId.Player1,
-                        new[] { DecisionReason.Ready },
+                        [DecisionReason.Ready],
                         GetAvailableChoices(state, PlayerId.Player1)),
                     new PlayerDecisionPrompt(
                         PlayerId.Player2,
-                        new[] { DecisionReason.Ready },
+                        [DecisionReason.Ready],
                         GetAvailableChoices(state, PlayerId.Player2))
-             });
+             ]);
 
          return state;
       }
@@ -1090,7 +1089,7 @@ namespace Kageyomi.Core
             fighter.HasPendingHitCancel = false;
             return new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.Ready },
+                [DecisionReason.Ready],
                 GetAvailableChoices(state, fighter.Id));
          }
 
@@ -1100,7 +1099,7 @@ namespace Kageyomi.Core
             fighter.HasPendingHitCancel = false;
             return new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.Wakeup },
+                [DecisionReason.Wakeup],
                 GetAvailableChoices(state, fighter.Id));
          }
 
@@ -1110,7 +1109,7 @@ namespace Kageyomi.Core
             fighter.HasPendingHitCancel = false;
             return new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.HitCancelOpportunity },
+                [DecisionReason.HitCancelOpportunity],
                 choices);
          }
 
@@ -1154,7 +1153,7 @@ namespace Kageyomi.Core
          fighter.FreeCancelOfferedInCurrentWindow = true;
          return new PlayerDecisionPrompt(
              fighter.Id,
-             new[] { DecisionReason.FreeCancelOpportunity },
+             [DecisionReason.FreeCancelOpportunity],
              ImmutableHelpers.Freeze(choices));
       }
 
@@ -1167,8 +1166,8 @@ namespace Kageyomi.Core
 
          if (prompts.Count == 0)
          {
-            var continuationOnly = ImmutableHelpers.Freeze(new[]
-            {
+            var continuationOnly = ImmutableHelpers.Freeze(
+            [
                new AvailableChoice
                {
                   Kind = ChoiceKind.Continue,
@@ -1176,10 +1175,10 @@ namespace Kageyomi.Core
                   Description = "Продолжить расчёт оставшихся кадров вынужденного состояния.",
                   IsAvailable = true
                }
-            });
+            ]);
 
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Continuation }, continuationOnly));
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Continuation }, continuationOnly));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Continuation], continuationOnly));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.Continuation], continuationOnly));
          }
 
          return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
@@ -1201,7 +1200,7 @@ namespace Kageyomi.Core
          {
             prompts.Add(new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.Continuation },
+                [DecisionReason.Continuation],
                 GetAvailableChoices(state, fighter.Id)));
          }
       }

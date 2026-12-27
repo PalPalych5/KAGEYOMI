@@ -25,18 +25,17 @@ namespace Kageyomi.Core.Tests
          hitState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player2,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(hitState, PlayerId.Player2))
-             });
+             ]);
 
-         var hitResult = _simulator.ApplyChoicesAndSimulate(hitState, new[]
-         {
+         var hitResult = _simulator.ApplyChoicesAndSimulate(hitState,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          // Через 4 кадра Hitstun P1 заканчивается (раньше 6-кадрового Wait у P2)
          Assert.Equal(4, hitResult.FrameSnapshots.Count);
@@ -57,18 +56,17 @@ namespace Kageyomi.Core.Tests
          blockState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player2,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(blockState, PlayerId.Player2))
-             });
+             ]);
 
-         var blockResult = _simulator.ApplyChoicesAndSimulate(blockState, new[]
-         {
+         var blockResult = _simulator.ApplyChoicesAndSimulate(blockState,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(3, blockResult.FrameSnapshots.Count);
          Assert.Equal(0, blockResult.State.Player1.BlockstunFrames);
@@ -86,13 +84,12 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player2,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(state, PlayerId.Player2))
-             });
+             ]);
 
          // Пока KnockdownFrames > 0, getup/tech_roll недоступны
          var lockedChoices = _simulator.GetAvailableChoices(state, PlayerId.Player1);
@@ -105,10 +102,10 @@ namespace Kageyomi.Core.Tests
              });
 
          // Через 4 кадра открывается окно Wakeup только для P1
-         var wakeupTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var wakeupTurn = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(4, wakeupTurn.FrameSnapshots.Count);
          Assert.True(wakeupTurn.State.Player1.IsKnockedDown);
@@ -122,16 +119,16 @@ namespace Kageyomi.Core.Tests
 
          // Обычные действия на Wakeup запрещены
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(wakeupTurn.State, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(wakeupTurn.State,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          // P1 выбирает TechRoll назад (14 кадров: 10 Active с неуязвимостью + 4 Recovery)
-         var rollStart = _simulator.ApplyChoicesAndSimulate(wakeupTurn.State, new[]
-         {
+         var rollStart = _simulator.ApplyChoicesAndSimulate(wakeupTurn.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("tech_roll", MoveDirection.Backward))
-         });
+         ]);
 
          // Через 2 кадра заканчивает Wait P2 (кадр 6), P1 продолжает TechRoll в неуязвимости
          Assert.Equal(2, rollStart.FrameSnapshots.Count);
@@ -162,11 +159,11 @@ namespace Kageyomi.Core.Tests
          var state = _simulator.CreateInitialState();
 
          // Dodge Forward (Startup=1, Active=6, Recovery=9 => 16f) vs Wait (6f)
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("dodge", MoveDirection.Forward)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          // Кадр 1 (Startup): движения ещё нет, перед кадром 2 включается 6 кадров неуязвимости
          Assert.Equal(0, turn1.FrameSnapshots[0].Player1.FrameDisplacement.X);
@@ -177,19 +174,19 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(SimulationConstants.DodgeSpeedPerFrame, turn1.FrameSnapshots[1].Player1.FrameDisplacement.X);
          Assert.Equal(1, turn1.FrameSnapshots[5].Player1.InvulnerabilityFrames);
 
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          // Кадр 7 — последний активный кадр (после него неуязвимость падает до 0), кадры 8..12 — Recovery
          Assert.Equal(SimulationConstants.DodgeSpeedPerFrame, turn2.FrameSnapshots[0].Player1.FrameDisplacement.X);
          Assert.Equal(0, turn2.FrameSnapshots[0].Player1.InvulnerabilityFrames);
          Assert.Equal(0, turn2.FrameSnapshots[1].Player1.FrameDisplacement.X);
 
-         var turn3 = _simulator.ApplyChoicesAndSimulate(turn2.State, new[]
-         {
+         var turn3 = _simulator.ApplyChoicesAndSimulate(turn2.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(16, turn3.State.FrameIndex);
          Assert.True(turn3.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
@@ -204,28 +201,27 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
-                new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Wakeup }, _simulator.GetAvailableChoices(state, PlayerId.Player1)),
-                new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Ready }, _simulator.GetAvailableChoices(state, PlayerId.Player2))
-             });
+             [
+                new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Wakeup], _simulator.GetAvailableChoices(state, PlayerId.Player1)),
+                new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.Ready], _simulator.GetAvailableChoices(state, PlayerId.Player2))
+             ]);
 
          // Getup: Active=8 (неуязвимость), Recovery=2, всего 10 кадров, без смещения по X
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("getup")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(6, turn1.FrameSnapshots.Count);
          Assert.Equal(FighterAnimationState.Getup, turn1.FrameSnapshots[0].Player1.AnimationState);
          Assert.Equal(0, turn1.FrameSnapshots[0].Player1.FrameDisplacement.X);
          Assert.Equal(7, turn1.FrameSnapshots[0].Player1.InvulnerabilityFrames);
 
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          // На 10-м кадре Getup завершается и открывает Ready для P1
          Assert.Equal(4, turn2.FrameSnapshots.Count);

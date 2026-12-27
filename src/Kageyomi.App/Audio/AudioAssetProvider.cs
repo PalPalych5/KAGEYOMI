@@ -30,13 +30,13 @@ internal class AudioClipRepository : IDisposable
 {
     private readonly IAudioAssetProvider _provider;
     private readonly object _gate = new();
-    private readonly Dictionary<string, PcmClip> _clips = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PcmClip> _clips = [with(StringComparer.Ordinal)];
     // Активный и затухающий голос микшера владеет PCM. После затухания
     // не удерживаем 22 МиБ музыки боя до закрытия приложения.
     private static readonly string BattleMusicPath = AudioCatalog.GetMusic(AudioMusicTrack.Battle)!.RelativePath;
     private WeakReference<PcmClip>? _battleMusic;
-    private readonly Dictionary<string, Task<PcmClip?>> _inFlight = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, FailureState> _failures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Task<PcmClip?>> _inFlight = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, FailureState> _failures = [with(StringComparer.Ordinal)];
     private readonly Func<long> _clockMs;
     private bool _disposed;
 

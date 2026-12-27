@@ -37,7 +37,7 @@ public sealed class RenderCombatEffects : IReadOnlyList<RenderCombatEffect>, IEq
 {
     private readonly RenderCombatEffect[] _items;
 
-    internal RenderCombatEffects(IEnumerable<RenderCombatEffect> items) => _items = items.ToArray();
+    internal RenderCombatEffects(IEnumerable<RenderCombatEffect> items) => _items = [.. items];
 
     public int Count => _items.Length;
     public RenderCombatEffect this[int index] => _items[index];

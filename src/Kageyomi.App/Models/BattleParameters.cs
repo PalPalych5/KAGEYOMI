@@ -47,7 +47,7 @@ public static class BattleParameters
             var option = new DirectionOption(name);
             var ordered = highToLow
                 ? new[] { Intensities[2], Intensities[1], Intensities[0] }
-                : new[] { Intensities[0], Intensities[1], Intensities[2] };
+                : [Intensities[0], Intensities[1], Intensities[2]];
 
             foreach (var intensity in ordered)
             {

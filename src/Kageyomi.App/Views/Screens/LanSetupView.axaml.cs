@@ -225,9 +225,9 @@ public partial class LanSetupView : UserControl
         ContentGrid.Margin = new Thickness(m.HorizontalMargin, m.TopMargin, m.HorizontalMargin, m.BottomMargin);
 
         HostContent.Width = m.HostContentWidth;
-        HostContent.ColumnDefinitions = new ColumnDefinitions(string.Create(
+        HostContent.ColumnDefinitions = [with(string.Create(
             CultureInfo.InvariantCulture,
-            $"{m.FormWidth:0.##},{m.ColumnGap:0.##},*"));
+            $"{m.FormWidth:0.##},{m.ColumnGap:0.##},*"))];
         JoinContent.Width = m.JoinWidth;
         AddressScroll.Width = m.AddressWidth;
         PageSubtitle.MaxWidth = m.AddressWidth;

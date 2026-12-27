@@ -38,7 +38,7 @@ internal static class PredictionHypotheses
             }
         }
 
-        return options.Distinct().ToArray();
+        return [.. options.Distinct()];
     }
 
     private static void AddActionOptions(List<PredictionHypothesis> options, AvailableChoice choice, int charges)

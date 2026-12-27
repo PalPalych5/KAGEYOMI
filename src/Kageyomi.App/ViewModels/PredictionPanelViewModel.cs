@@ -240,7 +240,7 @@ public class PredictionPanelViewModel : ReactiveObject
         }
 
         var nextOptions = options?.Where(option => option is not null).ToArray()
-            ?? Array.Empty<PredictionHypothesis>();
+            ?? [];
         bool optionsChanged = !_opponentOptions.SequenceEqual(nextOptions);
         _opponentOptions = nextOptions;
         this.RaisePropertyChanged(nameof(OpponentOptions));

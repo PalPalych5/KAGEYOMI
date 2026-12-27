@@ -87,7 +87,7 @@ public sealed class BattleHistoryLine : Grid
             };
 
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-            RowDefinitions = new RowDefinitions("Auto");
+            RowDefinitions = [with("Auto")];
             Children.Add(_inlineText);
             SetRow(_inlineText, 0);
             return;
@@ -110,8 +110,8 @@ public sealed class BattleHistoryLine : Grid
 
             _compactSeparator = CreateSeparator();
 
-            ColumnDefinitions = new ColumnDefinitions("*,Auto");
-            RowDefinitions = new RowDefinitions("14,Auto,1.5");
+            ColumnDefinitions = [with("*,Auto")];
+            RowDefinitions = [with("14,Auto,1.5")];
 
             Children.Add(_compactActor);
             SetRow(_compactActor, 0);
@@ -158,8 +158,8 @@ public sealed class BattleHistoryLine : Grid
         _separator = CreateSeparator();
 
         Height = 20;
-        ColumnDefinitions = new ColumnDefinitions("*,34");
-        RowDefinitions = new RowDefinitions("18,2");
+        ColumnDefinitions = [with("*,34")];
+        RowDefinitions = [with("18,2")];
 
         Children.Add(_group);
         SetRow(_group, 0);

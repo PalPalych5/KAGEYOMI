@@ -14,9 +14,9 @@ namespace Kageyomi.Core.Multiplayer
    /// </summary>
    internal sealed class LanSessionCore
    {
-      private readonly List<DecisionLogEntry> _decisionLog = new();
-      private readonly List<FrameSnapshot> _recordedSnapshots = new();
-      private readonly List<CombatEvent> _recordedEvents = new();
+      private readonly List<DecisionLogEntry> _decisionLog = [];
+      private readonly List<FrameSnapshot> _recordedSnapshots = [];
+      private readonly List<CombatEvent> _recordedEvents = [];
       private readonly AsyncLocal<bool> _inReceiveLoop = new();
 
       public object Sync { get; } = new();
@@ -118,9 +118,9 @@ namespace Kageyomi.Core.Multiplayer
             {
                RulesetVersion = NetworkProtocolConstants.RulesetVersion,
                InitialState = InitialState.Clone(),
-               DecisionLog = _decisionLog.ToArray(),
-               FrameSnapshots = _recordedSnapshots.ToArray(),
-               CombatEvents = _recordedEvents.ToArray(),
+               DecisionLog = [.. _decisionLog],
+               FrameSnapshots = [.. _recordedSnapshots],
+               CombatEvents = [.. _recordedEvents],
                Outcome = State.Outcome
             };
          }

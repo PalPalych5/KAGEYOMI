@@ -18,7 +18,7 @@ namespace Kageyomi.Core.Multiplayer
       private readonly IGameSimulator _simulator;
       private readonly int _timeLimitFrames;
       private readonly LanSessionCore _core;
-      private readonly Dictionary<PlayerId, DecisionChoice> _submittedChoices = new();
+      private readonly Dictionary<PlayerId, DecisionChoice> _submittedChoices = [];
 
       private TcpListener? _listener;
       private bool _isAccepting;
@@ -482,9 +482,7 @@ namespace Kageyomi.Core.Multiplayer
 
             window = activeWindow;
             stateCopy = _core.State.Clone();
-            choices = window.Prompts
-                .Select(p => new PlayerChoice(p.PlayerId, _submittedChoices[p.PlayerId]))
-                .ToArray();
+            choices = [.. window.Prompts.Select(p => new PlayerChoice(p.PlayerId, _submittedChoices[p.PlayerId]))];
             stream = _core.Stream;
          }
 
@@ -539,9 +537,9 @@ namespace Kageyomi.Core.Multiplayer
                       Type = NetworkMessageType.TurnResolved,
                       TurnResolved = new TurnResolvedPayload(
                           window,
-                          choices.Select(NetworkMapper.ToDto).ToArray(),
-                          simResult.FrameSnapshots.ToArray(),
-                          simResult.CombatEvents.ToArray(),
+                          [.. choices.Select(NetworkMapper.ToDto)],
+                          [.. simResult.FrameSnapshots],
+                          [.. simResult.CombatEvents],
                           NetworkMapper.ToDto(simResult.State),
                           simResult.StopReason,
                           simResult.Outcome)

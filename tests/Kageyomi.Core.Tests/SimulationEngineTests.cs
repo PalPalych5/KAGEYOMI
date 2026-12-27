@@ -29,11 +29,11 @@ namespace Kageyomi.Core.Tests
       {
          var initial = _simulator.CreateInitialState();
 
-         var result = _simulator.ApplyChoicesAndSimulate(initial, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(initial,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(SimulationStopReason.NextDecisionWindow, result.StopReason);
          Assert.Equal(6, result.FrameSnapshots.Count);
@@ -60,11 +60,11 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
-         });
+         ]);
 
          Assert.Equal(6, turn1.FrameSnapshots.Count);
          Assert.Equal(6, turn1.State.FrameIndex);
@@ -79,10 +79,10 @@ namespace Kageyomi.Core.Tests
              SimulationConstants.DefaultSpawnOffsetX - 6 * SimulationConstants.StepMediumSpeedPerFrame,
              turn1.State.Player2.Position.X);
 
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(4, turn2.FrameSnapshots.Count);
          Assert.Equal(10, turn2.State.FrameIndex);
@@ -93,10 +93,10 @@ namespace Kageyomi.Core.Tests
              SimulationConstants.DefaultSpawnOffsetX - 8 * SimulationConstants.StepMediumSpeedPerFrame,
              turn2.State.Player2.Position.X);
 
-         var turn3 = _simulator.ApplyChoicesAndSimulate(turn2.State, new[]
-         {
+         var turn3 = _simulator.ApplyChoicesAndSimulate(turn2.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(2, turn3.FrameSnapshots.Count);
          Assert.Equal(12, turn3.State.FrameIndex);
@@ -109,11 +109,11 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Low)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Backward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.Equal(10, result.FrameSnapshots.Count);
          Assert.Equal(FighterAnimationState.WalkForward, result.FrameSnapshots[0].Player1.AnimationState);
@@ -132,17 +132,17 @@ namespace Kageyomi.Core.Tests
          var stateA = _simulator.CreateInitialState();
          var stateB = _simulator.CreateInitialState();
 
-         var resultP1First = _simulator.ApplyChoicesAndSimulate(stateA, new[]
-         {
+         var resultP1First = _simulator.ApplyChoicesAndSimulate(stateA,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Low))
-         });
+         ]);
 
-         var resultP2First = _simulator.ApplyChoicesAndSimulate(stateB, new[]
-         {
+         var resultP2First = _simulator.ApplyChoicesAndSimulate(stateB,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Low)),
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.Equal(resultP1First.FrameSnapshots.Count, resultP2First.FrameSnapshots.Count);
          Assert.Equal(resultP1First.State.Player1.Position, resultP2First.State.Player1.Position);
@@ -163,16 +163,16 @@ namespace Kageyomi.Core.Tests
          static SimulationResult[] RunSequence(IGameSimulator sim)
          {
             var s0 = sim.CreateInitialState();
-            var r1 = sim.ApplyChoicesAndSimulate(s0, new[]
-            {
+            var r1 = sim.ApplyChoicesAndSimulate(s0,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High)),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            });
-            var r2 = sim.ApplyChoicesAndSimulate(r1.State, new[]
-            {
+            ]);
+            var r2 = sim.ApplyChoicesAndSimulate(r1.State,
+            [
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Backward, MoveIntensity.Medium))
-            });
-            return new[] { r1, r2 };
+            ]);
+            return [r1, r2];
          }
 
          var run1 = RunSequence(_simulator);
@@ -201,11 +201,11 @@ namespace Kageyomi.Core.Tests
          centerState.Player1.Position = new IntVector2(-500, 0);
          centerState.Player2.Position = new IntVector2(500, 0);
 
-         var pushResult = _simulator.ApplyChoicesAndSimulate(centerState, new[]
-         {
+         var pushResult = _simulator.ApplyChoicesAndSimulate(centerState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.Equal(-SimulationConstants.FighterPushboxHalfWidth, pushResult.State.Player1.Position.X);
          Assert.Equal(SimulationConstants.FighterPushboxHalfWidth, pushResult.State.Player2.Position.X);
@@ -215,11 +215,11 @@ namespace Kageyomi.Core.Tests
          cornerState.Player1.Position = new IntVector2(minX, 0);
          cornerState.Player2.Position = new IntVector2(minX + 750, 0);
 
-         var cornerResult = _simulator.ApplyChoicesAndSimulate(cornerState, new[]
-         {
+         var cornerResult = _simulator.ApplyChoicesAndSimulate(cornerState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Backward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.Equal(minX, cornerResult.State.Player1.Position.X);
          Assert.True(
@@ -233,68 +233,68 @@ namespace Kageyomi.Core.Tests
          var state = _simulator.CreateInitialState();
 
          Assert.Throws<ArgumentException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          Assert.Throws<ArgumentException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Low))
-             }));
+             ]));
 
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("energy_wave")),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Forward)),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait", MoveDirection.Neutral, MoveIntensity.High)),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          // Wait не поддерживает ArmFreeCancel
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait", armFreeCancel: true)),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
-         });
+         ]);
 
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(turn1.State,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          var finishedState = state.Clone();
          finishedState.MatchStatus = MatchStatus.Finished;
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(finishedState, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(finishedState,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
 
          Assert.Equal(0, state.FrameIndex);
          Assert.Equal(1, state.TurnIndex);
@@ -309,11 +309,11 @@ namespace Kageyomi.Core.Tests
          winState.Player1.Health = 85;
          winState.Player2.Health = 40;
 
-         var winResult = _simulator.ApplyChoicesAndSimulate(winState, new[]
-         {
+         var winResult = _simulator.ApplyChoicesAndSimulate(winState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(SimulationStopReason.MatchFinished, winResult.StopReason);
          Assert.Equal(MatchStatus.Finished, winResult.State.MatchStatus);
@@ -326,11 +326,11 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(FighterAnimationState.Defeat, winResult.FrameSnapshots[^1].Player2.AnimationState);
 
          var drawState = _simulator.CreateInitialState(timeLimitFrames: 4);
-         var drawResult = _simulator.ApplyChoicesAndSimulate(drawState, new[]
-         {
+         var drawResult = _simulator.ApplyChoicesAndSimulate(drawState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(SimulationStopReason.MatchFinished, drawResult.StopReason);
          Assert.Equal(MatchOutcome.TimeoutDraw(), drawResult.Outcome);
@@ -350,11 +350,11 @@ namespace Kageyomi.Core.Tests
          var limitedSimulator = new SimulationEngine(_catalog, maxFramesPerTurn: 3);
          var state = limitedSimulator.CreateInitialState();
 
-         var limitResult = limitedSimulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var limitResult = limitedSimulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(SimulationStopReason.FrameLimitReached, limitResult.StopReason);
          Assert.Equal(3, limitResult.FrameSnapshots.Count);
@@ -363,11 +363,11 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(DecisionReason.Continuation, limitResult.NextDecisionWindow!.GetPrompt(PlayerId.Player1)!.Reasons);
          Assert.Equal(limitResult.NextDecisionWindow, limitResult.FrameSnapshots[^1].ActiveDecisionWindow);
 
-         var resumed = limitedSimulator.ApplyChoicesAndSimulate(limitResult.State, new[]
-         {
+         var resumed = limitedSimulator.ApplyChoicesAndSimulate(limitResult.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
-         });
+         ]);
 
          Assert.Equal(SimulationStopReason.NextDecisionWindow, resumed.StopReason);
          Assert.Equal(3, resumed.FrameSnapshots.Count);
@@ -426,11 +426,11 @@ namespace Kageyomi.Core.Tests
          int minX = state.Arena.LeftBound + SimulationConstants.FighterPushboxHalfWidth;
          state.Player1.Position = new IntVector2(minX, 0);
 
-         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Backward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
-         });
+         ]);
 
          Assert.Equal(-SimulationConstants.StepHighSpeedPerFrame, result.FrameSnapshots[0].Player1.Velocity.X);
          Assert.Equal(0, result.FrameSnapshots[0].Player1.FrameDisplacement.X);
@@ -444,11 +444,11 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
-         });
+         ]);
 
          var p2Frame1 = turn1.FrameSnapshots[0].Player2;
          Assert.Equal(1, p2Frame1.MoveFrame);
@@ -467,10 +467,10 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(6, p2Frame6.StateFrame);
          Assert.Equal(MovePhase.Active, p2Frame6.MovePhase);
 
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          var p2Frame8 = turn2.FrameSnapshots[1].Player2;
          Assert.Equal(8, p2Frame8.MoveFrame);
@@ -497,11 +497,11 @@ namespace Kageyomi.Core.Tests
          state.Player1.Position = new IntVector2(-350, 0);
          state.Player2.Position = new IntVector2(-250, 0);
 
-         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.True(result.State.Player1.Position.X < result.State.Player2.Position.X);
          Assert.True(
@@ -518,11 +518,11 @@ namespace Kageyomi.Core.Tests
          var prediction = _simulator.Predict(new PredictionRequest
          {
             BaseState = state,
-            HypotheticalChoices = new[]
-            {
+            HypotheticalChoices =
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
-            },
+            ],
             FrameLimit = 10,
             StopAtNextDecision = false
          });
@@ -544,11 +544,11 @@ namespace Kageyomi.Core.Tests
          var baseline = sharedEngine.Predict(new PredictionRequest
          {
             BaseState = baseState,
-            HypotheticalChoices = new[]
-            {
+            HypotheticalChoices =
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium)),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            },
+            ],
             FrameLimit = 12,
             StopAtNextDecision = false
          });
@@ -563,11 +563,11 @@ namespace Kageyomi.Core.Tests
                      new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium)),
                      new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
                   }
-                  : new[]
-                  {
+                  :
+                  [
                      new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
                      new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("high_block"))
-                  },
+                  ],
                FrameLimit = 12,
                StopAtNextDecision = false
             })))

@@ -11,14 +11,14 @@ namespace Kageyomi.App.Tests;
 
 internal sealed class RecordingGameAudio : IGameAudio
 {
-    public List<AudioSettings> AppliedSettings { get; } = new();
-    public List<AudioMusicTrack> Music { get; } = new();
-    public List<AudioAmbienceTrack> Ambience { get; } = new();
-    public List<AudioUiCue> UiCues { get; } = new();
-    public List<AudioCombatCue> CombatCues { get; } = new();
-    public List<int> CombatThreadIds { get; } = new();
-    public List<bool> PauseStates { get; } = new();
-    public List<AudioPlaybackContext> PlaybackContexts { get; } = new();
+    public List<AudioSettings> AppliedSettings { get; } = [];
+    public List<AudioMusicTrack> Music { get; } = [];
+    public List<AudioAmbienceTrack> Ambience { get; } = [];
+    public List<AudioUiCue> UiCues { get; } = [];
+    public List<AudioCombatCue> CombatCues { get; } = [];
+    public List<int> CombatThreadIds { get; } = [];
+    public List<bool> PauseStates { get; } = [];
+    public List<AudioPlaybackContext> PlaybackContexts { get; } = [];
     public int DisposeCount { get; private set; }
     public bool IsDisposed => DisposeCount > 0;
 
@@ -127,9 +127,9 @@ internal sealed class BlockingAudioOutput : IAudioOutput, IDisposable
 
 internal sealed class TestAudioAssetProvider : IAudioAssetProvider
 {
-    private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _openCounts = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _remainingFailures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _files = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, int> _openCounts = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, int> _remainingFailures = [with(StringComparer.Ordinal)];
 
     public bool ThrowForAll { get; set; }
     public Func<string, Stream>? OpenHandler { get; set; }
@@ -225,7 +225,7 @@ internal static class AudioTestWav
 
         if (extraChunkId is not null)
         {
-            WriteChunk(writer, extraChunkId, extraChunkData ?? Array.Empty<byte>());
+            WriteChunk(writer, extraChunkId, extraChunkData ?? []);
         }
 
         using (var fmt = new MemoryStream())
@@ -338,9 +338,7 @@ internal static class AudioTestData
     {
         var buffer = new short[frames * 2];
         mixer.Render(buffer);
-        return Enumerable.Range(0, frames)
-            .Select(i => new RenderSample(buffer[i * 2], buffer[i * 2 + 1]))
-            .ToArray();
+        return [.. Enumerable.Range(0, frames).Select(i => new RenderSample(buffer[i * 2], buffer[i * 2 + 1]))];
     }
 }
 

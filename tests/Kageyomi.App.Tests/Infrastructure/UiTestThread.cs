@@ -54,7 +54,7 @@ internal static class UiTestThread
 
     private sealed class SingleThreadSynchronizationContext : SynchronizationContext
     {
-        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = new();
+        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = [];
         private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
         private volatile bool _completed;
 

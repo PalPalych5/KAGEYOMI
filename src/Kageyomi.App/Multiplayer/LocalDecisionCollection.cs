@@ -11,7 +11,7 @@ internal class LocalDecisionCollection<TPlayer, TChoice>
     where TPlayer : notnull
 {
     private readonly TPlayer[] _players;
-    private readonly Dictionary<TPlayer, TChoice> _submitted = new();
+    private readonly Dictionary<TPlayer, TChoice> _submitted = [];
     private readonly bool _handoffEnabled;
     private int _activeIndex;
 
@@ -20,7 +20,7 @@ internal class LocalDecisionCollection<TPlayer, TChoice>
         bool requiresInitialHandoff = false,
         bool handoffEnabled = true)
     {
-        _players = requiredPlayers.Distinct().ToArray();
+        _players = [.. requiredPlayers.Distinct()];
         _handoffEnabled = handoffEnabled;
         IsHandoff = handoffEnabled && requiresInitialHandoff && _players.Length > 0;
         // -1 означает передачу управления первому участнику нового окна.

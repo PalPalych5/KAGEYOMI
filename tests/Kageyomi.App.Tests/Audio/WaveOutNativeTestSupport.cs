@@ -48,12 +48,12 @@ internal sealed class BlockingNativeCall : IDisposable
 internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
 {
     private readonly object _gate = new();
-    private readonly List<string> _calls = new();
-    private readonly Dictionary<string, int> _callCounts = new(StringComparer.Ordinal);
-    private readonly List<BlockedCallRegistration> _blockers = new();
-    private readonly List<IntPtr> _headers = new();
-    private readonly HashSet<IntPtr> _prepared = new();
-    private readonly List<IntPtr> _queue = new();
+    private readonly List<string> _calls = [];
+    private readonly Dictionary<string, int> _callCounts = [with(StringComparer.Ordinal)];
+    private readonly List<BlockedCallRegistration> _blockers = [];
+    private readonly List<IntPtr> _headers = [];
+    private readonly HashSet<IntPtr> _prepared = [];
+    private readonly List<IntPtr> _queue = [];
     private int _callbackSignals;
 
     public uint OpenResult { get; set; }
@@ -72,7 +72,7 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
     public WaveOutFormat? LastFormat { get; private set; }
     public IntPtr CallbackHandle { get; private set; }
     public uint OpenFlags { get; private set; }
-    public List<string> Violations { get; } = new();
+    public List<string> Violations { get; } = [];
 
     public int OpenCalls => Count("open");
     public int CloseCalls => Count("close");
@@ -101,7 +101,7 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
     public string[] CallsSnapshot()
     {
         lock (_gate)
-            return _calls.ToArray();
+            return [.. _calls];
     }
 
     public int CompleteBuffers(int count = int.MaxValue)

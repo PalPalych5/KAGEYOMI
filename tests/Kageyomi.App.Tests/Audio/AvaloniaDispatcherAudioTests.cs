@@ -56,12 +56,12 @@ public sealed class AvaloniaDispatcherAudioTests
                 finishedState.MatchStatus = MatchStatus.Finished;
                 finishedState.Outcome = MatchOutcome.Knockout(PlayerId.Player1);
                 finishedState.PendingDecisionWindow = null;
-                var finalSnapshot = SnapshotMapper.CreateSnapshot(finishedState, events: new[] { hit });
+                var finalSnapshot = SnapshotMapper.CreateSnapshot(finishedState, events: [hit]);
                 resolved = new ResolvedTurn(
                     initial.ActiveDecisionWindow!,
                     Array.Empty<PlayerChoice>(),
-                    new[] { finalSnapshot },
-                    new[] { hit },
+                    [finalSnapshot],
+                    [hit],
                     SimulationStopReason.MatchFinished,
                     finishedState.Outcome);
             });

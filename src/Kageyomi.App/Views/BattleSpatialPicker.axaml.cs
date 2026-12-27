@@ -49,7 +49,7 @@ public partial class BattleSpatialPicker : UserControl
     private IPointer? _dragPointer;
     public event EventHandler<SpatialOption>? ChoiceInvoked;
 
-    private readonly Dictionary<SpatialOption, RadioButton> _nodes = new();
+    private readonly Dictionary<SpatialOption, RadioButton> _nodes = [];
 
     public BattleSpatialPicker()
     {
@@ -108,7 +108,7 @@ public partial class BattleSpatialPicker : UserControl
         }
 
         _nodes.Clear();
-        var options = (ItemsSource ?? Enumerable.Empty<SpatialOption>())
+        var options = (ItemsSource ?? [])
             .OrderBy(option => option.Y)
             .ThenBy(option => option.X)
             .ToArray();

@@ -150,7 +150,7 @@ public sealed class AudioProcessorTests : IDisposable
     [Fact]
     public void Resample_PreservesDcLevelInInterior()
     {
-        var dc = new AudioBuffer(Enumerable.Repeat(1.0, 2000).ToArray(), 48000, 1);
+        var dc = new AudioBuffer([.. Enumerable.Repeat(1.0, 2000)], 48000, 1);
         var resampled = AudioProcessor.Resample(dc, 44100);
         for (var i = 32; i < resampled.Samples.Length - 32; i++)
             Assert.InRange(resampled.Samples[i], 0.999, 1.001);

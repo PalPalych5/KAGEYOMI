@@ -27,8 +27,8 @@ public sealed class CombatAudioTests
         };
 
         var cues = CombatAudioMapper.Map(events);
-        Assert.Equal(new[]
-        {
+        Assert.Equal(
+        [
             AudioCombatCue.HitLight,
             AudioCombatCue.Block,
             AudioCombatCue.Parry,
@@ -37,7 +37,7 @@ public sealed class CombatAudioTests
             AudioCombatCue.AttackSuper,
             AudioCombatCue.Cancel,
             AudioCombatCue.Cancel
-        }, cues);
+        ], cues);
     }
 
     [Fact]
@@ -58,15 +58,15 @@ public sealed class CombatAudioTests
     {
         var hit = AudioTestData.Event(CombatEventType.Hit, actionId: "sweep", damage: 8, frame: 5);
         var knockdown = AudioTestData.Event(CombatEventType.Knockdown, actionId: "sweep", frame: 5);
-        Assert.Equal(new[] { AudioCombatCue.HitHeavy }, CombatAudioMapper.Map([hit, knockdown]));
+        Assert.Equal([AudioCombatCue.HitHeavy], CombatAudioMapper.Map([hit, knockdown]));
 
         var otherKnockdown = AudioTestData.Event(CombatEventType.Knockdown, actionId: "grab", frame: 5);
-        Assert.Equal(new[] { AudioCombatCue.HitHeavy, AudioCombatCue.Knockdown },
+        Assert.Equal([AudioCombatCue.HitHeavy, AudioCombatCue.Knockdown],
             CombatAudioMapper.Map([hit, otherKnockdown]));
 
         var burst = AudioTestData.Event(CombatEventType.Burst, actionId: "burst", frame: 7);
         var burstHit = AudioTestData.Event(CombatEventType.Hit, actionId: "burst", damage: 0, frame: 9);
-        Assert.Equal(new[] { AudioCombatCue.Burst }, CombatAudioMapper.Map([burst, burstHit]));
+        Assert.Equal([AudioCombatCue.Burst], CombatAudioMapper.Map([burst, burstHit]));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class CombatAudioTests
     {
         var detector = new BattleActionAudioDetector();
         var frame10 = AudioTestData.Frame(10, player1Action: "quick_strike", player1MoveFrame: 1);
-        Assert.Equal(new[] { AudioCombatCue.AttackLight }, detector.Observe(frame10));
+        Assert.Equal([AudioCombatCue.AttackLight], detector.Observe(frame10));
         Assert.Empty(detector.Observe(frame10));
 
         var frame11 = AudioTestData.Frame(11, player1Action: "quick_strike", player1MoveFrame: 2);
@@ -95,20 +95,20 @@ public sealed class CombatAudioTests
         var frame12 = AudioTestData.Frame(12,
             player1Action: "heavy_strike", player1MoveFrame: 1,
             player2Action: "air_strike", player2MoveFrame: 1);
-        Assert.Equal(new[] { AudioCombatCue.AttackHeavy, AudioCombatCue.AttackLight }, detector.Observe(frame12));
+        Assert.Equal([AudioCombatCue.AttackHeavy, AudioCombatCue.AttackLight], detector.Observe(frame12));
 
         var energyWave = AudioTestData.Frame(20, player1Action: "energy_wave", player1MoveFrame: 1);
         Assert.Empty(detector.Observe(energyWave));
         Assert.Empty(detector.Observe(AudioTestData.Frame(21, player1Action: "wait", player1MoveFrame: 1)));
 
         detector.Reset();
-        Assert.Equal(new[] { AudioCombatCue.AttackLight },
+        Assert.Equal([AudioCombatCue.AttackLight],
             detector.Observe(AudioTestData.Frame(10, player1Action: "quick_strike", player1MoveFrame: 1)));
 
         detector.Synchronize(AudioTestData.Frame(30, player1Action: "heavy_strike", player1MoveFrame: 1));
         Assert.Empty(detector.Observe(AudioTestData.Frame(30, player1Action: "heavy_strike", player1MoveFrame: 1)));
         Assert.Empty(detector.Observe(AudioTestData.Frame(31, player1Action: "heavy_strike", player1MoveFrame: 2)));
-        Assert.Equal(new[] { AudioCombatCue.AttackLight },
+        Assert.Equal([AudioCombatCue.AttackLight],
             detector.Observe(AudioTestData.Frame(32, player1Action: "quick_strike", player1MoveFrame: 1)));
     }
 

@@ -298,7 +298,7 @@ namespace Kageyomi.Core.Multiplayer
           f.HasPendingHitReaction,
           f.HasPendingHitCancel,
           new ComboStateDto(f.Combo.HitCount, f.Combo.DamageScalingMilli),
-          f.AttackHitRegistry.ToArray());
+          [.. f.AttackHitRegistry]);
 
       public static FighterState ToDomain(FighterStateDto d)
       {
@@ -339,7 +339,7 @@ namespace Kageyomi.Core.Multiplayer
             HasPendingHitReaction = d.HasPendingHitReaction,
             HasPendingHitCancel = d.HasPendingHitCancel,
             Combo = new ComboState { HitCount = combo.HitCount, DamageScalingMilli = combo.DamageScalingMilli },
-            AttackHitRegistry = new HashSet<PlayerId>(DefinedAll(d.AttackHitRegistry, nameof(FighterStateDto.AttackHitRegistry)))
+            AttackHitRegistry = [with(DefinedAll(d.AttackHitRegistry, nameof(FighterStateDto.AttackHitRegistry)))]
          };
       }
 
@@ -352,7 +352,7 @@ namespace Kageyomi.Core.Multiplayer
           s.Arena,
           ToDto(s.Player1),
           ToDto(s.Player2),
-          s.Projectiles.Select(p => new ProjectileStateDto(
+          [.. s.Projectiles.Select(p => new ProjectileStateDto(
               p.Id,
               p.OwnerId,
               p.Position,
@@ -363,7 +363,7 @@ namespace Kageyomi.Core.Multiplayer
               p.Knockback,
               p.LocalHitbox,
               p.HasHit,
-              p.RemainingLifetimeFrames)).ToArray(),
+              p.RemainingLifetimeFrames))],
           s.PendingDecisionWindow,
           s.Outcome);
 

@@ -283,7 +283,7 @@ public class LanSetupViewModel : ReactiveObject
     /// <summary>Строковое представление адресов для диагностики и совместимости.</summary>
     public IReadOnlyList<string> LocalAddresses => IsHost
         ? AddressOptions.Select(option => option.Address).ToArray()
-        : Array.Empty<string>();
+        : [];
 
     /// <summary>
     /// Перечитывает список физических сетевых интерфейсов (например, после подключения
@@ -440,9 +440,7 @@ public class LanSetupViewModel : ReactiveObject
             provided = null;
         }
 
-        _cachedAddressOptions = LanSetupRules.NormalizeLocalAddressCandidates(provided)
-            .Select(candidate => new LanAddressOption(candidate))
-            .ToArray();
+        _cachedAddressOptions = [.. LanSetupRules.NormalizeLocalAddressCandidates(provided).Select(candidate => new LanAddressOption(candidate))];
     }
 
     /// <summary>

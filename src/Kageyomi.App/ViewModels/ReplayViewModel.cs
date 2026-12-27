@@ -41,7 +41,7 @@ public class ReplayViewModel : ReactiveObject
             events.AddRange(record.FrameSnapshots[i].Events);
             _eventCountByPosition[i] = events.Count;
         }
-        _events = events.ToArray();
+        _events = [.. events];
         UpdateChronicle();
     }
 

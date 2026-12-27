@@ -180,7 +180,7 @@ public sealed class LanSetupTests
         ];
 
         var normalized = LanSetupRules.NormalizeLocalAddressCandidates(input);
-        Assert.Equal(["192.168.1.20", "10.0.0.7"], normalized.Select(x => x.Address).ToArray());
+        Assert.Equal(["192.168.1.20", "10.0.0.7"], [.. normalized.Select(x => x.Address)]);
         Assert.Equal("Ethernet", normalized[0].InterfaceName);
 
         var filtered = LanSetupRules.SelectPhysicalLocalAddresses(
@@ -190,7 +190,7 @@ public sealed class LanSetupTests
             new LanNetworkInterfaceInfo("Tailscale", "Tailscale Tunnel", NetworkInterfaceType.Tunnel,
                 OperationalStatus.Up, ["100.64.0.1"], HasIPv4Gateway: false),
         ]);
-        Assert.Equal(["192.168.1.42"], filtered.Select(x => x.Address).ToArray());
+        Assert.Equal(["192.168.1.42"], [.. filtered.Select(x => x.Address)]);
     }
 
     [Fact]

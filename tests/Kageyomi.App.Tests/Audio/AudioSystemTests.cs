@@ -199,7 +199,7 @@ public sealed class AudioSystemTests
         Assert.Throws<InvalidDataException>(() =>
             WavPcmDecoder.Decode(new MemoryStream(valid.AsSpan(0, 20).ToArray()), "truncated"));
 
-        byte[] eightBit = valid.ToArray();
+        byte[] eightBit = [.. valid];
         // fmt chunk bits per sample located at offset 12 + 8 + 14.
         BitConverter.TryWriteBytes(eightBit.AsSpan(12 + 8 + 14, 2), (ushort)8);
         Assert.Throws<InvalidDataException>(() =>

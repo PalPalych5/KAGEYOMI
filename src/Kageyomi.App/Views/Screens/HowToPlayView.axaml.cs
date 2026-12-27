@@ -233,9 +233,9 @@ public partial class HowToPlayView : UserControl
         Resources["GuideControlGroupMargin"] = new Thickness(0, 0, 0, Math.Round(m.BlockGap * 0.8, 1));
 
         GuideLayout.Margin = new Thickness(m.HorizontalMargin, m.TopMargin, m.HorizontalMargin, m.BottomMargin);
-        GuideLayout.ColumnDefinitions = new ColumnDefinitions(string.Create(
+        GuideLayout.ColumnDefinitions = [with(string.Create(
             CultureInfo.InvariantCulture,
-            $"{m.SidebarWidth:0.##},{m.GutterWidth:0.##},*"));
+            $"{m.SidebarWidth:0.##},{m.GutterWidth:0.##},*"))];
         GuideDivider.Margin = new Thickness(0, m.DividerTop, 0, m.DividerBottom);
 
         BackButton.Width = m.BackWidth;
@@ -374,7 +374,7 @@ public partial class HowToPlayView : UserControl
     }
 
     private Button[] GetSectionButtons() =>
-        SectionList.GetVisualDescendants().OfType<Button>().ToArray();
+        [.. SectionList.GetVisualDescendants().OfType<Button>()];
 
     private bool FocusSectionButton(int index, NavigationMethod method = NavigationMethod.Tab)
     {

@@ -148,11 +148,11 @@ namespace Kageyomi.Core.Tests
          var clientPred = simulator.Predict(new PredictionRequest
          {
             BaseState = client.GetPublicStateCopy()!,
-            HypotheticalChoices = new[]
-            {
+            HypotheticalChoices =
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium))
-            }
+            ]
          });
 
          var clientResolved = new TaskCompletionSource<ResolvedTurn>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -504,7 +504,7 @@ namespace Kageyomi.Core.Tests
          var dummyTurn = new TurnResolvedPayload(
              initialRecord.InitialState.PendingDecisionWindow!,
              Array.Empty<PlayerChoiceDto>(),
-             new[] { dummySnapshot },
+             [dummySnapshot],
              Array.Empty<CombatEvent>(),
              dummyState,
              SimulationStopReason.MatchFinished,
@@ -689,7 +689,7 @@ namespace Kageyomi.Core.Tests
          var nullChoices = new TurnResolvedPayload(
              state.PendingDecisionWindow!,
              null!,
-             new[] { snapshot },
+             [snapshot],
              Array.Empty<CombatEvent>(),
              NetworkMapper.ToDto(state),
              SimulationStopReason.NextDecisionWindow,
@@ -699,7 +699,7 @@ namespace Kageyomi.Core.Tests
          var badStopReason = new TurnResolvedPayload(
              state.PendingDecisionWindow!,
              Array.Empty<PlayerChoiceDto>(),
-             new[] { snapshot },
+             [snapshot],
              Array.Empty<CombatEvent>(),
              NetworkMapper.ToDto(state),
              (SimulationStopReason)999,

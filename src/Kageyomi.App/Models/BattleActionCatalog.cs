@@ -48,14 +48,11 @@ internal static class BattleActionCatalog
     ];
 
     internal static IReadOnlyList<ActionGroup> CreateLocalGroups(PlayerDecisionPrompt? prompt) =>
-        Groups
+        [.. Groups
             .Select(group => new ActionGroup(
                 group.Name,
-                group.Entries
-                    .Select(entry => CreateLocalOption(prompt, entry.Key, entry.Name, entry.Description))
-                    .ToArray(),
-                group.Role))
-            .ToArray();
+                [.. group.Entries.Select(entry => CreateLocalOption(prompt, entry.Key, entry.Name, entry.Description))],
+                group.Role))];
 
     internal static IReadOnlyList<ActionOption> CreateContextActions(PlayerDecisionPrompt? prompt)
     {
@@ -76,8 +73,8 @@ internal static class BattleActionCatalog
                     ? ("Продолжить", "Продолжить расчёт оставшихся кадров.")
                     : ("Продолжить", "Сохранить текущее состояние.");
 
-        return new[]
-        {
+        return
+        [
             CreateContextOption(
                 prompt, Di, "Отбрасывание", "Повлиять на направление отбрасывания после попадания.", null, wakeup),
             CreateContextOption(
@@ -89,7 +86,7 @@ internal static class BattleActionCatalog
                 prompt, Getup, "Подъём", "Встать на месте после падения.", null, wakeup),
             CreateContextOption(
                 prompt, TechRoll, "Перекат", "Встать со смещением в выбранную сторону.", null, wakeup)
-        };
+        ];
     }
 
     internal static string GetActionDisplayName(string? actionId)

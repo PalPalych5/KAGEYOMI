@@ -163,7 +163,7 @@ namespace Kageyomi.Core.Multiplayer
             while (reader.Read())
             {
                if (reader.TokenType == JsonTokenType.EndArray)
-                  return items.ToArray();
+                  return [.. items];
 
                if (reader.TokenType == JsonTokenType.Null && checkNull)
                   throw new InvalidDataException($"Сетевой массив IReadOnlyList<{typeof(T).Name}> содержит элемент null.");

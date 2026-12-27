@@ -16,7 +16,7 @@ public sealed class ReplayControllerTests
     private static MatchRecord Record(params int[] indices) => new()
     {
         InitialState = new GameState { FrameIndex = 10 },
-        FrameSnapshots = indices.Select(Frame).ToArray()
+        FrameSnapshots = [.. indices.Select(Frame)]
     };
 
     private static ReplayController Controller() =>

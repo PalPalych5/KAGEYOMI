@@ -1275,7 +1275,7 @@ public sealed class LanIntegrationTests
         var turn = new ResolvedTurn(
             initialSnapshot.ActiveDecisionWindow!,
             Array.Empty<PlayerChoice>(),
-            new[] { initialSnapshot },
+            [initialSnapshot],
             Array.Empty<CombatEvent>(),
             SimulationStopReason.NextDecisionWindow,
             MatchOutcome.None);
@@ -1418,7 +1418,7 @@ public sealed class LanIntegrationTests
             ActionId = "quick-strike",
             DamageDealt = 7
         };
-        var combatEvents = resolved.CombatEvents.Concat(new[] { hitEvent }).ToArray();
+        var combatEvents = resolved.CombatEvents.Concat([hitEvent]).ToArray();
         var networkTurn = new ResolvedTurn(
             resolved.ResolvedWindow,
             resolved.AppliedChoices,
@@ -1542,7 +1542,7 @@ public sealed class LanIntegrationTests
         var turn = new ResolvedTurn(
             initialSnapshot.ActiveDecisionWindow!,
             Array.Empty<PlayerChoice>(),
-            new[] { finishedSnapshot },
+            [finishedSnapshot],
             Array.Empty<CombatEvent>(),
             SimulationStopReason.MatchFinished,
             finishedSnapshot.Outcome);
@@ -1632,8 +1632,8 @@ public sealed class LanIntegrationTests
             var turn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
-                new[] { oldFrame },
-                new[] { oldEvent },
+                [oldFrame],
+                [oldEvent],
                 SimulationStopReason.NextDecisionWindow,
                 MatchOutcome.None);
 
@@ -1686,7 +1686,7 @@ public sealed class LanIntegrationTests
             var oldTurn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
-                new[] { oldFrame },
+                [oldFrame],
                 Array.Empty<CombatEvent>(),
                 SimulationStopReason.NextDecisionWindow,
                 MatchOutcome.None);
@@ -1708,7 +1708,7 @@ public sealed class LanIntegrationTests
             var finalTurn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
-                new[] { finishedSnapshot },
+                [finishedSnapshot],
                 Array.Empty<CombatEvent>(),
                 SimulationStopReason.MatchFinished,
                 finishedSnapshot.Outcome);

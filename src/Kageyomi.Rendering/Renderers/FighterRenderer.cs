@@ -41,15 +41,15 @@ public sealed class FighterRenderer
         GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
         RadiusX = new RelativeScalar(0.5, RelativeUnit.Relative),
         RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
-        GradientStops = new GradientStops
-        {
+        GradientStops =
+        [
             new(Color.FromArgb(186, color.R, color.G, color.B), 0),
             new(Color.FromArgb(144, color.R, color.G, color.B), 0.22),
             new(Color.FromArgb(72, color.R, color.G, color.B), 0.48),
             new(Color.FromArgb(22, color.R, color.G, color.B), 0.72),
             new(Color.FromArgb(4, color.R, color.G, color.B), 0.90),
             new(Color.FromArgb(0, color.R, color.G, color.B), 1)
-        }
+        ]
     };
 
     internal readonly record struct GroundMarkerLayout(Point Center, double HalfWidth, double HalfHeight);

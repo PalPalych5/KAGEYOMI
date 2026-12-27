@@ -83,8 +83,7 @@ public sealed class ReplayViewModelTests
 
         void Verify(ReplayViewModel replay)
         {
-            var expected = BattleHistoryFormatter.Format(record.FrameSnapshots.Take(replay.Frame + 1)
-                .SelectMany(f => f.Events).ToArray(), "Blue", "Red");
+            var expected = BattleHistoryFormatter.Format([.. record.FrameSnapshots.Take(replay.Frame + 1).SelectMany(f => f.Events)], "Blue", "Red");
             Assert.Equal(expected.ToArray(), replay.BattleHistory.ToArray());
             Assert.Equal(string.Join(" · ", expected.Select(e => $"{e.FrameIndex}: {e.PlainText}")),
                 replay.EventText);
@@ -135,7 +134,7 @@ public sealed class ReplayViewModelTests
         var replay = new ReplayViewModel(new MatchRecord
         {
             InitialState = state,
-            FrameSnapshots = new[] { engine.CreateSnapshot(state) }
+            FrameSnapshots = [engine.CreateSnapshot(state)]
         });
 
         Assert.False(replay.CanSeek);

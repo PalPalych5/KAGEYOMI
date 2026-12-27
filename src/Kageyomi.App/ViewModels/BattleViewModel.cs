@@ -48,8 +48,8 @@ public class BattleViewModel : ReactiveObject, IDisposable
     private IReadOnlyList<SpatialOption> _jumpOptions;
     private IReadOnlyList<DirectionPosition> _directionPositions;
     private string? _submissionError;
-    private readonly List<CombatEvent> _historyEvents = new();
-    private readonly HashSet<CombatEvent> _recordedCombatEvents = new();
+    private readonly List<CombatEvent> _historyEvents = [];
+    private readonly HashSet<CombatEvent> _recordedCombatEvents = [];
     private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
     private IReadOnlyList<BattleHistoryEntry> _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
 
@@ -343,7 +343,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
             _historyEvents.Add(combatEvent);
             if (emitFeedback)
             {
-                addedEvents ??= new List<CombatEvent>();
+                addedEvents ??= [];
                 addedEvents.Add(combatEvent);
             }
             added = true;

@@ -114,7 +114,7 @@ public sealed class LocalMatchIntegrationTests
                 Assert.Equal(next == PlayerId.Player1, battle.IsBlueActive);
                 Assert.Equal(next == PlayerId.Player2, battle.IsRedActive);
                 Assert.Equal(reference.PendingDecisionWindow!.Prompts.Select(p => p.PlayerId).ToArray(),
-                    battle.Snapshot.ActiveDecisionWindow!.Prompts.Select(p => p.PlayerId).ToArray());
+                    [.. battle.Snapshot.ActiveDecisionWindow!.Prompts.Select(p => p.PlayerId)]);
             }
             // Суммарная длительность обоих действий различается; проверяем,
             // что были настоящие асимметричные окна и промежуточные позы.

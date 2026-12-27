@@ -92,7 +92,7 @@ namespace Kageyomi.Core
       public bool HasPendingHitReaction { get; set; }
       public bool HasPendingHitCancel { get; set; }
       public ComboState Combo { get; set; } = new();
-      public HashSet<PlayerId> AttackHitRegistry { get; set; } = new();
+      public HashSet<PlayerId> AttackHitRegistry { get; set; } = [];
 
       public bool IsReadyForNewMove =>
           CurrentMoveId is null &&
@@ -155,7 +155,7 @@ namespace Kageyomi.Core
          HasPendingHitReaction = HasPendingHitReaction,
          HasPendingHitCancel = HasPendingHitCancel,
          Combo = Combo.Clone(),
-         AttackHitRegistry = new HashSet<PlayerId>(AttackHitRegistry),
+         AttackHitRegistry = [with(AttackHitRegistry)],
          FrameDisplacement = FrameDisplacement,
       };
    }

@@ -114,7 +114,7 @@ internal static class BattleHistoryFormatter
         }
 
         selectedIndices.Sort();
-        return selectedIndices.Select(index => candidates[index]).ToList();
+        return [.. selectedIndices.Select(index => candidates[index])];
     }
 
     private static void AppendFrameEntries(

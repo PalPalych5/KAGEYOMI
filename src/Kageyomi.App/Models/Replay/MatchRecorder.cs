@@ -13,9 +13,9 @@ namespace Kageyomi.App.Models.Replay;
 internal sealed class MatchRecorder
 {
     private readonly GameState _initialState;
-    private readonly List<DecisionLogEntry> _decisions = new();
-    private readonly List<FrameSnapshot> _frames = new();
-    private readonly List<CombatEvent> _events = new();
+    private readonly List<DecisionLogEntry> _decisions = [];
+    private readonly List<FrameSnapshot> _frames = [];
+    private readonly List<CombatEvent> _events = [];
 
     public MatchRecorder(GameState initialState, FrameSnapshot initialFrame)
     {

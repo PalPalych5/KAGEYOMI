@@ -179,7 +179,7 @@ public sealed class BattleDecisionAdapterTests
 
         Assert.True(dash.IsAvailable);
         Assert.Equal(PickerKind.Distance, dash.Picker);
-        Assert.Equal(new[] { MoveIntensity.Low, MoveIntensity.High }, dash.AllowedIntensities.ToArray());
+        Assert.Equal([MoveIntensity.Low, MoveIntensity.High], dash.AllowedIntensities.ToArray());
 
         var positions = BattleParameters.MovementPositions(
             facesRight: true,

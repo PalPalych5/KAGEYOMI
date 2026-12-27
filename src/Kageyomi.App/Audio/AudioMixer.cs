@@ -18,17 +18,17 @@ internal class AudioMixer : IAudioSampleSource
     public const int PauseRampMilliseconds = 120;
 
     private readonly object _gate = new();
-    private readonly List<Voice> _voices = new();
-    private readonly Dictionary<string, Voice> _loopVoices = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, LastStart> _lastStartMs = new(StringComparer.Ordinal);
+    private readonly List<Voice> _voices = [];
+    private readonly Dictionary<string, Voice> _loopVoices = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, LastStart> _lastStartMs = [with(StringComparer.Ordinal)];
     private readonly Func<long> _clockMs;
     private readonly int _outputRate;
 
     private AudioSettings _settings = AudioSettings.Default;
     private bool _paused;
     private double _pauseDuck;
-    private float[] _mixLeft = Array.Empty<float>();
-    private float[] _mixRight = Array.Empty<float>();
+    private float[] _mixLeft = [];
+    private float[] _mixRight = [];
     private long _startedOneShots;
     private long _rejectedOneShots;
 

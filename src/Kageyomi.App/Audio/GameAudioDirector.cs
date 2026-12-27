@@ -79,8 +79,8 @@ internal class GameAudioDirector : IGameAudio
 
     private readonly object _controlGate = new();
     private readonly object _pendingGate = new();
-    private readonly HashSet<Task> _pending = new();
-    private readonly List<DeferredStinger> _deferredStingers = new();
+    private readonly HashSet<Task> _pending = [];
+    private readonly List<DeferredStinger> _deferredStingers = [];
     private readonly AudioMixer _mixer;
     private readonly AudioClipRepository _clips;
     private readonly IAudioOutput _output;
@@ -657,7 +657,7 @@ internal class GameAudioDirector : IGameAudio
         {
             Task[] snapshot;
             lock (_pendingGate)
-                snapshot = _pending.ToArray();
+                snapshot = [.. _pending];
             if (snapshot.Length == 0)
                 return;
             await Task.WhenAll(snapshot).ConfigureAwait(false);

@@ -509,7 +509,7 @@ internal static partial class BattlePerformanceBenchmark
                 step++;
             }
             var (_, _, flushMs, snap) = probe.StopRecording();
-            var rafStats = ComputeStats(rafIntervals.ToArray());
+            var rafStats = ComputeStats([.. rafIntervals]);
             var flushStats = ComputeStats(flushMs);
             rows.Add(new LayerProfileRow(
                 name,
@@ -722,9 +722,9 @@ internal static partial class BattlePerformanceBenchmark
             scenario,
             runIndex,
             actualSeconds,
-            ComputeStats(rafIntervals.ToArray()),
+            ComputeStats([.. rafIntervals]),
             ComputeStats(renderIntervals),
-            ComputeStats(uiDurations.ToArray()),
+            ComputeStats([.. uiDurations]),
             ComputeStats(gpuFlushMs),
             renderOpDurations.Length > 0 ? renderOpDurations.Average() : 0,
             allocDelta / (1024.0 * 1024.0) / actualSeconds,
@@ -826,7 +826,7 @@ internal static partial class BattlePerformanceBenchmark
 
                 if (sw.Elapsed.TotalSeconds >= nextReportAt || sw.Elapsed.TotalSeconds >= totalSeconds)
                 {
-                    var st = ComputeStats(intervals.ToArray());
+                    var st = ComputeStats([.. intervals]);
                     var fl = ComputeStats(flushMs);
                     var minute = (int)Math.Round(sw.Elapsed.TotalSeconds / 60.0);
                     checkpoints.Add(Take($"min_{minute}_cycle_{cycle}", st.AvgFps, st.P95Ms, fl.AvgMs));

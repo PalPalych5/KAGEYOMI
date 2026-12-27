@@ -17,7 +17,7 @@ internal static class CombatEffectProjection
             {
                 if (!effect.IsVisible) continue;
                 var next = effect with { Age = effect.Age + 1 };
-                if (next.IsVisible) (active ??= new()).Add(next);
+                if (next.IsVisible) (active ??= []).Add(next);
             }
         }
 
@@ -59,7 +59,7 @@ internal static class CombatEffectProjection
                 continue;
             }
 
-            (active ??= new()).Add(new RenderCombatEffect(combatEvent.Type, combatEvent.ActorId,
+            (active ??= []).Add(new RenderCombatEffect(combatEvent.Type, combatEvent.ActorId,
                 combatEvent.TargetId, x, y, Age: 0)
             {
                 DirectionX = ResolveContactDirection(snapshot, combatEvent)

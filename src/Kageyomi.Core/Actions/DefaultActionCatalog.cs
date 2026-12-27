@@ -10,19 +10,19 @@ namespace Kageyomi.Core
    public sealed class DefaultActionCatalog : IActionCatalog
    {
       private static readonly IReadOnlyList<MoveDirection> ForwardBackward =
-          new[] { MoveDirection.Forward, MoveDirection.Backward };
+          [MoveDirection.Forward, MoveDirection.Backward];
 
       private static readonly IReadOnlyList<MoveDirection> JumpDirections =
-          new[] { MoveDirection.Neutral, MoveDirection.Forward, MoveDirection.Backward };
+          [MoveDirection.Neutral, MoveDirection.Forward, MoveDirection.Backward];
 
       private static readonly IReadOnlyList<MoveIntensity> ThreeIntensities =
-          new[] { MoveIntensity.Low, MoveIntensity.Medium, MoveIntensity.High };
+          [MoveIntensity.Low, MoveIntensity.Medium, MoveIntensity.High];
 
       private static readonly IReadOnlyList<MoveIntensity> LowHigh =
-          new[] { MoveIntensity.Low, MoveIntensity.High };
+          [MoveIntensity.Low, MoveIntensity.High];
 
       private static readonly IReadOnlyList<TimedBox> DefaultStandingHurtboxTimeline =
-          new[] { new TimedBox(0, 120, SimulationConstants.DefaultStandingHurtbox) };
+          [new TimedBox(0, 120, SimulationConstants.DefaultStandingHurtbox)];
 
       /// <summary>
       /// Контекстное действие Burst: доступно по GetById("burst") для SnapshotMapper и CombatResolver,
@@ -44,14 +44,14 @@ namespace Kageyomi.Core
          Knockback = new IntVector2(SimulationConstants.BurstKnockbackX, SimulationConstants.BurstKnockbackY),
          AttackHeight = AttackHeight.Mid,
          ResourceCost = new ActionResourceCost(BurstCost: SimulationConstants.MaxBurstMeter),
-         HitboxTimeline = new[]
-         {
+         HitboxTimeline =
+         [
             new TimedBox(
                 SimulationConstants.BurstStartupFrames,
                 SimulationConstants.BurstStartupFrames + SimulationConstants.BurstActiveFrames - 1,
                 new IntRect(-900, 0, 1800, 1800),
                 HitboxKind.Burst)
-         },
+         ],
          HurtboxTimeline = DefaultStandingHurtboxTimeline,
          AnimationState = FighterAnimationState.Burst
       };
@@ -150,7 +150,7 @@ namespace Kageyomi.Core
                BlockstunFrames = 6,
                Knockback = new IntVector2(160, 0),
                AttackHeight = AttackHeight.Mid,
-               HitboxTimeline = new[] { new TimedBox(4, 5, new IntRect(200, 900, 750, 400)) },
+               HitboxTimeline = [new TimedBox(4, 5, new IntRect(200, 900, 750, 400))],
                HurtboxTimeline = DefaultStandingHurtboxTimeline,
                CancelRules = new ActionCancelRules { AllowFreeCancel = true, FreeCancelMinFrame = 6, AllowHitCancel = true },
                ParamSchema = new ActionParamSchema { SupportsFreeCancelArming = true },
@@ -171,7 +171,7 @@ namespace Kageyomi.Core
                BlockstunFrames = 10,
                Knockback = new IntVector2(260, 125),
                AttackHeight = AttackHeight.High,
-               HitboxTimeline = new[] { new TimedBox(9, 11, new IntRect(200, 800, 1050, 550)) },
+               HitboxTimeline = [new TimedBox(9, 11, new IntRect(200, 800, 1050, 550))],
                HurtboxTimeline = DefaultStandingHurtboxTimeline,
                CancelRules = new ActionCancelRules { AllowFreeCancel = true, FreeCancelMinFrame = 12 },
                ParamSchema = new ActionParamSchema { SupportsFreeCancelArming = true },
@@ -193,7 +193,7 @@ namespace Kageyomi.Core
                Knockback = new IntVector2(140, 40),
                CausesKnockdown = true,
                AttackHeight = AttackHeight.Low,
-               HitboxTimeline = new[] { new TimedBox(7, 9, new IntRect(150, 0, 950, 450)) },
+               HitboxTimeline = [new TimedBox(7, 9, new IntRect(150, 0, 950, 450))],
                HurtboxTimeline = DefaultStandingHurtboxTimeline,
                CancelRules = new ActionCancelRules { AllowFreeCancel = true, FreeCancelMinFrame = 10 },
                ParamSchema = new ActionParamSchema { SupportsFreeCancelArming = true },
@@ -214,7 +214,7 @@ namespace Kageyomi.Core
                BlockstunFrames = 10,
                Knockback = new IntVector2(110, 425),
                AttackHeight = AttackHeight.Mid,
-               HitboxTimeline = new[] { new TimedBox(6, 8, new IntRect(150, 700, 650, 1900)) },
+               HitboxTimeline = [new TimedBox(6, 8, new IntRect(150, 700, 650, 1900))],
                HurtboxTimeline = DefaultStandingHurtboxTimeline,
                AnimationState = FighterAnimationState.AttackActive
             },
@@ -233,7 +233,7 @@ namespace Kageyomi.Core
                BlockstunFrames = 7,
                Knockback = new IntVector2(180, 150),
                AttackHeight = AttackHeight.High,
-               HitboxTimeline = new[] { new TimedBox(5, 7, new IntRect(150, 400, 800, 600)) },
+               HitboxTimeline = [new TimedBox(5, 7, new IntRect(150, 400, 800, 600))],
                HurtboxTimeline = DefaultStandingHurtboxTimeline,
                CancelRules = new ActionCancelRules { AllowHitCancel = true },
                AnimationState = FighterAnimationState.AttackActive
@@ -253,7 +253,7 @@ namespace Kageyomi.Core
                Knockback = new IntVector2(180, 60),
                CausesKnockdown = true,
                AttackHeight = AttackHeight.Throw,
-               HitboxTimeline = new[] { new TimedBox(5, 5, new IntRect(150, 700, 550, 700), HitboxKind.Throw) },
+               HitboxTimeline = [new TimedBox(5, 5, new IntRect(150, 700, 550, 700), HitboxKind.Throw)],
                HurtboxTimeline = DefaultStandingHurtboxTimeline,
                AnimationState = FighterAnimationState.AttackActive
             },

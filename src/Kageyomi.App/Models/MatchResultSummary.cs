@@ -176,12 +176,12 @@ public sealed record MatchResultSummary
     /// Три достоверных показателя из снимка: ходы, кадры и длительность.
     /// Список создаётся по запросу, чтобы запись оставалась неизменяемой.
     /// </summary>
-    public IReadOnlyList<ResultStat> ResultStats => new ResultStat[]
-    {
+    public IReadOnlyList<ResultStat> ResultStats =>
+    [
         new(TurnsCaption, TurnsValue),
         new(FramesCaption, FramesValue),
         new(DurationCaption, TimeValue)
-    };
+    ];
 
     /// <summary>
     /// Строит итог по финальному снимку матча. Исход и причина берутся из

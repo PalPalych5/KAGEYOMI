@@ -61,11 +61,11 @@ public sealed class ResultsTests
         var turnsPlayed = 0;
         while (state.MatchStatus != MatchStatus.Finished && turnsPlayed++ < 64)
         {
-            result = engine.ApplyChoicesAndSimulate(state, new[]
-            {
+            result = engine.ApplyChoicesAndSimulate(state,
+            [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            });
+            ]);
             state = result.State;
             Assert.True(result.FrameSnapshots.Count > 0);
         }
@@ -94,22 +94,21 @@ public sealed class ResultsTests
         state.PendingDecisionWindow = new DecisionWindow(
             state.TurnIndex,
             state.FrameIndex,
-            new[]
-            {
+            [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     engine.GetAvailableChoices(state, PlayerId.Player1))
-            });
+            ]);
 
-        var first = engine.ApplyChoicesAndSimulate(state, new[]
-        {
+        var first = engine.ApplyChoicesAndSimulate(state,
+        [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("sweep"))
-        });
-        var second = engine.ApplyChoicesAndSimulate(first.State, new[]
-        {
+        ]);
+        var second = engine.ApplyChoicesAndSimulate(first.State,
+        [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("uppercut"))
-        });
+        ]);
 
         Assert.Equal(SimulationStopReason.MatchFinished, second.StopReason);
         Assert.Equal(MatchOutcomeType.Draw, second.Outcome.Type);

@@ -19,7 +19,7 @@ namespace Kageyomi.App.Tests;
 [Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AudioIntegrationTests : IDisposable
 {
-    private readonly List<string> _paths = new();
+    private readonly List<string> _paths = [];
 
     private string CreateSettingsPath()
     {
@@ -366,12 +366,12 @@ public sealed class AudioIntegrationTests : IDisposable
             finishedState.PendingDecisionWindow = null;
             var finalSnapshot = SnapshotMapper.CreateSnapshot(
                 finishedState,
-                events: new[] { hit });
+                events: [hit]);
             var resolved = new ResolvedTurn(
                 initial.ActiveDecisionWindow!,
                 Array.Empty<PlayerChoice>(),
-                new[] { finalSnapshot },
-                new[] { hit },
+                [finalSnapshot],
+                [hit],
                 SimulationStopReason.MatchFinished,
                 finishedState.Outcome);
             session.RaiseTurnResolved(resolved);
@@ -441,8 +441,8 @@ public sealed class AudioIntegrationTests : IDisposable
         state.PendingDecisionWindow = null;
         state.Player1.CurrentMoveId = "quick_strike";
         state.Player1.MoveFrame = 1;
-        return engine.CreateSnapshot(state, events: new[]
-        {
+        return engine.CreateSnapshot(state, events:
+        [
             new CombatEvent
             {
                 FrameIndex = frameIndex,
@@ -452,7 +452,7 @@ public sealed class AudioIntegrationTests : IDisposable
                 ActionId = "quick_strike",
                 DamageDealt = 6
             }
-        });
+        ]);
     }
 
     [Fact]
@@ -483,8 +483,8 @@ public sealed class AudioIntegrationTests : IDisposable
             finishedState.PendingDecisionWindow = null;
             finishedState.Player1.CurrentMoveId = "quick_strike";
             finishedState.Player1.MoveFrame = 1;
-            var finalSnapshot = engine.CreateSnapshot(finishedState, events: new[]
-            {
+            var finalSnapshot = engine.CreateSnapshot(finishedState, events:
+            [
                 new CombatEvent
                 {
                     FrameIndex = 1,
@@ -494,7 +494,7 @@ public sealed class AudioIntegrationTests : IDisposable
                     ActionId = "quick_strike",
                     DamageDealt = 6
                 }
-            });
+            ]);
             session.Snapshot = finalSnapshot;
             session.RaiseDisconnected("Соперник покинул матч.");
 

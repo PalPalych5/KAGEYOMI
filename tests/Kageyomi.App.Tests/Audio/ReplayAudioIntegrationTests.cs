@@ -103,7 +103,7 @@ public sealed class ReplayAudioIntegrationTests
         guard = 0;
         while (replay.IsPlaying && guard++ < replay.FrameCount * 2 + 10)
             replay.Advance(Tick);
-        Assert.Equal(expectedTail, audio.CombatCues.Skip(afterHit).ToList());
+        Assert.Equal(expectedTail, [.. audio.CombatCues.Skip(afterHit)]);
         int afterSeekTail = audio.CombatCues.Count;
 
         // Перезапуск и повторный просмотр: событие снова звучит после явного Restart.
@@ -113,7 +113,7 @@ public sealed class ReplayAudioIntegrationTests
         guard = 0;
         while (replay.IsPlaying && guard++ < replay.FrameCount * 2 + 10)
             replay.Advance(Tick);
-        Assert.Equal(expected, audio.CombatCues.Skip(afterSeekTail).ToList());
+        Assert.Equal(expected, [.. audio.CombatCues.Skip(afterSeekTail)]);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class ReplayAudioIntegrationTests
         {
             PlayToEnd(secondReplay);
         }
-        Assert.Equal(expectedSecond, audio.CombatCues.Skip(afterFirst).ToList());
+        Assert.Equal(expectedSecond, [.. audio.CombatCues.Skip(afterFirst)]);
         Assert.Contains(AudioCombatCue.AttackLight, audio.CombatCues.Skip(afterFirst));
     }
 
@@ -413,8 +413,8 @@ public sealed class ReplayAudioIntegrationTests
             frames.Add(baseFrame with
             {
                 FrameIndex = i,
-                Events = new[]
-                {
+                Events =
+                [
                     new CombatEvent
                     {
                         FrameIndex = i,
@@ -424,7 +424,7 @@ public sealed class ReplayAudioIntegrationTests
                         ActionId = "quick_strike",
                         DamageDealt = 6
                     }
-                }
+                ]
             });
         }
         var stressRecord = record with { FrameSnapshots = frames };
