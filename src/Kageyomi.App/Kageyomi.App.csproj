@@ -29,10 +29,7 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
-    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
-      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
-      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
-    </PackageReference>
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" />
     <PackageReference Include="ReactiveUI.Avalonia" />
   </ItemGroup>
 
@@ -40,6 +37,24 @@
     <ProjectReference Include="..\Kageyomi.Core\Kageyomi.Core.csproj" />
     <ProjectReference Include="..\Kageyomi.Rendering\Kageyomi.Rendering.csproj" />
   </ItemGroup>
+
+  <Target Name="ExcludeDiagnosticsSupportFromReleaseCopy"
+          AfterTargets="ResolveAssemblyReferences"
+          Condition="'$(Configuration)' != 'Debug'">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('AvaloniaUI.DiagnosticsSupport'))" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ExcludeDiagnosticsSupportFromReleasePublish"
+          AfterTargets="ComputeFilesToPublish"
+          Condition="'$(Configuration)' != 'Debug'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.Filename)').StartsWith('AvaloniaUI.DiagnosticsSupport'))" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="CheckRestrictedAudioAssets" BeforeTargets="BeforeBuild">
     <PropertyGroup>
