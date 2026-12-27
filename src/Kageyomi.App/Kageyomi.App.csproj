@@ -10,11 +10,11 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-    <!-- ReactiveUI.Binding 12.1.0 добавляет InterceptorsNamespaces только в таргете BeforeTargets="CoreCompile".
-         При design-time сборке Visual Studio (IntelliSense) этот таргет не выполняется, из-за чего
-         анализатор RXUIBIND021 ошибочно сообщает об отсутствии сгенерированных привязок WhenAnyValue/ToProperty. -->
-    <InterceptorsNamespaces Condition="'$(InterceptorsNamespaces)' == ''">ReactiveUI.Binding.Generated.Interceptors</InterceptorsNamespaces>
-    <InterceptorsNamespaces Condition="'$(InterceptorsNamespaces)' != '' And !$(InterceptorsNamespaces.Contains('ReactiveUI.Binding.Generated.Interceptors'))">$(InterceptorsNamespaces);ReactiveUI.Binding.Generated.Interceptors</InterceptorsNamespaces>
+    <!-- ReactiveUI.Binding 12.1.0 по умолчанию использует экспериментальные [InterceptsLocation]-перехватчики,
+         которые Visual Studio design-time IntelliSense не всегда сопоставляет в out-of-proc Roslyn-хосте
+         (ложные RXUIBIND021). Переключение на типизированные compile-time перегрузки (ReactiveUIBindingUseInterceptors=false)
+         сохраняет полную генерацию кода без рефлексии, Unsafe-методов и подавления анализаторов. -->
+    <ReactiveUIBindingUseInterceptors>false</ReactiveUIBindingUseInterceptors>
   </PropertyGroup>
 
   <ItemGroup>
