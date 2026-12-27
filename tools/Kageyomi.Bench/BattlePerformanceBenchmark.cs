@@ -20,6 +20,8 @@ using Kageyomi.Rendering.Controls.Layers;
 using Kageyomi.Rendering.Models;
 using SkiaSharp;
 
+using Kageyomi.Bench;
+
 namespace Kageyomi.App.Diagnostics;
 
 public sealed class PerfBenchmarkOptions

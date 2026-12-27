@@ -5,7 +5,7 @@ using Kageyomi.App.Localization;
 using Kageyomi.Core;
 using ReactiveUI;
 
-namespace Kageyomi.App.ViewModels;
+namespace Kageyomi.App.Models;
 
 public enum ActionGroupRole { Movement, Attack, Defense, Special }
 

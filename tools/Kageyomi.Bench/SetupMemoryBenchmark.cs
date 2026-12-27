@@ -10,7 +10,7 @@ using Avalonia.Threading;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 
-namespace Kageyomi.App.Diagnostics;
+namespace Kageyomi.Bench;
 
 /// <summary>
 /// Замер памяти экрана подготовки локального матча в сопоставимых условиях:

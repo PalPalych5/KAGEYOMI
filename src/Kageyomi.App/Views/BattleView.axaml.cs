@@ -12,6 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.Audio;
+using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
 

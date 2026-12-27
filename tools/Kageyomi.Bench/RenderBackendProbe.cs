@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 
-namespace Kageyomi.App.Diagnostics;
+namespace Kageyomi.Bench;
 
 public sealed record SkiaBackendSnapshot(
     bool IsHardwareAccelerated,

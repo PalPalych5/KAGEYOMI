@@ -18,7 +18,7 @@
                 <ResourceInclude Source="BattleActionIcons.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <views:BattleIconConverter x:Key="BattleIconConverter" />
-            <DataTemplate x:Key="ActionTooltipTemplate" x:DataType="vm:ActionOption">
+            <DataTemplate x:Key="ActionTooltipTemplate" x:DataType="models:ActionOption">
                 <StackPanel Spacing="4" MaxWidth="260">
                     <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Description}" FontWeight="Normal" TextWrapping="Wrap" />
@@ -37,19 +37,19 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <Style Selector="RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding DisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding MediumDisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.medium-catalog.narrow-medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.medium-catalog.narrow-medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding NarrowMediumDisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding CompactDisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.compact-catalog RadioButton.expand-label TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.compact-catalog RadioButton.expand-label TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding DisplayName}" />
         </Style>
         <Style Selector="views|BattleView.wide PathIcon.action-glyph">
@@ -760,7 +760,7 @@
                                                      ItemsSource="{Binding MovementPositions}"
                                                      SelectedItem="{Binding SelectedPosition, Mode=TwoWay}">
                                             <ListBox.Styles>
-                                                <Style Selector="ListBoxItem" x:DataType="vm:MovementPosition">
+                                                <Style Selector="ListBoxItem" x:DataType="models:MovementPosition">
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Placement" Value="Top" />
@@ -768,7 +768,7 @@
                                                 </Style>
                                             </ListBox.Styles>
                                             <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:MovementPosition">
+                                                <DataTemplate x:DataType="models:MovementPosition">
                                                     <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
                                                             OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
                                                             RenderTransformOrigin="50%,50%">
@@ -790,7 +790,7 @@
                                                  ItemsSource="{Binding DirectionPositions}"
                                                  SelectedItem="{Binding SelectedDirectionPosition, Mode=TwoWay}">
                                             <ListBox.Styles>
-                                                <Style Selector="ListBoxItem" x:DataType="vm:DirectionPosition">
+                                                <Style Selector="ListBoxItem" x:DataType="models:DirectionPosition">
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Placement" Value="Top" />
@@ -798,7 +798,7 @@
                                                 </Style>
                                             </ListBox.Styles>
                                             <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:DirectionPosition">
+                                                <DataTemplate x:DataType="models:DirectionPosition">
                                                     <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
                                                             OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
                                                             RenderTransformOrigin="50%,50%">
@@ -920,7 +920,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ActionGroup">
+                                <DataTemplate x:DataType="models:ActionGroup">
                                     <Border Classes="catalog-group">
                                         <StackPanel Spacing="3"
                                                     Classes.attack="{Binding IsAttack}"
@@ -937,7 +937,7 @@
                                                     </ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:ActionOption">
+                                                    <DataTemplate x:DataType="models:ActionOption">
                                                         <RadioButton Theme="{StaticResource BattleActionTile}"
                                                                      Classes="battle-action"
                                                                      Classes.long-name="{Binding NeedsWideTile}"

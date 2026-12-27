@@ -1,5 +1,6 @@
 using Avalonia;
 using Kageyomi.App.Diagnostics;
+using Kageyomi.Bench;
 using AppHost = Kageyomi.App.App;
 using AppProgram = Kageyomi.App.Program;
 

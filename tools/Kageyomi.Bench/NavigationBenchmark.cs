@@ -14,6 +14,8 @@ using Kageyomi.App.Views;
 using Kageyomi.App.Views.MainMenu;
 using Kageyomi.Rendering.Controls;
 
+using Kageyomi.Bench;
+
 namespace Kageyomi.App.Diagnostics;
 
 internal static partial class BattlePerformanceBenchmark
