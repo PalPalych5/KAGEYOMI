@@ -380,8 +380,11 @@ namespace Kageyomi.Core.Multiplayer
               cancelDuringHandshake: false,
               (st, rsn, kind, closing) => TerminateSessionAsync(st, rsn, kind, closing: closing));
 
-      public ValueTask DisposeAsync() =>
-          _core.DisposeAsync(reason => DisconnectAsync(reason));
+      public ValueTask DisposeAsync()
+      {
+         GC.SuppressFinalize(this);
+         return _core.DisposeAsync(reason => DisconnectAsync(reason));
+      }
 
       private async Task HandleMessageAsync(NetworkStream stream, NetworkEnvelope envelope, CancellationToken token)
       {

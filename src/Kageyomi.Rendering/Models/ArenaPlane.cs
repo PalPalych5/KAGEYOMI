@@ -33,11 +33,11 @@ public readonly record struct PlaneLayout(
 
         var unit = camera.Scale / zoom;
         if (Anchor.X <= 0 || Anchor.X >= 1 || Anchor.Y <= 0 || Anchor.Y >= 1)
-            throw new ArgumentOutOfRangeException(nameof(Anchor), "Anchor coordinates must lie strictly within (0, 1).");
+            throw new ArgumentOutOfRangeException(nameof(camera), "Anchor coordinates must lie strictly within (0, 1).");
         if (!double.IsFinite(aspect) || aspect <= 0)
             throw new ArgumentOutOfRangeException(nameof(aspect), "Aspect ratio must be positive and finite.");
         if (!double.IsFinite(unit) || unit <= 0)
-            throw new ArgumentOutOfRangeException(nameof(unit), "World unit scale must be positive and finite.");
+            throw new ArgumentOutOfRangeException(nameof(camera), "World unit scale must be positive and finite.");
 
         var response = Response(zoom);
         var half = scene.Width / 2;

@@ -167,7 +167,7 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
             if (Interlocked.Increment(ref calls) == 1)
             {
                 firstStarted.Set();
-                Assert.True(releaseFirst.Wait(TimeSpan.FromSeconds(5)));
+                Assert.True(releaseFirst.Wait(TimeSpan.FromSeconds(5), CancellationToken.None));
                 return MakeLayers(3, out firstImages);
             }
 
@@ -234,7 +234,7 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
         SakuraArena.LoadOverrideForTests = _ =>
         {
             started.Set();
-            Assert.True(release.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(release.Wait(TimeSpan.FromSeconds(5), CancellationToken.None));
             return MakeLayers(2, out images);
         };
 

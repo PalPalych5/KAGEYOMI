@@ -910,7 +910,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
                 PredictionPanel.SelectedOpponent = PredictionPanel.OpponentOptions.FirstOrDefault(option =>
                     option.DecisionChoice == DecisionChoice.StartMove("wait"))
                     ?? PredictionPanel.OpponentOptions.FirstOrDefault(option => option.DecisionChoice is DecisionChoice.ContinueChoice)
-                    ?? PredictionPanel.OpponentOptions.FirstOrDefault();
+                    ?? (PredictionPanel.OpponentOptions.Count > 0 ? PredictionPanel.OpponentOptions[0] : null);
             }
 
             PredictionPanel.PlayerName = GetPlayerName(player);
@@ -1421,7 +1421,11 @@ public class BattleViewModel : ReactiveObject, IDisposable
         }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        GC.SuppressFinalize(this);
+    }
 
     internal void Stop()
     {

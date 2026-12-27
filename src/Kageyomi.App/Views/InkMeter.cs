@@ -414,7 +414,7 @@ public sealed class InkMeter : ProgressBar
         {
             InkGauge.Cancel => (ImageFor($"cancel_{set}_{color}"), ImageFor($"cancel_{set}_empty"), Math.Max(1, (int)Maximum)),
             InkGauge.Air => (ImageFor($"air_{set}_{color}"), ImageFor($"air_{set}_empty"), Math.Max(1, (int)Maximum)),
-            _ => throw new ArgumentOutOfRangeException(nameof(Gauge))
+            _ => throw new InvalidOperationException($"Unsupported ink gauge: {Gauge}.")
         };
         if (full is null || emptyCell is null) return;
 

@@ -309,5 +309,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable
         }
 
         FlushPendingSave();
+        GC.SuppressFinalize(this);
     }
 }

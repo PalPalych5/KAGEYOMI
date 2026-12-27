@@ -230,6 +230,7 @@ public class MainViewModel : ReactiveObject, IDisposable
         _audio = null;
         audio?.Dispose();
         _settings.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public BattleViewModel? Battle

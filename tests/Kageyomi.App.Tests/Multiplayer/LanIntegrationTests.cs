@@ -274,7 +274,7 @@ public sealed class LanIntegrationTests
     public async Task LanMatchConnector_ConnectsViaDiscoveredLocalAddressOrLoopback()
     {
         var candidates = LanSetupRules.DiscoverLocalAddressCandidates();
-        var target = candidates.FirstOrDefault()?.Address ?? LanSetupRules.LoopbackAddress;
+        var target = candidates.Count > 0 ? candidates[0].Address : LanSetupRules.LoopbackAddress;
 
         await using var hostConnector = new LanMatchConnector();
         await using var clientConnector = new LanMatchConnector();

@@ -234,6 +234,8 @@ internal static partial class BattlePerformanceBenchmark
 {
     public static PerfBenchmarkOptions? CurrentOptions { get; set; }
 
+    private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
+
     public static void Attach(MainWindow window, PerfBenchmarkOptions options)
     {
         window.Opened += async (_, _) =>
@@ -373,7 +375,7 @@ internal static partial class BattlePerformanceBenchmark
                 backendAfter,
                 results);
 
-            var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(report, IndentedJsonOptions);
             await File.WriteAllTextAsync(Path.Combine(options.OutputDir, "results.json"), json, Encoding.UTF8);
             await File.WriteAllTextAsync(Path.Combine(options.OutputDir, "summary.md"), FormatMarkdown(report), Encoding.UTF8);
         }
@@ -443,7 +445,7 @@ internal static partial class BattlePerformanceBenchmark
 
         await File.WriteAllTextAsync(
             Path.Combine(outDir, "alpha_scan.json"),
-            JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }),
+            JsonSerializer.Serialize(rows, IndentedJsonOptions),
             Encoding.UTF8);
 
         var sb = new StringBuilder();
@@ -549,7 +551,7 @@ internal static partial class BattlePerformanceBenchmark
 
         await File.WriteAllTextAsync(
             Path.Combine(outDir, "layer_profile.json"),
-            JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }),
+            JsonSerializer.Serialize(rows, IndentedJsonOptions),
             Encoding.UTF8);
 
         var sb = new StringBuilder();
@@ -884,7 +886,7 @@ internal static partial class BattlePerformanceBenchmark
             checkpoints.Add(Take("after_15s_sustained"));
         }
 
-        var json = JsonSerializer.Serialize(checkpoints, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(checkpoints, IndentedJsonOptions);
         await File.WriteAllTextAsync(Path.Combine(options.OutputDir, "soak.json"), json, Encoding.UTF8);
 
         var sb = new StringBuilder();
