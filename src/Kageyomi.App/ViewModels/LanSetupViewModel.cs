@@ -221,14 +221,8 @@ public class LanSetupViewModel : ReactiveObject
     public string EffectivePlayerName => LanSetupRules.NormalizePlayerName(_playerName, _defaultPlayerName);
 
     /// <summary>Ошибка порта или null.</summary>
-    public string? PortError
-    {
-        get
-        {
-            LanSetupRules.TryParsePort(_portText, out _, out var error);
-            return error;
-        }
-    }
+    public string? PortError =>
+        LanSetupRules.TryParsePort(_portText, out _, out var error) ? null : error;
 
     public bool HasPortError => PortError is not null;
 
