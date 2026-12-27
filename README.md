@@ -1,17 +1,21 @@
 <div align="center">
 
-<img src="src/Kageyomi.App/Assets/MainMenu/Interface/Logo/kageyomi_logo.png" alt="KAGEYOMI" width="420" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/kageyomi_logo_light.png" />
+  <source media="(prefers-color-scheme: light)" srcset="src/Kageyomi.App/Assets/MainMenu/Interface/Logo/kageyomi_logo.png" />
+  <img src="src/Kageyomi.App/Assets/MainMenu/Interface/Logo/kageyomi_logo.png" alt="KAGEYOMI" width="420" />
+</picture>
 
 ### 影読み — Искусство предвидеть удар
 
 Пошаговый тактический файтинг, в котором исход поединка решает не скорость реакции, а точность расчёта.
 
 <p>
-  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><img src="https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat&labelColor=231F1B&color=B54A3C&label=Release" alt="Release" height="22" /></a>
-  <a href="https://github.com/PalPalych5/KAGEYOMI/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&style=flat&labelColor=231F1B&color=3B6E8C&label=CI" alt="CI" height="22" /></a>
-  <img src="docs/media/badges/platform-windows.svg" alt="Platform: Windows x64" height="22" />
-  <img src="docs/media/badges/dotnet-11.svg" alt=".NET 11" height="22" />
-  <img src="docs/media/badges/avalonia-12.svg" alt="UI: Avalonia 12" height="22" />
+  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><img src="https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat&amp;labelColor=231F1B&amp;color=B54A3C&amp;label=Release" alt="Release" height="20" /></a>
+  <a href="https://github.com/PalPalych5/KAGEYOMI/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&amp;style=flat&amp;labelColor=231F1B&amp;label=CI" alt="CI" height="20" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-3B6E8C?style=flat&amp;labelColor=231F1B" alt="Platform: Windows x64" height="20" />
+  <img src="https://img.shields.io/badge/.NET-11-685A78?style=flat&amp;labelColor=231F1B" alt=".NET 11" height="20" />
+  <img src="https://img.shields.io/badge/UI-Avalonia%2012-8C6A4A?style=flat&amp;labelColor=231F1B" alt="UI: Avalonia 12" height="20" />
 </p>
 
 <p>
