@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, develop]
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/cross-platform-support]
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Restore (locked mode)
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
@@ -35,24 +35,20 @@ jobs:
       - name: Audit NuGet dependencies
         run: dotnet package list --project KAGEYOMI.slnx --vulnerable --include-transitive --no-restore
 
-      - name: Prepare Xvfb and a private PulseAudio sink
+      - name: Install Linux smoke and audio test dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth fonts-dejavu-core libfontconfig1 libice6 libsm6 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libgl1 libgl1-mesa-dri pulseaudio pulseaudio-utils
-          export PULSE_RUNTIME_PATH="$(mktemp -d)"
-          pulseaudio --start --exit-idle-time=-1 -n --load=module-native-protocol-unix --load="module-null-sink sink_name=kageyomi"
-          export PULSE_SERVER="unix:$PULSE_RUNTIME_PATH/native"
-          pactl set-default-sink kageyomi
-          pactl list short sinks
-          echo "PULSE_SERVER=$PULSE_SERVER" >> "$GITHUB_ENV"
-          echo "KAGEYOMI_REQUIRE_AUDIO_DEVICE=1" >> "$GITHUB_ENV"
+          sudo apt-get install -y --no-install-recommends xvfb xauth fonts-dejavu-core libfontconfig1 libice6 libsm6 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libgl1 libgl1-mesa-dri pulseaudio pulseaudio-utils desktop-file-utils
 
       - name: Build without Python or restricted audio
         run: dotnet build KAGEYOMI.slnx --configuration ${{ matrix.configuration }} --no-restore
 
       - name: Test (MTP v2 + TRX + Cobertura)
-        run: dotnet test --solution KAGEYOMI.slnx --configuration ${{ matrix.configuration }} --no-build --report-trx --coverlet --coverlet-output-format cobertura
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then source .github/scripts/ci-pulse.sh; fi
+          dotnet test --solution KAGEYOMI.slnx --configuration ${{ matrix.configuration }} --no-build --report-trx --coverlet --coverlet-output-format cobertura
 
       - name: Verify strict publish fails with KGY001 without restricted audio
         if: matrix.configuration == 'Release'
@@ -104,6 +100,7 @@ jobs:
         run: |
           bash tools/package-linux.sh "$RUNNER_TEMP/kageyomi-smoke" "$RUNNER_TEMP/package"
           (cd "$RUNNER_TEMP/package" && sha256sum -c *.sha256 && tar -xzf *.tar.gz)
+          desktop-file-validate "$RUNNER_TEMP/package/KAGEYOMI/KAGEYOMI.desktop"
           bash .github/scripts/smoke-linux.sh "$RUNNER_TEMP/package/KAGEYOMI"
 
       - name: Write Job Summary (TRX + per-assembly Cobertura)

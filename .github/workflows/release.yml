@@ -30,7 +30,7 @@ jobs:
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Resolve version and validate tag
         id: version
@@ -73,7 +73,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth libpulse0 libfontconfig1 libice6 libsm6 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libgl1 libgl1-mesa-dri fonts-dejavu-core desktop-file-utils
+          sudo apt-get install -y --no-install-recommends xvfb xauth pulseaudio pulseaudio-utils libfontconfig1 libice6 libsm6 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libgl1 libgl1-mesa-dri fonts-dejavu-core desktop-file-utils
 
       - name: Restore
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
@@ -90,7 +90,10 @@ jobs:
       - name: Test
         env:
           KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
-        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then source .github/scripts/ci-pulse.sh; fi
+          dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
 
       - name: Upload release test reports
         if: always()
@@ -182,7 +185,8 @@ jobs:
             throw "Published KAGEYOMI.exe smoke-test failed with exit code $($p.ExitCode) (0x$($p.ExitCode.ToString('X8')))."
           }
           $report = Join-Path $smokeDir "smoke_report.txt"
-          if (-not (Test-Path $report) -or -not (Get-Content $report -Raw).Contains("Status=OK")) {
+          $lines = Get-Content -LiteralPath $report -ErrorAction Stop
+          if ('Status=OK' -notin $lines -or 'Screen=LanHostSetup' -notin $lines) {
             throw "Smoke-test report missing or not OK."
           }
           Remove-Item $smokeDir -Recurse -Force
@@ -217,7 +221,7 @@ jobs:
 
   release:
     needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
