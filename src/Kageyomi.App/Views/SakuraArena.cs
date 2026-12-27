@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -218,11 +217,7 @@ internal static class SakuraArena
         if (!TrimTransparentMargins && RuntimeMaxLayerWidth is null)
             return new ArenaPlane(new Bitmap(stream), layout, floorFill);
 
-        using var ms = new MemoryStream();
-        stream.CopyTo(ms);
-        ms.Position = 0;
-
-        using var decoded = SKBitmap.Decode(ms);
+        using var decoded = SKBitmap.Decode(stream);
         if (decoded is null)
             throw new InvalidOperationException($"Failed to decode arena layer: {file}");
 
