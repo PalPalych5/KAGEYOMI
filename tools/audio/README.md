@@ -4,7 +4,7 @@ Runtime-аудио для `src/Kageyomi.App/Assets/Audio/` делится на �
 
 ## Две группы ресурсов
 
-- **CC0 1.0 Universal** (20 файлов) — хранятся в Git. Офлайн-подготовка выполняется необязательным скриптом `prepare_audio_assets.py` (Python/uv); происхождение и SHA-256 фиксируются в `audio-assets.manifest.json`.
+- **CC0 1.0 Universal** (20 файлов) — хранятся в Git. Офлайн-инструменты подготовки вынесены из основного репозитория во внешнее рабочее пространство; происхождение и SHA-256 фиксируются в `audio-assets.manifest.json`.
 - **Локально подключаемые ресурсы с ограниченной лицензией** (3 файла: `Music/menu_theme.wav`, `Music/battle_theme.wav`, `Stingers/match_victory.wav`) — исходные треки Mahoroba Stock и WAFU Vol.63 **нельзя распространять через публичный репозиторий**. В Git хранятся только утилита `tools/Kageyomi.AudioTool` (.NET 11 / C# 15) и единый манифест `tools/audio/restricted-audio.manifest.json`.
 
 Python и `uv` **не требуются** для сборки, тестирования, CI/CD и публикации игры.
@@ -44,16 +44,9 @@ Workflow `.github/workflows/strict-audio.yml` доступен для [ручн�
 - Готовые WAV пишутся в игнорируемые Git пути `src/Kageyomi.App/Assets/Audio/...`. Единым источником эталонных SHA-256 является `tools/audio/restricted-audio.manifest.json` — `Kageyomi.App.csproj` читает ожидаемые хеши напрямую из него при проверке `KGY002` (без дублирования хешей в `.csproj`).
 - Обычная сборка (`dotnet build` / запуск из IDE) не запускает `AudioTool` и выдаёт информационное сообщение `KGY001`, если 3 ограниченных файла отсутствуют. Строгая сборка (`-p:RequireRestrictedAudio=true`) и **любая** публикация (`dotnet publish`) завершаются ошибкой `KGY001` (отсутствие файлов) или `KGY002` (несовпадение SHA-256).
 
-## Офлайн-подготовка CC0-ресурсов (необязательно для сборки)
+## Офлайн-подготовка CC0-ресурсов (вне основного репозитория)
 
-Исходники CC0 хранятся локально в `design-workspace/audio/source/` (не коммитятся). Этот инструмент нужен только сопровождающим при изменении CC0-звуков:
-
-```powershell
-uv run tools/audio/prepare_audio_assets.py `
-  --source-dir design-workspace/audio/source `
-  --output-dir src/Kageyomi.App/Assets/Audio `
-  --manifest tools/audio/audio-assets.manifest.json
-```
+Скрипты подготовки CC0-звуков и исходники не хранятся в основном репозитории `KAGEYOMI`. В Git сохранён только манифест `tools/audio/audio-assets.manifest.json` для проверки происхождения, лицензий и SHA-256 встроенных файлов.
 
 ## Лицензии и состав ресурсов
 

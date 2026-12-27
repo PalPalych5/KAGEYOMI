@@ -348,7 +348,8 @@ public sealed class AudioSystemTests
         string notice = File.ReadAllText(Path.Combine(audioRoot, "NOTICE.md"));
         string gitignore = File.ReadAllText(Path.Combine(root, ".gitignore"));
         Assert.True(File.Exists(Path.Combine(audioRoot, "CC0-1.0.txt")));
-        Assert.True(File.Exists(Path.Combine(root, "tools", "audio", "prepare_audio_assets.py")));
+        Assert.True(File.Exists(Path.Combine(root, "tools", "audio", "audio-assets.manifest.json")));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(root, "tools"), "*.py", SearchOption.AllDirectories));
         Assert.True(File.Exists(Path.Combine(root, "tools", "Kageyomi.AudioTool", "Kageyomi.AudioTool.csproj")));
         Assert.True(File.Exists(Path.Combine(root, "tools", "audio", "restricted-audio.manifest.json")));
 
