@@ -59,6 +59,7 @@
 7. Дождитесь автоматической публикации GitHub Release workflow `.github/workflows/release.yml`:
    - сверит тег с версией в `Directory.Build.props`;
    - соберёт решение и запустит все тесты в `Release`;
+   - соберёт Linux x64 через `bash tools/package-linux.sh`, проверит ELF, ярлык, контрольную сумму и запуск распакованной игры через Xvfb. В релиз входят также `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz` и его `.sha256`. См. [порядок локальной проверки](CROSS_PLATFORM_SUPPORT.md).
    - опубликует автономный single-file `win-x64` (`KAGEYOMI.exe`), проверит, что он единственный файл в каталоге публикации (без `.pdb` и тестов), и сверит версию в `VersionInfo`;
    - подготовит артефакты `KAGEYOMI-vX.Y.Z-win-x64.exe`, `KAGEYOMI-vX.Y.Z-win-x64.exe.sha256` и `THIRD_PARTY_NOTICES.md` (имя формируется динамически из версии приложения);
    - создаст GitHub Release (или Pre-release для `0.x.y` / версий с суффиксом) с заметками из `CHANGELOG.md`.

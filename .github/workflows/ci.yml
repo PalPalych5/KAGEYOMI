@@ -11,13 +11,14 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build and Test (${{ matrix.os }})
+    name: Build and Test (${{ matrix.os }}, ${{ matrix.configuration }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        configuration: [Debug, Release]
 
     steps:
       - name: Checkout
@@ -34,13 +35,27 @@ jobs:
       - name: Audit NuGet dependencies
         run: dotnet package list --project KAGEYOMI.slnx --vulnerable --include-transitive --no-restore
 
+      - name: Prepare Xvfb and a private PulseAudio sink
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth fonts-dejavu-core libfontconfig1 libice6 libsm6 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libgl1 libgl1-mesa-dri pulseaudio pulseaudio-utils
+          export PULSE_RUNTIME_PATH="$(mktemp -d)"
+          pulseaudio --start --exit-idle-time=-1 -n --load=module-native-protocol-unix --load="module-null-sink sink_name=kageyomi"
+          export PULSE_SERVER="unix:$PULSE_RUNTIME_PATH/native"
+          pactl set-default-sink kageyomi
+          pactl list short sinks
+          echo "PULSE_SERVER=$PULSE_SERVER" >> "$GITHUB_ENV"
+          echo "KAGEYOMI_REQUIRE_AUDIO_DEVICE=1" >> "$GITHUB_ENV"
+
       - name: Build without Python or restricted audio
-        run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+        run: dotnet build KAGEYOMI.slnx --configuration ${{ matrix.configuration }} --no-restore
 
       - name: Test (MTP v2 + TRX + Cobertura)
-        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx --coverlet --coverlet-output-format cobertura
+        run: dotnet test --solution KAGEYOMI.slnx --configuration ${{ matrix.configuration }} --no-build --report-trx --coverlet --coverlet-output-format cobertura
 
       - name: Verify strict publish fails with KGY001 without restricted audio
+        if: matrix.configuration == 'Release'
         shell: pwsh
         run: |
           $output = dotnet publish src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore -o publish/check 2>&1
@@ -54,6 +69,42 @@ jobs:
           }
           Write-Host "OK: publish failed with KGY001 as expected"
           exit 0
+
+      # Exercise the actual single-file profiles. The test binary never leaves the runner.
+      - name: Publish self-contained smoke fixture without restricted tracks
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $profile = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
+          $stage = Join-Path $env:RUNNER_TEMP 'kageyomi-smoke'
+          dotnet publish src/Kageyomi.App/Kageyomi.App.csproj --configuration Release --no-restore `
+            -p:PublishProfile=$profile -p:RequireRestrictedAudio=false `
+            "-p:CustomAfterMicrosoftCommonTargets=$PWD/.github/scripts/SmokePublish.targets" -o $stage
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $files = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Force)
+          $expected = if ($IsWindows) { 'KAGEYOMI.exe' } else { 'KAGEYOMI' }
+          if ($files.Count -ne 1 -or $files[0].Name -cne $expected) {
+            throw "Expected only $expected, found $($files.Name -join ', ')"
+          }
+
+      - name: Launch Windows single-file application
+        if: matrix.configuration == 'Release' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'kageyomi-smoke/KAGEYOMI.exe'
+          $out = Join-Path $env:RUNNER_TEMP 'smoke-result'
+          $p = Start-Process $exe -ArgumentList "--smoke-test `"$out`"" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill($true); throw "Smoke test timed out" }
+          if ($p.ExitCode -ne 0) { throw "Smoke test exited with $($p.ExitCode)" }
+          $report = Get-Content (Join-Path $out 'smoke_report.txt')
+          if ('Status=OK' -notin $report -or 'Screen=LanHostSetup' -notin $report) { throw "Unexpected smoke report: $report" }
+
+      - name: Package, extract and launch Linux single-file application
+        if: matrix.configuration == 'Release' && runner.os == 'Linux'
+        run: |
+          bash tools/package-linux.sh "$RUNNER_TEMP/kageyomi-smoke" "$RUNNER_TEMP/package"
+          (cd "$RUNNER_TEMP/package" && sha256sum -c *.sha256 && tar -xzf *.tar.gz)
+          bash .github/scripts/smoke-linux.sh "$RUNNER_TEMP/package/KAGEYOMI"
 
       - name: Write Job Summary (TRX + per-assembly Cobertura)
         if: always()
@@ -91,7 +142,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports-${{ matrix.os }}
+          name: test-reports-${{ matrix.os }}-${{ matrix.configuration }}
           retention-days: 14
           path: |
             TestResults/**/*.trx

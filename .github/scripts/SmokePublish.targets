@@ -1,0 +1,10 @@
+<Project>
+  <!-- Explicitly imported by the CI smoke step only. Never used by a release profile itself. -->
+  <Target Name="RequireRestrictedAudioAssetsForPublish" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(GITHUB_ACTIONS)' != 'true' Or '$(RUNNER_TEMP)' == '' Or '$(RequireRestrictedAudio)' != 'false'
+                      Or '$([MSBuild]::NormalizeDirectory($(PublishDir)))' != '$([MSBuild]::NormalizeDirectory($(RUNNER_TEMP), kageyomi-smoke))'"
+           Text="Only the temporary CI smoke fixture may omit restricted tracks." />
+    <Error Condition="Exists('Assets/Audio/Music/menu_theme.wav') Or Exists('Assets/Audio/Music/battle_theme.wav') Or Exists('Assets/Audio/Stingers/match_victory.wav')"
+           Text="The CI smoke fixture must contain no restricted audio." />
+  </Target>
+</Project>

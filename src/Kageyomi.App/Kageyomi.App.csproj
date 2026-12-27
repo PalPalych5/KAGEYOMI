@@ -8,7 +8,7 @@
     <Company>KAGEYOMI</Company>
     <Product>KAGEYOMI</Product>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <!-- ReactiveUI.Binding 12.1.0 по умолчанию использует экспериментальные [InterceptsLocation]-перехватчики,
          которые Visual Studio design-time IntelliSense не всегда сопоставляет в out-of-proc Roslyn-хосте
@@ -82,7 +82,7 @@
              RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishDir;OutDir;PublishProfile;TargetFramework">
       <Output TaskParameter="TargetOutputs" ItemName="_AudioToolAssembly" />
     </MSBuild>
-    <Exec Command="dotnet &quot;@(_AudioToolAssembly)&quot; --check --output-dir &quot;$(MSBuildProjectDirectory)\Assets\Audio&quot; --manifest &quot;$(MSBuildProjectDirectory)\..\..\tools\audio\restricted-audio.manifest.json&quot;"
+    <Exec Command="dotnet &quot;@(_AudioToolAssembly)&quot; --check --output-dir &quot;$(MSBuildProjectDirectory)/Assets/Audio&quot; --manifest &quot;$(MSBuildProjectDirectory)/../../tools/audio/restricted-audio.manifest.json&quot;"
           IgnoreExitCode="true"
           ConsoleToMSBuild="true">
       <Output TaskParameter="ExitCode" PropertyName="_AudioCheckExitCode" />
