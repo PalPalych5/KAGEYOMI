@@ -167,6 +167,7 @@ Python и внешнее рабочее пространство `KAGEYOMI-Asset
 - [Подготовка графических ресурсов](tools/assets/README.md)
 - [Подготовка аудиоресурсов](tools/audio/README.md)
 - [История обновлений](CHANGELOG.md)
+- [Итоговый отчёт о рефакторинге](docs/REFACTORING_REPORT.md)
 - [Выпуск релизов](docs/RELEASING.md)
 
 ## Авторы
