@@ -333,6 +333,33 @@ public sealed class GameScreensNavigationTests : IDisposable
         await Task.CompletedTask;
     }
 
+    [Fact]
+    public async Task BattleViewModel_WhenAnyValueCommands_TrackLockInAndHandoffStateViaGeneratedBindings()
+    {
+        using var model = new MainViewModel(_settingsPath, settingsSaveDebounceMs: 20);
+        Assert.True(model.OpenMatchSetup(training: false));
+        model.StartPreparedLocal(model.MatchSetup.BuildConfiguration());
+        var battle = Assert.IsType<BattleViewModel>(model.Battle);
+
+        // ReactiveUI.Binding WhenAnyValue генерирует interceptors для CanLockIn и CanAcceptHandoff.
+        var wait = battle.ActionGroups.SelectMany(g => g.Options).Single(o => o.Key == "wait");
+        battle.SelectAction(wait);
+        Assert.True(battle.CanLockIn);
+        Assert.True(((System.Windows.Input.ICommand)battle.LockInCommand).CanExecute(null));
+        Assert.False(((System.Windows.Input.ICommand)battle.AcceptHandoffCommand).CanExecute(null));
+
+        await battle.LockInAsync();
+        Assert.True(battle.CanAcceptHandoff);
+        Assert.True(((System.Windows.Input.ICommand)battle.AcceptHandoffCommand).CanExecute(null));
+        Assert.False(((System.Windows.Input.ICommand)battle.LockInCommand).CanExecute(null));
+
+        battle.AcceptHandoff();
+        Assert.False(battle.CanAcceptHandoff);
+        Assert.False(((System.Windows.Input.ICommand)battle.AcceptHandoffCommand).CanExecute(null));
+
+        battle.Dispose();
+    }
+
     private static async Task SubmitWait(BattleViewModel battle)
     {
         var wait = battle.ActionGroups.SelectMany(group => group.Options).Single(option => option.Key == "wait");
