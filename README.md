@@ -150,7 +150,7 @@ dotnet restore KAGEYOMI.slnx --locked-mode
 dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o publish/stage
 ```
 
-Офлайн-скрипты подготовки графических и CC0-аудиоресурсов вынесены из основного репозитория во внешнее рабочее пространство и не участвуют в сборке, тестировании и публикации игры.
+Офлайн-скрипты подготовки графических и CC0-аудиоресурсов вынесены в необязательное внешнее рабочее пространство `KAGEYOMI-Asset-Workspace`. Оно **не требуется** для обычной разработки, сборки, запуска, тестирования, изменения UI/ресурсов или публикации игры: все готовые графические файлы, иконки, шрифты и 20 звуков CC0 уже находятся в `src/Kageyomi.App/Assets/`, а 3 аудиотрека с ограниченной лицензией загружает встроенная утилита на .NET 11 (`tools/Kageyomi.AudioTool`). Python не является зависимостью проекта.
 
 Флаг `--no-restore` при публикации повторно использует уже проверенный в `--locked-mode` граф зависимостей. Свойство `<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>` в `Kageyomi.App.csproj` обеспечивает одинаковый граф зависимостей и загрузку `ILLink.RoslynAnalyzer.dll` как при обычной сборке, так и при публикации; при обновлении патч-версии .NET 11 SDK, изменяющей версию `Microsoft.NET.ILLink.Tasks`, обновите lock-файлы командой `dotnet restore KAGEYOMI.slnx --force-evaluate`.
 
