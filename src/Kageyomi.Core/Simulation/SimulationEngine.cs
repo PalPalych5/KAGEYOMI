@@ -1493,44 +1493,38 @@ namespace Kageyomi.Core
          }
       }
 
+      private static AvailableChoice BuildChoice(
+          ChoiceKind kind,
+          ActionDefinition action,
+          UnavailableReason reason,
+          string? message,
+          int remainingFreeCancelCharges) => new()
+          {
+             Kind = kind,
+             Action = action,
+             DisplayName = action.DisplayName,
+             Description = action.Description,
+             IsAvailable = reason == UnavailableReason.None,
+             UnavailableReason = reason,
+             UnavailableMessage = message,
+             AllowedDirections = action.ParamSchema.AllowedDirections,
+             AllowedIntensities = action.ParamSchema.AllowedIntensities,
+             CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && remainingFreeCancelCharges > 0
+          };
+
       private static AvailableChoice BuildActionChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
       {
          var (reason, message) = CheckActionAvailability(fighter, action);
-         return new AvailableChoice
-         {
-            Kind = kind,
-            Action = action,
-            DisplayName = action.DisplayName,
-            Description = action.Description,
-            IsAvailable = reason == UnavailableReason.None,
-            UnavailableReason = reason,
-            UnavailableMessage = message,
-            AllowedDirections = action.ParamSchema.AllowedDirections,
-            AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
-         };
+         return BuildChoice(kind, action, reason, message, fighter.FreeCancelCharges);
       }
 
       private static AvailableChoice BuildCancelMoveChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
       {
-         var (reason, message) = CheckCancelTargetAvailability(fighter, action);
+         var (reason, message) = CheckGroundAndResources(fighter, action, allowKnockdown: false);
          int remainingChargesAfterCancel = kind == ChoiceKind.FreeCancel
              ? fighter.FreeCancelCharges - 1
              : fighter.FreeCancelCharges;
-
-         return new AvailableChoice
-         {
-            Kind = kind,
-            Action = action,
-            DisplayName = action.DisplayName,
-            Description = action.Description,
-            IsAvailable = reason == UnavailableReason.None,
-            UnavailableReason = reason,
-            UnavailableMessage = message,
-            AllowedDirections = action.ParamSchema.AllowedDirections,
-            AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && remainingChargesAfterCancel > 0
-         };
+         return BuildChoice(kind, action, reason, message, remainingChargesAfterCancel);
       }
 
       private static (UnavailableReason Reason, string? Message) CheckActionAvailability(
@@ -1558,34 +1552,19 @@ namespace Kageyomi.Core
          if (!fighter.IsKnockedDown && action.AllowedStates == AllowedFighterState.Knockdown)
             return (UnavailableReason.WrongGroundState, "Доступно только после падения.");
 
-         bool groundOk = fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Ground);
-         bool airOk = !fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Air);
-         bool kdOk = fighter.IsKnockedDown && action.AllowedStates.HasFlag(AllowedFighterState.Knockdown);
-
-         if (!groundOk && !airOk && !kdOk)
-         {
-            return fighter.Grounded
-                ? (UnavailableReason.WrongGroundState, "Приём можно выполнить только в воздухе.")
-                : (UnavailableReason.WrongGroundState, "Приём можно выполнить только на земле.");
-         }
-
-         if (fighter.SuperMeter < action.ResourceCost.SuperCost)
-            return (UnavailableReason.InsufficientSuper, $"Требуется шкала Super ({action.ResourceCost.SuperCost}).");
-
-         if (fighter.AirOptionsRemaining < action.ResourceCost.AirOptionCost)
-            return (UnavailableReason.NoAirOptions, "Воздушный рывок уже использован до приземления.");
-
-         return (UnavailableReason.None, null);
+         return CheckGroundAndResources(fighter, action, allowKnockdown: true);
       }
 
-      private static (UnavailableReason Reason, string? Message) CheckCancelTargetAvailability(
+      private static (UnavailableReason Reason, string? Message) CheckGroundAndResources(
           FighterState fighter,
-          ActionDefinition action)
+          ActionDefinition action,
+          bool allowKnockdown)
       {
          bool groundOk = fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Ground);
          bool airOk = !fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Air);
+         bool kdOk = allowKnockdown && fighter.IsKnockedDown && action.AllowedStates.HasFlag(AllowedFighterState.Knockdown);
 
-         if (!groundOk && !airOk)
+         if (!groundOk && !airOk && !kdOk)
          {
             return fighter.Grounded
                 ? (UnavailableReason.WrongGroundState, "Приём можно выполнить только в воздухе.")
