@@ -14,7 +14,7 @@
          которые out-of-proc Roslyn-хост Visual Studio не всегда сопоставляет (ложные RXUIBIND021).
          Типизированные compile-time перегрузки сохраняют генерацию кода без рефлексии и подавления анализаторов. -->
     <ReactiveUIBindingUseInterceptors>false</ReactiveUIBindingUseInterceptors>
-    <!-- Требуется source generator'у [LibraryImport] для WinMM P/Invoke (SYSLIB1054); ручной unsafe-код не используется. -->
+    <!-- Требуется source generator'у [LibraryImport] (WinMM, PulseAudio) и буферу stackalloc/short* в PulseAudioOutput. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
