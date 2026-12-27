@@ -135,6 +135,25 @@ public sealed class AssetToolTests : IDisposable
             RuntimeAssetPipeline.ResizeSingle(dstPath, Path.Combine(_tempDir, "mixed.png"), 200, 40, ResampleMode.Premultiplied));
     }
 
+    [Fact]
+    public void RuntimeDryRunAndVerifyResizedWorkOnRepositoryAssets()
+    {
+        var repoRoot = FindRepoRoot();
+        var assetsDir = Path.Combine(repoRoot, "src", "Kageyomi.App", "Assets");
+        var manifestPath = Path.Combine(repoRoot, "tools", "assets", "runtime-assets.manifest.json");
+        var backupDir = Path.Combine(_tempDir, "backup");
+
+        var exitCode = RuntimeAssetPipeline.Run(
+            assetsDir,
+            backupDir,
+            manifestPath,
+            dryRun: true,
+            restore: false,
+            force: false,
+            noLossless: true);
+        Assert.Equal(0, exitCode);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

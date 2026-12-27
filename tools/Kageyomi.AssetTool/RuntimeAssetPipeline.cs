@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SkiaSharp;
@@ -189,6 +190,7 @@ internal static class RuntimeAssetPipeline
         {
             using var resized = LanczosResampler.Resize(source, target.Width, target.Height, mode);
             PngMetadata.SavePngWithChunks(resized, outputPath, preserved);
+            VerifyResized(source, outputPath, target.Width, target.Height);
         }
         else
         {
@@ -207,7 +209,55 @@ internal static class RuntimeAssetPipeline
         };
     }
 
-    public static int Run(string assetsDir, string backupDir, string manifestPath, bool dryRun, bool restore, bool force)
+    internal static void VerifyResized(SKBitmap source, string outputPath, int targetWidth, int targetHeight)
+    {
+        using var after = LanczosResampler.LoadRgba8888(outputPath);
+        if (after.Width != targetWidth || after.Height != targetHeight)
+            throw new InvalidDataException($"{outputPath}: размер {after.Width}x{after.Height} != {targetWidth}x{targetHeight}");
+
+        var sourceBbox = PngMetadata.ComputeAlphaBbox(source);
+        if (sourceBbox is not { } sb)
+            return;
+
+        var afterBbox = PngMetadata.ComputeAlphaBbox(after)
+            ?? throw new InvalidDataException($"{outputPath}: потерян альфа-канал после ресемплинга");
+
+        var scaleX = targetWidth / (double)source.Width;
+        var scaleY = targetHeight / (double)source.Height;
+        var tolX = Math.Max(2, (int)Math.Round(targetWidth * 0.03, MidpointRounding.ToEven));
+        var tolY = Math.Max(2, (int)Math.Round(targetHeight * 0.03, MidpointRounding.ToEven));
+
+        int[] expected =
+        [
+            (int)Math.Round(sb.Left * scaleX, MidpointRounding.ToEven),
+            (int)Math.Round(sb.Top * scaleY, MidpointRounding.ToEven),
+            (int)Math.Round(sb.Right * scaleX, MidpointRounding.ToEven),
+            (int)Math.Round(sb.Bottom * scaleY, MidpointRounding.ToEven)
+        ];
+        int[] actual = [afterBbox.Left, afterBbox.Top, afterBbox.Right, afterBbox.Bottom];
+        int[] tolerances = [tolX, tolY, tolX, tolY];
+
+        for (var i = 0; i < 4; i++)
+        {
+            if (Math.Abs(expected[i] - actual[i]) > tolerances[i])
+            {
+                throw new InvalidDataException(
+                    $"{outputPath}: граница непрозрачной области сместилась ({string.Join(",", expected)} -> {string.Join(",", actual)})");
+            }
+        }
+    }
+
+    public static int Run(
+        string assetsDir,
+        string backupDir,
+        string manifestPath,
+        bool dryRun,
+        bool restore,
+        bool force,
+        bool noLossless = false,
+        bool onlyLossless = false,
+        string? oxipngPath = null,
+        bool requireLossless = false)
     {
         if (!Directory.Exists(assetsDir))
             throw new DirectoryNotFoundException($"Assets directory not found: {assetsDir}");
@@ -244,67 +294,238 @@ internal static class RuntimeAssetPipeline
         var changedCount = 0;
         var skippedCount = 0;
 
-        foreach (var rule in RuntimeAssetRules.All)
+        // 0. Исключения из правайзинга: возвращаем оригинал из резервного каталога при расхождении размеров.
+        foreach (var (rel, reason) in RuntimeAssetRules.KeepOriginal)
         {
-            var dstPath = ResolveSafePath(assetsDir, rule.Path);
+            var dstPath = ResolveSafePath(assetsDir, rel);
             if (!File.Exists(dstPath))
-                throw new FileNotFoundException($"Rule asset not found: {rule.Path}", dstPath);
+                throw new FileNotFoundException($"KeepOriginal asset not found: {rel}", dstPath);
 
-            using var codec = SKCodec.Create(dstPath)
-                ?? throw new InvalidDataException($"Cannot read image header: {dstPath}");
-            var target = RuntimeAssetRules.ComputeTargetSize(rule, codec.Info.Width, codec.Info.Height);
-            if (target is null)
+            var backupPath = ResolveSafePath(backupDir, rel);
+            if (File.Exists(backupPath))
             {
-                skippedCount++;
-                continue;
-            }
-
-            var backupPath = ResolveSafePath(backupDir, rule.Path);
-            var sourcePath = File.Exists(backupPath) ? backupPath : dstPath;
-
-            if (!force && manifest.Files.TryGetValue(rule.Path, out var existing))
-            {
-                var currentSha = PngMetadata.ComputeSha256File(dstPath);
-                var originalSha = existing.Original?.Sha256;
-                if (!string.Equals(currentSha, existing.Runtime.Sha256, StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(currentSha, originalSha, StringComparison.OrdinalIgnoreCase))
+                var currentInfo = ReadImageInfo(dstPath);
+                var backupInfo = ReadImageInfo(backupPath);
+                if (currentInfo.Width != backupInfo.Width || currentInfo.Height != backupInfo.Height)
                 {
-                    throw new InvalidDataException(
-                        $"{rule.Path}: файл изменён вне пайплайна. Используйте --force или сохраните оригинал в backup.");
+                    if (dryRun)
+                    {
+                        Console.WriteLine($"  будет восстановлен (KeepOriginal): {rel} ({reason})");
+                    }
+                    else
+                    {
+                        File.Copy(backupPath, dstPath, overwrite: true);
+                        Console.WriteLine($"RESTORED {rel} (KeepOriginal)");
+                    }
                 }
             }
 
-            if (dryRun)
+            if (!dryRun)
             {
-                Console.WriteLine($"  будет изменён: {rule.Path} {codec.Info.Width}x{codec.Info.Height} -> {target.Value.Width}x{target.Value.Height}");
-                changedCount++;
-                continue;
+                manifest.Files[rel] = new RuntimeManifestEntry
+                {
+                    Basis = reason,
+                    Category = "deck",
+                    Resample = null,
+                    Original = File.Exists(backupPath) ? ReadImageInfo(backupPath) : null,
+                    Runtime = ReadImageInfo(dstPath)
+                };
             }
-
-            if (!File.Exists(backupPath))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
-                File.Copy(dstPath, backupPath, overwrite: false);
-            }
-
-            var info = ResizeSingle(sourcePath, dstPath, target.Value.Width, target.Value.Height, rule.Resample);
-            manifest.Files[rule.Path] = new RuntimeManifestEntry
-            {
-                Basis = rule.Basis,
-                Category = rule.Category,
-                Resample = rule.Resample == ResampleMode.Premultiplied ? "premultiplied" : "straight",
-                Original = ReadImageInfo(backupPath),
-                Runtime = info
-            };
-            changedCount++;
-            Console.WriteLine($"OK {rule.Path} -> {info.Width}x{info.Height} ({info.Bytes} B)");
         }
+
+        // 1. Правайзинг.
+        if (!onlyLossless)
+        {
+            foreach (var rule in RuntimeAssetRules.All)
+            {
+                var dstPath = ResolveSafePath(assetsDir, rule.Path);
+                if (!File.Exists(dstPath))
+                    throw new FileNotFoundException($"Rule asset not found: {rule.Path}", dstPath);
+
+                using var codec = SKCodec.Create(dstPath)
+                    ?? throw new InvalidDataException($"Cannot read image header: {dstPath}");
+                var target = RuntimeAssetRules.ComputeTargetSize(rule, codec.Info.Width, codec.Info.Height);
+                if (target is null)
+                {
+                    skippedCount++;
+                    continue;
+                }
+
+                var backupPath = ResolveSafePath(backupDir, rule.Path);
+                var sourcePath = File.Exists(backupPath) ? backupPath : dstPath;
+
+                if (!force && manifest.Files.TryGetValue(rule.Path, out var existing))
+                {
+                    var currentSha = PngMetadata.ComputeSha256File(dstPath);
+                    var originalSha = existing.Original?.Sha256;
+                    if (!string.Equals(currentSha, existing.Runtime.Sha256, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(currentSha, originalSha, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException(
+                            $"{rule.Path}: файл изменён вне пайплайна. Используйте --force или сохраните оригинал в backup.");
+                    }
+                }
+
+                if (dryRun)
+                {
+                    Console.WriteLine($"  будет изменён: {rule.Path} {codec.Info.Width}x{codec.Info.Height} -> {target.Value.Width}x{target.Value.Height}");
+                    changedCount++;
+                    continue;
+                }
+
+                if (!File.Exists(backupPath))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
+                    File.Copy(dstPath, backupPath, overwrite: false);
+                }
+
+                var info = ResizeSingle(sourcePath, dstPath, target.Value.Width, target.Value.Height, rule.Resample);
+                manifest.Files[rule.Path] = new RuntimeManifestEntry
+                {
+                    Basis = rule.Basis,
+                    Category = rule.Category,
+                    Resample = rule.Resample == ResampleMode.Premultiplied ? "premultiplied" : "straight",
+                    Original = ReadImageInfo(backupPath),
+                    Runtime = info
+                };
+                changedCount++;
+                Console.WriteLine($"OK {rule.Path} -> {info.Width}x{info.Height} ({info.Bytes} B)");
+            }
+        }
+
+        // 2. Опциональный lossless-проход через внешний CLI oxipng.
+        var savedBytes = RunLosslessPass(assetsDir, manifest, dryRun, noLossless, oxipngPath, requireLossless);
 
         if (!dryRun)
             manifest.Save(manifestPath);
 
-        Console.WriteLine($"Готово: изменено {changedCount}, без изменений {skippedCount}.");
+        Console.WriteLine($"Готово: изменено {changedCount}, без изменений {skippedCount}, lossless сэкономлено {savedBytes} B.");
         return 0;
+    }
+
+    private static long RunLosslessPass(
+        string assetsDir,
+        RuntimeManifest manifest,
+        bool dryRun,
+        bool noLossless,
+        string? explicitOxipng,
+        bool requireLossless)
+    {
+        const long minSavingBytes = 10240;
+        const double minSavingRatio = 0.02;
+
+        if (noLossless)
+        {
+            Console.WriteLine("Lossless oxipng отключён (--no-lossless).");
+            return 0;
+        }
+
+        var tool = FindOxipng(explicitOxipng);
+        if (tool is not { } oxipng)
+        {
+            if (requireLossless)
+                throw new FileNotFoundException("oxipng не найден, а указан --require-lossless.");
+            Console.WriteLine("oxipng не найден: lossless-перепаковка пропущена (runtime-зависимостью не является).");
+            return 0;
+        }
+
+        long totalSaved = 0;
+        foreach (var path in Directory.EnumerateFiles(assetsDir, "*.png", SearchOption.AllDirectories).OrderBy(static p => p, StringComparer.OrdinalIgnoreCase))
+        {
+            var rel = Path.GetRelativePath(assetsDir, path).Replace('\\', '/');
+            var beforeBytes = new FileInfo(path).Length;
+            var beforeChunks = PngMetadata.ReadPreservedChunks(path);
+            var tempPath = Path.Combine(Path.GetTempPath(), $"kgy-oxipng-{Guid.NewGuid():N}.png");
+            try
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = oxipng.Path,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false
+                };
+                startInfo.ArgumentList.Add("-o");
+                startInfo.ArgumentList.Add("max");
+                startInfo.ArgumentList.Add("--quiet");
+                startInfo.ArgumentList.Add("--out");
+                startInfo.ArgumentList.Add(tempPath);
+                startInfo.ArgumentList.Add(path);
+
+                using var proc = Process.Start(startInfo);
+                if (proc is null || !proc.WaitForExit(120000) || proc.ExitCode != 0 || !File.Exists(tempPath))
+                    continue;
+
+                var afterBytes = new FileInfo(tempPath).Length;
+                var saved = beforeBytes - afterBytes;
+                if (saved < minSavingBytes || saved < beforeBytes * minSavingRatio)
+                    continue;
+
+                using var beforeBmp = LanczosResampler.LoadRgba8888(path);
+                using var afterBmp = LanczosResampler.LoadRgba8888(tempPath);
+                if (beforeBmp.Width != afterBmp.Width || beforeBmp.Height != afterBmp.Height)
+                    continue;
+                if (!beforeBmp.GetPixelSpan().SequenceEqual(afterBmp.GetPixelSpan()))
+                    continue;
+                if (!PngMetadata.ChunksEqual(beforeChunks, PngMetadata.ReadPreservedChunks(tempPath)))
+                    continue;
+
+                totalSaved += saved;
+                if (dryRun)
+                {
+                    Console.WriteLine($"  oxipng dry-run: {rel} -{saved} B");
+                    continue;
+                }
+
+                File.Move(tempPath, path, overwrite: true);
+                if (manifest.Files.TryGetValue(rel, out var entry))
+                {
+                    entry.Lossless = new RuntimeLosslessInfo { Tool = oxipng.Version, SavedBytes = saved };
+                    entry.Runtime = ReadImageInfo(path);
+                }
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+        }
+
+        Console.WriteLine($"Lossless oxipng ({oxipng.Version}): сэкономлено {totalSaved} B.");
+        return totalSaved;
+    }
+
+    private static (string Path, string Version)? FindOxipng(string? explicitPath)
+    {
+        List<string?> candidates = [explicitPath, "oxipng", "oxipng.exe"];
+        foreach (var candidate in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(candidate))
+                continue;
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = candidate,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false
+                };
+                psi.ArgumentList.Add("--version");
+                using var proc = Process.Start(psi);
+                if (proc is not null && proc.WaitForExit(10000) && proc.ExitCode == 0)
+                {
+                    var text = (proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd()).Trim();
+                    var version = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "oxipng";
+                    return (candidate, version);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        return null;
     }
 
     private static RuntimeImageInfo ReadImageInfo(string path)

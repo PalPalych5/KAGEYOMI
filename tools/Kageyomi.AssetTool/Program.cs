@@ -81,6 +81,10 @@ internal static class Program
         var dryRun = false;
         var restore = false;
         var force = false;
+        var noLossless = false;
+        var onlyLossless = false;
+        string? oxipngPath = null;
+        var requireLossless = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -107,6 +111,18 @@ internal static class Program
                 case "--force":
                     force = true;
                     break;
+                case "--no-lossless":
+                    noLossless = true;
+                    break;
+                case "--only-lossless":
+                    onlyLossless = true;
+                    break;
+                case "--oxipng" when i + 1 < args.Length:
+                    oxipngPath = Path.GetFullPath(args[++i]);
+                    break;
+                case "--require-lossless":
+                    requireLossless = true;
+                    break;
                 case "--help" or "-h":
                     PrintUsage();
                     return 0;
@@ -118,7 +134,17 @@ internal static class Program
 
         return check
             ? RuntimeAssetPipeline.Check(assetsDir, manifestPath)
-            : RuntimeAssetPipeline.Run(assetsDir, backupDir, manifestPath, dryRun, restore, force);
+            : RuntimeAssetPipeline.Run(
+                assetsDir,
+                backupDir,
+                manifestPath,
+                dryRun,
+                restore,
+                force,
+                noLossless,
+                onlyLossless,
+                oxipngPath,
+                requireLossless);
     }
 
     private static int RunResize(string[] args)
@@ -205,7 +231,7 @@ internal static class Program
     {
         Console.WriteLine("Usage:");
         Console.WriteLine("  Kageyomi.AssetTool icon [--sign <png>] [--paper <png>] [--output <ico>] [--preview-dir <dir>]");
-        Console.WriteLine("  Kageyomi.AssetTool runtime [--assets-dir <dir>] [--backup-dir <dir>] [--manifest <json>] [--check | --dry-run | --restore] [--force]");
+        Console.WriteLine("  Kageyomi.AssetTool runtime [--assets-dir <dir>] [--backup-dir <dir>] [--manifest <json>] [--check | --dry-run | --restore] [--force] [--no-lossless | --only-lossless] [--oxipng <path>] [--require-lossless]");
         Console.WriteLine("  Kageyomi.AssetTool resize --input <png> --output <png> [--width <int>] [--height <int>] [--resample premultiplied|straight]");
     }
 }
