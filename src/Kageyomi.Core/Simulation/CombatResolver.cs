@@ -35,11 +35,11 @@ namespace Kageyomi.Core
 
          var p1Hitboxes = p1Action is not null && !p1.AttackHitRegistry.Contains(p2.Id)
              ? SnapshotMapper.GetWorldHitboxesWithKind(p1, p1Action)
-             : Array.Empty<(IntRect Box, HitboxKind Kind)>();
+             : [];
 
          var p2Hitboxes = p2Action is not null && !p2.AttackHitRegistry.Contains(p1.Id)
              ? SnapshotMapper.GetWorldHitboxesWithKind(p2, p2Action)
-             : Array.Empty<(IntRect Box, HitboxKind Kind)>();
+             : [];
 
          var p1Hurtboxes = SnapshotMapper.GetWorldHurtboxes(p1, p1Action);
          var p2Hurtboxes = SnapshotMapper.GetWorldHurtboxes(p2, p2Action);

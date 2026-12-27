@@ -10,7 +10,7 @@ namespace Kageyomi.Core.Tests
    {
       private readonly DefaultActionCatalog _catalog = new();
       private readonly IGameSimulator _simulator;
-        private static readonly int[] expected = new[] { 6, 5, 4, 3, 2 };
+        private static readonly int[] expected = [6, 5, 4, 3, 2];
 
         public AdvancedCombatTests()
       {

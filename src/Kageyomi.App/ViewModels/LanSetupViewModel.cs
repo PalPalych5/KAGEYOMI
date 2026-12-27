@@ -257,7 +257,7 @@ public class LanSetupViewModel : ReactiveObject
         get
         {
             if (!IsHost)
-                return Array.Empty<LanAddressOption>();
+                return [];
 
             if (_cachedAddressOptions is null)
                 LoadAddressOptions();

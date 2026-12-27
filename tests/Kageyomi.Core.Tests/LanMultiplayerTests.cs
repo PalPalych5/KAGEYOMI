@@ -503,9 +503,9 @@ namespace Kageyomi.Core.Tests
          // Сообщение TurnResolved, пришедшее после отключения, не должно переводить сессию в Finished
          var dummyTurn = new TurnResolvedPayload(
              initialRecord.InitialState.PendingDecisionWindow!,
-             Array.Empty<PlayerChoiceDto>(),
+             [],
              [dummySnapshot],
-             Array.Empty<CombatEvent>(),
+             [],
              dummyState,
              SimulationStopReason.MatchFinished,
              MatchOutcome.DoubleKnockout());
@@ -668,9 +668,9 @@ namespace Kageyomi.Core.Tests
 
          var payload = new TurnResolvedPayload(
              state.PendingDecisionWindow!,
-             Array.Empty<PlayerChoiceDto>(),
-             Array.Empty<FrameSnapshot>(),
-             Array.Empty<CombatEvent>(),
+             [],
+             [],
+             [],
              NetworkMapper.ToDto(state),
              SimulationStopReason.NextDecisionWindow,
              MatchOutcome.None);
@@ -690,7 +690,7 @@ namespace Kageyomi.Core.Tests
              state.PendingDecisionWindow!,
              null!,
              [snapshot],
-             Array.Empty<CombatEvent>(),
+             [],
              NetworkMapper.ToDto(state),
              SimulationStopReason.NextDecisionWindow,
              MatchOutcome.None);
@@ -698,9 +698,9 @@ namespace Kageyomi.Core.Tests
 
          var badStopReason = new TurnResolvedPayload(
              state.PendingDecisionWindow!,
-             Array.Empty<PlayerChoiceDto>(),
+             [],
              [snapshot],
-             Array.Empty<CombatEvent>(),
+             [],
              NetworkMapper.ToDto(state),
              (SimulationStopReason)999,
              MatchOutcome.None);

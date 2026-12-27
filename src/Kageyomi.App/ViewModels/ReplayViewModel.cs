@@ -18,7 +18,7 @@ public class ReplayViewModel : ReactiveObject
     private readonly int[] _eventCountByPosition;
     private int _displayedEventCount = -1;
     private bool _notifiedPlaying;
-    private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
+    private IReadOnlyList<BattleHistoryEntry> _battleHistory = [];
     private string _eventText = string.Empty;
 
     /// <summary>Каждый реально продвинутый кадр повтора, строго по порядку (включая промежуточные при 2×).</summary>

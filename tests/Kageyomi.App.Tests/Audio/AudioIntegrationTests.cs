@@ -369,7 +369,7 @@ public sealed class AudioIntegrationTests : IDisposable
                 events: [hit]);
             var resolved = new ResolvedTurn(
                 initial.ActiveDecisionWindow!,
-                Array.Empty<PlayerChoice>(),
+                [],
                 [finalSnapshot],
                 [hit],
                 SimulationStopReason.MatchFinished,

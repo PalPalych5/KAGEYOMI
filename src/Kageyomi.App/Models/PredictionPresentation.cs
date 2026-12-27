@@ -95,9 +95,9 @@ public sealed class PredictionPresentation
     public const string MatchFinishedText = "Матч завершён";
 
     private static readonly IReadOnlyList<PredictionResourceChange> EmptyChanges =
-        Array.Empty<PredictionResourceChange>();
+        [];
     private static readonly IReadOnlyList<PredictionEventDisplay> EmptyEvents =
-        Array.Empty<PredictionEventDisplay>();
+        [];
 
     private PredictionPresentation()
     {

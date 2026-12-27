@@ -1274,9 +1274,9 @@ public sealed class LanIntegrationTests
         var initialSnapshot = new LocalMatchSession().Snapshot;
         var turn = new ResolvedTurn(
             initialSnapshot.ActiveDecisionWindow!,
-            Array.Empty<PlayerChoice>(),
+            [],
             [initialSnapshot],
-            Array.Empty<CombatEvent>(),
+            [],
             SimulationStopReason.NextDecisionWindow,
             MatchOutcome.None);
         var session = new ControllableNetworkMatchSession(initialSnapshot);
@@ -1541,9 +1541,9 @@ public sealed class LanIntegrationTests
         };
         var turn = new ResolvedTurn(
             initialSnapshot.ActiveDecisionWindow!,
-            Array.Empty<PlayerChoice>(),
+            [],
             [finishedSnapshot],
-            Array.Empty<CombatEvent>(),
+            [],
             SimulationStopReason.MatchFinished,
             finishedSnapshot.Outcome);
         var session = new FakeBattleSession(initialSnapshot) { IsNetworked = true };
@@ -1631,7 +1631,7 @@ public sealed class LanIntegrationTests
             };
             var turn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
-                Array.Empty<PlayerChoice>(),
+                [],
                 [oldFrame],
                 [oldEvent],
                 SimulationStopReason.NextDecisionWindow,
@@ -1685,9 +1685,9 @@ public sealed class LanIntegrationTests
             var oldFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
             var oldTurn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
-                Array.Empty<PlayerChoice>(),
+                [],
                 [oldFrame],
-                Array.Empty<CombatEvent>(),
+                [],
                 SimulationStopReason.NextDecisionWindow,
                 MatchOutcome.None);
             session.RaiseTurnResolved(oldTurn);
@@ -1707,9 +1707,9 @@ public sealed class LanIntegrationTests
             };
             var finalTurn = new ResolvedTurn(
                 initialSnapshot.ActiveDecisionWindow!,
-                Array.Empty<PlayerChoice>(),
+                [],
                 [finishedSnapshot],
-                Array.Empty<CombatEvent>(),
+                [],
                 SimulationStopReason.MatchFinished,
                 finishedSnapshot.Outcome);
             session.RaiseTurnResolved(finalTurn);

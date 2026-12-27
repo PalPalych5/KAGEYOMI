@@ -58,9 +58,9 @@ public sealed class ActionOption(string key, string name, string? iconKey,
     internal AvailableChoice? CoreChoice { get; init; }
 
     public IReadOnlyList<MoveDirection> AllowedDirections =>
-        CoreChoice?.AllowedDirections ?? Array.Empty<MoveDirection>();
+        CoreChoice?.AllowedDirections ?? [];
     public IReadOnlyList<MoveIntensity> AllowedIntensities =>
-        CoreChoice?.AllowedIntensities ?? Array.Empty<MoveIntensity>();
+        CoreChoice?.AllowedIntensities ?? [];
 
     public string Key { get; } = key;
     public string Name { get; } = name;

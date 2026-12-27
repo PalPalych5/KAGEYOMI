@@ -23,8 +23,8 @@ namespace Kageyomi.Core
 
    public sealed record ActionParamSchema
    {
-      private readonly IReadOnlyList<MoveDirection> _allowedDirections = ImmutableArray<MoveDirection>.Empty;
-      private readonly IReadOnlyList<MoveIntensity> _allowedIntensities = ImmutableArray<MoveIntensity>.Empty;
+      private readonly IReadOnlyList<MoveDirection> _allowedDirections = [];
+      private readonly IReadOnlyList<MoveIntensity> _allowedIntensities = [];
 
       public IReadOnlyList<MoveDirection> AllowedDirections
       {
@@ -46,8 +46,8 @@ namespace Kageyomi.Core
    /// </summary>
    public sealed record ActionDefinition
    {
-      private readonly IReadOnlyList<TimedBox> _hitboxTimeline = ImmutableArray<TimedBox>.Empty;
-      private readonly IReadOnlyList<TimedBox> _hurtboxTimeline = ImmutableArray<TimedBox>.Empty;
+      private readonly IReadOnlyList<TimedBox> _hitboxTimeline = [];
+      private readonly IReadOnlyList<TimedBox> _hurtboxTimeline = [];
 
       public required string Id { get; init; }
       public required string DisplayName { get; init; }

@@ -268,7 +268,7 @@ internal sealed class GameAudioDirector : IGameAudio
     /// </summary>
     public void StartPreload()
     {
-        CancellationTokenSource? cts = null;
+        CancellationTokenSource cts;
         lock (_controlGate)
         {
             if (_disposed || _preloadCts is not null)

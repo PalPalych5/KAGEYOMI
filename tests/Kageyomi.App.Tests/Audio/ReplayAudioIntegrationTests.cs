@@ -406,7 +406,7 @@ public sealed class ReplayAudioIntegrationTests
         var baseFrame = record.FrameSnapshots[0];
         var frames = new List<FrameSnapshot>
         {
-            baseFrame with { Events = Array.Empty<CombatEvent>() }
+            baseFrame with { Events = [] }
         };
         for (int i = 1; i <= 200; i++)
         {

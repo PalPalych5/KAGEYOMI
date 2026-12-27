@@ -6,8 +6,8 @@ namespace Kageyomi.Core
 {
    public sealed record FighterSnapshot
    {
-      private readonly IReadOnlyList<IntRect> _worldHurtboxes = ImmutableArray<IntRect>.Empty;
-      private readonly IReadOnlyList<IntRect> _worldHitboxes = ImmutableArray<IntRect>.Empty;
+      private readonly IReadOnlyList<IntRect> _worldHurtboxes = [];
+      private readonly IReadOnlyList<IntRect> _worldHitboxes = [];
 
       public PlayerId Id { get; init; }
 
@@ -82,8 +82,8 @@ namespace Kageyomi.Core
    /// </summary>
    public sealed record FrameSnapshot
    {
-      private readonly IReadOnlyList<ProjectileSnapshot> _projectiles = ImmutableArray<ProjectileSnapshot>.Empty;
-      private readonly IReadOnlyList<CombatEvent> _events = ImmutableArray<CombatEvent>.Empty;
+      private readonly IReadOnlyList<ProjectileSnapshot> _projectiles = [];
+      private readonly IReadOnlyList<CombatEvent> _events = [];
 
       public int FrameIndex { get; init; }
       public int TurnIndex { get; init; }
@@ -136,7 +136,7 @@ namespace Kageyomi.Core
             Player1 = MapFighter(state.Player1, state.Outcome, catalog),
             Player2 = MapFighter(state.Player2, state.Outcome, catalog),
             Projectiles = projectileSnapshots,
-            Events = events ?? Array.Empty<CombatEvent>(),
+            Events = events ?? [],
             ActiveDecisionWindow = state.PendingDecisionWindow,
             Outcome = state.Outcome
          };
@@ -210,7 +210,7 @@ namespace Kageyomi.Core
              action?.AllowedStates.HasFlag(AllowedFighterState.Knockdown) != true;
 
          if (isLyingKnockedDown)
-            return Array.Empty<IntRect>();
+            return [];
 
          var hurtboxes = new List<IntRect>();
          if (action is not null)
@@ -235,7 +235,7 @@ namespace Kageyomi.Core
          ArgumentNullException.ThrowIfNull(fighter);
 
          if (action is null || action.HitboxTimeline.Count == 0)
-            return Array.Empty<(IntRect, HitboxKind)>();
+            return [];
 
          var hitboxes = new List<(IntRect, HitboxKind)>();
          foreach (var box in action.HitboxTimeline)
@@ -256,7 +256,7 @@ namespace Kageyomi.Core
          var hurtboxes = GetWorldHurtboxes(f, action);
          var hitboxesWithKind = GetWorldHitboxesWithKind(f, action);
          var hitboxes = new List<IntRect>(hitboxesWithKind.Count);
-         foreach (var (Box, Kind) in hitboxesWithKind)
+         foreach (var (Box, _) in hitboxesWithKind)
             hitboxes.Add(Box);
 
          return new FighterSnapshot

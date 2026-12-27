@@ -9,8 +9,8 @@ namespace Kageyomi.Core
    /// </summary>
    public sealed record SimulationResult
    {
-      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = ImmutableArray<FrameSnapshot>.Empty;
-      private readonly IReadOnlyList<CombatEvent> _combatEvents = ImmutableArray<CombatEvent>.Empty;
+      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = [];
+      private readonly IReadOnlyList<CombatEvent> _combatEvents = [];
 
       public required GameState State { get; init; }
 

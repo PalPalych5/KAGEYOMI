@@ -11,7 +11,7 @@ internal static class PredictionHypotheses
     internal static IReadOnlyList<PredictionHypothesis> Create(PlayerDecisionPrompt? prompt, FighterSnapshot fighter)
     {
         if (prompt is null)
-            return Array.Empty<PredictionHypothesis>();
+            return [];
 
         var options = new List<PredictionHypothesis>();
         foreach (var choice in prompt.AvailableChoices.Where(choice => choice.IsAvailable))

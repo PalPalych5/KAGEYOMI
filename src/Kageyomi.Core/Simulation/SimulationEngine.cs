@@ -76,7 +76,7 @@ namespace Kageyomi.Core
          ArgumentNullException.ThrowIfNull(state);
 
          if (state.MatchStatus == MatchStatus.Finished)
-            return Array.Empty<AvailableChoice>();
+            return [];
 
          var fighter = state.GetFighter(playerId);
          var choices = new List<AvailableChoice>();

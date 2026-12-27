@@ -56,7 +56,7 @@ internal static class BattleHistoryFormatter
         int limit = DefaultEntryLimit)
     {
         if (events.Count == 0 || limit <= 0)
-            return Array.Empty<BattleHistoryEntry>();
+            return [];
 
         var names = new Dictionary<PlayerId, string>
         {
@@ -84,7 +84,7 @@ internal static class BattleHistoryFormatter
             entries = SelectRecent(entries, limit);
 
         if (entries.Count == 0)
-            return Array.Empty<BattleHistoryEntry>();
+            return [];
 
         var result = entries.Select(candidate => candidate.Entry).ToList();
         for (int i = 0; i < result.Count; i++)

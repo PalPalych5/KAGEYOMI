@@ -183,7 +183,7 @@ namespace Kageyomi.Core.Tests
          var onePlayerWindow = new DecisionWindow(
              2,
              10,
-             [new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.HitReaction], Array.Empty<AvailableChoice>())]);
+             [new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.HitReaction], [])]);
 
          Assert.False(onePlayerWindow.RequiresPlayer(PlayerId.Player1));
          Assert.True(onePlayerWindow.RequiresPlayer(PlayerId.Player2));

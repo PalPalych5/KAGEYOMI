@@ -25,7 +25,7 @@ internal static class CombatAudioMapper
     {
         ArgumentNullException.ThrowIfNull(events);
         if (events.Count == 0)
-            return Array.Empty<AudioCombatCue>();
+            return [];
 
         var cues = new List<AudioCombatCue>(events.Count);
         foreach (var combatEvent in events)

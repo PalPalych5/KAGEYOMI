@@ -80,7 +80,7 @@ internal sealed class ReplayPresentation
         var advanced = _controller.Advance(elapsed);
 
         if (advanced.Count == 0)
-            return Array.Empty<ReplayPresentationFrame>();
+            return [];
 
         var result = new ReplayPresentationFrame[advanced.Count];
         for (int i = 0; i < result.Length; i++)

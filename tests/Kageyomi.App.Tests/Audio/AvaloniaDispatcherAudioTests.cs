@@ -59,7 +59,7 @@ public sealed class AvaloniaDispatcherAudioTests
                 var finalSnapshot = SnapshotMapper.CreateSnapshot(finishedState, events: [hit]);
                 resolved = new ResolvedTurn(
                     initial.ActiveDecisionWindow!,
-                    Array.Empty<PlayerChoice>(),
+                    [],
                     [finalSnapshot],
                     [hit],
                     SimulationStopReason.MatchFinished,

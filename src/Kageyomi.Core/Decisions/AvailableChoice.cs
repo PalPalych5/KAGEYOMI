@@ -9,9 +9,9 @@ namespace Kageyomi.Core
    /// </summary>
    public sealed record AvailableChoice
    {
-      private readonly IReadOnlyList<MoveDirection> _allowedDirections = ImmutableArray<MoveDirection>.Empty;
-      private readonly IReadOnlyList<MoveIntensity> _allowedIntensities = ImmutableArray<MoveIntensity>.Empty;
-      private readonly IReadOnlyList<DIDirection> _allowedDIDirections = ImmutableArray<DIDirection>.Empty;
+      private readonly IReadOnlyList<MoveDirection> _allowedDirections = [];
+      private readonly IReadOnlyList<MoveIntensity> _allowedIntensities = [];
+      private readonly IReadOnlyList<DIDirection> _allowedDIDirections = [];
 
       public required ChoiceKind Kind { get; init; }
       [JsonPropertyName("actionId")]

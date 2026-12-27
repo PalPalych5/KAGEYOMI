@@ -84,7 +84,7 @@ public sealed class ReplayController
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
 
         if (!IsPlaying || elapsed == TimeSpan.Zero)
-            return Array.Empty<FrameSnapshot>();
+            return [];
 
         _frameCredit += (decimal)elapsed.Ticks * FramesPerSecond * _speed
             / TimeSpan.TicksPerSecond;
@@ -92,7 +92,7 @@ public sealed class ReplayController
         int steps = (int)Math.Min(decimal.Floor(_frameCredit), FrameCount - 1 - Position);
 
         if (steps == 0)
-            return Array.Empty<FrameSnapshot>();
+            return [];
 
         var advanced = new FrameSnapshot[steps];
         for (int i = 0; i < steps; i++)

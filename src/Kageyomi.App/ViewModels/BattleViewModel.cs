@@ -44,16 +44,16 @@ public class BattleViewModel : ReactiveObject, IDisposable
     private ActionOption? _inspectedAction;
     private MovementPosition? _selectedPosition;
     private DirectionPosition? _selectedDirectionPosition;
-    private IReadOnlyList<ActionGroup> _actionGroups = Array.Empty<ActionGroup>();
-    private IReadOnlyList<ActionOption> _contextActions = Array.Empty<ActionOption>();
+    private IReadOnlyList<ActionGroup> _actionGroups = [];
+    private IReadOnlyList<ActionOption> _contextActions = [];
     private IReadOnlyList<MovementPosition> _movementPositions;
     private IReadOnlyList<SpatialOption> _jumpOptions;
     private IReadOnlyList<DirectionPosition> _directionPositions;
     private string? _submissionError;
     private readonly List<CombatEvent> _historyEvents = [];
     private readonly HashSet<CombatEvent> _recordedCombatEvents = [];
-    private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
-    private IReadOnlyList<BattleHistoryEntry> _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
+    private IReadOnlyList<BattleHistoryEntry> _battleHistory = [];
+    private IReadOnlyList<BattleHistoryEntry> _battleHistoryRecent = [];
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
@@ -380,8 +380,8 @@ public class BattleViewModel : ReactiveObject, IDisposable
 
         _historyEvents.Clear();
         _recordedCombatEvents.Clear();
-        _battleHistory = Array.Empty<BattleHistoryEntry>();
-        _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
+        _battleHistory = [];
+        _battleHistoryRecent = [];
         this.RaisePropertyChanged(nameof(BattleHistory));
         this.RaisePropertyChanged(nameof(BattleHistoryRecent));
         this.RaisePropertyChanged(nameof(HasBattleHistory));
@@ -1767,7 +1767,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
             ? BattleParameters.DirectionPositions(
                 ActiveFighter.Facing == FacingDirection.Right,
                 InspectedAction.AllowedDirections)
-            : Array.Empty<DirectionPosition>();
+            : [];
 
     private void LoadPlayerOptions()
     {

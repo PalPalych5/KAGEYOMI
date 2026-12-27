@@ -241,8 +241,8 @@ public sealed class BattleHistoryTests
         AssertEntry(entries[3], "Ая", BattleHistoryTone.PlayerOne, "Быстрый удар", 6, "размен");
     }
 
-    private static readonly int[] expected = new[] { 4, 5, 6 };
-    private static readonly bool[] expectedArray = new[] { false, false, true };
+    private static readonly int[] expected = [4, 5, 6];
+    private static readonly bool[] expectedArray = [false, false, true];
 
     [Fact]
     public void KeepsOnlyNewestThreeEntriesAndMarksLatest()
@@ -288,7 +288,7 @@ public sealed class BattleHistoryTests
         Assert.Equal("Ая: Снаряд исчез", entries[1].PlainText);
     }
 
-    private static readonly int[] expectedArray0 = new[] { 1, 3, 4 };
+    private static readonly int[] expectedArray0 = [1, 3, 4];
 
     [Fact]
     public void TechnicalProjectileEventsDoNotDisplaceCombatEvents()
@@ -333,7 +333,7 @@ public sealed class BattleHistoryTests
         AssertEntry(entry, "Ая", BattleHistoryTone.PlayerOne, "Всплеск", null, null);
     }
 
-    private static readonly int[] expectedArray1 = new[] { 10, 120 };
+    private static readonly int[] expectedArray1 = [10, 120];
 
     [Fact]
     public void KeepsTwoDistinctBurstActivationsAsSeparateEntries()

@@ -18,7 +18,7 @@ public class PredictionPanelViewModel : ReactiveObject
     public const string StaleMessage = "Условия изменились — прогноз устарел. Выполните расчёт заново.";
     public const string NoOpponentOptionsMessage = "Нет доступных гипотез.";
 
-    private IReadOnlyList<PredictionHypothesis> _opponentOptions = Array.Empty<PredictionHypothesis>();
+    private IReadOnlyList<PredictionHypothesis> _opponentOptions = [];
     private PredictionHypothesis? _selectedOpponent;
     private PredictionPresentation _forecast = PredictionPresentation.None;
     private PlayerId _activePlayerId = PlayerId.Player1;
@@ -114,7 +114,7 @@ public class PredictionPanelViewModel : ReactiveObject
 
     /// <summary>Только рассчитанные снимки; источник теней на арене.</summary>
     public IReadOnlyList<FrameSnapshot> ForecastFrames =>
-        HasForecast && _forecastResult is { } result ? result.FrameSnapshots : Array.Empty<FrameSnapshot>();
+        HasForecast && _forecastResult is { } result ? result.FrameSnapshots : [];
 
     private BattleHudState? ForecastHud => ForecastFrames.Count == 0 ? null : BattleHudState.FromSnapshot(ForecastFrames[^1]);
     public FighterHudDisplay? BlueForecastHud => ForecastHud?.BlueFighter;
