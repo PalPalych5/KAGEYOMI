@@ -1259,20 +1259,8 @@ namespace Kageyomi.Core
                       vy + diY * SimulationConstants.DIPerFrameVertical);
                }
 
-               int nextY = y + vy;
-               if (nextY <= arena.FloorY)
-               {
-                  y = arena.FloorY;
-                  vy = 0;
+               if (ArenaPhysics.StepVertical(ref y, ref vy, arena.FloorY, applyGravity: true))
                   grounded = true;
-               }
-               else
-               {
-                  y = nextY;
-                  vy = Math.Max(
-                      SimulationConstants.MaxFallSpeedPerFrame,
-                      vy - SimulationConstants.GravityPerFrame);
-               }
             }
 
             if (grounded && remainingKnockdown > 0)
@@ -1308,14 +1296,9 @@ namespace Kageyomi.Core
                 ResolveMovePhase(action, moveFrame) is MovePhase.Startup or MovePhase.Active;
 
             int stepVy = isAirDashHover ? 0 : vy;
-            int nextY = y + stepVy;
-            if (nextY <= arena.FloorY)
+            if (ArenaPhysics.StepVertical(ref y, ref stepVy, arena.FloorY, applyGravity: !isAirDashHover))
                return elapsed;
-
-            y = nextY;
-            vy = isAirDashHover
-                ? 0
-                : Math.Max(SimulationConstants.MaxFallSpeedPerFrame, stepVy - SimulationConstants.GravityPerFrame);
+            vy = stepVy;
 
             moveFrame++;
          }

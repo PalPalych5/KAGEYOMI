@@ -45,6 +45,27 @@ namespace Kageyomi.Core
           !(fighter.CurrentMoveId == "air_dash" &&
             fighter.MovePhase is MovePhase.Startup or MovePhase.Active);
 
+      /// <summary>
+      /// Выполняет один вертикальный шаг с гравитацией и проверкой приземления.
+      /// Возвращает true, если боец коснулся пола арены.
+      /// </summary>
+      public static bool StepVertical(ref int y, ref int vy, int floorY, bool applyGravity = true)
+      {
+         int nextY = y + vy;
+         if (nextY <= floorY)
+         {
+            y = floorY;
+            vy = 0;
+            return true;
+         }
+
+         y = nextY;
+         vy = applyGravity
+             ? Math.Max(SimulationConstants.MaxFallSpeedPerFrame, vy - SimulationConstants.GravityPerFrame)
+             : 0;
+         return false;
+      }
+
       private static void ApplyVelocityAndClamp(
                 FighterState fighter,
                 ArenaState arena,
@@ -53,29 +74,29 @@ namespace Kageyomi.Core
                 bool applyGravity)
       {
          int clampedX = Math.Clamp(fighter.Position.X + fighter.Velocity.X, minX, maxX);
-         int nextY = fighter.Position.Y + fighter.Velocity.Y;
-
-         // Приземление на пол арены
-         if (!fighter.Grounded && nextY <= arena.FloorY)
+         if (fighter.Grounded)
          {
-            fighter.Position = new IntVector2(clampedX, arena.FloorY);
+            int nextY = fighter.Position.Y + fighter.Velocity.Y;
+            fighter.Position = new IntVector2(clampedX, Math.Max(arena.FloorY, nextY));
+            return;
+         }
+
+         int y = fighter.Position.Y;
+         int vy = fighter.Velocity.Y;
+         bool landed = StepVertical(ref y, ref vy, arena.FloorY, applyGravity);
+         if (landed)
+         {
+            fighter.Position = new IntVector2(clampedX, y);
             fighter.Grounded = true;
             fighter.Velocity = IntVector2.Zero;
             fighter.AirOptionsRemaining = SimulationConstants.DefaultMaxAirOptions;
             return;
          }
 
-         fighter.Position = new IntVector2(clampedX, Math.Max(arena.FloorY, nextY));
-
-         int nextVy = fighter.Velocity.Y;
-         if (!fighter.Grounded && applyGravity)
-         {
-            nextVy = Math.Max(
-                SimulationConstants.MaxFallSpeedPerFrame,
-                nextVy - SimulationConstants.GravityPerFrame);
-         }
-
-         fighter.Velocity = new IntVector2(fighter.Velocity.X, nextVy);
+         fighter.Position = new IntVector2(clampedX, y);
+         if (!applyGravity)
+            vy = fighter.Velocity.Y;
+         fighter.Velocity = new IntVector2(fighter.Velocity.X, vy);
       }
 
       private static void ResolvePushbox(
