@@ -106,6 +106,21 @@ namespace Kageyomi.Core
           IsKnockedDown &&
           KnockdownFrames <= 0;
 
+      public void ClearActiveMove()
+      {
+         CurrentMoveId = null;
+         MoveFrame = 0;
+         MovePhase = MovePhase.None;
+         CurrentMoveDirection = MoveDirection.Neutral;
+         CurrentMoveIntensity = MoveIntensity.Medium;
+         IsFreeCancelArmed = false;
+         FreeCancelOfferedInCurrentWindow = false;
+         HasPendingHitCancel = false;
+         InvulnerabilityFrames = 0;
+         BlockStartedFrame = null;
+         AttackHitRegistry.Clear();
+      }
+
       public FighterState Clone() => new()
       {
          Id = Id,

@@ -422,38 +422,29 @@ namespace Kageyomi.Core
             }
 
             // 6. Проверка нокаута / двойного нокаута (приоритет над таймаутом)
-            if (TryResolveKnockoutOrDraw(state, frameEvents))
+            SimulationResult FinishStep(SimulationStopReason reason, DecisionWindow? nextWindow = null)
             {
                allEvents.AddRange(frameEvents);
                snapshots.Add(CreateSnapshot(state, frameEvents));
-
                return new SimulationResult
                {
                   State = state,
                   FrameSnapshots = snapshots,
                   CombatEvents = allEvents,
-                  NextDecisionWindow = null,
-                  StopReason = SimulationStopReason.MatchFinished,
+                  NextDecisionWindow = nextWindow,
+                  StopReason = reason,
                   Outcome = state.Outcome
                };
             }
+
+            if (TryResolveKnockoutOrDraw(state, frameEvents))
+               return FinishStep(SimulationStopReason.MatchFinished);
 
             // 7. Проверка завершения матча по времени
             if (state.RemainingMatchFrames <= 0)
             {
                ResolveTimeout(state, frameEvents);
-               allEvents.AddRange(frameEvents);
-               snapshots.Add(CreateSnapshot(state, frameEvents));
-
-               return new SimulationResult
-               {
-                  State = state,
-                  FrameSnapshots = snapshots,
-                  CombatEvents = allEvents,
-                  NextDecisionWindow = null,
-                  StopReason = SimulationStopReason.MatchFinished,
-                  Outcome = state.Outcome
-               };
+               return FinishStep(SimulationStopReason.MatchFinished);
             }
 
             // 8. Проверка открытия нового окна решений
@@ -466,19 +457,7 @@ namespace Kageyomi.Core
                   nextWindow = nextWindow with { TurnIndex = state.TurnIndex };
                   state.PendingDecisionWindow = nextWindow;
                   state.MatchStatus = MatchStatus.Planning;
-
-                  allEvents.AddRange(frameEvents);
-                  snapshots.Add(CreateSnapshot(state, frameEvents));
-
-                  return new SimulationResult
-                  {
-                     State = state,
-                     FrameSnapshots = snapshots,
-                     CombatEvents = allEvents,
-                     NextDecisionWindow = nextWindow,
-                     StopReason = SimulationStopReason.NextDecisionWindow,
-                     Outcome = state.Outcome
-                  };
+                  return FinishStep(SimulationStopReason.NextDecisionWindow, nextWindow);
                }
             }
 
@@ -492,19 +471,7 @@ namespace Kageyomi.Core
                   var continuationWindow = BuildContinuationDecisionWindow(state);
                   state.PendingDecisionWindow = continuationWindow;
                   state.MatchStatus = MatchStatus.Planning;
-
-                  allEvents.AddRange(frameEvents);
-                  snapshots.Add(CreateSnapshot(state, frameEvents));
-
-                  return new SimulationResult
-                  {
-                     State = state,
-                     FrameSnapshots = snapshots,
-                     CombatEvents = allEvents,
-                     NextDecisionWindow = continuationWindow,
-                     StopReason = SimulationStopReason.FrameLimitReached,
-                     Outcome = state.Outcome
-                  };
+                  return FinishStep(SimulationStopReason.FrameLimitReached, continuationWindow);
                }
 
                if (!stopAtNextDecision)
@@ -523,18 +490,7 @@ namespace Kageyomi.Core
                      state.MatchStatus = MatchStatus.Simulating;
                   }
 
-                  allEvents.AddRange(frameEvents);
-                  snapshots.Add(CreateSnapshot(state, frameEvents));
-
-                  return new SimulationResult
-                  {
-                     State = state,
-                     FrameSnapshots = snapshots,
-                     CombatEvents = allEvents,
-                     NextDecisionWindow = endWindow,
-                     StopReason = SimulationStopReason.FrameLimitReached,
-                     Outcome = state.Outcome
-                  };
+                  return FinishStep(SimulationStopReason.FrameLimitReached, endWindow);
                }
             }
 
@@ -1100,21 +1056,11 @@ namespace Kageyomi.Core
             fighter.KnockdownFrames = 0;
          }
 
-         fighter.CurrentMoveId = null;
-         fighter.MoveFrame = 0;
-         fighter.MovePhase = MovePhase.None;
-         fighter.CurrentMoveDirection = MoveDirection.Neutral;
-         fighter.CurrentMoveIntensity = MoveIntensity.Medium;
-         fighter.IsFreeCancelArmed = false;
-         fighter.FreeCancelOfferedInCurrentWindow = false;
-         fighter.HasPendingHitCancel = false;
-         fighter.InvulnerabilityFrames = 0;
-         fighter.BlockStartedFrame = null;
+         fighter.ClearActiveMove();
          fighter.AppliedDIDuringCurrentStun = DIDirection.Neutral;
          fighter.CumulativeDIHorizontalApplied = 0;
          if (fighter.Grounded)
             fighter.Velocity = IntVector2.Zero;
-         fighter.AttackHitRegistry.Clear();
          fighter.StateFrame = 0;
       }
 

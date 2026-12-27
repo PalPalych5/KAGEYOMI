@@ -685,19 +685,7 @@ namespace Kageyomi.Core
          }
       }
 
-      private static void InterruptActiveMove(FighterState fighter)
-      {
-         fighter.CurrentMoveId = null;
-         fighter.MoveFrame = 0;
-         fighter.MovePhase = MovePhase.None;
-         fighter.CurrentMoveDirection = MoveDirection.Neutral;
-         fighter.CurrentMoveIntensity = MoveIntensity.Medium;
-         fighter.IsFreeCancelArmed = false;
-         fighter.FreeCancelOfferedInCurrentWindow = false;
-         fighter.HasPendingHitCancel = false;
-         fighter.InvulnerabilityFrames = 0;
-         fighter.BlockStartedFrame = null;
-         fighter.AttackHitRegistry.Clear();
-      }
+      private static void InterruptActiveMove(FighterState fighter) =>
+         fighter.ClearActiveMove();
    }
 }
