@@ -48,6 +48,231 @@ internal static class AudioProcessor
         return MeasureWav(outputPath);
     }
 
+    public static AudioRuntimeSpec PrepareFile(string inputPath, string outputPath, AudioPrepSpec prep)
+    {
+        if (!File.Exists(inputPath))
+            throw new FileNotFoundException($"Input audio file not found: {inputPath}", inputPath);
+        if (prep.Channels <= 0)
+            throw new ArgumentOutOfRangeException(nameof(prep), prep.Channels, "Target channel count must be positive.");
+        if (prep.SampleRate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(prep), prep.SampleRate, "Target sample rate must be positive.");
+
+        var buffer = DecodeFile(inputPath);
+        if ((prep.StartSeconds ?? 0.0) > 0.0 || prep.DurationSeconds.HasValue)
+            buffer = Slice(buffer, prep.StartSeconds ?? 0.0, prep.DurationSeconds);
+
+        buffer = ConvertChannels(buffer, prep.Channels);
+        buffer = Resample(buffer, prep.SampleRate);
+
+        switch (prep.Type)
+        {
+            case "music" or "music_loop" or "ambience":
+                if ((prep.LoopFadeSeconds ?? 0.0) > 0.0)
+                    buffer = ApplyLoopCrossfade(buffer, prep.LoopFadeSeconds!.Value);
+                buffer = Normalize(
+                    buffer,
+                    targetRmsDb: prep.TargetRmsDb,
+                    peakTargetDb: null,
+                    maxPeakDb: prep.MaxPeakDb ?? -1.5);
+                break;
+            case "sfx":
+                buffer = TrimSilence(buffer);
+                if (prep.MaxDurationSeconds is { } maxDuration && maxDuration > 0.0)
+                {
+                    var maxFrames = (int)(buffer.SampleRate * maxDuration);
+                    if (buffer.FrameCount > maxFrames)
+                    {
+                        var clipped = new double[maxFrames * buffer.Channels];
+                        Array.Copy(buffer.Samples, clipped, clipped.Length);
+                        buffer = buffer with { Samples = clipped };
+                        if ((prep.FadeOutSeconds ?? 0.0) > 0.0)
+                            buffer = ApplyFadeOut(buffer, prep.FadeOutSeconds!.Value);
+                    }
+                }
+                buffer = ApplyEdgeFades(buffer);
+                buffer = Normalize(
+                    buffer,
+                    targetRmsDb: prep.TargetRmsDb,
+                    peakTargetDb: prep.PeakDb,
+                    maxPeakDb: prep.MaxPeakDb ?? -1.0);
+                break;
+            default:
+                throw new InvalidDataException($"Unknown preparation type: '{prep.Type}'. Expected sfx, ambience, music, or music_loop.");
+        }
+
+        WriteWavPcm16Atomic(outputPath, buffer);
+        return MeasureWav(outputPath);
+    }
+
+    internal static AudioBuffer DecodeFile(string path)
+    {
+        var ext = Path.GetExtension(path);
+        if (string.Equals(ext, ".wav", StringComparison.OrdinalIgnoreCase))
+            return DecodeWav(path);
+        if (string.Equals(ext, ".mp3", StringComparison.OrdinalIgnoreCase))
+            return DecodeMp3(path);
+        if (string.Equals(ext, ".ogg", StringComparison.OrdinalIgnoreCase))
+        {
+            using var fs = File.OpenRead(path);
+            return DecodeOgg(fs);
+        }
+
+        throw new NotSupportedException($"Unsupported audio input format '{ext}' for '{path}'. Supported formats: .wav, .mp3, .ogg.");
+    }
+
+    internal static AudioBuffer DecodeWav(string path)
+    {
+        using var fs = File.OpenRead(path);
+        var fileLength = fs.Length;
+        if (fileLength < 44)
+            throw new InvalidDataException($"WAV file is too short ({fileLength} bytes): {path}");
+
+        Span<byte> header = stackalloc byte[12];
+        fs.ReadExactly(header);
+        if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
+            throw new InvalidDataException($"Not a RIFF/WAVE file: {path}");
+
+        ushort formatTag = 0;
+        ushort channels = 0;
+        int sampleRate = 0;
+        ushort bitsPerSample = 0;
+        bool hasFmt = false;
+        long dataOffset = 0;
+        int dataSize = 0;
+        bool hasData = false;
+        Span<byte> chunkHeader = stackalloc byte[8];
+        Span<byte> fmtScratch = stackalloc byte[256];
+
+        while (fs.Position + 8 <= fileLength)
+        {
+            fs.ReadExactly(chunkHeader);
+            var id = chunkHeader[..4];
+            uint rawSize = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..]);
+            long chunkStart = fs.Position;
+            if (rawSize > int.MaxValue || rawSize > fileLength - chunkStart)
+                throw new InvalidDataException($"WAV chunk exceeds file length: {path}");
+
+            int size = (int)rawSize;
+            if (id.SequenceEqual("fmt "u8))
+            {
+                if (size < 16)
+                    throw new InvalidDataException($"Invalid WAV fmt chunk size ({size}): {path}");
+                Span<byte> fmt = size <= fmtScratch.Length ? fmtScratch[..size] : new byte[size];
+                fs.ReadExactly(fmt);
+                formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmt[..2]);
+                channels = BinaryPrimitives.ReadUInt16LittleEndian(fmt.Slice(2, 2));
+                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(fmt.Slice(4, 4));
+                bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(fmt.Slice(14, 2));
+
+                if (formatTag == 0xFFFE && size >= 40)
+                {
+                    // WAVE_FORMAT_EXTENSIBLE: SubFormat GUID starts at offset 24 (first 2 bytes are format code).
+                    formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmt.Slice(24, 2));
+                }
+
+                hasFmt = true;
+            }
+            else if (id.SequenceEqual("data"u8))
+            {
+                dataOffset = chunkStart;
+                dataSize = size;
+                hasData = true;
+            }
+
+            long alignedNext = chunkStart + rawSize + (rawSize & 1);
+            if (alignedNext > fileLength)
+                throw new InvalidDataException($"WAV chunk padding exceeds file length: {path}");
+            fs.Position = alignedNext;
+        }
+
+        if (!hasFmt || !hasData)
+            throw new InvalidDataException($"WAV file is missing fmt or data chunk: {path}");
+        if (channels == 0 || sampleRate <= 0)
+            throw new InvalidDataException($"Invalid WAV format (channels={channels}, sampleRate={sampleRate}): {path}");
+
+        int bytesPerSample = bitsPerSample / 8;
+        if (bitsPerSample % 8 != 0 || bytesPerSample <= 0)
+            throw new InvalidDataException($"Unsupported WAV bit depth ({bitsPerSample}): {path}");
+        if (dataSize % bytesPerSample != 0)
+            throw new InvalidDataException($"Invalid WAV data size ({dataSize}) for {bitsPerSample}-bit samples: {path}");
+
+        var totalSamples = dataSize / bytesPerSample;
+        var samples = new double[totalSamples];
+        var raw = new byte[dataSize];
+        fs.Position = dataOffset;
+        fs.ReadExactly(raw);
+
+        switch (formatTag, bitsPerSample)
+        {
+            case (1, 16):
+                for (var i = 0; i < totalSamples; i++)
+                    samples[i] = BinaryPrimitives.ReadInt16LittleEndian(raw.AsSpan(i * 2, 2)) / 32768.0;
+                break;
+            case (1, 24):
+                for (var i = 0; i < totalSamples; i++)
+                {
+                    var o = i * 3;
+                    var value = raw[o] | (raw[o + 1] << 8) | (raw[o + 2] << 16);
+                    if ((value & 0x800000) != 0)
+                        value |= unchecked((int)0xFF000000);
+                    samples[i] = value / 8388608.0;
+                }
+                break;
+            case (1, 32):
+                for (var i = 0; i < totalSamples; i++)
+                    samples[i] = BinaryPrimitives.ReadInt32LittleEndian(raw.AsSpan(i * 4, 4)) / 2147483648.0;
+                break;
+            case (3, 32):
+                for (var i = 0; i < totalSamples; i++)
+                    samples[i] = BinaryPrimitives.ReadSingleLittleEndian(raw.AsSpan(i * 4, 4));
+                break;
+            default:
+                throw new InvalidDataException(
+                    $"Unsupported WAV encoding (formatTag=0x{formatTag:X4}, bitsPerSample={bitsPerSample}): {path}");
+        }
+
+        return new AudioBuffer(samples, sampleRate, channels);
+    }
+
+    internal static AudioBuffer Slice(AudioBuffer buffer, double startSeconds, double? durationSeconds)
+    {
+        var frames = buffer.FrameCount;
+        var startFrame = Math.Clamp((int)Math.Round(startSeconds * buffer.SampleRate), 0, frames);
+        var endFrame = durationSeconds.HasValue
+            ? Math.Clamp((int)Math.Round((startSeconds + durationSeconds.Value) * buffer.SampleRate), startFrame, frames)
+            : frames;
+        var outFrames = endFrame - startFrame;
+        var dst = new double[outFrames * buffer.Channels];
+        if (outFrames > 0)
+            Array.Copy(buffer.Samples, startFrame * buffer.Channels, dst, 0, dst.Length);
+        return buffer with { Samples = dst };
+    }
+
+    internal static AudioBuffer ApplyFadeOut(AudioBuffer buffer, double seconds)
+    {
+        if (seconds <= 0.0 || buffer.FrameCount == 0)
+            return buffer;
+
+        var frames = buffer.FrameCount;
+        var fadeFrames = Math.Min(frames, (int)(buffer.SampleRate * seconds));
+        if (fadeFrames <= 0)
+            return buffer;
+
+        var dst = (double[])buffer.Samples.Clone();
+        var denom = fadeFrames > 1 ? fadeFrames - 1 : 1;
+        for (var f = 0; f < fadeFrames; f++)
+        {
+            var angle = (f / (double)denom) * (Math.PI / 2.0);
+            var c = Math.Cos(angle);
+            var gain = c * c;
+            var baseIdx = (frames - fadeFrames + f) * buffer.Channels;
+            for (var ch = 0; ch < buffer.Channels; ch++)
+                dst[baseIdx + ch] *= gain;
+        }
+
+        return buffer with { Samples = dst };
+    }
+
     internal static AudioBuffer DecodeSource(AudioSourceSpec source, string sourcePath)
     {
         if (source.Kind == "itch_free_pack")
