@@ -6,20 +6,33 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+Кроссплатформенное обновление **KAGEYOMI**: добавлена поддержка **Linux x64** (X11/XWayland + PulseAudio/PipeWire), автономные C#-инструменты подготовки графики и аудио, оптимизации декодирования и памяти, а также упрощённый процесс выпуска (GitHub Flow).
+
 ### Добавлено
 
 - **Поддержка Linux x64**:
   - `PulseAudioOutput` на базе системной библиотеки `libpulse-simple.so.0` (PulseAudio или PipeWire с протоколом PulseAudio) с одним фоновым потоком записи и безопасным освобождением дескриптора;
-  - профиль публикации `linux-x64`, скрипт упаковки `tools/package-linux.sh` (`.tar.gz`, иконка, `.desktop`, `THIRD_PARTY_NOTICES.md`, проверка ELF и SHA-256) и документация `docs/CROSS_PLATFORM_SUPPORT.md`;
+  - профиль публикации `linux-x64`, скрипт упаковки `tools/package-linux.sh` (`.tar.gz`, иконка, `.desktop`, `THIRD_PARTY_NOTICES.md`, проверка ELF и SHA-256) и документация сборки в `CONTRIBUTING.md`;
   - матрица Windows/Linux в `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `.github/workflows/strict-audio.yml` с приватным виртуальным сервером PulseAudio (`.github/scripts/ci-pulse.sh`), проверкой `.desktop` через `desktop-file-validate` и smoke-тестом автономной сборки Linux через Xvfb;
   - тесты `PulseAudioOutputTests` (включая проверку освобождения устройства после сбоя рендера и корректного завершения потока).
+- **Автономный C#-конвейер ресурсов**:
+  - добавлена утилита `tools/Kageyomi.AssetTool` и тесты (`Kageyomi.AssetTool.Tests`) для сборки иконки `.ico`, масштабирования PNG и проверки манифеста графики;
+  - расширена утилита `tools/Kageyomi.AudioTool` (`prepare`, `check-cc0`, проверка SHA-256 ограниченных треков).
+
+### Изменено
+
+- **Производительность и жизненный цикл ресурсов**: чтение WAV PCM порциями до 64 КБ через `ArrayPool<byte>.Shared` (устранена 32 МиБ LOH-аллокация при декодировании музыки), освобождение неактивной музыки боя через `WeakReference<PcmClip>`, прямое декодирование слоёв арены и масок меню, точечный фоновый прогрев настроек, строгая проверка отмены при открытии кэша HUD.
+- **Документация и модель ветвления**: переход на GitHub Flow (`main` + короткоживущие ветки + теги `vX.Y.Z`); обновлены `README.md`, `CONTRIBUTING.md`, `docs/RELEASING.md` и `CHANGELOG.md`.
 
 ### Исправлено
 
 - Обработка `EPIPE` (`IOException` с `SocketError.Shutdown`) при отправке финального уведомления о закрытии LAN-соединения на Linux.
 - Устранено зависание и гонка в `PulseAudioOutput.TryStart` при конкурентном вызове `Dispose`: открытие `pa_simple_new` вынесено за пределы блокировки `_gate` с состоянием `_opening` и гарантированным `pa_simple_free` при отменённой передаче потоку.
-- Зафиксирована версия SDK `11.0.101` в `global.json` (во избежание NU1004 на `Microsoft.NET.ILLink.Tasks` в locked mode); workflow переведены на `global-json-file: global.json`.
+- Зафиксирована версия SDK `11.0.101` в `global.json` (во избежание `NU1004` на `Microsoft.NET.ILLink.Tasks` в locked mode); workflow переведены на `global-json-file: global.json`.
 - Устранены нестабильности (ThreadPool starvation и активное ожидание `SpinWait.SpinUntil`) в асинхронных тестах `AudioFreshnessTests` и `AudioLoadingTests` через `AsyncAudioGate` и `AudioTestData.WaitUntilAsync`.
+- Исправлен перенос слова «Подтверждение» в схеме цикла экрана «Как играть» на узком окне `800×600` (добавлена регрессионная проверка с `Caveat.ttf` для шести разрешений и масштабов).
 
 ## [1.0.0] - 2026-12-23
 
@@ -159,7 +172,8 @@
 - **Звуковое сопровождение** отсутствует (настройки каналов громкости сохраняются).
 - Тренировочный режим исключён из планов проекта.
 
-[Unreleased]: https://github.com/PalPalych5/KAGEYOMI/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/PalPalych5/KAGEYOMI/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/PalPalych5/KAGEYOMI/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/PalPalych5/KAGEYOMI/releases/tag/v1.0.0
 [0.2.0]: https://github.com/PalPalych5/KAGEYOMI/releases/tag/v0.2.0
 [0.1.0]: https://github.com/PalPalych5/KAGEYOMI/releases/tag/v0.1.0
