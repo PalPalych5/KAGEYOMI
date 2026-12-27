@@ -15,6 +15,8 @@
          (ложные RXUIBIND021). Переключение на типизированные compile-time перегрузки (ReactiveUIBindingUseInterceptors=false)
          сохраняет полную генерацию кода без рефлексии, Unsafe-методов и подавления анализаторов. -->
     <ReactiveUIBindingUseInterceptors>false</ReactiveUIBindingUseInterceptors>
+    <!-- Требуется source generator'у [LibraryImport] для WinMM P/Invoke (SYSLIB1054); ручной unsafe-код не используется. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

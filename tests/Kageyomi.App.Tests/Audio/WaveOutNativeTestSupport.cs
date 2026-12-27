@@ -43,7 +43,7 @@ internal sealed class BlockingNativeCall(string operation) : IDisposable
     }
 }
 
-internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
+internal sealed partial class FakeWaveOutNativeApi : IWaveOutNativeApi
 {
     private readonly Lock _gate = new();
     private readonly List<string> _calls = [];
@@ -338,9 +338,9 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
         }
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetEvent(IntPtr hEvent);
+    private static partial bool SetEvent(IntPtr hEvent);
 }
 
 internal sealed class BlockingAudioSource : IAudioSampleSource
