@@ -25,18 +25,8 @@ public static class WashiUiAssets
     public static Bitmap ConfirmSheet => ConfirmSheetValue.Value;
     public static Bitmap HoverStroke => HoverStrokeValue.Value;
 
-    /// <summary>Фоновая предзагрузка поверхностей настроек, паузы и диалогов подтверждения.</summary>
-    internal static void Preload(System.Threading.CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        _ = SumieBackdrop;
-        token.ThrowIfCancellationRequested();
-        _ = SettingsSheet;
-        token.ThrowIfCancellationRequested();
-        _ = ConfirmSheet;
-        token.ThrowIfCancellationRequested();
-        _ = PauseSheet;
-    }
+    internal static Bitmap SheetForSettings(bool twoColumns) =>
+        twoColumns ? ConfirmSheet : SettingsSheet;
 
     private static Lazy<Bitmap> Load(string uri) =>
         new(() =>

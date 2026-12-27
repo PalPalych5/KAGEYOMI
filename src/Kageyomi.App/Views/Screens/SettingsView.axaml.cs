@@ -174,7 +174,7 @@ public partial class SettingsView : UserControl
     }
 
     private void UpdateSheetBitmap(bool landscape) =>
-        SheetImage.Source = landscape ? WashiUiAssets.ConfirmSheet : WashiUiAssets.SettingsSheet;
+        SheetImage.Source = WashiUiAssets.SheetForSettings(landscape);
 
     private void OnBackClick(object? sender, RoutedEventArgs e)
     {

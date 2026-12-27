@@ -31,8 +31,8 @@ public partial class MainWindow : Window
     private readonly WashiSheetAnimator _confirmAnimator;
     private readonly WashiSheetAnimator _settingsAnimator;
     private readonly UiMotion.TransitionTokenSource _loadingPulseTokens = new();
-    private CancellationTokenSource? _idlePrewarmCts;
-    private Task? _idlePrewarmTask;
+    private readonly CancellationTokenSource _prewarmCancellation = new();
+    private Task _settingsPrewarm = Task.CompletedTask;
     private AppScreen _lastRenderedScreen = AppScreen.MainMenu;
     private bool _hasRenderedScreen;
     private Action? _pendingNavigation;
@@ -117,20 +117,14 @@ public partial class MainWindow : Window
             };
 
             Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
-            ScheduleIdlePrewarm();
+            if (!UiMotion.InstantMode && !App.SuppressIdlePrewarm)
+                _settingsPrewarm = PrewarmSettingsAsync(
+                    Bounds.Width >= SettingsLayout.TwoColumnMinWidth, _prewarmCancellation.Token);
         };
-        Closed += (_, _) =>
+        Closed += async (_, _) =>
         {
             _isClosed = true;
-            var prewarmCts = Interlocked.Exchange(ref _idlePrewarmCts, null);
-            _idlePrewarmTask = null;
-            try
-            {
-                prewarmCts?.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
+            _prewarmCancellation.Cancel();
             _loadingPulseTokens.Dispose();
             ScreenTransition.Dispose();
             _pauseAnimator.Dispose();
@@ -154,6 +148,11 @@ public partial class MainWindow : Window
             InkMeter.DisposeImages();
             MatchSetupAssets.Dispose();
             ResultsAssets.Dispose();
+
+            // Прогрев касается только статических Lazy настроек. Он не использует
+            // освобождённые ресурсы окна и не требует возврата на UI-поток.
+            await _settingsPrewarm.ConfigureAwait(false);
+            _prewarmCancellation.Dispose();
         };
     }
 
@@ -161,47 +160,23 @@ public partial class MainWindow : Window
 
     private void PlayUi(AudioUiCue cue) => _model?.Audio?.PlayUi(cue);
 
-    private void ScheduleIdlePrewarm()
+    private static async Task PrewarmSettingsAsync(bool twoColumns, CancellationToken token)
     {
-        if (UiMotion.InstantMode || App.SuppressIdlePrewarm)
-            return;
-
-        var previous = Interlocked.Exchange(ref _idlePrewarmCts, null);
         try
         {
-            previous?.Cancel();
+            await Task.Delay(450, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            _ = WashiUiAssets.SumieBackdrop;
+            token.ThrowIfCancellationRequested();
+            _ = WashiUiAssets.SheetForSettings(twoColumns);
         }
-        catch (ObjectDisposedException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
-        var cts = new CancellationTokenSource();
-        _idlePrewarmCts = cts;
-        var token = cts.Token;
-        _idlePrewarmTask = Task.Run(async () =>
+        catch (Exception error)
         {
-            try
-            {
-                await Task.Delay(450, token).ConfigureAwait(false);
-                if (_isClosed)
-                    return;
-                WashiUiAssets.Preload(token);
-                if (_isClosed)
-                    return;
-                MatchSetupAssets.Preload(token);
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception error)
-            {
-                System.Diagnostics.Trace.TraceWarning($"Idle asset prewarm skipped: {error.Message}");
-            }
-            finally
-            {
-                Interlocked.CompareExchange(ref _idlePrewarmCts, null, cts);
-                cts.Dispose();
-            }
-        }, token);
+            System.Diagnostics.Trace.TraceWarning($"Settings prewarm skipped: {error.Message}");
+        }
     }
 
     private void DetachModel()
@@ -795,7 +770,12 @@ public partial class MainWindow : Window
         try
         {
             var token = request.Token;
-            await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() => InkMeter.Preload(token), token));
+            await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() =>
+            {
+                InkMeter.Preload(token);
+                token.ThrowIfCancellationRequested();
+                _ = WashiUiAssets.PauseSheet;
+            }, token));
             if (token.IsCancellationRequested)
                 return false;
 
