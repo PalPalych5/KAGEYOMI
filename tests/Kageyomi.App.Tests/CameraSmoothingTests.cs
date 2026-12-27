@@ -6,6 +6,7 @@ using Kageyomi.Rendering.Models;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class CameraSmoothingTests
 {
     private static readonly Size Viewport = new(900, 400);

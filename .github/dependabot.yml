@@ -1,0 +1,51 @@
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Moscow"
+    open-pull-requests-limit: 10
+    groups:
+      avalonia:
+        patterns:
+          - "Avalonia"
+          - "Avalonia.*"
+          - "AvaloniaUI.*"
+        update-types:
+          - "minor"
+          - "patch"
+      reactiveui:
+        patterns:
+          - "ReactiveUI*"
+        update-types:
+          - "minor"
+          - "patch"
+      testing:
+        patterns:
+          - "xunit*"
+          - "Microsoft.Testing.*"
+          - "coverlet.*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Moscow"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

@@ -79,7 +79,7 @@ public sealed class LanSetupPresentationTests
         Assert.Contains("Имя бойца", texts);
         Assert.Contains("Порт", texts);
         Assert.Contains("IP-адрес соперника", texts);
-        Assert.Contains("Адреса этого компьютера", texts);
+        Assert.Contains("{Binding AddressSectionTitle}", texts);
         Assert.Contains("Назад", texts);
         Assert.Contains("{Binding Subtitle}", texts);
         Assert.Contains("{Binding Title}", texts);
@@ -129,6 +129,9 @@ public sealed class LanSetupPresentationTests
 
         var list = Named(doc, "AddressList");
         Assert.Equal("{Binding AddressOptions}", Attr(list, "ItemsSource"));
+        Assert.NotNull(Named(doc, "NoInterfaceNotice"));
+        Assert.NotNull(Named(doc, "RefreshAddressesButton"));
+        Assert.DoesNotContain("HostPortSummary", XamlText, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding Address}\"", host.ToString(SaveOptions.DisableFormatting));
         Assert.Contains("Text=\"{Binding Descriptor}\"", host.ToString(SaveOptions.DisableFormatting));
         Assert.Contains("Click=\"OnCopyAddressClick\"", host.ToString(SaveOptions.DisableFormatting));
@@ -243,10 +246,10 @@ public sealed class LanSetupPresentationTests
             Assert.NotNull(image);
         }
 
-        // Пояснение перенесено к списку адресов компьютера сразу под его заголовком.
+        // Пояснение перенесено к списку адресов компьютера сразу под строкой заголовка.
         var addressPanel = Named(doc, "HostAddressesPanel");
         var addressChildren = addressPanel.Elements().Single().Elements().ToArray();
-        Assert.Equal("AddressHeading", addressChildren[0].Attribute(Xaml + "Name")?.Value);
+        Assert.Equal("AddressHeadingRow", addressChildren[0].Attribute(Xaml + "Name")?.Value);
         Assert.Equal("PageSubtitle", addressChildren[1].Attribute(Xaml + "Name")?.Value);
 
         // Поле порта на экране подключения компактное и центрировано относительно колонки.

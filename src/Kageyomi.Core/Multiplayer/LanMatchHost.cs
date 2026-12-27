@@ -30,6 +30,8 @@ namespace Kageyomi.Core.Multiplayer
       private NetworkStream? _stream;
       private CancellationTokenSource? _sessionCts;
       private Task? _receiveLoop;
+      private TaskCompletionSource? _disconnect;
+      private string? _disconnectReason;
 
       private NetworkSessionStatus _status = NetworkSessionStatus.Idle;
       private bool _isAccepting;
@@ -86,7 +88,7 @@ namespace Kageyomi.Core.Multiplayer
 
       public event Action? StateChanged;
       public event Action<NetworkResolvedTurn>? TurnResolved;
-      public event Action<string>? ChoiceRejected;
+      public event Action<string>? ChoiceRejected { add { } remove { } }
       public event Action? MatchReset;
       public event Action<string>? Disconnected;
 
@@ -107,6 +109,9 @@ namespace Kageyomi.Core.Multiplayer
             _listener = new TcpListener(bindAddress ?? IPAddress.Any, port);
             _listener.Start(backlog: 1);
             BoundPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            _disconnect = null;
+            _disconnectReason = null;
+            _receiveLoop = null;
             _status = NetworkSessionStatus.Listening;
             _isAccepting = false;
             _lastError = null;
@@ -434,35 +439,76 @@ namespace Kageyomi.Core.Multiplayer
          }
       }
 
-      public async Task DisconnectAsync(string? reason = null)
+      public Task DisconnectAsync(string? reason = null) =>
+          DisconnectAsync(reason, SendDisconnectAsync);
+
+      internal Task DisconnectAsync(string? reason, Func<NetworkStream, string?, Task> send)
       {
          NetworkStream? stream;
+         TaskCompletionSource completion;
          lock (_sync)
-            stream = _stream;
-
-         if (stream is not null)
          {
-            try
-            {
-               using var sendCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-               await TcpMessageFramer.WriteMessageAsync(
-                   stream,
-                   new NetworkEnvelope
-                   {
-                      Type = NetworkMessageType.Disconnect,
-                      Disconnect = new DisconnectPayload(reason ?? "Хост завершил сессию.")
-                   },
-                   _sendLock,
-                   sendCts.Token).ConfigureAwait(false);
-            }
-            catch
-            {
-               // Ошибка при закрытии не должна блокировать завершение сессии
-            }
+            // Не ждём собственное завершение из обработчика события или цикла чтения.
+            if (_status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
+               return Task.CompletedTask;
+            if (_disconnect is not null)
+               return _inReceiveLoop.Value ? Task.CompletedTask : _disconnect.Task;
+
+            stream = _stream;
+            _disconnectReason = reason ?? "Сессия завершена.";
+            completion = _disconnect = new(TaskCreationOptions.RunContinuationsAsynchronously);
          }
 
-         await TerminateSessionAsync(NetworkSessionStatus.Disconnected, reason ?? "Сессия завершена.").ConfigureAwait(false);
+         return DisconnectCoreAsync(stream, reason, completion, send);
       }
+
+      private async Task SendDisconnectAsync(NetworkStream stream, string? reason)
+      {
+         using var sendCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+         await TcpMessageFramer.WriteMessageAsync(
+             stream,
+             new NetworkEnvelope
+             {
+                Type = NetworkMessageType.Disconnect,
+                Disconnect = new DisconnectPayload(reason ?? "Хост завершил сессию.")
+             },
+             _sendLock,
+             sendCts.Token).ConfigureAwait(false);
+      }
+
+      private async Task DisconnectCoreAsync(NetworkStream? stream, string? reason, TaskCompletionSource completion,
+          Func<NetworkStream, string?, Task> send)
+      {
+         var outcome = NetworkSessionStatus.Disconnected;
+         try
+         {
+            if (stream is not null)
+               await send(stream, reason).ConfigureAwait(false);
+         }
+         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException ||
+             IsTransportAbort(ex))
+         {
+            // Уведомить уже отключившегося участника невозможно.
+         }
+         catch (Exception ex)
+         {
+            outcome = NetworkSessionStatus.Faulted;
+            reason = ex.Message;
+         }
+
+         try
+         {
+            await TerminateSessionAsync(outcome, reason ?? "Сессия завершена.", closing: completion).ConfigureAwait(false);
+         }
+         finally
+         {
+            completion.TrySetResult();
+         }
+      }
+
+      private static bool IsTransportAbort(Exception error) =>
+          error is IOException { InnerException: SocketException
+              { SocketErrorCode: SocketError.ConnectionAborted or SocketError.ConnectionReset } };
 
       public async ValueTask DisposeAsync()
       {
@@ -495,10 +541,20 @@ namespace Kageyomi.Core.Multiplayer
          {
             while (!token.IsCancellationRequested)
             {
-               var envelope = await TcpMessageFramer.ReadMessageAsync(stream, token).ConfigureAwait(false);
+               NetworkEnvelope? envelope;
+               try
+               {
+                  envelope = await TcpMessageFramer.ReadMessageAsync(stream, token).ConfigureAwait(false);
+               }
+               catch (IOException ex) when (IsTransportAbort(ex))
+               {
+                  await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}",
+                      source: stream, abortedRead: true).ConfigureAwait(false);
+                  return;
+               }
                if (envelope is null)
                {
-                  await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Клиент отключился.").ConfigureAwait(false);
+                  await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Клиент отключился.", source: stream).ConfigureAwait(false);
                   return;
                }
 
@@ -524,7 +580,7 @@ namespace Kageyomi.Core.Multiplayer
                   case NetworkMessageType.Disconnect:
                      await TerminateSessionAsync(
                          NetworkSessionStatus.Disconnected,
-                         envelope.Disconnect?.Reason ?? "Клиент покинул матч.").ConfigureAwait(false);
+                         envelope.Disconnect?.Reason ?? "Клиент покинул матч.", source: stream).ConfigureAwait(false);
                      return;
                }
             }
@@ -534,7 +590,7 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}", source: stream).ConfigureAwait(false);
          }
          finally
          {
@@ -818,7 +874,8 @@ namespace Kageyomi.Core.Multiplayer
               _sendLock,
               token);
 
-      private async Task TerminateSessionAsync(NetworkSessionStatus status, string reason)
+      private async Task TerminateSessionAsync(NetworkSessionStatus status, string reason,
+          NetworkStream? source = null, bool abortedRead = false, TaskCompletionSource? closing = null)
       {
          TcpListener? listener;
          TcpClient? client;
@@ -828,6 +885,17 @@ namespace Kageyomi.Core.Multiplayer
 
          lock (_sync)
          {
+            if ((closing is not null && closing != _disconnect) ||
+                (source is not null && source != _stream))
+               return;
+
+            // Выбираем исход под тем же lock, что и запрос отключения.
+            if (abortedRead && _disconnectReason is not null)
+            {
+               status = NetworkSessionStatus.Disconnected;
+               reason = _disconnectReason;
+            }
+
             bool alreadyTerminated = _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted;
             notify = !alreadyTerminated;
             if (!alreadyTerminated)

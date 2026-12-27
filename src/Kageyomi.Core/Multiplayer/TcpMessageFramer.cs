@@ -37,6 +37,7 @@ namespace Kageyomi.Core.Multiplayer
          await sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
          try
          {
+            cancellationToken.ThrowIfCancellationRequested();
             await stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
             await stream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
             await stream.FlushAsync(cancellationToken).ConfigureAwait(false);

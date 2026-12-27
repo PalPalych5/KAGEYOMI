@@ -16,6 +16,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AudioIntegrationTests : IDisposable
 {
     private readonly List<string> _paths = new();
@@ -576,7 +577,7 @@ public sealed class AudioIntegrationTests : IDisposable
         {
             if (DateTime.UtcNow >= deadline)
                 Assert.Fail("Условие не выполнилось за отведённое время.");
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
 

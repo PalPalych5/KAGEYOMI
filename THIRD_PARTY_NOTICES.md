@@ -53,7 +53,7 @@
 ### 3.2. Локально подключаемые материалы (не распространяются отдельно)
 
 Эти ресурсы не хранятся в публичном репозитории. Их получает и подготавливает
-`tools/audio/fetch_restricted_audio.py` с официальных страниц авторов при сборке
+`tools/Kageyomi.AudioTool` с официальных страниц авторов при подготовке релиза
 (или из локального кэша); сгенерированные WAV-файлы исключены из Git и
 встраиваются только в готовое приложение как часть игры.
 
@@ -75,25 +75,28 @@
 
 | Компонент | Версия | Лицензия | Правообладатель |
 | --- | --- | --- | --- |
-| .NET 10 Runtime | 10.0.x | MIT | .NET Foundation and Contributors |
-| Avalonia (`Desktop`, `Themes.Fluent`, `Skia`, `Win32`, `HarfBuzz`, `FreeDesktop`, `FreeDesktop.AtSpi`, `Native`, `X11`, `Remote.Protocol`) | 12.1.6 | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| .NET 11 Runtime | 11.0.x | MIT | .NET Foundation and Contributors |
+| Avalonia (`Desktop`, `Themes.Fluent`, `Skia`, `Win32`, `HarfBuzz`, `FreeDesktop`, `FreeDesktop.AtSpi`, `Native`, `X11`, `Remote.Protocol`) | 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
 | Avalonia.Angle.Windows.Natives / ANGLE (`av_libglesv2.dll`) | 2.1.27548.20260419 | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors (упаковка: The AvaloniaUI Project) |
 | SkiaSharp / SkiaSharp.NativeAssets.Win32 (`libSkiaSharp.dll`) | 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. |
 | Skia (нативная библиотека) | — | BSD-3-Clause | Copyright (c) 2011 Google Inc. |
 | HarfBuzzSharp / HarfBuzzSharp.NativeAssets.Win32 (`libHarfBuzzSharp.dll`) | 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. |
 | HarfBuzz (нативная библиотека) | — | Old MIT | Copyright (c) 2010-2022 Google, Inc. and others |
-| MicroCom.Runtime | 0.11.6 | MIT | Copyright 2021 © Nikita Tsukanov |
-| ReactiveUI.Avalonia | 12.0.3 | MIT | Copyright (c) .NET Foundation and Contributors |
-| ReactiveUI | 23.2.28 | MIT | Copyright (c) .NET Foundation and Contributors |
-| DynamicData | 9.4.31 | MIT | Copyright (c) Roland Pheasant 2011-2026 |
-| Splat (`Core`, `Builder`, `Logging`) | 19.4.1 | MIT | Copyright (c) .NET Foundation and Contributors |
-| System.Reactive | 6.1.0 | MIT | Copyright (c) .NET Foundation and Contributors. |
+| MicroCom.Runtime | 0.11.7 | MIT | Copyright 2021 © Nikita Tsukanov |
+| ReactiveUI.Avalonia | 12.1.9 | MIT | Copyright (c) .NET Foundation and Contributors |
+| ReactiveUI (`Core`) | 28.0.0 | MIT | Copyright (c) .NET Foundation and Contributors |
+| ReactiveUI.Binding (`Avalonia`) | 12.1.0 | MIT | Copyright (c) .NET Foundation and Contributors |
+| ReactiveUI.Primitives (`Core`, `Avalonia`) / ReactiveUI.Disposables | 10.2.3 | MIT | Copyright (c) .NET Foundation and Contributors |
+| ReactiveUI.SourceGenerators | 7.1.0 | MIT | Copyright (c) .NET Foundation and Contributors |
+| Splat (`Core`, `Builder`, `Logging`) | 22.0.1 | MIT | Copyright (c) .NET Foundation and Contributors |
 | Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. |
 | Microsoft.Extensions.Logging.Abstractions | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. |
 | Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT | © Microsoft Corporation. All rights reserved. |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Tom Deseyn |
+| NLayer *(только `tools/Kageyomi.AudioTool`, не включается в игру)* | 3.1.1 | MIT | Mark Heath, Andrew Ward |
+| NVorbis *(только `tools/Kageyomi.AudioTool`, не включается в игру)* | 0.10.5 | MIT | Andrew Ward |
 
-Примечание: `AvaloniaUI.DiagnosticsSupport` исключён из Release-сборки (`IncludeAssets=None`), `Avalonia.BuildServices` используется только на этапе сборки. Приведённый ниже текст MIT License применяется также к перечисленным MIT-компонентам с указанными в таблице правообладателями; для нативных библиотек SkiaSharp/HarfBuzzSharp дополнительные уведомления приведены в разделе 6.
+Примечание: `AvaloniaUI.DiagnosticsSupport` исключён из Release-сборки (`IncludeAssets=None`), `Avalonia.BuildServices` используется только на этапе сборки, а `NLayer` и `NVorbis` используются только консольной утилитой подготовки ресурсов `tools/Kageyomi.AudioTool` и не поставляются в `KAGEYOMI.exe`. Приведённый ниже текст MIT License применяется также к перечисленным MIT-компонентам с указанными в таблице правообладателями; для нативных библиотек SkiaSharp/HarfBuzzSharp дополнительные уведомления приведены в разделе 6.
 
 ## 5. Полные тексты применимых лицензий
 

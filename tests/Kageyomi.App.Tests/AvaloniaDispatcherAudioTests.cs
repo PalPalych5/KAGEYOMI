@@ -12,12 +12,7 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
-[CollectionDefinition("AvaloniaDispatcher", DisableParallelization = true)]
-public sealed class AvaloniaDispatcherCollection
-{
-}
-
-[Collection("AvaloniaDispatcher")]
+[Collection(AvaloniaUiTestCollection.Name)]
 public sealed class AvaloniaDispatcherAudioTests
 {
     [Fact]
@@ -86,7 +81,7 @@ public sealed class AvaloniaDispatcherAudioTests
             background.Start();
             Assert.True(background.Join(TimeSpan.FromSeconds(5)));
             Assert.Null(backgroundFailure);
-            await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
             Dispatcher.UIThread.Invoke(() =>
             {

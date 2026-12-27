@@ -9,7 +9,7 @@
 
 [![Release](https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat-square&color=B54A3C)](https://github.com/PalPalych5/KAGEYOMI/releases/latest)
 ![Platform](https://img.shields.io/badge/Platform-Windows-4786A3?style=flat-square)
-![.NET](https://img.shields.io/badge/.NET-10-756492?style=flat-square)
+![.NET](https://img.shields.io/badge/.NET-11-756492?style=flat-square)
 [![Build](https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&style=flat-square)](https://github.com/PalPalych5/KAGEYOMI/actions)
 
 <a href="https://github.com/PalPalych5/KAGEYOMI/releases/download/v1.0.0/KAGEYOMI-v1.0.0-win-x64.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-x64-B54A3C?style=for-the-badge&logo=github&logoColor=white" alt="Download for Windows" /></a>
@@ -93,35 +93,66 @@
 
 ## Разработка
 
-KAGEYOMI разработана на C# с использованием .NET 10 и Avalonia UI.
+KAGEYOMI разработана на C# с использованием .NET 11 и Avalonia UI.
 
 В основе проекта лежит детерминированная игровая симуляция, отделённая от визуального представления. Единая модель боя используется для проведения матчей, интерактивного прогнозирования и формирования записей повторов.
 
-<details>
-<summary><b>Сборка из исходного кода</b></summary>
+### Сборка из исходного кода
 
-Требуются .NET 10 SDK, Python 3.12 и uv.
+Временные публикации, серии скриншотов и экспериментальные копии проекта размещайте в отдельном каталоге внутри `$env:TEMP`. После проверки сохраните в `artifacts/` только итоговый отчёт и нужные для сравнения примеры. Удаляйте временный каталог после проверки сохранённых материалов. Уникальные исходники и аудиокэш храните отдельно от результатов сборки.
 
-Подготовка аудиоресурсов, распространяемых на условиях отдельных лицензий:
+Перед сменой SDK или переименованием проекта выполните `dotnet clean KAGEYOMI.slnx -c Debug` и `dotnet clean KAGEYOMI.slnx -c Release`. Старые каталоги `bin` и `obj` проверяйте отдельно. Правила `.gitignore` не очищают диск.
 
-```powershell
-uv run tools/audio/fetch_restricted_audio.py
-```
+#### Обычная сборка и запуск
 
-Сборка и запуск:
+Требуется только **.NET 11 SDK** (Visual Studio 2026, JetBrains Rider 2026.3+ или VS Code с C# Dev Kit). Python, `uv` и обращение к сайтам аудиоресурсов не нужны.
 
 ```powershell
 dotnet build KAGEYOMI.slnx -c Release
 dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 ```
 
-Запуск тестов:
+Запуск тестов (xUnit v3 + Microsoft.Testing.Platform v2):
 
 ```powershell
-dotnet test KAGEYOMI.slnx -c Release
+dotnet test --solution KAGEYOMI.slnx -c Release --report-trx --coverlet --coverlet-output-format cobertura
 ```
 
-</details>
+Решение `KAGEYOMI.slnx` можно открыть и запустить напрямую из IDE (F5) без предварительного запуска скриптов. Без трёх локально подключаемых треков игра запускается со всеми 20 встроенными звуками CC0, а сборка выводит информационное сообщение `KGY001`.
+
+#### Зависимости NuGet и lock-файлы
+
+Версии прямых NuGet-пакетов задаются централизованно в `Directory.Packages.props`. Для приложения и тестовых проектов (`Kageyomi.App`, `Kageyomi.App.Tests`, `Kageyomi.Core.Tests`) в репозитории хранятся файлы `packages.lock.json`, фиксирующие полный граф прямых и транзитивных зависимостей (включая `win-x64` для публикации).
+
+- Клонирование и обычная сборка: `dotnet build KAGEYOMI.slnx -c Release`
+- Строгое восстановление зафиксированных зависимостей (как в CI):
+  ```powershell
+  dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+  ```
+- Обновление NuGet-пакета: измените версию в `Directory.Packages.props`, затем обновите lock-файлы:
+  ```powershell
+  dotnet restore KAGEYOMI.slnx --force-evaluate
+  ```
+- Проверка перед коммитом изменений зависимостей:
+  ```powershell
+  dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+  dotnet build KAGEYOMI.slnx -c Release --no-restore
+  dotnet test KAGEYOMI.slnx -c Release --no-build
+  ```
+
+#### Полный саундтрек и публикация релиза
+
+Три аудиоресурса с ограниченной лицензией не хранятся в публичном репозитории (см. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Для локальной сборки с полным саундтреком и для **любой** команды `dotnet publish` используется встроенная утилита на .NET 11 (`tools/Kageyomi.AudioTool`); Python и `uv` больше не требуются:
+
+```powershell
+dotnet run --project tools/Kageyomi.AudioTool -c Release
+dotnet restore KAGEYOMI.slnx --locked-mode
+dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o publish/stage
+```
+
+Необязательные Python-скрипты в `tools/assets`, `tools/branding`, `tools/main-menu` и `tools/audio/prepare_audio_assets.py` предназначены только для офлайн-подготовки контента и не участвуют в сборке, тестировании и публикации игры.
+
+Флаг `--no-restore` при публикации повторно использует уже проверенный в `--locked-mode` граф зависимостей. Свойство `<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>` в `Kageyomi.App.csproj` обеспечивает одинаковый граф зависимостей и загрузку `ILLink.RoslynAnalyzer.dll` как при обычной сборке, так и при публикации; при обновлении патч-версии .NET 11 SDK, изменяющей версию `Microsoft.NET.ILLink.Tasks`, обновите lock-файлы командой `dotnet restore KAGEYOMI.slnx --force-evaluate`.
 
 ### Документация
 

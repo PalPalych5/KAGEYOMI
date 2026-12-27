@@ -44,10 +44,10 @@ public sealed class AudioLoadingTests
         try
         {
             var tasks = Enumerable.Range(0, 6)
-                .Select(_ => repository.LoadAsync(path))
+                .Select(_ => repository.LoadAsync(path, TestContext.Current.CancellationToken))
                 .ToArray();
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.Equal(1, provider.OpenCount(path));
 
             release.Set();
@@ -56,7 +56,7 @@ public sealed class AudioLoadingTests
             Assert.Same(results[0], results[1]);
             Assert.Equal(1, provider.OpenCount(path));
 
-            var cached = await repository.LoadAsync(path);
+            var cached = await repository.LoadAsync(path, TestContext.Current.CancellationToken);
             Assert.Same(results[0], cached);
             Assert.Equal(1, provider.OpenCount(path));
         }
@@ -77,15 +77,15 @@ public sealed class AudioLoadingTests
         long now = 0;
         using var repository = new AudioClipRepository(provider, () => now);
 
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(1, provider.OpenCount(path));
 
         now += AudioClipRepository.BaseRetryDelayMs;
-        var clip = await repository.LoadAsync(path);
+        var clip = await repository.LoadAsync(path, TestContext.Current.CancellationToken);
         Assert.NotNull(clip);
         Assert.Equal(2, provider.OpenCount(path));
 
-        Assert.Same(clip, await repository.LoadAsync(path));
+        Assert.Same(clip, await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(2, provider.OpenCount(path));
     }
 
@@ -99,29 +99,29 @@ public sealed class AudioLoadingTests
         long now = 0;
         using var repository = new AudioClipRepository(provider, () => now);
 
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(1, provider.OpenCount(path));
 
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(1, provider.OpenCount(path));
 
         now += AudioClipRepository.BaseRetryDelayMs - 1;
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(1, provider.OpenCount(path));
 
         now += 1;
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(2, provider.OpenCount(path));
 
         now += AudioClipRepository.BaseRetryDelayMs;
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(2, provider.OpenCount(path));
 
         now += AudioClipRepository.BaseRetryDelayMs;
-        var clip = await repository.LoadAsync(path);
+        var clip = await repository.LoadAsync(path, TestContext.Current.CancellationToken);
         Assert.NotNull(clip);
         Assert.Equal(3, provider.OpenCount(path));
-        Assert.Same(clip, await repository.LoadAsync(path));
+        Assert.Same(clip, await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(3, provider.OpenCount(path));
     }
 
@@ -152,8 +152,8 @@ public sealed class AudioLoadingTests
         using var repository = new AudioClipRepository(provider);
         try
         {
-            var shared = repository.LoadAsync(path);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            var shared = repository.LoadAsync(path, TestContext.Current.CancellationToken);
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             using var cancellation = new CancellationTokenSource();
             var waiter = repository.LoadAsync(path, cancellation.Token);
@@ -187,14 +187,14 @@ public sealed class AudioLoadingTests
         var repository = new AudioClipRepository(provider);
         try
         {
-            var loadTask = repository.LoadAsync(path);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            var loadTask = repository.LoadAsync(path, TestContext.Current.CancellationToken);
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             repository.Dispose();
             release.Set();
 
             Assert.Null(await loadTask);
-            Assert.Null(await repository.LoadAsync(path));
+            Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -211,11 +211,11 @@ public sealed class AudioLoadingTests
         long now = 0;
         using var repository = new AudioClipRepository(provider, () => now);
 
-        Assert.Null(await repository.LoadAsync(path));
+        Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
 
         provider.AddConstantWave(path, 1000, frames: 50, sampleRate: 8000);
         now += AudioClipRepository.BaseRetryDelayMs;
-        Assert.NotNull(await repository.LoadAsync(path));
+        Assert.NotNull(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(2, provider.OpenCount(path));
     }
 
@@ -243,7 +243,7 @@ public sealed class AudioLoadingTests
             director.SetMusic(AudioMusicTrack.Menu);
             watch.Stop();
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.True(watch.ElapsedMilliseconds < 200, $"SetMusic blocked for {watch.ElapsedMilliseconds} ms.");
             Assert.NotEqual(Environment.CurrentManagedThreadId, openThreadId);
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
@@ -289,10 +289,10 @@ public sealed class AudioLoadingTests
             await director.WaitForPendingLoadsAsync();
             director.Apply(new AudioSettings(100, 100, 100, 100, 100));
             director.SetMusic(AudioMusicTrack.Menu);
-            Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.SetMusic(AudioMusicTrack.Battle);
-            Assert.True(battleEntered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(battleEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             battleRelease.Set();
             Assert.True(
                 SpinWait.SpinUntil(() => director.Mixer.ActiveVoiceCount == 1, TimeSpan.FromSeconds(2)),
@@ -346,10 +346,10 @@ public sealed class AudioLoadingTests
             await director.WaitForPendingLoadsAsync();
             director.Apply(new AudioSettings(100, 100, 100, 100, 100));
             director.SetAmbience(AudioAmbienceTrack.Menu);
-            Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.SetAmbience(AudioAmbienceTrack.Battle);
-            Assert.True(battleEntered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(battleEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             battleRelease.Set();
             Assert.True(
                 SpinWait.SpinUntil(() => director.Mixer.ActiveVoiceCount == 1, TimeSpan.FromSeconds(2)),
@@ -398,7 +398,7 @@ public sealed class AudioLoadingTests
             director.PlayCombat(AudioCombatCue.HitLight);
             watch.Stop();
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.True(watch.ElapsedMilliseconds < 200, $"Cue request blocked for {watch.ElapsedMilliseconds} ms.");
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
 
@@ -521,7 +521,7 @@ public sealed class AudioLoadingTests
         try
         {
             director.SetMusic(AudioMusicTrack.Menu);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
 
             director.Dispose();
             release.Set();

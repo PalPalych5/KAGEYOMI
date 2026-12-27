@@ -46,7 +46,7 @@ public sealed class TrainingModeTests
             PlayerId.Player2, DecisionChoice.StartMove("wait")).IsValid);
         Assert.True(session.CanResolve);
 
-        await session.ResolveAsync();
+        await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.False(session.IsFinished);
         Assert.False(session.IsHandoff);

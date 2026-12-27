@@ -21,7 +21,7 @@ public sealed class ReplayViewModelTests
         Assert.True(session.AcceptHandoff());
         Assert.True(session.SubmitChoice(window.TurnIndex, window.FrameIndex,
             PlayerId.Player2, DecisionChoice.StartMove("wait")).IsValid);
-        await session.ResolveAsync();
+        await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         var record = Assert.IsType<MatchRecord>(adapter.GetMatchRecordCopy());
         var final = session.Snapshot;

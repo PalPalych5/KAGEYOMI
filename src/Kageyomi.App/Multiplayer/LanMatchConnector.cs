@@ -22,8 +22,11 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
     private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;
 
-    public LanMatchConnector() : this(EstablishDefaultAsync)
+    internal event Action<int>? HostListening;
+
+    public LanMatchConnector()
     {
+        _establishSession = EstablishDefaultAsync;
     }
 
     internal LanMatchConnector(Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> establishSession)
@@ -81,7 +84,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         }
     }
 
-    private static async Task<INetworkMatchSession> EstablishDefaultAsync(
+    private async Task<INetworkMatchSession> EstablishDefaultAsync(
         LanEndpointSettings settings,
         CancellationToken cancellationToken)
     {
@@ -93,6 +96,14 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                 var host = new LanMatchHost(settings.PlayerName);
                 created = host;
                 host.StartListening(IPAddress.Any, settings.Port);
+                try
+                {
+                    HostListening?.Invoke(host.BoundPort);
+                }
+                catch
+                {
+                    // Наблюдательный хук не должен срывать установление соединения.
+                }
                 await host.AcceptClientAsync(cancellationToken).ConfigureAwait(false);
                 return host;
             }
@@ -162,16 +173,25 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 
     internal static string MapConnectionError(LanSetupMode mode, int port, Exception error)
     {
-        if (error is SocketException socketError)
+        var socketError = error as SocketException
+                          ?? (error as IOException)?.InnerException as SocketException;
+        if (socketError is not null)
         {
             return socketError.SocketErrorCode switch
             {
-                SocketError.AddressAlreadyInUse => $"Порт {port} уже занят. Выберите другой порт.",
-                SocketError.AccessDenied => $"Нет прав для использования порта {port}.",
-                SocketError.ConnectionRefused => "Хост не отвечает или порт закрыт. Проверьте адрес и порт.",
+                SocketError.AddressAlreadyInUse =>
+                    $"Порт {port} уже занят другим приложением. Выберите другой порт.",
+                SocketError.AccessDenied => mode == LanSetupMode.Host
+                    ? $"Нет прав для открытия порта {port} (порт может быть зарезервирован системой или ограничен политикой безопасности). Попробуйте другой порт."
+                    : $"Система отклонила подключение к порту {port}. Проверьте права доступа, порт и правила сетевой безопасности.",
+                SocketError.ConnectionRefused =>
+                    $"Хост не принимает подключения на порту {port}. Убедитесь, что соперник создал матч и указал этот же порт.",
                 SocketError.HostNotFound or SocketError.HostUnreachable or SocketError.NetworkUnreachable =>
-                    "Не удалось достичь указанного адреса в сети.",
-                SocketError.TimedOut => "Истекло время ожидания ответа от соперника.",
+                    "Не удалось достичь хоста в сети. Проверьте IP-адрес и убедитесь, что оба компьютера в одной сети.",
+                SocketError.NetworkDown or SocketError.NetworkReset or SocketError.AddressNotAvailable =>
+                    "Сетевой интерфейс недоступен или был отключён. Проверьте подключение к сети и попробуйте снова.",
+                SocketError.TimedOut =>
+                    "Истекло время ожидания подключения. Проверьте IP-адрес, порт, общую сеть и правила брандмауэра.",
                 SocketError.ConnectionReset or SocketError.ConnectionAborted =>
                     "Соединение было прервано во время установки связи.",
                 _ => mode == LanSetupMode.Host
@@ -181,7 +201,13 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         }
 
         if (error is OperationCanceledException or TimeoutException)
-            return "Истекло время ожидания ответа от соперника.";
+            return "Истекло время ожидания подключения. Проверьте IP-адрес, порт, общую сеть и правила брандмауэра.";
+
+        if (error is ArgumentOutOfRangeException)
+            return "Указан некорректный порт. Используйте значение от 1 до 65535.";
+
+        if (error is ArgumentException)
+            return "Указан некорректный IP-адрес хоста.";
 
         if (error is EndOfStreamException)
             return "Соперник закрыл соединение во время рукопожатия.";

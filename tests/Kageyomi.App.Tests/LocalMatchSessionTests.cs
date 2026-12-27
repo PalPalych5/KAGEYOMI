@@ -67,7 +67,7 @@ public sealed class LocalMatchSessionTests
 
         Assert.True(session.CanResolve);
 
-        var firstTurn = await session.ResolveAsync();
+        var firstTurn = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(6, firstTurn.FrameSnapshots.Count);
         Assert.Equal(6, session.Snapshot.FrameIndex);
@@ -91,7 +91,7 @@ public sealed class LocalMatchSessionTests
         Assert.False(session.IsHandoff);
         Assert.True(session.CanResolve);
 
-        var secondTurn = await session.ResolveAsync();
+        var secondTurn = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(4, secondTurn.FrameSnapshots.Count);
         Assert.Equal(10, session.Snapshot.FrameIndex);
@@ -139,7 +139,7 @@ public sealed class LocalMatchSessionTests
             PlayerId.Player2,
             DecisionChoice.StartMove("wait")).IsValid);
 
-        await session.ResolveAsync();
+        await session.ResolveAsync(TestContext.Current.CancellationToken);
         Assert.True(session.IsHandoff);
         Assert.True(session.AcceptHandoff());
 
@@ -181,7 +181,7 @@ public sealed class LocalMatchSessionTests
                     DecisionChoice.StartMove("wait")).IsValid);
             }
 
-            var result = await session.ResolveAsync();
+            var result = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(6, result.FrameSnapshots.Count);
 
@@ -212,7 +212,7 @@ public sealed class LocalMatchSessionTests
             PlayerId.Player2,
             DecisionChoice.StartMove("wait")).IsValid);
 
-        var result = await session.ResolveAsync();
+        var result = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             SimulationStopReason.MatchFinished,
@@ -262,7 +262,7 @@ public sealed class LocalMatchSessionTests
         Assert.True(session.CanResolve);
 
         // После отмены расчёт можно повторить.
-        await session.ResolveAsync();
+        await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(6, session.Snapshot.FrameIndex);
     }
@@ -289,7 +289,7 @@ public sealed class LocalMatchSessionTests
         Assert.True(Submit(session, PlayerId.Player1, choices[0].Choice).IsValid);
         Assert.True(session.AcceptHandoff());
         Assert.True(Submit(session, PlayerId.Player2, choices[1].Choice).IsValid);
-        var actual = await session.ResolveAsync();
+        var actual = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(actual.FrameSnapshots.Count, predicted.FrameSnapshots.Count);
         for (int i = 0; i < actual.FrameSnapshots.Count; i++)
@@ -374,7 +374,7 @@ public sealed class LocalMatchSessionTests
             DecisionChoice.ReactWithDI(DIDirection.DownRight)).IsValid);
         Assert.True(session.CanResolve);
 
-        var result = await session.ResolveAsync();
+        var result = await session.ResolveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(DIDirection.UpLeft, result.FinalSnapshot.Player1.DISelection);
         Assert.Equal(DIDirection.DownRight, result.FinalSnapshot.Player2.DISelection);
@@ -395,7 +395,7 @@ public sealed class LocalMatchSessionTests
         Assert.True(Submit(finished, PlayerId.Player1, DecisionChoice.StartMove("wait")).IsValid);
         Assert.True(finished.AcceptHandoff());
         Assert.True(Submit(finished, PlayerId.Player2, DecisionChoice.StartMove("wait")).IsValid);
-        await finished.ResolveAsync();
+        await finished.ResolveAsync(TestContext.Current.CancellationToken);
         Assert.True(finished.IsFinished);
         Assert.Throws<InvalidOperationException>(() => finished.Predict(
         [

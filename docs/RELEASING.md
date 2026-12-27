@@ -39,13 +39,12 @@
 3. Выполните локальную проверку сборки, тестов и single-file публикации:
    ```powershell
    # 1. Получить локальные аудиоресурсы с ограниченной лицензией (не коммитятся)
-   uv run tools/audio/fetch_restricted_audio.py
+   dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+   dotnet run --project tools/Kageyomi.AudioTool -c Release --no-restore
    # 2. Сборка, тесты и single-file публикация
-   dotnet clean KAGEYOMI.slnx --configuration Release
-   dotnet restore KAGEYOMI.slnx
-   dotnet build KAGEYOMI.slnx --configuration Release --no-restore
+   dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
    dotnet test KAGEYOMI.slnx --configuration Release --no-build
-   dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 -o publish/stage
+   dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -p:ContinuousIntegrationBuild=true -o publish/stage
    ```
    Убедитесь, что в выходном каталоге находится ровно один файл `KAGEYOMI.exe` (без `.pdb` и `*Tests*`), а при запуске вне репозитория он имеет корректную версию в `VersionInfo`.
 4. Отправьте `release/vX.Y.Z` в `origin` и откройте Release PR из `release/vX.Y.Z` непосредственно в `main` (промежуточное объединение в `develop` не требуется).

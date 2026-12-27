@@ -25,6 +25,34 @@ public sealed class LanIntegrationTests
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
+    private static async Task ObserveTaskAsync(Task? task)
+    {
+        if (task is null)
+            return;
+
+        try
+        {
+            await task;
+        }
+        catch
+        {
+            // Гарантируем завершение отменённой или сбойной задачи до DisposeAsync коннектора.
+        }
+    }
+
+    private static async Task<int> AwaitListeningOrFaultAsync(
+        Task<int> listeningTask,
+        Task connectTask,
+        CancellationToken cancellationToken)
+    {
+        var completed = await Task.WhenAny(listeningTask, connectTask)
+            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        if (completed == connectTask)
+            await connectTask;
+
+        return await listeningTask;
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 4000, string? message = null)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
@@ -32,7 +60,7 @@ public sealed class LanIntegrationTests
         {
             if (condition())
                 return;
-            await Task.Delay(15);
+            await Task.Delay(15, TestContext.Current.CancellationToken);
         }
 
         Assert.True(condition(), message ?? "Условие не выполнено до истечения таймаута.");
@@ -48,9 +76,21 @@ public sealed class LanIntegrationTests
         var port = host.BoundPort;
 
         var client = new LanMatchClient(clientName);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await Task.WhenAll(host.AcceptClientAsync(cts.Token), client.ConnectAsync("127.0.0.1", port, cts.Token));
-        return (host, client);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            await Task.WhenAll(
+                host.AcceptClientAsync(cts.Token),
+                client.ConnectAsync("127.0.0.1", port, cts.Token));
+            return (host, client);
+        }
+        catch
+        {
+            await using var releaseHost = host;
+            await using var releaseClient = client;
+            throw;
+        }
     }
 
     private static DecisionChoice WaitChoice() => DecisionChoice.StartMove("wait");
@@ -68,30 +108,36 @@ public sealed class LanIntegrationTests
     [Fact]
     public async Task LanMatchConnector_ConnectsLoopbackAndTransfersOwnership()
     {
-        var port = GetFreeTcpPort();
         await using var hostConnector = new LanMatchConnector();
         await using var clientConnector = new LanMatchConnector();
+        var listeningPort = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hostConnector.HostListening += port => listeningPort.TrySetResult(port);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var hostSettings = new LanEndpointSettings(LanSetupMode.Host, "Алиса", string.Empty, port);
-        var joinSettings = new LanEndpointSettings(LanSetupMode.Join, "Боб", "127.0.0.1", port);
-
-        await Task.WhenAll(
-            hostConnector.ConnectAsync(hostSettings, cts.Token),
-            Task.Run(async () =>
-            {
-                await Task.Delay(50, cts.Token);
-                await clientConnector.ConnectAsync(joinSettings, cts.Token);
-            }, cts.Token));
-
-        Assert.True(hostConnector.TryTakeEstablishedSession(out var hostSession));
-        Assert.True(clientConnector.TryTakeEstablishedSession(out var clientSession));
-        Assert.NotNull(hostSession);
-        Assert.NotNull(clientSession);
-        Assert.False(hostConnector.TryTakeEstablishedSession(out _));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        Task? hostTask = null;
+        Task? clientTask = null;
+        INetworkMatchSession? hostSession = null;
+        INetworkMatchSession? clientSession = null;
 
         try
         {
+            hostTask = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Алиса", string.Empty, 0),
+                cts.Token);
+            var port = await AwaitListeningOrFaultAsync(listeningPort.Task, hostTask, cts.Token);
+            clientTask = clientConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Join, "Боб", "127.0.0.1", port),
+                cts.Token);
+
+            await Task.WhenAll(hostTask, clientTask);
+
+            Assert.True(hostConnector.TryTakeEstablishedSession(out hostSession));
+            Assert.True(clientConnector.TryTakeEstablishedSession(out clientSession));
+            Assert.NotNull(hostSession);
+            Assert.NotNull(clientSession);
+            Assert.False(hostConnector.TryTakeEstablishedSession(out _));
+
             Assert.Equal(NetworkSessionStatus.InMatch, hostSession!.Status);
             Assert.Equal(NetworkSessionStatus.InMatch, clientSession!.Status);
             Assert.Equal("Алиса", hostSession.HostPlayerName);
@@ -101,27 +147,43 @@ public sealed class LanIntegrationTests
         }
         finally
         {
-            await hostSession!.DisposeAsync();
-            await clientSession!.DisposeAsync();
+            cts.Cancel();
+            await ObserveTaskAsync(hostTask);
+            await ObserveTaskAsync(clientTask);
+            if (hostSession is not null)
+                await hostSession.DisposeAsync();
+            if (clientSession is not null)
+                await clientSession.DisposeAsync();
         }
     }
 
     [Fact]
     public async Task LanMatchConnector_CancellationReleasesPort()
     {
-        var port = GetFreeTcpPort();
         await using var hostConnector = new LanMatchConnector();
-        using var cts = new CancellationTokenSource();
+        var listeningPort = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hostConnector.HostListening += port => listeningPort.TrySetResult(port);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task? connectTask = null;
+        int port;
 
-        var connectTask = hostConnector.ConnectAsync(
-            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
-            cts.Token);
+        try
+        {
+            connectTask = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 0),
+                cts.Token);
 
-        await Task.Delay(80);
-        cts.Cancel();
+            port = await AwaitListeningOrFaultAsync(listeningPort.Task, connectTask, TestContext.Current.CancellationToken);
+            cts.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask);
-        Assert.False(hostConnector.TryTakeEstablishedSession(out _));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask);
+            Assert.False(hostConnector.TryTakeEstablishedSession(out _));
+        }
+        finally
+        {
+            cts.Cancel();
+            await ObserveTaskAsync(connectTask);
+        }
 
         // Порт должен быть освобождён сразу после отмены.
         using var probe = new TcpListener(IPAddress.Loopback, port);
@@ -134,7 +196,8 @@ public sealed class LanIntegrationTests
     {
         var closedPort = GetFreeTcpPort();
         await using var joinConnector = new LanMatchConnector();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
 
         var ex = await Assert.ThrowsAsync<LanConnectionException>(() =>
             joinConnector.ConnectAsync(
@@ -154,6 +217,168 @@ public sealed class LanIntegrationTests
             7777,
             new SocketException((int)SocketError.AddressAlreadyInUse));
         Assert.Contains("7777", mappedBusy);
+        Assert.Contains("занят", mappedBusy);
+
+        var mappedRefused = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new SocketException((int)SocketError.ConnectionRefused));
+        Assert.Contains("7777", mappedRefused);
+
+        var mappedAccessHost = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Host,
+            7777,
+            new SocketException((int)SocketError.AccessDenied));
+        Assert.Contains("7777", mappedAccessHost);
+        Assert.Contains("безопасности", mappedAccessHost, StringComparison.OrdinalIgnoreCase);
+
+        var mappedAccessJoin = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new SocketException((int)SocketError.AccessDenied));
+        Assert.Contains("7777", mappedAccessJoin);
+        Assert.Contains("безопасности", mappedAccessJoin, StringComparison.OrdinalIgnoreCase);
+
+        var mappedUnreachable = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new SocketException((int)SocketError.HostUnreachable));
+        Assert.Contains("одной сети", mappedUnreachable, StringComparison.OrdinalIgnoreCase);
+
+        var mappedDown = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new IOException("iface down", new SocketException((int)SocketError.NetworkDown)));
+        Assert.Contains("интерфейс", mappedDown, StringComparison.OrdinalIgnoreCase);
+
+        var mappedTimeout = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new TimeoutException());
+        Assert.Contains("время ожидания", mappedTimeout, StringComparison.OrdinalIgnoreCase);
+
+        var mappedBadPort = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            0,
+            new ArgumentOutOfRangeException("port"));
+        Assert.Contains("порт", mappedBadPort, StringComparison.OrdinalIgnoreCase);
+
+        var mappedBadIp = LanMatchConnector.MapConnectionError(
+            LanSetupMode.Join,
+            7777,
+            new ArgumentException("bad ip"));
+        Assert.Contains("IP-адрес", mappedBadIp, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_ConnectsViaDiscoveredLocalAddressOrLoopback()
+    {
+        var candidates = LanSetupRules.DiscoverLocalAddressCandidates();
+        var target = candidates.FirstOrDefault()?.Address ?? LanSetupRules.LoopbackAddress;
+
+        await using var hostConnector = new LanMatchConnector();
+        await using var clientConnector = new LanMatchConnector();
+        var listeningPort = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hostConnector.HostListening += port => listeningPort.TrySetResult(port);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        Task? hostTask = null;
+        Task? clientTask = null;
+        INetworkMatchSession? hostSession = null;
+        INetworkMatchSession? clientSession = null;
+
+        try
+        {
+            hostTask = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 0),
+                cts.Token);
+            var port = await AwaitListeningOrFaultAsync(listeningPort.Task, hostTask, cts.Token);
+            clientTask = clientConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Join, "Гость", target, port),
+                cts.Token);
+
+            await Task.WhenAll(hostTask, clientTask);
+
+            Assert.True(hostConnector.TryTakeEstablishedSession(out hostSession));
+            Assert.True(clientConnector.TryTakeEstablishedSession(out clientSession));
+            Assert.Equal(NetworkSessionStatus.InMatch, hostSession!.Status);
+            Assert.Equal(NetworkSessionStatus.InMatch, clientSession!.Status);
+        }
+        finally
+        {
+            cts.Cancel();
+            await ObserveTaskAsync(hostTask);
+            await ObserveTaskAsync(clientTask);
+            if (hostSession is not null)
+                await hostSession.DisposeAsync();
+            if (clientSession is not null)
+                await clientSession.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LanMatchConnector_CanReopenSamePortAfterCancelAndAcceptClient()
+    {
+        await using var hostConnector = new LanMatchConnector();
+        await using var clientConnector = new LanMatchConnector();
+        var firstListening = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondListening = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempt = 0;
+        hostConnector.HostListening += boundPort =>
+        {
+            if (Interlocked.Increment(ref attempt) == 1)
+                firstListening.TrySetResult(boundPort);
+            else
+                secondListening.TrySetResult(boundPort);
+        };
+
+        using var firstCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var secondCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        secondCts.CancelAfter(TimeSpan.FromSeconds(5));
+        Task? firstWait = null;
+        Task? reopenTask = null;
+        Task? joinTask = null;
+        INetworkMatchSession? hostSession = null;
+        INetworkMatchSession? clientSession = null;
+
+        try
+        {
+            firstWait = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 0),
+                firstCts.Token);
+            var port = await AwaitListeningOrFaultAsync(firstListening.Task, firstWait, TestContext.Current.CancellationToken);
+            firstCts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => firstWait);
+
+            reopenTask = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+                secondCts.Token);
+            var reopenedPort = await AwaitListeningOrFaultAsync(secondListening.Task, reopenTask, secondCts.Token);
+            Assert.Equal(port, reopenedPort);
+
+            joinTask = clientConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Join, "Гость", LanSetupRules.LoopbackAddress, port),
+                secondCts.Token);
+
+            await Task.WhenAll(reopenTask, joinTask);
+
+            Assert.True(hostConnector.TryTakeEstablishedSession(out hostSession));
+            Assert.True(clientConnector.TryTakeEstablishedSession(out clientSession));
+            Assert.Equal(NetworkSessionStatus.InMatch, hostSession!.Status);
+            Assert.Equal(NetworkSessionStatus.InMatch, clientSession!.Status);
+        }
+        finally
+        {
+            firstCts.Cancel();
+            secondCts.Cancel();
+            await ObserveTaskAsync(firstWait);
+            await ObserveTaskAsync(reopenTask);
+            await ObserveTaskAsync(joinTask);
+            if (hostSession is not null)
+                await hostSession.DisposeAsync();
+            if (clientSession is not null)
+                await clientSession.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -181,7 +406,7 @@ public sealed class LanIntegrationTests
 
             // Хост отправляет Wait; клиент ещё не готов.
             var window = hostVm.Snapshot.ActiveDecisionWindow!;
-            var hostSubmit = await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice());
+            var hostSubmit = await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken);
             Assert.True(hostSubmit.IsValid);
 
             await WaitUntilAsync(() => clientVm.IsOpponentReady, message: "Клиент должен увидеть готовность соперника.");
@@ -191,7 +416,7 @@ public sealed class LanIntegrationTests
             Assert.True(clientVm.CanEdit);
 
             // Клиент отправляет Step -> возникает асимметричное окно (только у одного бойца).
-            var clientSubmit = await clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice());
+            var clientSubmit = await clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice(), TestContext.Current.CancellationToken);
             Assert.True(clientSubmit.IsValid);
 
             await WaitUntilAsync(
@@ -242,8 +467,8 @@ public sealed class LanIntegrationTests
         // Реальное LAN-рукопожатие и несимметричное окно после Wait/Step.
         var window = hostAdapter.CurrentWindow!;
         var validations = await Task.WhenAll(
-            hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
-            clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice()));
+            hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken),
+            clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice(), TestContext.Current.CancellationToken));
         Assert.All(validations, validation => Assert.True(validation.IsValid));
         await WaitUntilAsync(() => hostAdapter.Snapshot.FrameIndex == 6 &&
             clientAdapter.Snapshot.FrameIndex == 6);
@@ -252,7 +477,7 @@ public sealed class LanIntegrationTests
 
         window = hostAdapter.CurrentWindow!;
         Assert.True((await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex,
-            PlayerId.Player1, WaitChoice())).IsValid);
+            PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken)).IsValid);
         await WaitUntilAsync(() => hostAdapter.Snapshot.MatchStatus == MatchStatus.Finished &&
             clientAdapter.Snapshot.MatchStatus == MatchStatus.Finished);
 
@@ -280,9 +505,9 @@ public sealed class LanIntegrationTests
         Assert.Same(hostAdapter.Snapshot, hostReplay.CurrentFrame);
         Assert.Same(clientAdapter.Snapshot, clientReplay.CurrentFrame);
 
-        await hostAdapter.RequestRematchAsync();
+        await hostAdapter.RequestRematchAsync(TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => clientAdapter.OpponentRematchRequested);
-        await clientAdapter.RequestRematchAsync();
+        await clientAdapter.RequestRematchAsync(TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => hostAdapter.Snapshot.FrameIndex == 0 &&
             clientAdapter.Snapshot.FrameIndex == 0);
         foreach (var adapter in new[] { hostAdapter, clientAdapter })
@@ -331,7 +556,7 @@ public sealed class LanIntegrationTests
             Assert.True(hostModel.Results!.CanReplay);
             Assert.True(clientModel.Results!.CanReplay);
 
-            await hostBattle.RequestRematchAsync();
+            await hostBattle.RequestRematchAsync(TestContext.Current.CancellationToken);
             await WaitUntilAsync(() => clientBattle.OpponentRematchRequested);
             Assert.True(hostModel.TryOpenReplay());
             Assert.True(clientModel.TryOpenReplay());
@@ -344,7 +569,7 @@ public sealed class LanIntegrationTests
             hostReplay.TogglePlayback();
             clientReplay.TogglePlayback();
 
-            await clientBattle.RequestRematchAsync();
+            await clientBattle.RequestRematchAsync(TestContext.Current.CancellationToken);
             await WaitUntilAsync(() => hostModel.CurrentScreen == AppScreen.Battle &&
                 clientModel.CurrentScreen == AppScreen.Battle);
             Assert.False(hostReplay.IsPlaying);
@@ -382,8 +607,8 @@ public sealed class LanIntegrationTests
         {
             var window = hostVm.Snapshot.ActiveDecisionWindow!;
             await Task.WhenAll(
-                hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
-                clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()));
+                hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken),
+                clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice(), TestContext.Current.CancellationToken));
 
             await WaitUntilAsync(
                 () => hostVm.IsMatchFinished && clientVm.IsMatchFinished,
@@ -395,7 +620,7 @@ public sealed class LanIntegrationTests
             Assert.True(hostResults.CanRequestRematch);
 
             // Хост запрашивает реванш -> ждёт клиента.
-            await hostVm.RequestRematchAsync();
+            await hostVm.RequestRematchAsync(TestContext.Current.CancellationToken);
             hostResults.UpdateNetworkRematchState(hostVm.LocalRematchRequested, hostVm.OpponentRematchRequested, hostVm.IsDisconnected, hostVm.TurnError);
             await WaitUntilAsync(() => clientVm.OpponentRematchRequested);
             clientResults.UpdateNetworkRematchState(clientVm.LocalRematchRequested, clientVm.OpponentRematchRequested, clientVm.IsDisconnected, clientVm.TurnError);
@@ -405,7 +630,7 @@ public sealed class LanIntegrationTests
             Assert.Equal("Принять реванш", clientResults.RematchButtonLabel);
 
             // Клиент принимает реванш -> MatchReset у обоих.
-            await clientVm.RequestRematchAsync();
+            await clientVm.RequestRematchAsync(TestContext.Current.CancellationToken);
             await WaitUntilAsync(() => hostResetCount == 1 && clientResetCount == 1);
             Assert.False(hostVm.IsMatchFinished);
             Assert.False(clientVm.IsMatchFinished);
@@ -478,25 +703,48 @@ public sealed class LanIntegrationTests
     [Fact]
     public async Task LanMatchConnector_RapidCancelThenRehostOnSamePort_Succeeds()
     {
-        var port = GetFreeTcpPort();
         await using var hostConnector = new LanMatchConnector();
+        var firstListening = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondListening = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempt = 0;
+        hostConnector.HostListening += boundPort =>
+        {
+            if (Interlocked.Increment(ref attempt) == 1)
+                firstListening.TrySetResult(boundPort);
+            else
+                secondListening.TrySetResult(boundPort);
+        };
 
-        using var cts1 = new CancellationTokenSource();
-        var first = hostConnector.ConnectAsync(
-            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
-            cts1.Token);
-        await Task.Delay(50);
-        cts1.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        using var cts1 = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var cts2 = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task? first = null;
+        Task? second = null;
 
-        // Повторное создание матча на том же порту сразу после отмены не должно падать с AddressAlreadyInUse.
-        using var cts2 = new CancellationTokenSource();
-        var second = hostConnector.ConnectAsync(
-            new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
-            cts2.Token);
-        await Task.Delay(50);
-        cts2.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        try
+        {
+            first = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 0),
+                cts1.Token);
+            var port = await AwaitListeningOrFaultAsync(firstListening.Task, first, TestContext.Current.CancellationToken);
+            cts1.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+
+            // Повторное создание матча на том же порту сразу после отмены не должно падать с AddressAlreadyInUse.
+            second = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+                cts2.Token);
+            var reopenedPort = await AwaitListeningOrFaultAsync(secondListening.Task, second, TestContext.Current.CancellationToken);
+            Assert.Equal(port, reopenedPort);
+            cts2.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        }
+        finally
+        {
+            cts1.Cancel();
+            cts2.Cancel();
+            await ObserveTaskAsync(first);
+            await ObserveTaskAsync(second);
+        }
     }
 
     [Fact]
@@ -512,8 +760,8 @@ public sealed class LanIntegrationTests
         {
             var window = hostVm.Snapshot.ActiveDecisionWindow!;
             await Task.WhenAll(
-                hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()),
-                clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()));
+                hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken),
+                clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice(), TestContext.Current.CancellationToken));
 
             await WaitUntilAsync(() => hostVm.IsMatchFinished && clientVm.IsMatchFinished);
 
@@ -580,47 +828,90 @@ public sealed class LanIntegrationTests
             return secondSession;
         });
 
-        using var cts1 = new CancellationTokenSource();
-        using var cts2 = new CancellationTokenSource();
+        using var cts1 = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var cts2 = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var settings = new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 7777);
+        Task? first = null;
+        Task? second = null;
 
-        var first = connector.ConnectAsync(settings, cts1.Token);
-        await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            first = connector.ConnectAsync(settings, cts1.Token);
+            await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        cts1.Cancel();
-        // Запускаем вторую операцию немедленно, НЕ дожидаясь завершения первой.
-        var second = connector.ConnectAsync(settings, cts2.Token);
+            cts1.Cancel();
+            // Запускаем вторую операцию немедленно, НЕ дожидаясь завершения первой.
+            second = connector.ConnectAsync(settings, cts2.Token);
 
-        // Пока первая операция ещё не завершила очистку/выход, вторая не должна стартовать.
-        Assert.False(secondEntered.Task.IsCompleted);
+            // Пока первая операция ещё не завершила очистку/выход, вторая не должна стартовать.
+            Assert.False(secondEntered.Task.IsCompleted);
 
-        allowFirstExit.SetResult();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
-        await second.WaitAsync(TimeSpan.FromSeconds(5));
+            allowFirstExit.SetResult();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            await second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        Assert.True(secondEntered.Task.IsCompletedSuccessfully);
-        Assert.True(connector.TryTakeEstablishedSession(out var taken));
-        Assert.Same(secondSession, taken);
+            Assert.True(secondEntered.Task.IsCompletedSuccessfully);
+            Assert.True(connector.TryTakeEstablishedSession(out var taken));
+            Assert.Same(secondSession, taken);
+        }
+        finally
+        {
+            allowFirstExit.TrySetResult();
+            cts1.Cancel();
+            cts2.Cancel();
+            await ObserveTaskAsync(first);
+            await ObserveTaskAsync(second);
+        }
     }
 
     [Fact]
     public async Task LanMatchConnector_CancelThenImmediateRehostWithoutAwaitingFirst_Succeeds()
     {
-        var port = GetFreeTcpPort();
         await using var hostConnector = new LanMatchConnector();
-        using var cts1 = new CancellationTokenSource();
-        using var cts2 = new CancellationTokenSource();
-        var settings = new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port);
+        var firstListening = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondListening = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempt = 0;
+        hostConnector.HostListening += boundPort =>
+        {
+            if (Interlocked.Increment(ref attempt) == 1)
+                firstListening.TrySetResult(boundPort);
+            else
+                secondListening.TrySetResult(boundPort);
+        };
 
-        var first = hostConnector.ConnectAsync(settings, cts1.Token);
-        await Task.Delay(50);
-        cts1.Cancel();
-        // Повторное создание на том же порту запускается сразу, до завершения first.
-        var second = hostConnector.ConnectAsync(settings, cts2.Token);
+        using var cts1 = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var cts2 = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task? first = null;
+        Task? second = null;
+        int port;
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
-        cts2.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        try
+        {
+            first = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, 0),
+                cts1.Token);
+            port = await AwaitListeningOrFaultAsync(firstListening.Task, first, TestContext.Current.CancellationToken);
+
+            cts1.Cancel();
+            // Повторное создание на том же порту запускается сразу, до завершения first.
+            second = hostConnector.ConnectAsync(
+                new LanEndpointSettings(LanSetupMode.Host, "Хост", string.Empty, port),
+                cts2.Token);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            var reopenedPort = await AwaitListeningOrFaultAsync(secondListening.Task, second, TestContext.Current.CancellationToken);
+            Assert.Equal(port, reopenedPort);
+
+            cts2.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        }
+        finally
+        {
+            cts1.Cancel();
+            cts2.Cancel();
+            await ObserveTaskAsync(first);
+            await ObserveTaskAsync(second);
+        }
 
         using var probe = new TcpListener(IPAddress.Loopback, port);
         probe.Start();
@@ -636,7 +927,7 @@ public sealed class LanIntegrationTests
         Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()).IsValid);
         Assert.True(initialLocal.AcceptHandoff());
         Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()).IsValid);
-        var resolved = await initialLocal.ResolveAsync();
+        var resolved = await initialLocal.ResolveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(MatchStatus.Finished, resolved.FinalSnapshot.MatchStatus);
         Assert.NotEqual(MatchOutcomeType.None, resolved.FinalSnapshot.Outcome.Type);
 
@@ -867,7 +1158,7 @@ public sealed class LanIntegrationTests
             vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
             var lockInTask = vm.LockInAsync();
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.False(lockInTask.IsCompleted);
             Assert.False(vm.CanEdit);
             Assert.False(vm.CanLockIn);
@@ -880,7 +1171,7 @@ public sealed class LanIntegrationTests
 
             changed.Clear();
             completion.SetResult(ValidationResult.Ok());
-            await lockInTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await lockInTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
             Assert.Equal("Команда отклонена хостом.", vm.ConfirmationHelp);
             Assert.True(vm.CanEdit);
@@ -895,7 +1186,7 @@ public sealed class LanIntegrationTests
                 Interlocked.Increment(ref submitCalls);
                 return Task.FromResult(ValidationResult.Ok());
             };
-            await vm.LockInAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await vm.LockInAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(2, submitCalls);
             Assert.NotEqual("Команда отклонена хостом.", vm.ConfirmationHelp);
             Assert.True(vm.CanEdit);
@@ -1030,7 +1321,7 @@ public sealed class LanIntegrationTests
         Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()).IsValid);
         Assert.True(initialLocal.AcceptHandoff());
         Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()).IsValid);
-        var resolved = await initialLocal.ResolveAsync();
+        var resolved = await initialLocal.ResolveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(MatchStatus.Finished, resolved.FinalSnapshot.MatchStatus);
 
         var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
@@ -1110,7 +1401,7 @@ public sealed class LanIntegrationTests
         Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice()).IsValid);
         Assert.True(initialLocal.AcceptHandoff());
         Assert.True(initialLocal.SubmitChoice(window.TurnIndex, window.FrameIndex, PlayerId.Player2, WaitChoice()).IsValid);
-        var resolved = await initialLocal.ResolveAsync();
+        var resolved = await initialLocal.ResolveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(MatchStatus.Finished, resolved.FinalSnapshot.MatchStatus);
 
         var midFrame = initialSnapshot with { FrameIndex = initialSnapshot.FrameIndex + 1 };
@@ -1299,11 +1590,11 @@ public sealed class LanIntegrationTests
         try
         {
             var disposeTask = vm.DisposeSessionAsync();
-            await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.False(disposeTask.IsCompleted);
 
             allowDispose.TrySetResult();
-            await disposeTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposeTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(1, session.DisposeCalls);
         }
         finally

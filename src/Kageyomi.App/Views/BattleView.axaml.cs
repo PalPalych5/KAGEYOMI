@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -579,7 +580,7 @@ public partial class BattleView : UserControl
         else if (e.Key == Key.B && DataContext is BattleViewModel { CanEdit: true } battle && battle.Burst.IsAvailable)
         {
             UiAudio.Request(this, AudioUiCue.Click);
-            battle.SelectActionCommand.Execute(battle.Burst).Subscribe(_ => { });
+            ((ICommand)battle.SelectActionCommand).Execute(battle.Burst);
             e.Handled = true;
         }
 
