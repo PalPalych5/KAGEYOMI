@@ -217,7 +217,13 @@ public class MainViewModel : ReactiveObject, IDisposable
         if (_lanConnector is LanMatchConnector connector)
             _ = connector.DiscardPendingSessionAsync();
         ClearReplay();
-        Battle?.Stop();
+        if (_battle is not null)
+        {
+            _battle.MatchReset -= OnBattleMatchReset;
+            _battle.NetworkStateChanged -= SyncResultsNetworkState;
+            _battle.Disconnected -= OnBattleDisconnected;
+            _battle.Stop();
+        }
         _audioCoordinator?.Dispose();
         _audioCoordinator = null;
         var audio = _audio;
@@ -238,11 +244,15 @@ public class MainViewModel : ReactiveObject, IDisposable
             if (_battle is not null)
             {
                 _battle.MatchReset -= OnBattleMatchReset;
+                _battle.NetworkStateChanged -= SyncResultsNetworkState;
+                _battle.Disconnected -= OnBattleDisconnected;
                 _battle.Stop();
             }
             if (value is not null)
             {
                 value.MatchReset += OnBattleMatchReset;
+                value.NetworkStateChanged += SyncResultsNetworkState;
+                value.Disconnected += OnBattleDisconnected;
                 value.SetPlaybackPaused(IsBattleMenuOpen);
             }
             this.RaiseAndSetIfChanged(ref _battle, value);
@@ -457,6 +467,20 @@ public class MainViewModel : ReactiveObject, IDisposable
         // возвращаемся к новому авторитетному матчу, а не к устаревшим результатам.
         if (CurrentScreen is AppScreen.Results or AppScreen.Replay)
             DismissResults();
+    }
+
+    private void OnBattleDisconnected(string reason) => SyncResultsNetworkState();
+
+    internal void SyncResultsNetworkState()
+    {
+        if (Results is { IsNetworked: true } results && Battle is { IsNetworked: true } battle)
+        {
+            results.UpdateNetworkRematchState(
+                battle.LocalRematchRequested,
+                battle.OpponentRematchRequested,
+                battle.IsDisconnected,
+                battle.NetworkDisconnectReason ?? battle.TurnError);
+        }
     }
 
     /// <summary>Скрывает результаты и возвращает боевой экран (используется для реванша).</summary>

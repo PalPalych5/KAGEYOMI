@@ -296,15 +296,11 @@ public partial class MainWindow : Window
             if (_observedBattle is not null)
             {
                 _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
-                _observedBattle.Disconnected -= OnBattleDisconnected;
-                _observedBattle.NetworkStateChanged -= OnBattleNetworkStateChanged;
             }
             _observedBattle = battle;
             if (_observedBattle is not null)
             {
                 _observedBattle.PropertyChanged += OnBattlePropertyChanged;
-                _observedBattle.Disconnected += OnBattleDisconnected;
-                _observedBattle.NetworkStateChanged += OnBattleNetworkStateChanged;
             }
         }
 
@@ -338,22 +334,6 @@ public partial class MainWindow : Window
     private void ShowResultsForFinishedMatch()
     {
         _model?.TryShowFinishedMatchResults();
-    }
-
-    private void OnBattleNetworkStateChanged() => SyncResultsNetworkState();
-
-    private void OnBattleDisconnected(string reason) => SyncResultsNetworkState();
-
-    private void SyncResultsNetworkState()
-    {
-        if (_model is { Results: { IsNetworked: true } results, Battle: { IsNetworked: true } battle })
-        {
-            results.UpdateNetworkRematchState(
-                battle.LocalRematchRequested,
-                battle.OpponentRematchRequested,
-                battle.IsDisconnected,
-                battle.NetworkDisconnectReason ?? battle.TurnError);
-        }
     }
 
     private void OnResultsReplay(object? sender, RoutedEventArgs e) => _model?.TryOpenReplay();
@@ -678,7 +658,7 @@ public partial class MainWindow : Window
             {
                 System.Diagnostics.Trace.TraceWarning($"Rematch request failed: {error.Message}");
             }
-            SyncResultsNetworkState();
+            model.SyncResultsNetworkState();
             return;
         }
 

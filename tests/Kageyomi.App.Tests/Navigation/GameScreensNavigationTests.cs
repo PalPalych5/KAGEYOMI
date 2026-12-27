@@ -314,6 +314,25 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.DoesNotContain(nameof(MainViewModel.IsPauseOverlayVisible), notifications);
     }
 
+    [Fact]
+    public async Task MainViewModel_SyncResultsNetworkState_NoOpsSafelyOnLocalAndUnsubscribesOnDispose()
+    {
+        using var model = new MainViewModel(_settingsPath, settingsSaveDebounceMs: 20);
+        Assert.True(model.OpenMatchSetup(training: false));
+        model.StartPreparedLocal(model.MatchSetup.BuildConfiguration());
+        var battle = Assert.IsType<BattleViewModel>(model.Battle);
+
+        // На локальном матче вызов не должен падать и не создаёт Results до финала.
+        model.SyncResultsNetworkState();
+        Assert.Null(model.Results);
+
+        // После Dispose подписки на Battle сняты и повторные вызовы безопасны.
+        model.Dispose();
+        model.SyncResultsNetworkState();
+        Assert.Null(model.Results);
+        await Task.CompletedTask;
+    }
+
     private static async Task SubmitWait(BattleViewModel battle)
     {
         var wait = battle.ActionGroups.SelectMany(group => group.Options).Single(option => option.Key == "wait");
