@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Xunit;
 using Kageyomi.App.ViewModels;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

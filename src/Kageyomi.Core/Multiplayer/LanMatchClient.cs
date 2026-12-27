@@ -152,11 +152,8 @@ namespace Kageyomi.Core.Multiplayer
 
             await _core.SendAsync(stream, hello, hsCts.Token).ConfigureAwait(false);
 
-            var response = await _core.ReadAsync(stream, hsCts.Token).ConfigureAwait(false);
-            if (response is null)
-               throw new EndOfStreamException("Хост закрыл соединение во время рукопожатия.");
-
-            if (response.Type == NetworkMessageType.HelloRejected)
+                var response = await _core.ReadAsync(stream, hsCts.Token).ConfigureAwait(false) ?? throw new EndOfStreamException("Хост закрыл соединение во время рукопожатия.");
+                if (response.Type == NetworkMessageType.HelloRejected)
                throw new InvalidOperationException(response.HelloRejected?.Reason ?? "Хост отклонил подключение.");
 
             if (response.Type != NetworkMessageType.HelloAccepted || response.HelloAccepted is null)

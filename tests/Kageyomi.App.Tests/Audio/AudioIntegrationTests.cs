@@ -143,13 +143,11 @@ public sealed class AudioIntegrationTests : IDisposable
         }
 
         var second = new RecordingGameAudio();
-        using (var reloaded = new MainViewModel(settingsPath))
-        {
-            reloaded.AttachGameAudio(second);
-            Assert.Equal(33, second.AppliedSettings[0].MusicVolume);
-            Assert.Equal(44, second.AppliedSettings[0].CombatSfxVolume);
-            Assert.Equal(55, second.AppliedSettings[0].UiSfxVolume);
-        }
+        using var reloaded = new MainViewModel(settingsPath);
+        reloaded.AttachGameAudio(second);
+        Assert.Equal(33, second.AppliedSettings[0].MusicVolume);
+        Assert.Equal(44, second.AppliedSettings[0].CombatSfxVolume);
+        Assert.Equal(55, second.AppliedSettings[0].UiSfxVolume);
     }
 
     [Fact]

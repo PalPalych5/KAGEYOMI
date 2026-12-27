@@ -1,7 +1,7 @@
-using Xunit;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

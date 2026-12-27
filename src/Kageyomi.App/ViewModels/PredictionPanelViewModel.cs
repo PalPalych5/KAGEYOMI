@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ReactiveUI;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
+using ReactiveUI;
 
 namespace Kageyomi.App.ViewModels;
 

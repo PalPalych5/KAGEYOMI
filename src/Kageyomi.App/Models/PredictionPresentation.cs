@@ -216,7 +216,7 @@ public sealed class PredictionPresentation
         var events = BuildEvents(result.CombatEvents);
         var frameCount = result.FrameSnapshots.Count;
         int? frameAdvantage = ToActivePlayerPerspective(result.FrameAdvantageP1, activePlayerId);
-        var advantage = DescribeFrameAdvantage(frameAdvantage, resolvedOpponentName);
+        var (Kind, Frames, Text) = DescribeFrameAdvantage(frameAdvantage, resolvedOpponentName);
         var endpoint = DescribeEndpoint(result, activePlayerId, resolvedPlayerName, resolvedOpponentName);
 
         return new PredictionPresentation
@@ -239,9 +239,9 @@ public sealed class PredictionPresentation
             HasResourceData = result.ResourceDeltas.Count > 0,
             FrameAdvantage = frameAdvantage,
             FrameAdvantageP1 = result.FrameAdvantageP1,
-            FrameAdvantageFrames = advantage.Frames,
-            FrameAdvantageKind = advantage.Kind,
-            FrameAdvantageText = advantage.Text,
+            FrameAdvantageFrames = Frames,
+            FrameAdvantageKind = Kind,
+            FrameAdvantageText = Text,
             Events = events,
             IsTruncated = result.Truncated,
             TruncationWarning = result.Truncated ? TruncationWarningText : null,

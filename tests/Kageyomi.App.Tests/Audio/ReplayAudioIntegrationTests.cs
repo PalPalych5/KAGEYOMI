@@ -438,8 +438,10 @@ public sealed class ReplayAudioIntegrationTests
             1, 1, IsBattleScreen: false, AudioMatchPhase.Finished,
             IsReplay: true, ReplayGeneration: 1));
 
-        var replay = new ReplayViewModel(stressRecord, "Blue", "Red");
-        replay.SpeedIndex = 2;
+        var replay = new ReplayViewModel(stressRecord, "Blue", "Red")
+        {
+            SpeedIndex = 2
+        };
         using var adapter = new ReplayAudioAdapter(director, replay);
         replay.TogglePlayback();
         replay.Advance(TimeSpan.FromSeconds(10));

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Kageyomi.App.Models.Replay;
 using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
-using Kageyomi.App.Models.Replay;
 
 namespace Kageyomi.App.Multiplayer;
 
@@ -275,7 +275,7 @@ internal class LocalMatchSession : IBattleSession
             var nextDecisions = finalSnapshot.MatchStatus == MatchStatus.Finished
                 ? null
                 : CreateDecisionCollection(finalSnapshot.ActiveDecisionWindow,
-                    choices[choices.Count - 1].PlayerId);
+                    choices[^1].PlayerId);
 
             // Записываем только успешно разрешённое окно, до публикации состояния.
             _recorder.Append(resolved);

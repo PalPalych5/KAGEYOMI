@@ -1,5 +1,5 @@
-using Xunit;
 using Kageyomi.App.Views;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

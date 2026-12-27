@@ -77,8 +77,7 @@ public sealed class WashiSheetAnimator : IDisposable
         _sheet.IsHitTestVisible = true;
         _sheet.Opacity = startOpacity;
         translate.Y = startOffsetY;
-        if (_scrim is not null)
-            _scrim.Opacity = animateScrim ? startScrimOpacity : 1.0;
+        _scrim?.Opacity = animateScrim ? startScrimOpacity : 1.0;
 
         try
         {
@@ -199,8 +198,7 @@ public sealed class WashiSheetAnimator : IDisposable
         _tokens.Cancel();
         UiMotion.ResetVisualState(_sheet, 1.0);
         _sheet.IsHitTestVisible = true;
-        if (_scrim is not null)
-            _scrim.Opacity = 1.0;
+        _scrim?.Opacity = 1.0;
     }
 
     public void Dispose()

@@ -5,14 +5,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using ReactiveUI;
-using ReactiveUI.Binding;
-using ReactiveUI.Primitives;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
+using ReactiveUI;
+using ReactiveUI.Binding;
+using ReactiveUI.Primitives;
 
 namespace Kageyomi.App.ViewModels;
 
@@ -770,12 +770,10 @@ public class BattleViewModel : ReactiveObject, IDisposable
 
     private void SetInspectedOptionAndReloadPickers(ActionOption? option)
     {
-        if (InspectedAction is not null)
-            InspectedAction.IsSelected = false;
+        InspectedAction?.IsSelected = false;
 
         _inspectedAction = option;
-        if (option is not null)
-            option.IsSelected = true;
+        option?.IsSelected = true;
 
         this.RaisePropertyChanged(nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
@@ -1176,8 +1174,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
              (!ActionGroups.Any(group => group.Options.Contains(action)) && !ContextActions.Contains(action)))))
             return;
 
-        if (InspectedAction is not null)
-            InspectedAction.IsSelected = false;
+        InspectedAction?.IsSelected = false;
 
         this.RaiseAndSetIfChanged(ref _inspectedAction, action, nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
@@ -1186,10 +1183,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
         this.RaiseAndSetIfChanged(ref _jumpOptions, GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions, GetDirectionPositions(), nameof(DirectionPositions));
 
-        if (action is not null)
-        {
-            action.IsSelected = true;
-        }
+        action?.IsSelected = true;
 
         RaiseParameterVisibilityChanged();
         RefreshDecisionPreview();

@@ -127,8 +127,7 @@ public partial class LanSetupView : UserControl
 
         DetachModel();
         _observedModel = next;
-        if (_observedModel is not null)
-            _observedModel.PropertyChanged += OnModelPropertyChanged;
+        _observedModel?.PropertyChanged += OnModelPropertyChanged;
         UpdateStatusPulse();
     }
 
@@ -136,11 +135,8 @@ public partial class LanSetupView : UserControl
     {
         _copyFeedbackTimer?.Stop();
         _copyFeedbackTimer = null;
-        if (_observedModel is not null)
-        {
-            _observedModel.PropertyChanged -= OnModelPropertyChanged;
-            _observedModel = null;
-        }
+        _observedModel?.PropertyChanged -= OnModelPropertyChanged;
+        _observedModel = null;
     }
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -179,10 +175,8 @@ public partial class LanSetupView : UserControl
     private void StopStatusPulse()
     {
         _pulseTokens.Cancel();
-        if (HostWaitingTitle is not null)
-            HostWaitingTitle.Opacity = 1.0;
-        if (JoinConnectingTitle is not null)
-            JoinConnectingTitle.Opacity = 1.0;
+        HostWaitingTitle?.Opacity = 1.0;
+        JoinConnectingTitle?.Opacity = 1.0;
     }
 
     private void ApplyResponsiveMetrics()

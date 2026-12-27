@@ -88,7 +88,7 @@ internal class WaveOutAudioOutput : IAudioOutput
             lock (_stateGate)
             {
                 return _state == LifecycleState.Running &&
-                       _session is { Running: true, Thread: { IsAlive: true } };
+                       _session is { Running: true, Thread.IsAlive: true };
             }
         }
     }
@@ -166,7 +166,7 @@ internal class WaveOutAudioOutput : IAudioOutput
 
     private bool IsRunningLocked() =>
         _state == LifecycleState.Running &&
-        _session is { Running: true, Thread: { IsAlive: true } };
+        _session is { Running: true, Thread.IsAlive: true };
 
     private DeviceSession? TryOpenSession(IAudioSampleSource source, AudioFormat format)
     {
@@ -551,8 +551,7 @@ internal class WaveOutAudioOutput : IAudioOutput
                 _disposed = true;
             }
             session = _session;
-            if (session is not null)
-                session.Running = false;
+            session?.Running = false;
             if (alreadyDisposed && session is null)
                 return;
         }

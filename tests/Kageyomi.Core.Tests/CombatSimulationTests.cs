@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Xunit;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.Core.Tests
 {

@@ -5,9 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media;
-using Xunit;
 using Kageyomi.App.Views;
 using Kageyomi.Rendering.Models;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

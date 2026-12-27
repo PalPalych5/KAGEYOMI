@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
-using Xunit;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 
@@ -157,15 +157,15 @@ public sealed class BattleDecisionAdapterTests
             ("Низко вперёд", MoveDirection.Forward, MoveIntensity.Low)
         };
 
-        foreach (var item in expected)
+        foreach (var (Name, Direction, Intensity) in expected)
         {
-            var option = BattleParameters.Jump.Single(o => o.Name == item.Name);
+            var option = BattleParameters.Jump.Single(o => o.Name == Name);
             var choice = Assert.IsType<DecisionChoice.StartMoveChoice>(
                 BattleDecisionAdapter.CreateDecision(jump, null, facing, false, jump: option));
             Assert.Equal("jump", choice.ActionId);
-            Assert.Equal(item.Direction, choice.Direction);
-            Assert.Equal(item.Intensity, choice.Intensity);
-            Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid, item.Name);
+            Assert.Equal(Direction, choice.Direction);
+            Assert.Equal(Intensity, choice.Intensity);
+            Assert.True(engine.ValidateChoice(state, PlayerId.Player1, choice).IsValid, Name);
         }
 
         Assert.Null(BattleDecisionAdapter.CreateDecision(jump, null, facing, false));

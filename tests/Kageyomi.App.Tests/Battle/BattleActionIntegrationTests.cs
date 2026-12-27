@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Xunit;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

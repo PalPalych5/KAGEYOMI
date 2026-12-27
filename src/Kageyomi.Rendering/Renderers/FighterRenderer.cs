@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
-using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Animation;
+using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
 
 namespace Kageyomi.Rendering.Renderers;
@@ -110,7 +110,7 @@ public sealed class FighterRenderer
             return;
 
         SkeletonPose pose = FighterAnimationResolver.ResolvePose(in fighter);
-        var geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose, fighter.Headband);
+        var (Body, Headband) = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose, fighter.Headband);
         Point origin = transform.ToScreen(fighter.X, fighter.Y);
         double scale = transform.Scale;
         int facing = fighter.Facing < 0 ? -1 : 1;
@@ -120,8 +120,8 @@ public sealed class FighterRenderer
         {
             // Цельный силуэт без обводки; единственный локальный цвет —
             // тканевая повязка, не контур лица или суставов.
-            context.DrawGeometry(body, null, geometry.Body);
-            context.DrawGeometry(headband, null, geometry.Headband);
+            context.DrawGeometry(body, null, Body);
+            context.DrawGeometry(headband, null, Headband);
         }
     }
 

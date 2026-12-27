@@ -256,8 +256,8 @@ namespace Kageyomi.Core
          var hurtboxes = GetWorldHurtboxes(f, action);
          var hitboxesWithKind = GetWorldHitboxesWithKind(f, action);
          var hitboxes = new List<IntRect>(hitboxesWithKind.Count);
-         foreach (var item in hitboxesWithKind)
-            hitboxes.Add(item.Box);
+         foreach (var (Box, Kind) in hitboxesWithKind)
+            hitboxes.Add(Box);
 
          return new FighterSnapshot
          {

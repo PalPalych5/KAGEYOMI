@@ -204,15 +204,15 @@ public sealed class BattleHistoryLine : Grid
 
     internal void ApplyFontFamily(FontFamily family)
     {
-        if (_actor is not null) _actor.FontFamily = family;
-        if (_actorColon is not null) _actorColon.FontFamily = family;
-        if (_event is not null) _event.FontFamily = family;
-        if (_consequence is not null) _consequence.FontFamily = family;
-        if (_damage is not null) _damage.FontFamily = family;
-        if (_compactActor is not null) _compactActor.FontFamily = family;
-        if (_compactDetail is not null) _compactDetail.FontFamily = family;
-        if (_compactDamage is not null) _compactDamage.FontFamily = family;
-        if (_inlineText is not null) _inlineText.FontFamily = family;
+        _actor?.FontFamily = family;
+        _actorColon?.FontFamily = family;
+        _event?.FontFamily = family;
+        _consequence?.FontFamily = family;
+        _damage?.FontFamily = family;
+        _compactActor?.FontFamily = family;
+        _compactDetail?.FontFamily = family;
+        _compactDamage?.FontFamily = family;
+        _inlineText?.FontFamily = family;
         _group?.InvalidateMeasure();
     }
 
@@ -234,8 +234,8 @@ public sealed class BattleHistoryLine : Grid
         }
         else if (change.Property == ShowSeparatorProperty)
         {
-            if (_separator is not null) _separator.IsVisible = ShowSeparator;
-            if (_compactSeparator is not null) _compactSeparator.IsVisible = ShowSeparator;
+            _separator?.IsVisible = ShowSeparator;
+            _compactSeparator?.IsVisible = ShowSeparator;
         }
     }
 
@@ -514,17 +514,17 @@ public sealed class BattleHistoryLine : Grid
             _actorNaturalWidth = MeasureNatural(_actor);
             _colonNaturalWidth = _actor.IsVisible ? MeasureNatural(_actorColon) : 0;
 
-            var widths = ComputeWidths(availableSize.Width);
+            var (Actor, Event, Consequence) = ComputeWidths(availableSize.Width);
             if (_actor.IsVisible)
             {
-                _actor.Measure(new Size(widths.Actor, double.PositiveInfinity));
+                _actor.Measure(new Size(Actor, double.PositiveInfinity));
                 _actorColon.Measure(new Size(_colonNaturalWidth, double.PositiveInfinity));
             }
 
             if (_event.IsVisible)
-                _event.Measure(new Size(widths.Event, double.PositiveInfinity));
+                _event.Measure(new Size(Event, double.PositiveInfinity));
             if (_consequence.IsVisible)
-                _consequence.Measure(new Size(widths.Consequence, double.PositiveInfinity));
+                _consequence.Measure(new Size(Consequence, double.PositiveInfinity));
 
             bool hasActor = _actor.IsVisible && _actor.DesiredSize.Width > 0;
             double actorBlockWidth = hasActor ? _actor.DesiredSize.Width + _colonNaturalWidth : 0;
@@ -543,10 +543,10 @@ public sealed class BattleHistoryLine : Grid
 
         protected override Size ArrangeOverride(Size finalSize)
         {
-            var widths = ComputeWidths(finalSize.Width);
-            bool hasActor = _actor.IsVisible && widths.Actor > 0;
+            var (Actor, Event, Consequence) = ComputeWidths(finalSize.Width);
+            bool hasActor = _actor.IsVisible && Actor > 0;
             double colonWidth = hasActor ? _colonNaturalWidth : 0;
-            double actorWidth = hasActor ? Math.Min(_actor.DesiredSize.Width, widths.Actor) : 0;
+            double actorWidth = hasActor ? Math.Min(_actor.DesiredSize.Width, Actor) : 0;
             _setActorTruncated(hasActor && _actorNaturalWidth > actorWidth + 0.5);
 
             double x = 0;
@@ -562,7 +562,7 @@ public sealed class BattleHistoryLine : Grid
                 if (x > 0)
                     x += ActorGap;
                 double eventWidth = Math.Min(
-                    Math.Min(_event.DesiredSize.Width, widths.Event),
+                    Math.Min(_event.DesiredSize.Width, Event),
                     Math.Max(0, finalSize.Width - x));
                 _event.Arrange(new Rect(x, 0, eventWidth, finalSize.Height));
                 x += eventWidth;
@@ -573,7 +573,7 @@ public sealed class BattleHistoryLine : Grid
                 if (x > 0)
                     x += EventGap;
                 double consequenceWidth = Math.Min(
-                    Math.Min(_consequence.DesiredSize.Width, widths.Consequence),
+                    Math.Min(_consequence.DesiredSize.Width, Consequence),
                     Math.Max(0, finalSize.Width - x));
                 _consequence.Arrange(new Rect(x, 0, consequenceWidth, finalSize.Height));
             }

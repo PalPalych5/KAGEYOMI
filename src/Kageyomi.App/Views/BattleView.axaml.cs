@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -12,8 +14,6 @@ using Avalonia.VisualTree;
 using Kageyomi.App.Audio;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
-using Avalonia.Controls;
-using Avalonia.Data.Converters;
 
 namespace Kageyomi.App.Views;
 
@@ -255,12 +255,10 @@ public partial class BattleView : UserControl
 
     private void AttachBattleModel()
     {
-        if (_observedBattle is not null)
-            _observedBattle.PropertyChanged -= OnBattleViewModelPropertyChanged;
+        _observedBattle?.PropertyChanged -= OnBattleViewModelPropertyChanged;
 
         _observedBattle = DataContext as BattleViewModel;
-        if (_observedBattle is not null)
-            _observedBattle.PropertyChanged += OnBattleViewModelPropertyChanged;
+        _observedBattle?.PropertyChanged += OnBattleViewModelPropertyChanged;
 
         UpdateHistoryVisibility();
     }
@@ -570,8 +568,7 @@ public partial class BattleView : UserControl
         if (source is not Visual sourceVisual)
             return;
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        if (focused is null || ReferenceEquals(focused, this))
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused || ReferenceEquals(focused, this))
             return;
         if (!ReferenceEquals(focused, sourceVisual) && !focused.IsVisualAncestorOf(sourceVisual))
             return;

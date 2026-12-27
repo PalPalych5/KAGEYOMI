@@ -166,7 +166,7 @@ public static class BattleParameters
     /// <summary>Возвращает точку радиальной схемы для направления DI из Core.</summary>
     public static SpatialOption GetDiOption(DIDirection direction)
     {
-        (int X, int Y) point = direction switch
+        (int X, int Y) = direction switch
         {
             DIDirection.UpLeft => (0, 0),
             DIDirection.Up => (1, 0),
@@ -180,7 +180,7 @@ public static class BattleParameters
             _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Неизвестное направление DI.")
         };
 
-        return Di.First(option => option.X == point.X && option.Y == point.Y);
+        return Di.First(option => option.X == X && option.Y == Y);
     }
 
     /// <summary>Текстовая подпись направления DI для HUD и подсказок.</summary>

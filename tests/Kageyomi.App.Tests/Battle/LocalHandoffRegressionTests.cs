@@ -1,7 +1,7 @@
-using Xunit;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.App.ViewModels;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

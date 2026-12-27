@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Kageyomi.Core;
 using Kageyomi.Rendering.Controls.Layers;
-using Kageyomi.Rendering.Models;
 using Kageyomi.Rendering.Geometry;
+using Kageyomi.Rendering.Models;
 
 namespace Kageyomi.Rendering.Controls;
 

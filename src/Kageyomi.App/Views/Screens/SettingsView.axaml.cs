@@ -195,8 +195,7 @@ public partial class SettingsView : UserControl
         if (visible.Count == 0)
             return;
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        var index = focused is null ? -1 : visible.IndexOf(focused);
+        var index = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused ? -1 : visible.IndexOf(focused);
         var nextIndex = index < 0
             ? (e.Key == Key.Down ? 0 : visible.Count - 1)
             : (index + (e.Key == Key.Down ? 1 : -1) + visible.Count) % visible.Count;

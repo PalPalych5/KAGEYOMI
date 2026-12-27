@@ -1,6 +1,6 @@
 using Avalonia;
-using Kageyomi.Rendering.Models;
 using Kageyomi.Rendering.Animation;
+using Kageyomi.Rendering.Models;
 using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.Rendering.Geometry;

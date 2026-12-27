@@ -438,14 +438,14 @@ namespace Kageyomi.Core
           IReadOnlyList<(IntRect Box, HitboxKind Kind)> p2Hitboxes,
           out IntVector2 contactCenter)
       {
-         foreach (var hb1 in p1Hitboxes)
+         foreach (var (Box, Kind) in p1Hitboxes)
          {
             foreach (var hb2 in p2Hitboxes)
             {
-               if (!AreCompatibleForClash(hb1.Kind, hb2.Kind))
+               if (!AreCompatibleForClash(Kind, hb2.Kind))
                   continue;
 
-               if (hb1.Box.TryGetIntersection(hb2.Box, out var overlap))
+               if (Box.TryGetIntersection(hb2.Box, out var overlap))
                {
                   contactCenter = overlap.Center;
                   return true;
@@ -465,11 +465,11 @@ namespace Kageyomi.Core
           IReadOnlyList<(IntRect Box, HitboxKind Kind)> hitboxes,
           IReadOnlyList<IntRect> hurtboxes)
       {
-         foreach (var hb in hitboxes)
+         foreach (var (Box, Kind) in hitboxes)
          {
             foreach (var hurt in hurtboxes)
             {
-               if (hb.Box.TryGetIntersection(hurt, out var overlap))
+               if (Box.TryGetIntersection(hurt, out var overlap))
                   return overlap.Center;
             }
          }

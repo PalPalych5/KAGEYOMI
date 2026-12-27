@@ -1,7 +1,7 @@
 using System.Linq;
-using Xunit;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.App.Tests;
 

@@ -98,9 +98,9 @@ internal static class BattleActionCatalog
             return string.Empty;
 
         string key = actionId.Replace('_', '-');
-        foreach (var group in Groups)
+        foreach (var (Name, Role, Entries) in Groups)
         {
-            foreach (var entry in group.Entries)
+            foreach (var entry in Entries)
             {
                 if (string.Equals(entry.Key, key, StringComparison.Ordinal))
                     return entry.Name;

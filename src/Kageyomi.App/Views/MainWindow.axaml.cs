@@ -293,21 +293,14 @@ public partial class MainWindow : Window
         var battle = _model?.Battle;
         if (!ReferenceEquals(_observedBattle, battle))
         {
-            if (_observedBattle is not null)
-            {
-                _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
-            }
+            _observedBattle?.PropertyChanged -= OnBattlePropertyChanged;
             _observedBattle = battle;
-            if (_observedBattle is not null)
-            {
-                _observedBattle.PropertyChanged += OnBattlePropertyChanged;
-            }
+            _observedBattle?.PropertyChanged += OnBattlePropertyChanged;
         }
 
         if (battle is null)
         {
-            if (_battleView is not null)
-                _battleView.DataContext = null;
+            _battleView?.DataContext = null;
             BattleHost.Content = null;
             return;
         }
@@ -605,8 +598,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(_observedLanHost, setup))
                 return;
-            if (_observedLanHost is not null)
-                _observedLanHost.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanHost?.ConnectionSucceeded -= OnLanConnectionSucceeded;
             _observedLanHost = setup;
             _observedLanHost.ConnectionSucceeded += OnLanConnectionSucceeded;
         }
@@ -614,8 +606,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(_observedLanJoin, setup))
                 return;
-            if (_observedLanJoin is not null)
-                _observedLanJoin.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanJoin?.ConnectionSucceeded -= OnLanConnectionSucceeded;
             _observedLanJoin = setup;
             _observedLanJoin.ConnectionSucceeded += OnLanConnectionSucceeded;
         }
@@ -623,16 +614,10 @@ public partial class MainWindow : Window
 
     private void UnsubscribeLanSetup()
     {
-        if (_observedLanHost is not null)
-        {
-            _observedLanHost.ConnectionSucceeded -= OnLanConnectionSucceeded;
-            _observedLanHost = null;
-        }
-        if (_observedLanJoin is not null)
-        {
-            _observedLanJoin.ConnectionSucceeded -= OnLanConnectionSucceeded;
-            _observedLanJoin = null;
-        }
+        _observedLanHost?.ConnectionSucceeded -= OnLanConnectionSucceeded;
+        _observedLanHost = null;
+        _observedLanJoin?.ConnectionSucceeded -= OnLanConnectionSucceeded;
+        _observedLanJoin = null;
     }
 
     private async void OnLanConnectionSucceeded(object? sender, LanEndpointSettings settings)

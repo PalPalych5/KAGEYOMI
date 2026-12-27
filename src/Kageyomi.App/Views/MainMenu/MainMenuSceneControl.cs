@@ -153,11 +153,8 @@ public sealed class MainMenuSceneControl : Control
     {
         _isAttached = false;
         StopAnimationLoop();
-        if (_window is not null)
-        {
-            _window.PropertyChanged -= OnWindowPropertyChanged;
-            _window = null;
-        }
+        _window?.PropertyChanged -= OnWindowPropertyChanged;
+        _window = null;
         _topLevel = null;
         ReleaseSceneResources();
     }
@@ -524,8 +521,7 @@ public sealed class MainMenuSceneControl : Control
 
         public void Render(ImmediateDrawingContext context)
         {
-            var leaseFeature = context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) as ISkiaSharpApiLeaseFeature;
-            if (leaseFeature is null) return;
+            if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature leaseFeature) return;
 
             using var lease = leaseFeature.Lease();
             var gr = lease.GrContext;

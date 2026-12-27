@@ -184,8 +184,7 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
                     _brushBand.Opacity = startBandOpacity * (1.0 - progress);
                     _bandTranslate.Y = -4.0 + 32.0 * progress;
 
-                    if (incomingTranslate is not null)
-                        incomingTranslate.Y = startIncomingY * (1.0 - progress);
+                    incomingTranslate?.Y = startIncomingY * (1.0 - progress);
                 },
                 token,
                 perfLabel ?? $"Screen:{kind}");

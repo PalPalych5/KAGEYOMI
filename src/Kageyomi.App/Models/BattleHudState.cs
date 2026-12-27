@@ -26,7 +26,7 @@ internal sealed record BattleHudState(
 
     private static FighterHudDisplay MapFighter(FighterSnapshot fighter, string name)
     {
-        var status = BuildStatus(fighter);
+        var (Text, Tooltip) = BuildStatus(fighter);
         return new(
             name,
             fighter.Health,
@@ -35,8 +35,8 @@ internal sealed record BattleHudState(
             ToPercent(fighter.SuperMeter, SimulationConstants.MaxSuperMeter),
             fighter.AirOptionsRemaining,
             fighter.FreeCancelCharges,
-            status.Text,
-            status.Tooltip,
+            Text,
+            Tooltip,
             fighter.ComboHitCount,
             fighter.DISelection);
     }

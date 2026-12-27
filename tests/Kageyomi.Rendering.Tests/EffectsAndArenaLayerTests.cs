@@ -1,10 +1,10 @@
 using Avalonia;
-using Xunit;
 using Kageyomi.Core;
 using Kageyomi.Rendering.Controls.Layers;
 using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
 using Kageyomi.Rendering.Renderers;
+using Xunit;
 
 namespace Kageyomi.Rendering.Tests;
 

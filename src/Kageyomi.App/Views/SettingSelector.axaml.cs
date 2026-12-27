@@ -82,8 +82,7 @@ public partial class SettingSelector : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _valueFlashTokens.Cancel();
-        if (ValueText is not null)
-            ValueText.Opacity = 1.0;
+        ValueText?.Opacity = 1.0;
         base.OnDetachedFromVisualTree(e);
     }
 

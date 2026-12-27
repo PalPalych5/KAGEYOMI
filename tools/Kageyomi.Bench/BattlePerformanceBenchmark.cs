@@ -13,12 +13,12 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using SkiaSharp;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 using Kageyomi.Rendering.Controls;
 using Kageyomi.Rendering.Controls.Layers;
 using Kageyomi.Rendering.Models;
+using SkiaSharp;
 
 namespace Kageyomi.App.Diagnostics;
 
@@ -486,10 +486,8 @@ internal static partial class BattlePerformanceBenchmark
                 hudBar.IsVisible = hudVisible;
                 hudBar.CacheMode = cacheHud ? new BitmapCache() : null;
             }
-            if (deckBgBorder is not null)
-                deckBgBorder.OpacityMask = deckMaskVisible ? originalMask : null;
-            if (decisionDeck is not null)
-                decisionDeck.CacheMode = cacheDeck ? new BitmapCache() : null;
+            deckBgBorder?.OpacityMask = deckMaskVisible ? originalMask : null;
+            decisionDeck?.CacheMode = cacheDeck ? new BitmapCache() : null;
 
             scene.ResetCamera();
             await PumpFramesAsync(window, 6);
@@ -545,8 +543,8 @@ internal static partial class BattlePerformanceBenchmark
         // Восстанавливаем исходное состояние.
         scene.EnvironmentLayers = originalLayers;
         if (hudBar is not null) { hudBar.IsVisible = true; hudBar.CacheMode = null; }
-        if (deckBgBorder is not null) deckBgBorder.OpacityMask = originalMask;
-        if (decisionDeck is not null) decisionDeck.CacheMode = null;
+        deckBgBorder?.OpacityMask = originalMask;
+        decisionDeck?.CacheMode = null;
         probe.MeasureGpuFlush = prevFlush;
 
         await File.WriteAllTextAsync(
@@ -786,9 +784,7 @@ internal static partial class BattlePerformanceBenchmark
                 await PumpFramesAsync(window, 4);
 
                 var bv = window.BattleScreen;
-                var sc = bv?.FindControl<BattleSceneControl>("BattleScene");
-                if (sc is null)
-                    throw new InvalidOperationException("Battle scene not found during soak cycle.");
+                var sc = (bv?.FindControl<BattleSceneControl>("BattleScene")) ?? throw new InvalidOperationException("Battle scene not found during soak cycle.");
 
                 // Панорамирование/масштабирование, изменение размера окна и серия шагов симуляции.
                 var intervals = new List<double>(256);
@@ -848,10 +844,7 @@ internal static partial class BattlePerformanceBenchmark
                 await PumpFramesAsync(window, 4);
 
                 var bv = window.BattleScreen;
-                var sc = bv?.FindControl<BattleSceneControl>("BattleScene");
-                if (sc is null)
-                    throw new InvalidOperationException("Battle scene not found during soak cycle.");
-
+                var sc = (bv?.FindControl<BattleSceneControl>("BattleScene")) ?? throw new InvalidOperationException("Battle scene not found during soak cycle.");
                 for (var s = 0; s < 10; s++)
                 {
                     sc.ZoomAt(s < 5 ? 0.4 : -0.4, sc.Bounds.Width / 2);
@@ -866,10 +859,7 @@ internal static partial class BattlePerformanceBenchmark
 
             var soakStart = sw.Elapsed.TotalSeconds;
             var bv2 = window.BattleScreen;
-            var sc2 = bv2?.FindControl<BattleSceneControl>("BattleScene");
-            if (sc2 is null)
-                throw new InvalidOperationException("Battle scene not found for sustained soak.");
-
+            var sc2 = (bv2?.FindControl<BattleSceneControl>("BattleScene")) ?? throw new InvalidOperationException("Battle scene not found for sustained soak.");
             var k = 0;
             while (sw.Elapsed.TotalSeconds - soakStart < 15.0)
             {

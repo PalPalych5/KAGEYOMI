@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Xunit;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.Core.Tests
 {
@@ -748,12 +748,12 @@ namespace Kageyomi.Core.Tests
             return (pred.FrameAdvantageP1, current.FrameIndex - atRecovery.FrameIndex);
          }
 
-         var down = MeasureAdvantage(_simulator, DIDirection.Down);
+         var (Predicted, Actual) = MeasureAdvantage(_simulator, DIDirection.Down);
          var up = MeasureAdvantage(_simulator, DIDirection.Up);
 
-         Assert.Equal(down.Actual, down.Predicted);
+         Assert.Equal(Actual, Predicted);
          Assert.Equal(up.Actual, up.Predicted);
-         Assert.True(up.Actual > down.Actual);
+         Assert.True(up.Actual > Actual);
       }
 
       [Fact]

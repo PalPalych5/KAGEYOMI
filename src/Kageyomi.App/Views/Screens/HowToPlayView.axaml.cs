@@ -268,13 +268,11 @@ public partial class HowToPlayView : UserControl
 
     private void AttachViewModel()
     {
-        if (_viewModel is not null)
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
 
         _viewModel = DataContext as HowToPlayViewModel;
 
-        if (_viewModel is not null)
-            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel?.PropertyChanged += OnViewModelPropertyChanged;
 
         SyncSectionState();
         ResetTopicScroll();
@@ -291,8 +289,7 @@ public partial class HowToPlayView : UserControl
         _sectionRevealTokens.Cancel();
         if (SectionContentHost is not null)
             UiMotion.ResetVisualState(SectionContentHost, 1.0);
-        if (_viewModel is not null)
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel = null;
     }
 

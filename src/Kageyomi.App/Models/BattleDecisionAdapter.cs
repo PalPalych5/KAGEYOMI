@@ -52,20 +52,14 @@ internal static class BattleDecisionAdapter
     {
         if (option?.CoreChoice is not { IsAvailable: true } choice) return null;
 
-        switch (choice.Kind)
+        return choice.Kind switch
         {
-            case ChoiceKind.Continue:
-                return DecisionChoice.Continue();
-            case ChoiceKind.Burst:
-                return DecisionChoice.Burst();
-            case ChoiceKind.ReactWithDI:
-                return CreateDiDecision(choice, diOption);
-            case ChoiceKind.StartMove:
-            case ChoiceKind.FreeCancel:
-                return CreateActionDecision(option, choice, position, facing, armCancel, jump, directionPosition);
-            default:
-                return null;
-        }
+            ChoiceKind.Continue => DecisionChoice.Continue(),
+            ChoiceKind.Burst => DecisionChoice.Burst(),
+            ChoiceKind.ReactWithDI => CreateDiDecision(choice, diOption),
+            ChoiceKind.StartMove or ChoiceKind.FreeCancel => CreateActionDecision(option, choice, position, facing, armCancel, jump, directionPosition),
+            _ => null,
+        };
     }
 
     private static DecisionChoice? CreateDiDecision(AvailableChoice choice, SpatialOption? option)

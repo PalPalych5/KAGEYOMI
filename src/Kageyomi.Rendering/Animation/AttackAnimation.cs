@@ -170,12 +170,12 @@ internal static class AttackAnimation
         double Lerp(double x, double y) => x + (y - x) * t;
         Point Foot(Point x, Point y) => new(Lerp(x.X, y.X), Lerp(x.Y, y.Y));
         double hip = Lerp(a.Hip.Y, b.Hip.Y);
-        var front = SolveLeg(Foot(a.FrontFoot, b.FrontFoot), hip);
+        var (Thigh, Shin) = SolveLeg(Foot(a.FrontFoot, b.FrontFoot), hip);
         var rear = SolveLeg(Foot(a.RearFoot, b.RearFoot), hip);
         return angles with
         {
-            FrontThigh = front.Thigh - angles.Spine,
-            FrontShin = front.Shin - front.Thigh,
+            FrontThigh = Thigh - angles.Spine,
+            FrontShin = Shin - Thigh,
             RearThigh = rear.Thigh - angles.Spine,
             RearShin = rear.Shin - rear.Thigh
         };

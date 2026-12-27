@@ -107,7 +107,7 @@ public class MainViewModel : ReactiveObject, IDisposable
             settingsPath,
             onActionNamesChanged: value =>
             {
-                if (Battle is not null) Battle.ShowActionNames = value;
+                Battle?.ShowActionNames = value;
             },
             saveDebounceMs: settingsSaveDebounceMs);
         _settings.PropertyChanged += OnSettingsPropertyChanged;
