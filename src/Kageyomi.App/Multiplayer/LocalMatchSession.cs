@@ -19,7 +19,7 @@ namespace Kageyomi.App.Multiplayer;
 /// из потока владельца сессии.
 /// Расчёт симуляции выполняется вне этого потока.
 /// </summary>
-internal class LocalMatchSession : IBattleSession
+internal sealed class LocalMatchSession : IBattleSession
 {
     private readonly IGameSimulator _simulator;
     private readonly bool _isTraining;

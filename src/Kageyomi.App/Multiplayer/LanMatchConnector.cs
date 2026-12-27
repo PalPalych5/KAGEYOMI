@@ -16,7 +16,7 @@ namespace Kageyomi.App.Multiplayer;
 /// Создаёт и валидирует сетевую сессию, переводит технические ошибки в понятные
 /// пользователю сообщения и передаёт владение готовой сессией оркестратору UI.
 /// </summary>
-internal class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
+internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 {
     private readonly Lock _sync = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);

@@ -11,7 +11,7 @@ namespace Kageyomi.App.Audio;
 /// раздельные шины громкости, плавное приглушение на паузе и защита от переполнения.
 /// Не зависит от Avalonia и аудиоустройства; вывод обеспечивает <see cref="IAudioOutput"/>.
 /// </summary>
-internal class AudioMixer : IAudioSampleSource
+internal sealed class AudioMixer : IAudioSampleSource
 {
     public const int MaxVoices = 32;
     public const double PauseDuckGain = 0.35;

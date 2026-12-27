@@ -16,7 +16,7 @@ internal interface IAudioOutput : IDisposable
 }
 
 /// <summary>Заглушка вывода для платформ без аудиобэкенда, диагностики и тестов.</summary>
-internal class NullAudioOutput : IAudioOutput
+internal sealed class NullAudioOutput : IAudioOutput
 {
     public bool IsRunning => false;
     public bool TryStart(IAudioSampleSource source, AudioFormat format) => false;

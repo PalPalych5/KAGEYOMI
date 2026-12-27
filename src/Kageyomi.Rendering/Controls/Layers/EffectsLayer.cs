@@ -10,7 +10,7 @@ namespace Kageyomi.Rendering.Controls.Layers;
 /// <summary>
 /// Независимый слой визуальных эффектов.
 /// </summary>
-internal class EffectsLayer : Control
+internal sealed class EffectsLayer : Control
 {
     private readonly FrameEffectsRenderer _renderer = new();
 

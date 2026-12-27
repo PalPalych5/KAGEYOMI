@@ -10,7 +10,7 @@ namespace Kageyomi.App.Audio;
 /// со звуковой подсистемой. Не читает состояние UI при отрисовке и не влияет
 /// на симуляцию/сетевой обмен.
 /// </summary>
-internal class AudioCoordinator : IDisposable
+internal sealed class AudioCoordinator : IDisposable
 {
     private readonly MainViewModel _model;
     private readonly IGameAudio _audio;

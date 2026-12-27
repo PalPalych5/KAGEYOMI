@@ -11,7 +11,7 @@ namespace Kageyomi.App.Audio;
 /// должны вызываться последовательно из этого потока (UI-поток приложения),
 /// внутренней блокировки нет, вызов из чужого потока отклоняется.
 /// </summary>
-internal class BattleAudioFeed
+internal sealed class BattleAudioFeed
 {
     private readonly IGameAudio _audio;
     private readonly BattleActionAudioDetector _detector = new();

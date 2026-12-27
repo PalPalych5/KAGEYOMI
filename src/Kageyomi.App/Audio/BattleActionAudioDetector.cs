@@ -9,7 +9,7 @@ namespace Kageyomi.App.Audio;
 /// Ключ запуска включает кадр начала действия, поэтому повторная публикация того же
 /// кадра или перерисовка интерфейса не приводит к повторному звуку.
 /// </summary>
-internal class BattleActionAudioDetector
+internal sealed class BattleActionAudioDetector
 {
     private readonly Dictionary<PlayerId, ActionKey> _lastAttackKeys = [];
 

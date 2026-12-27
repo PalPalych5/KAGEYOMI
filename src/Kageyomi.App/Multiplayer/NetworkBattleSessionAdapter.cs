@@ -13,7 +13,7 @@ namespace Kageyomi.App.Multiplayer;
 /// Переводит все события с фонового потока чтения в поток UI через переданный диспетчер
 /// и гарантирует отписку и освобождение ресурсов при завершении.
 /// </summary>
-internal class NetworkBattleSessionAdapter : IBattleSession
+internal sealed class NetworkBattleSessionAdapter : IBattleSession
 {
     private readonly INetworkMatchSession _session;
     private readonly Action<Action> _dispatch;

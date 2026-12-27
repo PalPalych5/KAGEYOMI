@@ -23,7 +23,7 @@ internal interface IGameAudio : IAudioSettingsObserver, IDisposable
 }
 
 /// <summary>Беззвучная реализация для тестов, дизайнера и диагностических запусков.</summary>
-internal class NullGameAudio : IGameAudio
+internal sealed class NullGameAudio : IGameAudio
 {
     public static NullGameAudio Instance { get; } = new();
 
@@ -70,7 +70,7 @@ internal class NullGameAudio : IGameAudio
 /// выполняется на UI-потоке и не удерживает управляющие блокировки. Ошибки устройства
 /// или загрузки переводятся в тихое отключение соответствующего звука.
 /// </summary>
-internal class GameAudioDirector : IGameAudio
+internal sealed class GameAudioDirector : IGameAudio
 {
     private readonly record struct DeferredStinger(
         AudioCueSpec Spec,

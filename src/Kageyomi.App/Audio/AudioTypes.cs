@@ -67,7 +67,7 @@ internal readonly record struct AudioFormat(int SampleRate, int Channels)
 }
 
 /// <summary>Декодированный PCM-клип, общий для голосов микшера.</summary>
-internal class PcmClip
+internal sealed class PcmClip
 {
     public PcmClip(string id, short[] samples, int sampleRate, int channels)
     {

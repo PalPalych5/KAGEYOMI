@@ -666,7 +666,7 @@ public sealed class LanIntegrationTests
             using var model = new MainViewModel(settingsPath);
             Assert.True(model.OpenLanHost());
             Assert.True(model.LanHostSetup.CanStart);
-            Assert.Equal(model.CurrentScreen, AppScreen.LanHost);
+            Assert.Equal(AppScreen.LanHost, model.CurrentScreen);
             Assert.False(model.CanRestartCurrentMatch);
 
             var localBattle = new BattleViewModel();

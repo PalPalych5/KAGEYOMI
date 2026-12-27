@@ -5,7 +5,7 @@ using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.Rendering.Controls.Layers;
 
-internal class ArenaLayer : Control
+internal sealed class ArenaLayer : Control
 {
     private CoordinateTransform _camera;
     private bool _showGrid;
