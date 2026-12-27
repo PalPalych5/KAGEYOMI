@@ -15,7 +15,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/download/v1.0.0/KAGEYOMI-v1.0.0-win-x64.exe"><strong>Скачать для Windows (x64)</strong></a>
+  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><strong>Скачать для Windows (x64)</strong></a>
   &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Руководство разработчика</a>
   &nbsp;·&nbsp;
@@ -46,18 +46,9 @@
 - **Три режима игры.** Локальный матч за одним компьютером, сетевой поединок по LAN (прямое подключение по IPv4 и порту `7777`) и непрерывный повтор завершённого матча с перемоткой и выбором скорости.
 - **Живая графика и звук.** Многослойный пейзаж с сакурой и водопадами, силуэтные бойцы, чернильные эффекты, динамическая камера, атмосферные циклы окружения и пять раздельных каналов громкости.
 
-## Игровой процесс
-
-<p align="center">
-  <img src="docs/screenshots/battle.jpg" alt="Боевой интерфейс KAGEYOMI" width="100%" />
-</p>
-<p align="center">
-  <sub>Боевой экран: арена «Сакура», силуэтные бойцы, индикаторы ресурсов, хроника боя и панель выбора действий с параметрами дистанции.</sub>
-</p>
-
 ## Загрузка и запуск
 
-Готовая сборка доступна в разделе [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest). Скачайте `KAGEYOMI-v1.0.0-win-x64.exe` и запустите — установка .NET Runtime не требуется.
+Скачайте последний исполняемый файл для Windows (x64) на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) и запустите его — установка .NET Runtime не требуется.
 
 - **Платформа:** Windows 10 / 11 (x64).
 - **Управление:** мышь и клавиатура.
@@ -81,14 +72,7 @@ dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 ```
 
-Обычная сборка работает со всеми встроенными звуками CC0. Три музыкальных трека с ограниченной лицензией не хранятся в публичном репозитории; для локальной сборки с полным саундтреком и публикации используется встроенная утилита `tools/Kageyomi.AudioTool`:
-
-```powershell
-dotnet run --project tools/Kageyomi.AudioTool -c Release
-dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o publish/stage
-```
-
-Подготовка графических и аудиоресурсов, отладка, тестирование и правила участия подробно описаны в [CONTRIBUTING.md](CONTRIBUTING.md).
+Для публикации и локальной сборки с полным саундтреком требуются три музыкальных трека с ограниченной лицензией — порядок их получения описан в [tools/audio/README.md](tools/audio/README.md). Подробности о разработке, ресурсах и тестировании доступны в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Технологии
 
