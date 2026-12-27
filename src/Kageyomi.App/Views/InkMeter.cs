@@ -38,7 +38,6 @@ public sealed class InkMeter : ProgressBar
     private static readonly object ImagesLock = new();
 
     // Растры, которые HUD реально запрашивает в текущих ветках Render (оба цвета и все индикаторы).
-    // Резервные burst_ink_* не включены: ветка InkGauge.Burst обрабатывается super_matte-растрами.
     private static readonly string[] HudImageNames =
     [
         "hb_empty", "hb_blue", "hb_red", "hb_outline",

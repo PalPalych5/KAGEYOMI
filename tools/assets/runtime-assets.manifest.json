@@ -251,23 +251,6 @@
         "width": 70
       }
     },
-    "Deck/Controls/switch.png": {
-      "basis": "переключатель 42x19 -> 2x",
-      "category": "icons",
-      "original": {
-        "bytes": 69795,
-        "height": 186,
-        "sha256": "7ecb115b9d612d6745c2c6c913c71f9a87d2b23e08348e1fc0adf7db76610f99",
-        "width": 513
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 4171,
-        "height": 38,
-        "sha256": "150b21069a9ebdd46fa68af99520a6c10b74777dac079da7826ae02d7a1fddab",
-        "width": 84
-      }
-    },
     "Deck/Ink/camera.png": {
       "basis": "иконка 18 px -> 2x",
       "category": "icons",
@@ -283,40 +266,6 @@
         "height": 36,
         "sha256": "e7fb9e95a511ce81bd76a563db7ebdae13fafd2b288d0fc1e530a8b8676bcba7",
         "width": 36
-      }
-    },
-    "Deck/Ink/cancel.png": {
-      "basis": "иконка 18 px -> 2x",
-      "category": "icons",
-      "original": {
-        "bytes": 32741,
-        "height": 194,
-        "sha256": "7ce85085e240743cce096fb8116f0a2faf1fe612da1ab9770c1b8488f7b20c92",
-        "width": 189
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 3078,
-        "height": 36,
-        "sha256": "0cbda3bd2ae487d5ba6b6d1aa3eb5cc85a69be17c5448c4e7b5d06e14749de4f",
-        "width": 35
-      }
-    },
-    "Deck/Ink/continue.png": {
-      "basis": "иконка 16 px -> 2x",
-      "category": "icons",
-      "original": {
-        "bytes": 50513,
-        "height": 192,
-        "sha256": "fc66ce93fb51dd889412d87baf0a02eebf55933a2fac4b9b75be0b31ee14f907",
-        "width": 179
-      },
-      "resample": "premultiplied",
-      "runtime": {
-        "bytes": 2912,
-        "height": 36,
-        "sha256": "1a6e488c6c14e63846d58b59885a7b11528b371c6f1562b32cd41dcec0c8b3c1",
-        "width": 34
       }
     },
     "Deck/Ink/pause.png": {
