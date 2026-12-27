@@ -292,18 +292,15 @@ public sealed class MainMenuSceneControl : Control
             canvas.Translate(dstRect.Left, dstRect.Top);
             canvas.Scale(sx, sy);
 
-            // 1. Композитная база.
             canvas.DrawImage(r.CompositeBase, 0, 0);
 
             // 2. Живые облака (отдельная маска CloudsVisibilityMask: жёстко исключает крышу и не заходит на бумагу васи).
             if (config.EnableClouds)
                 DrawClouds(canvas, r, time, config);
 
-            // 3. Озеро.
             if (config.EnableLake)
                 DrawLake(canvas, r, time, config);
 
-            // 4. Водопады.
             if (config.EnableWaterfalls)
                 DrawWaterfalls(canvas, r, time, config);
 

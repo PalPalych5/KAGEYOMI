@@ -18,7 +18,7 @@ namespace Kageyomi.Core.Tests
       [Fact]
       public void HitstunAndBlockstun_TickDownWithFriction_AndReturnToReadyWindow()
       {
-         // Создаём корректное окно только для свободного игрока не нужно: симулируем через Wait у P2 при оглушении P1
+         // Окно решений открыто только для свободного P2; симулируем оглушение P1 через Wait у P2.
          var hitState = _simulator.CreateInitialState();
          hitState.Player1.HitstunFrames = 4;
          hitState.Player1.Velocity = new IntVector2(-200, 0);
@@ -50,7 +50,6 @@ namespace Kageyomi.Core.Tests
          // Проверка горизонтального сдвига с трением: -200, -160, -120, -80 => -560
          Assert.Equal(-SimulationConstants.DefaultSpawnOffsetX - 560, hitResult.State.Player1.Position.X);
 
-         // Проверка Blockstun
          var blockState = _simulator.CreateInitialState();
          blockState.Player1.BlockstunFrames = 3;
          blockState.PendingDecisionWindow = new DecisionWindow(

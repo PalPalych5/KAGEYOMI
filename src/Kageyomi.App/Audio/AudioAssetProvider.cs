@@ -13,7 +13,6 @@ internal interface IAudioAssetProvider
     Stream Open(string relativePath);
 }
 
-/// <summary>Загружает WAV-файлы из Avalonia-ресурсов сборки приложения.</summary>
 internal sealed class AvaloniaAudioAssetProvider : IAudioAssetProvider
 {
     public Stream Open(string relativePath) =>

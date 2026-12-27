@@ -219,17 +219,14 @@ namespace Kageyomi.Core.Tests
 
          await WaitUntilAsync(() => client.Status == NetworkSessionStatus.Handshaking);
 
-         // Параллельное повторное подключение должно отклоняться
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
              client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken));
 
-         // Отключение во время рукопожатия должно отменить ConnectAsync и оставить статус Disconnected
          await client.DisconnectAsync("Отмена пользователем.");
          await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connectTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken));
          TestToken.ThrowIfCancellationRequested();
          Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
 
-         // Повторное подключение после отключения также запрещено
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
              client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken));
       }
@@ -489,7 +486,6 @@ namespace Kageyomi.Core.Tests
          using var acceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
          var firstAcceptTask = host.AcceptClientAsync(cancellationToken: acceptCts.Token);
 
-         // Параллельный вызов AcceptClientAsync должен быть отклонён немедленно
          await Assert.ThrowsAsync<InvalidOperationException>(() => host.AcceptClientAsync(cancellationToken: acceptCts.Token));
 
          acceptCts.Cancel();

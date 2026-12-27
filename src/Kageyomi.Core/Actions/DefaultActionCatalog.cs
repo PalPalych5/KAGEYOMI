@@ -4,9 +4,6 @@ using System.Linq;
 
 namespace Kageyomi.Core.Actions
 {
-   /// <summary>
-   /// Начальный каталог приёмов и действий.
-   /// </summary>
    public sealed class DefaultActionCatalog : IActionCatalog
    {
       private static readonly IReadOnlyList<MoveDirection> ForwardBackward =

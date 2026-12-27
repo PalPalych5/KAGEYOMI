@@ -7,9 +7,6 @@ using Kageyomi.Rendering.Renderers;
 
 namespace Kageyomi.Rendering.Controls.Layers;
 
-/// <summary>
-/// Независимый слой визуальных эффектов.
-/// </summary>
 internal sealed class EffectsLayer : Control
 {
     private RenderFrame _frame;

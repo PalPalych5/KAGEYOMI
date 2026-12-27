@@ -21,19 +21,17 @@ public readonly struct CoordinateTransform
     // ограничивает масштаб по видимости обоих бойцов.
     public const double MaxZoom = 2.4;
 
-    // Мировые параметры арены.
     public double WorldLeft { get; }
     public double WorldRight { get; }
     public double WorldFloorY { get; }
 
     // Опорная высота представления в Rendering (не физический потолок Core;
-    // используется для WorldTop, ArenaBounds и старых конструкторов с подгонкой под область просмотра, но не задаёт масштаб ForViewport).
+    // используется для WorldTop и ArenaBounds, но не задаёт масштаб ForViewport).
     public double ArenaHeight { get; }
 
     public double ArenaWidth => WorldRight - WorldLeft;
     public double WorldTop => WorldFloorY + ArenaHeight;
 
-    // Экранные параметры.
     public double Scale { get; }
     public double Left { get; }
     public double Top { get; }
@@ -135,7 +133,6 @@ public readonly struct CoordinateTransform
         }
     }
 
-    // Мировые координаты -> экранные.
     public Point ToScreen(double x, double y)
     {
         return new Point(
@@ -143,7 +140,6 @@ public readonly struct CoordinateTransform
             GroundY - (y - WorldFloorY) * Scale);
     }
 
-    // Экранные координаты -> мировые.
     public Point ToWorld(Point point)
     {
         if (!IsValid)

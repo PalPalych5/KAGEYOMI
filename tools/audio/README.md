@@ -8,10 +8,10 @@ Runtime-аудио для `src/Kageyomi.App/Assets/Audio/` делится на �
 
 ## Две группы ресурсов
 
-- **CC0 1.0 Universal** (20 файлов) — хранятся в Git. Офлайн-инструменты подготовки вынесены из основного репозитория во внешнее рабочее пространство; происхождение и SHA-256 фиксируются в `audio-assets.manifest.json`.
+- **CC0 1.0 Universal** (20 файлов) — хранятся в Git; происхождение и SHA-256 фиксируются в `audio-assets.manifest.json`.
 - **Локально подключаемые ресурсы с ограниченной лицензией** (3 файла: `Music/menu_theme.wav`, `Music/battle_theme.wav`, `Stingers/match_victory.wav`) — исходные треки Mahoroba Stock и WAFU Vol.63 **нельзя распространять через публичный репозиторий**. В Git хранятся только утилита `tools/Kageyomi.AudioTool` (.NET 11 / C# 15) и единый манифест `tools/audio/restricted-audio.manifest.json`.
 
-Python и `uv` **не требуются** для сборки, тестирования, CI/CD и публикации игры.
+
 
 ## Получение ограниченных ресурсов (`tools/Kageyomi.AudioTool`)
 
@@ -33,9 +33,9 @@ dotnet test tests/Kageyomi.AudioTool.Tests -c Release
 
 ### Проверки GitHub Actions
 
-При push и pull request в `main` и `develop` обычный CI собирает и тестирует игру без трёх ограниченных WAV на Ubuntu и Windows. Итоговая проверка `Build and Test` требует успеха обеих платформ. CI также проверяет отказ публикации с ошибкой `KGY001`.
+При push и pull request в `main` обычный CI собирает и тестирует игру без трёх ограниченных WAV на Ubuntu и Windows. Итоговая проверка `Build and Test` требует успеха обеих платформ. CI также проверяет отказ публикации с ошибкой `KGY001`.
 
-Workflow `.github/workflows/strict-audio.yml` доступен для [ручного запуска через GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow): выберите **Actions → Strict Audio Verification → Run workflow**. Эта проверка на обеих ОС не обязательна для слияния в `develop`.
+Workflow `.github/workflows/strict-audio.yml` доступен для [ручного запуска через GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow): выберите **Actions → Strict Audio Verification → Run workflow**. Эта проверка на обеих ОС не обязательна для слияния в `main`.
 
 Автоматический выпуск через `release.yml` по-прежнему зависит от доступности сторонних музыкальных сайтов. Подготовка и строгая проверка аудио обязательны при каждом выпуске. Если вместо файла пришёл HTML даже при HTTP 200, сайт мог заблокировать автоматическую загрузку. Проверьте источник и повторите запуск позднее.
 
@@ -50,7 +50,7 @@ Workflow `.github/workflows/strict-audio.yml` доступен для [ручн�
 
 ## Проверка и подготовка CC0 / собственных аудиоресурсов
 
-Утилита `tools/Kageyomi.AudioTool` полностью заменяет бывший Python-скрипт `prepare_audio_assets.py` и поддерживает декодирование `.wav` (PCM 16/24/32-bit, float32), `.mp3` (`NLayer`) и `.ogg` (`NVorbis`):
+Утилита `tools/Kageyomi.AudioTool` поддерживает декодирование `.wav` (PCM 16/24/32-bit, float32), `.mp3` (`NLayer`) и `.ogg` (`NVorbis`):
 
 ```powershell
 # Проверить все 20 встроенных CC0 WAV по манифесту (без сети)

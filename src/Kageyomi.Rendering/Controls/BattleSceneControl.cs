@@ -96,10 +96,6 @@ public class BattleSceneControl : Grid
     public static readonly StyledProperty<FrameSnapshot?> SnapshotProperty =
         AvaloniaProperty.Register<BattleSceneControl, FrameSnapshot?>(nameof(Snapshot));
 
-    /// <summary>
-    /// Входной снимок кадра для App. Изменение свойства на другое ненулевое значение проецирует его
-    /// в <see cref="Frame"/>; присваивание <c>null</c> не меняет отображаемый кадр.
-    /// </summary>
     public FrameSnapshot? Snapshot
     {
         get => GetValue(SnapshotProperty);
@@ -124,10 +120,6 @@ public class BattleSceneControl : Grid
                 Player1: new RenderFighter(-1.5, 0, 1),
                 Player2: new RenderFighter(1.5, 0, -1)));
 
-    /// <summary>
-    /// Низкоуровневый вход кадра. Прямая запись этого свойства перекрывает отображаемый кадр
-    /// до следующего изменения <see cref="Snapshot"/> на другое ненулевое значение.
-    /// </summary>
     public RenderFrame Frame
     {
         get => GetValue(FrameProperty);

@@ -135,7 +135,7 @@ namespace Kageyomi.Core.Multiplayer
    }
 
    /// <summary>
-   /// Гарантирует отсутствие null-элементов и неопределённых enum в десериализованных списках IReadOnlyList&lt;T&gt;.
+   /// Гарантирует отсутствие null-элементов в десериализованных списках IReadOnlyList&lt;T&gt;.
    /// </summary>
    internal sealed class NonNullReadOnlyListConverterFactory : JsonConverterFactory
    {

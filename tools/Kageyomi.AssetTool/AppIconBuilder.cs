@@ -3,10 +3,7 @@ using SkiaSharp;
 
 namespace Kageyomi.AssetTool;
 
-/// <summary>
-/// Сборка многокадровой иконки приложения KAGEYOMI (.ico: 16..256 px) из знака K и листа бумаги васи.
-/// Порт логики prepare_app_icon.py на SkiaSharp + детерминированный Lanczos-3.
-/// </summary>
+/// <summary>Сборка многокадровой иконки KAGEYOMI (.ico: 16..256 px) из знака K и листа бумаги васи на SkiaSharp (Lanczos-3).</summary>
 internal static class AppIconBuilder
 {
     public const int MasterSize = 256;
@@ -85,8 +82,8 @@ internal static class AppIconBuilder
 
         using var ms = new MemoryStream();
         Span<byte> header = stackalloc byte[6];
-        BinaryPrimitives.WriteUInt16LittleEndian(header[..2], 0); // reserved
-        BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(2, 2), 1); // type = ICO
+        BinaryPrimitives.WriteUInt16LittleEndian(header[..2], 0); // резерв
+        BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(2, 2), 1); // тип = ICO
         BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(4, 2), (ushort)frames.Count);
         ms.Write(header);
 
@@ -97,10 +94,10 @@ internal static class AppIconBuilder
             entry.Clear();
             entry[0] = size >= 256 ? (byte)0 : (byte)size;
             entry[1] = size >= 256 ? (byte)0 : (byte)size;
-            entry[2] = 0; // palette
-            entry[3] = 0; // reserved
-            BinaryPrimitives.WriteUInt16LittleEndian(entry.Slice(4, 2), 1); // color planes
-            BinaryPrimitives.WriteUInt16LittleEndian(entry.Slice(6, 2), 32); // bits per pixel
+            entry[2] = 0; // палитра
+            entry[3] = 0; // резерв
+            BinaryPrimitives.WriteUInt16LittleEndian(entry.Slice(4, 2), 1); // цветовые плоскости
+            BinaryPrimitives.WriteUInt16LittleEndian(entry.Slice(6, 2), 32); // бит на пиксель
             BinaryPrimitives.WriteUInt32LittleEndian(entry.Slice(8, 4), (uint)png.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(entry.Slice(12, 4), (uint)offset);
             ms.Write(entry);

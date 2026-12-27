@@ -11,7 +11,6 @@
              FontFamily="{DynamicResource UiFont}"
              Foreground="{DynamicResource BattleText}">
     <UserControl.Styles>
-        <!-- HUD, инсет камеры и круглые кнопки инструментов — те же значения, что на боевом экране. -->
         <StyleInclude Source="ReplayHudStyles.axaml" />
 
         <!-- «Повтор» занимает место ленты активного игрока из боевого HUD, поэтому остров не меняет высоту. -->
@@ -52,7 +51,6 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <!-- Нижняя панель: чистый бесшовный переход из силуэтного пола арены в глубокую тушь. -->
         <Style Selector="Border.replay-deck">
             <Setter Property="Background">
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -63,8 +61,7 @@
             </Setter>
         </Style>
 
-        <!-- Шкала перемотки: тонкая спокойная линия с равномерной толщиной.
-             Заполненная часть рисуется на всю ширину трека и отсекается по ширине DecreaseButton,
+        <!-- Заполненная часть рисуется на всю ширину трека и отсекается по ширине DecreaseButton,
              поэтому толщина и фактура не зависят от процента заполнения. -->
         <Style Selector="Slider.replay-timeline">
             <Setter Property="Height" Value="32" />
@@ -76,7 +73,6 @@
                 <ControlTemplate>
                     <Border Background="Transparent" Padding="14,0" RenderOptions.BitmapInterpolationMode="HighQuality">
                         <Grid Name="TimelineTrackHost" VerticalAlignment="Center" Height="32">
-                            <!-- Деликатная нижняя метка клавиатурного фокуса (без двойных рамок) -->
                             <Border Name="TimelineFocusMark" Height="1.5" VerticalAlignment="Bottom"
                                     Margin="0,0,0,3" Background="#D8BC8E" Opacity="0" IsHitTestVisible="False">
                                 <Border.Transitions>
@@ -86,7 +82,6 @@
                                 </Border.Transitions>
                             </Border>
 
-                            <!-- Непройденная линия: матовая тёпло-серая тушь, тонкая и спокойная -->
                             <Border Height="6" VerticalAlignment="Center" Background="#5A4B3E" Opacity="0.72"
                                     IsHitTestVisible="False">
                                 <Border.OpacityMask>
@@ -133,7 +128,6 @@
                                     <Thumb.Template>
                                         <ControlTemplate>
                                             <Panel Background="Transparent">
-                                                <!-- Небольшой светлый диск с аккуратным тушевым контуром, без центральной точки -->
                                                 <Ellipse Name="ThumbDisc" Width="16" Height="16"
                                                          Fill="#EFE0C2" Stroke="#1C140E" StrokeThickness="2"
                                                          HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -163,8 +157,7 @@
             <Setter Property="Opacity" Value="0.4" />
         </Style>
 
-        <!-- Круглые кнопки управления: единый контур энсо (enso_classic.png 196×196) поверх матового диска васи.
-             Нет дополнительных концентрических колец; клавиатурный фокус показан короткой меткой снизу. -->
+        <!-- Круглые кнопки: контур энсо поверх матового диска; фокус показан меткой снизу. -->
         <Style Selector="Button.replay-control">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />

@@ -13,6 +13,7 @@
   - профиль публикации `linux-x64`, скрипт упаковки `tools/package-linux.sh` (`.tar.gz`, иконка, `.desktop`, `THIRD_PARTY_NOTICES.md`, проверка ELF и SHA-256) и документация сборки в `CONTRIBUTING.md`;
   - матрица Windows/Linux в `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `.github/workflows/strict-audio.yml` с приватным виртуальным сервером PulseAudio (`.github/scripts/ci-pulse.sh`), проверкой `.desktop` через `desktop-file-validate` и smoke-тестом автономной сборки Linux через Xvfb;
   - тесты `PulseAudioOutputTests` (включая проверку освобождения устройства после сбоя рендера и корректного завершения потока).
+  - *Статус проверки:* сборка и запуск проверены в CI, WSL2/WSLg (Ubuntu 24.04) и Xvfb; полная приёмка на нативном десктопе Linux отложена.
 - **Автономный C#-конвейер ресурсов**:
   - добавлена утилита `tools/Kageyomi.AssetTool` и тесты (`Kageyomi.AssetTool.Tests`) для сборки иконки `.ico`, масштабирования PNG и проверки манифеста графики;
   - расширена утилита `tools/Kageyomi.AudioTool` (`prepare`, `check-cc0`, проверка SHA-256 ограниченных треков).

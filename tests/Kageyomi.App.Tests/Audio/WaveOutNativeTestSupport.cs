@@ -6,12 +6,6 @@ using Kageyomi.App.Audio;
 
 namespace Kageyomi.App.Tests.Audio;
 
-/// <summary>
-/// Управляемая подмена WinMM waveOut: записывает порядок вызовов, проверяет
-/// состояние WAVEHDR, поддерживает управляемое асинхронное завершение буферов,
-/// блокирование отдельных нативных вызовов и позволяет воспроизводить ошибки
-/// без реального устройства.
-/// </summary>
 internal sealed class BlockingNativeCall(string operation) : IDisposable
 {
     private readonly ManualResetEventSlim _entered = new(false);
@@ -43,6 +37,12 @@ internal sealed class BlockingNativeCall(string operation) : IDisposable
     }
 }
 
+/// <summary>
+/// Управляемая подмена WinMM waveOut: записывает порядок вызовов, проверяет
+/// состояние WAVEHDR, поддерживает управляемое асинхронное завершение буферов,
+/// блокирование отдельных нативных вызовов и позволяет воспроизводить ошибки
+/// без реального устройства.
+/// </summary>
 internal sealed partial class FakeWaveOutNativeApi : IWaveOutNativeApi
 {
     private readonly Lock _gate = new();

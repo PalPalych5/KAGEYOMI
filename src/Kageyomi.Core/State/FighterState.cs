@@ -7,7 +7,7 @@ namespace Kageyomi.Core.State
       public int HitCount { get; set; }
       public int DamageScalingMilli { get; set; } = SimulationConstants.UnitsPerWorldUnit;
 
-      public ComboState Clone() => new() // Это для прогнозирования.
+      public ComboState Clone() => new()
       {
          HitCount = HitCount,
          DamageScalingMilli = DamageScalingMilli
@@ -37,8 +37,7 @@ namespace Kageyomi.Core.State
       public IntVector2 Velocity { get; set; } = IntVector2.Zero;
 
       /// <summary>
-      /// Фактическое смещение бойца за последний симулированный кадр
-      /// после учёта границ арены и pushbox-отталкивания.
+      /// Фактическое смещение бойца за последний симулированный кадр (после ограничений арены и pushbox).
       /// </summary>
       public IntVector2 FrameDisplacement { get; set; } = IntVector2.Zero;
       public FacingDirection Facing { get; set; } = FacingDirection.Right;

@@ -81,7 +81,7 @@ public sealed class AssetToolTests : IDisposable
         Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(bytes1.AsSpan(2, 2)));
         Assert.Equal(7, BinaryPrimitives.ReadUInt16LittleEndian(bytes1.AsSpan(4, 2)));
 
-        int[] expectedSizes = [16, 24, 32, 48, 64, 128, 0]; // 256 stored as 0 in ICO directory
+        int[] expectedSizes = [16, 24, 32, 48, 64, 128, 0]; // В каталоге ICO размер 256 кодируется как 0.
         for (var i = 0; i < expectedSizes.Length; i++)
         {
             var entryOffset = 6 + i * 16;

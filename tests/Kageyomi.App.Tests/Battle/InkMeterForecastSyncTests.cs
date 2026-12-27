@@ -6,8 +6,8 @@ namespace Kageyomi.App.Tests.Battle;
 public sealed class InkMeterForecastSyncTests
 {
     [Theory]
-    [InlineData(100, 0)]    // Burst 100% -> 0%
-    [InlineData(0, 15)]     // Partial increase
+    [InlineData(100, 0)]    // Всплеск 100% -> 0%
+    [InlineData(0, 15)]     // Частичный прирост
     public void ContinuousGauges_SyncStrictlyWithPulsePhase(double actual, double forecast)
     {
         for (int i = 0; i <= 40; i++)
@@ -22,8 +22,8 @@ public sealed class InkMeterForecastSyncTests
     }
 
     [Theory]
-    [InlineData(2, 1, 2)]   // Cancel spend 2 -> 1
-    [InlineData(0, 1, 1)]   // Air restore 0 -> 1
+    [InlineData(2, 1, 2)]   // Расход заряда отмены 2 -> 1
+    [InlineData(0, 1, 1)]   // Восстановление воздуха 0 -> 1
     public void DiscreteGauges_AlwaysRenderWholeIcons(double actual, double forecast, int maxCount)
     {
         for (int i = 0; i <= 40; i++)

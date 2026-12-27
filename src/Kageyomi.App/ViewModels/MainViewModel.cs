@@ -313,7 +313,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         }
     }
 
-    /// <summary>Открывает подготовку локального матча или тренировки из главного меню.</summary>
     public bool OpenMatchSetup(bool training)
     {
         if (Battle is not null || IsSettingsOpen)
@@ -324,7 +323,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         return true;
     }
 
-    /// <summary>Открывает справочник «Как играть» из главного меню.</summary>
     public bool OpenHowToPlay()
     {
         if (Battle is not null || IsSettingsOpen)
@@ -334,7 +332,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         return true;
     }
 
-    /// <summary>Открывает экран создания LAN-матча.</summary>
     public bool OpenLanHost()
     {
         if (Battle is not null || IsSettingsOpen)
@@ -346,7 +343,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         return true;
     }
 
-    /// <summary>Открывает экран подключения к LAN-матчу по IPv4-адресу.</summary>
     public bool OpenLanJoin()
     {
         if (Battle is not null || IsSettingsOpen)
@@ -380,7 +376,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         SetScreen(AppScreen.Results);
     }
 
-    /// <summary>Формирует результаты и сохраняет запись именно завершённого матча.</summary>
     internal bool TryShowFinishedMatchResults()
     {
         if (CurrentScreen != AppScreen.Battle || Results is not null ||
@@ -484,7 +479,6 @@ public class MainViewModel : ReactiveObject, IDisposable
         }
     }
 
-    /// <summary>Скрывает результаты и возвращает боевой экран (используется для реванша).</summary>
     public void DismissResults()
     {
         if (_results is null)
@@ -497,7 +491,6 @@ public class MainViewModel : ReactiveObject, IDisposable
             SetScreen(AppScreen.Battle);
     }
 
-    /// <summary>Возврат с экрана подготовки/справки без запуска матча.</summary>
     public void NavigateToMainMenu()
     {
         if (Battle is null)

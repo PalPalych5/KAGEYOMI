@@ -53,7 +53,6 @@ internal readonly record struct LanSetupMetrics(
     double StatusHeadingFont,
     double StatusDetailFont)
 {
-    /// <summary>Ширина правой колонки адресов: остаток строки хоста после формы и зазора.</summary>
     public double AddressColumnWidth => Math.Max(0, HostContentWidth - FormWidth - ColumnGap);
 }
 

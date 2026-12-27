@@ -63,25 +63,20 @@ public partial class ResultsView : UserControl
             DataContext is ResultsViewModel { IsDraw: true } ? DrawReasonTop : WinnerReasonTop);
     }
 
-    /// <summary>Пользователь выбрал реванш.</summary>
     public event EventHandler<RoutedEventArgs>? RematchRequested;
 
-    /// <summary>Пользователь выбрал возврат в главное меню.</summary>
     public event EventHandler<RoutedEventArgs>? MainMenuRequested;
 
     /// <summary>Пользователь выбрал просмотр повтора (только при <see cref="ResultsViewModel.CanReplay"/>).</summary>
     public event EventHandler<RoutedEventArgs>? ReplayRequested;
 
     /// <summary>
-    /// Переводит фокус на главное действие экрана. Реванш приоритетнее повтора;
-    /// повтор получает фокус только как запасной вариант, если реванш недоступен для фокуса
-    /// и повтор показан. Клавиатурный способ навигации включает видимое состояние фокуса.
+    /// Переводит начальный фокус на главное действие без визуального адорнера:
+    /// реванш приоритетнее повтора; повтор выбирается, только если реванш недоступен.
+    /// При переходе по Tab включается видимый кистевой фокус.
     /// </summary>
     public void FocusInitial()
     {
-        // Начальный фокус достаётся «Реваншу» без эффекта :focus-visible: экран
-        // открывается в спокойном состоянии концепта, как и подготовка боя. Как
-        // только пользователь переходит клавиатурой (Tab), кистевой фокус виден.
         if (RematchButton.Focus(NavigationMethod.Unspecified))
             return;
 

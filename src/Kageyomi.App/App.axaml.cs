@@ -28,8 +28,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var isSmokeTest = !string.IsNullOrWhiteSpace(Program.SmokeTestOutputDirectory);
-            // Каждый диагностический запуск получает собственный чистый временный файл настроек,
-            // чтобы не влиять на пользовательский settings.json и не наследовать состояние прошлых прогонов.
+            // Изолируем настройки диагностического запуска во временном файле, чтобы не затронуть settings.json.
             var isDiagnostics = isSmokeTest || DiagnosticStartupHook is not null;
             MainViewModel model;
             if (isDiagnostics)

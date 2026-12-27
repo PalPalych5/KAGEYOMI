@@ -6,7 +6,6 @@ using Kageyomi.Core;
 
 namespace Kageyomi.App.Models;
 
-/// <summary>Итог матча для одного из участников.</summary>
 public enum MatchResultOutcome
 {
     PlayerOneWin,
@@ -14,7 +13,6 @@ public enum MatchResultOutcome
     Draw
 }
 
-/// <summary>Причина, по которой матч был завершён.</summary>
 public enum MatchResultReason
 {
     Knockout,
@@ -23,13 +21,11 @@ public enum MatchResultReason
     DoubleKnockout
 }
 
-/// <summary>Строка статистики матча для экрана результатов.</summary>
 public sealed record ResultStat(string Label, string Value)
 {
-    /// <summary>Подпись прописными для типографической строки показателя: «ХОДОВ», «КАДРОВ», «ДЛИТЕЛЬНОСТЬ».</summary>
+    /// <summary>Подпись прописными («ХОДОВ», «КАДРОВ», «ДЛИТЕЛЬНОСТЬ»).</summary>
     public string Caption => Label.ToUpperInvariant();
 
-    /// <summary>Подпись и значение одной строкой, например «Ходов: 12».</summary>
     public string Text => $"{Label}: {Value}";
 }
 
@@ -55,32 +51,22 @@ public sealed record MatchResultSummary
     public const string FramesCaption = "Кадров";
     public const string DurationCaption = "Длительность";
 
-    /// <summary>Кто победил: игрок 1, игрок 2 или ничья.</summary>
     public MatchResultOutcome Outcome { get; init; }
 
-    /// <summary>Причина завершения: нокаут, победа по времени, ничья по времени или двойной нокаут.</summary>
     public MatchResultReason Reason { get; init; }
 
-    /// <summary>Матч был запущен в сетевом режиме (LAN).</summary>
     public bool IsNetworked { get; init; }
 
-    /// <summary>Матч был запущен в режиме свободной тренировки.</summary>
     public bool IsTraining { get; init; }
 
-    /// <summary>Надпись-контекст над исходом: «Локальный матч» или «Тренировка».</summary>
+    /// <summary>Подпись режима: «Локальный матч», «Сетевой матч» или «Тренировка».</summary>
     public string Eyebrow { get; init; } = LocalMatchEyebrow;
 
-    /// <summary>Крупный заголовок исхода: «Победа» или «Ничья».</summary>
     public string OutcomeTitle { get; init; } = VictoryTitle;
 
-    /// <summary>Пояснение под заголовком: «Победитель — имя» или «Силы равны».</summary>
     public string OutcomeLine { get; init; } = string.Empty;
 
-    /// <summary>
-    /// Строка непосредственно под заголовком исхода: имя победителя без служебной метки.
-    /// При ничьей пуста — заголовка «Ничья» и причины завершения достаточно; полное имя
-    /// победителя сохраняется в модели без обрезки.
-    /// </summary>
+    /// <summary>Имя победителя без служебной метки; пусто при ничьей.</summary>
     public string OutcomeHeadline => Outcome switch
     {
         MatchResultOutcome.PlayerOneWin => PlayerOneName,
@@ -88,17 +74,14 @@ public sealed record MatchResultSummary
         _ => string.Empty
     };
 
-    /// <summary>Причина завершения матча текстом: «Нокаут», «Время вышло», «Ничья по времени» или «Двойной нокаут».</summary>
     public string ReasonText { get; init; } = string.Empty;
 
     public string PlayerOneName { get; init; } = BattleText.PlayerOne;
 
     public string PlayerTwoName { get; init; } = BattleText.PlayerTwo;
 
-    /// <summary>Финальное здоровье первого бойца (как в снимке).</summary>
     public int PlayerOneHealth { get; init; }
 
-    /// <summary>Финальное здоровье второго бойца (как в снимке).</summary>
     public int PlayerTwoHealth { get; init; }
 
     public int PlayerOneMaxHealth { get; init; }
@@ -117,39 +100,32 @@ public sealed record MatchResultSummary
 
     public bool IsDraw => Outcome == MatchResultOutcome.Draw;
 
-    /// <summary>Победитель в терминах Core либо <c>null</c> при ничьей.</summary>
     public PlayerId? Winner => PlayerOneWon
         ? PlayerId.Player1
         : PlayerTwoWon
             ? PlayerId.Player2
             : null;
 
-    /// <summary>Имя победителя либо <c>null</c> при ничьей.</summary>
     public string? WinnerName => PlayerOneWon
         ? PlayerOneName
         : PlayerTwoWon
             ? PlayerTwoName
             : null;
 
-    /// <summary>Урон первого бойца: maxHealth − health, но не меньше нуля.</summary>
+    /// <summary>Потерянное здоровье первого бойца (maxHealth − health, не меньше нуля).</summary>
     public int PlayerOneDamage => Math.Max(0, PlayerOneMaxHealth - PlayerOneHealth);
 
-    /// <summary>Урон второго бойца: maxHealth − health, но не меньше нуля.</summary>
+    /// <summary>Потерянное здоровье второго бойца (maxHealth − health, не меньше нуля).</summary>
     public int PlayerTwoDamage => Math.Max(0, PlayerTwoMaxHealth - PlayerTwoHealth);
 
-    /// <summary>Длительность матча в секундах: число кадров / 60.</summary>
     public double DurationSeconds => Frames / (double)SimulationConstants.FramesPerSecond;
 
-    /// <summary>Доля оставшегося здоровья первого бойца от 0 до 1 (для шкалы).</summary>
     public double PlayerOneHealthFraction => ComputeHealthFraction(PlayerOneHealth, PlayerOneMaxHealth);
 
-    /// <summary>Доля оставшегося здоровья второго бойца от 0 до 1 (для шкалы).</summary>
     public double PlayerTwoHealthFraction => ComputeHealthFraction(PlayerTwoHealth, PlayerTwoMaxHealth);
 
-    /// <summary>Здоровье первого бойца для показа: например «72 / 100».</summary>
     public string PlayerOneHealthText => $"{PlayerOneHealth} / {PlayerOneMaxHealth}";
 
-    /// <summary>Здоровье второго бойца для показа: например «72 / 100».</summary>
     public string PlayerTwoHealthText => $"{PlayerTwoHealth} / {PlayerTwoMaxHealth}";
 
     public string PlayerOneDamageText => PlayerOneDamage.ToString(CultureInfo.InvariantCulture);
@@ -163,19 +139,13 @@ public sealed record MatchResultSummary
     /// <summary>Длительность в секундах с русским десятичным разделителем: «20,6 с», «6 с».</summary>
     public string TimeValue => FormatDuration(Frames);
 
-    /// <summary>Готовая строка статистики: «Ходов: 12».</summary>
     public string TurnsLabel => $"{TurnsCaption}: {TurnsValue}";
 
-    /// <summary>Готовая строка статистики: «Кадров: 720».</summary>
     public string FramesLabel => $"{FramesCaption}: {FramesValue}";
 
-    /// <summary>Готовая строка статистики: «Длительность: 12 с» или «Длительность: 12,5 с».</summary>
     public string TimeLabel => $"{DurationCaption}: {TimeValue}";
 
-    /// <summary>
-    /// Три достоверных показателя из снимка: ходы, кадры и длительность.
-    /// Список создаётся по запросу, чтобы запись оставалась неизменяемой.
-    /// </summary>
+    /// <summary>Показатели из снимка: ходы, кадры и длительность.</summary>
     public IReadOnlyList<ResultStat> ResultStats =>
     [
         new(TurnsCaption, TurnsValue),

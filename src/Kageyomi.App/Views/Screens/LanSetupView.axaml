@@ -20,8 +20,6 @@
     </Design.DataContext>
 
     <UserControl.Styles>
-        <!-- Заголовок и пояснение — та же пара Caveat/Lora и та же иерархия, что на
-             подготовке к бою и в «Как играть». Без служебного eyebrow и декоративных линий. -->
         <Style Selector="TextBlock.lan-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -103,9 +101,7 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Утверждённая кистевая кнопка подготовки боя и результатов: в покое только
-             подпись Caveat; наведение и клавиатурный фокус раскрывают мазок и светлый
-             текст; нажатие приглушает мазок. Базовые стили — в WashiUiStyles.axaml. -->
+        <!-- Кистевая кнопка; базовые стили — в WashiUiStyles.axaml. -->
         <Style Selector="TextBlock.brush-button-label">
             <Setter Property="Padding" Value="4,0,12,4" />
             <Setter Property="ClipToBounds" Value="False" />
@@ -114,8 +110,7 @@
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Поля имени/адреса/порта: базовые стили Grid.brush-field / TextBox.brush-field-input /
-             TextBlock.brush-field-display вынесены в WashiUiStyles.axaml. -->
+        <!-- Поля ввода; базовые стили — в WashiUiStyles.axaml. -->
         <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
             <Setter Property="Margin" Value="{DynamicResource LanFieldPresenterMargin}" />
         </Style>
@@ -129,9 +124,6 @@
             <Setter Property="Opacity" Value="0" />
         </Style>
 
-        <!-- Адреса: функциональные подписи Lora, основной адрес крупнее метаданных.
-             Копирование — монохромная пиктограмма из двух наложенных листов справа
-             вплотную к адресу; после успеха она сменяется галочкой. -->
         <Style Selector="TextBlock.lan-address-heading">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -343,7 +335,6 @@
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
-        <!-- Утверждённый светлый пейзаж результатов переиспользуется во весь экран. -->
         <Image x:Name="BackgroundImage"
                Source="{x:Static screens:ResultsAssets.Background}"
                Stretch="UniformToFill"
@@ -360,7 +351,6 @@
                        Text="{Binding Title}"
                        AutomationProperties.HeadingLevel="1" />
 
-            <!-- Центральная область: у хоста форма и адреса; у гостя одна колонка полей. -->
             <Grid x:Name="MainArea" Grid.Row="1" ClipToBounds="False">
                 <Ellipse x:Name="HostContentWash"
                          Classes="content-paper-wash"
@@ -373,7 +363,6 @@
                          Fill="{DynamicResource WashiContentPaperWash}"
                          IsVisible="{Binding IsJoin}" />
 
-                <!-- СОЗДАТЬ МАТЧ -->
                 <Grid x:Name="HostContent"
                       Width="1320"
                       HorizontalAlignment="Center"
@@ -389,7 +378,6 @@
                         <StackPanel x:Name="HostFormStack"
                                     VerticalAlignment="Center"
                                     IsVisible="{Binding IsEditingFormVisible}">
-                            <!-- Ошибка соединения: только текст и функциональная черта, без плашки. -->
                             <Border x:Name="HostErrorBlock"
                                     Classes="lan-error-block"
                                     IsVisible="{Binding IsFailed}">
@@ -471,7 +459,6 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- Адреса физических интерфейсов компьютера-хоста и кнопка обновления списка. -->
                     <Grid x:Name="HostAddressesPanel" Grid.Column="2" VerticalAlignment="Center">
                         <StackPanel>
                             <StackPanel x:Name="AddressHeadingRow"
@@ -496,7 +483,6 @@
                                        Classes="lan-subtitle"
                                        Text="{Binding Subtitle}" />
 
-                            <!-- Сообщение при отсутствии подходящего физического интерфейса -->
                             <Border x:Name="NoInterfaceNotice"
                                     Margin="0,0,0,8"
                                     IsVisible="{Binding !HasLocalAddresses}">
@@ -555,7 +541,6 @@
                     </Grid>
                 </Grid>
 
-                <!-- ПОДКЛЮЧИТЬСЯ -->
                 <Grid x:Name="JoinContent"
                       Width="720"
                       HorizontalAlignment="Center"
@@ -658,7 +643,6 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Подключение: крупный статус и конкретный адрес/порт, без выдуманных шагов. -->
                     <StackPanel x:Name="JoinConnectingPanel"
                                 VerticalAlignment="Center"
                                 HorizontalAlignment="Center"
@@ -678,7 +662,6 @@
                 </Grid>
             </Grid>
 
-            <!-- Нижние углы: «Назад» слева, основное действие справа. -->
             <Grid x:Name="ActionRow" Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
                 <Button x:Name="BackButton"
                         Grid.Column="0"

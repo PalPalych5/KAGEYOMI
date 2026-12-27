@@ -12,17 +12,7 @@
              AutomationProperties.Name="Подготовка к бою"
              ClipToBounds="True"
              Background="#EFE6D3">
-    <!-- Подготовка локального матча по утверждённому концепту: живопись с бойцами
-         как единый фон; крупный заголовок сверху; два имени-мазка слева и справа
-         от бойцов; крупные кнопки в нижних углах. Нижней полосы и дублирующих подписей нет.
-         Позиции, размеры и шрифты полей/кнопок задаёт MatchSetupLayout в координатах 1920×1080;
-         фон и интерфейс масштабируются вместе. Кистевые текстуры обрезаны по видимым
-         alpha-границам мазков.
-
-         Интерактивные состояния повторяют главное меню (Shadow Ink):
-         покой — только каллиграфический текст туши; наведение/фокус раскрывают
-         существующий кистевой мазок и переводят подпись в светлый тон; нажатие
-         слегка приглушает мазок. Отдельных подчёркиваний и рамок нет. -->
+    <!-- Сцена 1920×1080 (координаты задаёт MatchSetupLayout); кистевые текстуры обрезаны по alpha-границам. -->
     <UserControl.Styles>
         <Style Selector="TextBlock.setup-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
@@ -33,21 +23,12 @@
             <Setter Property="Padding" Value="8,0,16,0" />
         </Style>
 
-        <!-- Кистевые поверхности декоративны и не перехватывают ввод. -->
         <Style Selector="Image.brush-surface">
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Кнопка-мазок: в покое виден только текст туши (как пункт главного меню).
-             Наведение и клавиатурный фокус раскрывают полноценный мазок и светлую
-             подпись; нажатие приглушает мазок и подпись (значения меню: 0.90 / #DCC39A).
-             Базовые стили Button.brush-button вынесены в WashiUiStyles.axaml. -->
-
-        <!-- На 16:9 подписи лежат на светлой бумаге живописи и не нужны никакие
-             подложки. В 16:10/4:3 кнопки по раскладке сдвигаются внутрь, на тёмный
-             камень; чтобы чёрная каллиграфия и disabled-текст оставались читаемыми,
-             там под подписью появляется мягкое светлое бумажное пятно без контура
-             и без формы плашки. На 16:9 оно полностью скрыто. -->
+        <!-- На 16:10/4:3 кнопки сдвигаются на тёмный камень: класс .inset включает
+             светлое бумажное пятно под подписью для читаемости. -->
         <Style Selector="Ellipse.button-paper-wash">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -56,10 +37,6 @@
             <Setter Property="Opacity" Value="1" />
         </Style>
 
-        <!-- Поля имени: постоянный насыщенный цветной мазок 100% (синий у первого
-             игрока, красный у второго) и всегда светлый читаемый текст. Базовые стили
-             Grid.brush-field / TextBox.brush-field-input / TextBlock.brush-field-display
-             вынесены в WashiUiStyles.axaml. -->
         <Style Selector="TextBox.brush-field-input">
             <Setter Property="SelectionBrush">
                 <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
@@ -80,8 +57,6 @@
             <Setter Property="Padding" Value="0,4" />
         </Style>
 
-        <!-- Наведение и фокус не меняют мазок; белый текст, белая каретка и
-             светлый placeholder заданы постоянно; выделение — деликатная полупрозрачная подсветка в тоне игрока. -->
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
@@ -95,7 +70,6 @@
                        IsHitTestVisible="False"
                        RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                <!-- Поля имён и кнопки лежат на живописи без общей нижней полосы. -->
                 <Canvas x:Name="StageCanvas" Width="1920" Height="1080">
                     <Grid x:Name="PlayerOneField" Classes="brush-field"
                           Canvas.Left="60" Canvas.Top="560" Width="430" Height="80"
@@ -167,7 +141,6 @@
                     </Button>
                 </Canvas>
 
-                <!-- Заголовок: только название. -->
                 <StackPanel x:Name="TitleBlock"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Margin="0,42,0,0">

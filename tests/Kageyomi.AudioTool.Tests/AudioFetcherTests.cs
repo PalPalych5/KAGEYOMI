@@ -228,7 +228,7 @@ public sealed class AudioFetcherTests : IDisposable
         var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
         Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
-        Assert.Equal(4, requests.Count); // 3 primary + 1 fallback
+        Assert.Equal(4, requests.Count); // 3 попытки основного URL + 1 резервного.
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], delays);
         Assert.Contains("Fallback source succeeded", log.ToString());
     }

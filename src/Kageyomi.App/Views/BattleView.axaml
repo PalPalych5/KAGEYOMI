@@ -130,7 +130,6 @@
             <Setter Property="ColumnSpacing" Value="4" />
         </Style>
 
-        <!-- Центральный блок: внутри энсо только таймер; ход/кадр и активная лента тесно сгруппированы -->
         <Style Selector="StackPanel.hud-center">
             <Setter Property="Width" Value="248" />
         </Style>
@@ -301,7 +300,6 @@
             <Setter Property="FontSize" Value="12" />
         </Style>
 
-        <!-- Горизонтальные кнопки камеры и паузы в правом верхнем углу -->
         <Style Selector="StackPanel.hud-tools">
             <Setter Property="Orientation" Value="Horizontal" />
             <Setter Property="Spacing" Value="8" />
@@ -374,8 +372,7 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
-        <!-- Каллиграфический переключатель «Своё / Соперник» под кнопкой «Подтвердить»
-             с текстурированным подчёркиванием в цвете редактируемого бойца (как скорость в ReplayView). -->
+        <!-- Переключатель «Своё / Соперник» с подчёркиванием в цвете редактируемого бойца (как скорость в ReplayView). -->
         <Style Selector="RadioButton.deck-mode-tab">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#A8967B" />
@@ -440,7 +437,6 @@
             <Setter Property="Opacity" Value="0.38" />
             <Setter Property="Cursor" Value="Arrow" />
         </Style>
-        <!-- Умеренно компактный мазок «Подтвердить» для размещения переключателя прямо под ним -->
         <Style Selector="Button.player-confirm">
             <Setter Property="Width" Value="168" />
             <Setter Property="Height" Value="46" />
@@ -462,7 +458,6 @@
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
         <!-- Фон продолжается под наложенными панелями. Только строка 1 служит областью просмотра камеры. -->
         <Decorator x:Name="EnvironmentHost" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False" />
-        <!-- Область просмотра камеры не зависит от наложенного интерфейса. -->
         <Border Classes="viewport-inset" IsHitTestVisible="False" />
         <Grid x:Name="HudBar" Classes="hud-bar" Grid.RowSpan="2" VerticalAlignment="Top" ZIndex="1"
               RenderOptions.BitmapInterpolationMode="HighQuality">
@@ -521,8 +516,7 @@
                 </Button>
             </StackPanel>
         </Grid>
-        <!-- Интерактивный слой подсказки кадрового преимущества (без второго мазка —
-             компактное значение встроено прямо в существующую ленту активного игрока). -->
+        <!-- Слой подсказки кадрового преимущества поверх ленты активного игрока. -->
         <Canvas x:Name="FrameAdvantageOverlay" Grid.RowSpan="2" ZIndex="2" Background="{x:Null}">
             <Panel x:Name="FrameAdvantageSlot" Width="210" Height="36" IsVisible="{Binding PredictionPanel.HasNonZeroAdvantage}">
                 <Border Background="Transparent" ToolTip.Placement="Bottom">
@@ -865,8 +859,7 @@
                                 <TextBlock Classes="deck-confirm-text" Text="{x:Static loc:BattleText.LockIn}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
-                            <!-- Компактный каллиграфический переключатель прямо под «Подтвердить»:
-                                 всегда виден в бою; при продолжении действия соперником вкладка недоступна с пояснением. -->
+                            <!-- Переключатель виден постоянно; при продолжении действия соперником вкладка «Соперник» недоступна с пояснением. -->
                             <StackPanel x:Name="DeckModeSwitch"
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Center"

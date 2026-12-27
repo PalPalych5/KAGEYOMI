@@ -63,7 +63,6 @@ public sealed class ReplayController
         _frameCredit = 0;
     }
 
-    /// <summary>Возвращает к первому кадру и оставляет повтор на паузе.</summary>
     public void Restart() => Seek(0);
 
     public void SetSpeed(double speed)

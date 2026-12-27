@@ -54,20 +54,16 @@ internal sealed class MainMenuSceneResources : IDisposable
     private const string Root = "avares://KAGEYOMI/Assets/MainMenu/";
     private static readonly SKSamplingOptions LinearSampling = new(SKFilterMode.Linear, SKMipmapMode.None);
 
-    // --- Скомпилированные SkSL-эффекты ---
     public SKRuntimeEffect? WaterfallEffect { get; }
     public SKRuntimeEffect? LakeEffect { get; }
 
-    // --- Композитная база и ветви (immutable SKImage) ---
     public SKImage CompositeBase { get; }
     public SKImage BranchesForeground { get; }
     public SakuraBranchMetadata BranchMeta { get; }
 
-    // --- Компактные обрезанные маски Alpha8 ---
     public CroppedMask CloudsVisibilityMask { get; }
     public CroppedMask LakeMask { get; }
 
-    // --- Спрайты и зацикленные текстуры ---
     public SKImage[] Clouds { get; }
     public SKImage[] WaterfallLoops { get; }
     public SKImage[] Petals { get; }
@@ -292,12 +288,10 @@ internal sealed class MainMenuSceneResources : IDisposable
             ?? throw new InvalidOperationException("Failed to create Skia surface.");
         var canvas = surface.Canvas;
 
-        // Шаг 1: чистый эталон
         canvas.Clear(SKColors.Transparent);
         canvas.DrawBitmap(reference, 0, 0);
         SaveSnap(surface, Path.Combine(outputDir, "step1_reference.png"));
 
-        // Шаг 2: после подстановки безоблачного неба
         using (var lp = new SKPaint())
         {
             canvas.SaveLayer(skyMask.Bounds, lp);
@@ -309,7 +303,6 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         SaveSnap(surface, Path.Combine(outputDir, "step2_after_sky.png"));
 
-        // Шаг 3: после локальной подложки под ветвями
         using (var lp = new SKPaint())
         {
             canvas.SaveLayer(brComp.Bounds, lp);
@@ -321,7 +314,6 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         SaveSnap(surface, Path.Combine(outputDir, "step3_after_branches_underlay.png"));
 
-        // Шаг 4: готовая статическая композиция со слоем ветвей
         canvas.DrawImage(branches, 0, 0);
         SaveSnap(surface, Path.Combine(outputDir, "step4_static_composite_with_branches.png"));
     }

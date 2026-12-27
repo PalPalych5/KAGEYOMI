@@ -25,7 +25,6 @@ public sealed record BattleHistoryEntry(
 
     public string ConsequenceLabel => string.IsNullOrWhiteSpace(Consequence) ? string.Empty : $"\u00b7 {Consequence}";
 
-    /// <summary>Приём и последствие для компактной строки хроники через пробел.</summary>
     public string CompactDetailText => string.Join(" ", new[]
     {
         EventText,

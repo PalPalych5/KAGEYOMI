@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kageyomi.App.Tests.Replay;
 
-/// <summary>Подготовка повтора через настоящую локальную сессию и авторитетные кадры Core.</summary>
 internal static class ReplayTestMatch
 {
     internal static async Task<MatchRecord> RecordContactAsync(int timeLimitFrames,

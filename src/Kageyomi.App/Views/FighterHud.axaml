@@ -8,7 +8,6 @@
              x:CompileBindings="True"
              RenderOptions.BitmapInterpolationMode="HighQuality">
     <UserControl.Styles>
-        <!-- Единый стиль текстовых подсказок на бумаге васи -->
         <Style Selector="ToolTip.washi-tip">
             <Setter Property="Background" Value="#F5EBD9" />
             <Setter Property="Foreground" Value="#18110D" />
@@ -44,7 +43,6 @@
             <Setter Property="Margin" Value="0,0,0,-1" />
         </Style>
 
-        <!-- Единая типографика Washi -->
         <Style Selector="TextBlock.fighter-name">
             <Setter Property="FontSize" Value="32" />
             <Setter Property="Padding" Value="4,1,9,4" />
@@ -74,7 +72,6 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
-        <!-- Адаптивные контрольные точки -->
         <Style Selector="Grid.health-row">
             <Setter Property="Height" Value="28" />
         </Style>
@@ -203,7 +200,6 @@
             <views:InkMeter x:Name="HealthForecastMeter" Gauge="Health" Value="{Binding Health, Mode=OneWay}" Maximum="{Binding MaxHealth, Mode=OneWay}"
                             AutomationProperties.Name="{Binding Name, StringFormat={x:Static loc:BattleText.HealthName}}" />
         </Grid>
-        <!-- 4-колоночный ряд ресурсов (>=880 логических px) -->
         <Grid Grid.Row="2" Classes="mirror resources-row-4" ColumnDefinitions="1.38*,1.19*,0.75*,0.68*" Margin="0,4,0,0">
             <StackPanel Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">
                 <ToolTip.Tip>
@@ -246,7 +242,6 @@
                                 Value="{Binding AirOptions, Mode=OneWay}" AutomationProperties.Name="{Binding AirOptions, StringFormat={x:Static loc:BattleText.Air}}" />
             </StackPanel>
         </Grid>
-        <!-- Сетка ресурсов 2x2 для узких окон (<880 логических px) -->
         <Grid Grid.Row="2" Classes="mirror resources-row-2x2" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
               ColumnSpacing="14" RowSpacing="4" Margin="4,4,4,0">
             <StackPanel Grid.Row="0" Grid.Column="0" Classes="stat" HorizontalAlignment="Center" ToolTip.ShowDelay="350">

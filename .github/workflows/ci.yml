@@ -66,7 +66,7 @@ jobs:
           Write-Host "OK: publish failed with KGY001 as expected"
           exit 0
 
-      # Exercise the actual single-file profiles. The test binary never leaves the runner.
+      # Проверка реальных single-file профилей; тестовый бинарник не покидает runner.
       - name: Publish self-contained smoke fixture without restricted tracks
         if: matrix.configuration == 'Release'
         shell: pwsh

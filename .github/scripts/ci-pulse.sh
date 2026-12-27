@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Source in the Linux test step only. Never target a desktop or WSLg server.
+# Подключать через source только в шаге тестов на Linux; не использовать сервер рабочего стола или WSLg.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux ]]
 runtime=$(mktemp -d)
@@ -15,7 +15,7 @@ stop_ci_pulse() {
 }
 trap stop_ci_pulse EXIT
 
-# --start returns when initialization has completed. Only this job owns the socket.
+# --start завершается после инициализации; сокет принадлежит только этому заданию.
 pulseaudio --start --log-target=stderr --fail=yes --exit-idle-time=-1 -n \
     --load=module-native-protocol-unix --load="module-null-sink sink_name=kageyomi"
 export PULSE_SERVER="unix:$runtime/native"

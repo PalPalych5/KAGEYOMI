@@ -52,7 +52,6 @@ internal sealed record HowToPlayLayoutMetrics(
 
 internal static class HowToPlayLayout
 {
-    /// <summary>Минимальный читаемый размер основного текста.</summary>
     public const double MinBodyFont = 15.5;
 
     /// <summary>Ширина боковой колонки не должна съедать область чтения на узком окне.</summary>

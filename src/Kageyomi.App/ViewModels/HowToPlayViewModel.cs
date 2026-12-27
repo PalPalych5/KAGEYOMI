@@ -27,43 +27,37 @@ public class HowToPlayViewModel : ReactiveObject
         _selectedIndex = initialSectionIndex;
     }
 
-    /// <summary>Все разделы справочника в порядке отображения.</summary>
     public IReadOnlyList<HowToPlaySection> Sections { get; }
 
     public int SectionCount => Sections.Count;
 
-    /// <summary>Индекс выбранного раздела. Установка эквивалентна <see cref="SelectSection(int)"/>.</summary>
     public int SelectedIndex
     {
         get => _selectedIndex;
         set => SelectSection(value);
     }
 
-    /// <summary>Текущий раздел. Меняется вместе с <see cref="SelectedIndex"/>.</summary>
     public HowToPlaySection SelectedSection => Sections[_selectedIndex];
 
     public bool CanGoPrevious => _selectedIndex > 0;
 
     public bool CanGoNext => _selectedIndex < Sections.Count - 1;
 
-    /// <summary>Единственный заголовок открытого раздела: номер и название.</summary>
+    /// <summary>Заголовок открытого раздела (без номера).</summary>
     public string SelectedSectionHeading => SelectedSection.Heading;
 
-    /// <summary>Перейти к предыдущему разделу. На первом разделе — без изменений.</summary>
     public void Previous()
     {
         if (CanGoPrevious)
             SelectSection(_selectedIndex - 1);
     }
 
-    /// <summary>Перейти к следующему разделу. На последнем разделе — без изменений.</summary>
     public void Next()
     {
         if (CanGoNext)
             SelectSection(_selectedIndex + 1);
     }
 
-    /// <summary>Выбрать раздел по индексу. Недопустимый индекс — исключение.</summary>
     public void SelectSection(int index)
     {
         if (index < 0 || index >= Sections.Count)
@@ -80,7 +74,6 @@ public class HowToPlayViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(CanGoNext));
     }
 
-    /// <summary>Выбрать раздел по экземпляру из <see cref="Sections"/>.</summary>
     public void SelectSection(HowToPlaySection section)
     {
         ArgumentNullException.ThrowIfNull(section);

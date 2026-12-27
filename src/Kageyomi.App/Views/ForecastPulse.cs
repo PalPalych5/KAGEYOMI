@@ -13,7 +13,7 @@ internal static class ForecastPulse
     private const double CycleSeconds = 2.6;
     private static readonly DispatcherTimer Timer = new(DispatcherPriority.Render)
     {
-        Interval = TimeSpan.FromMilliseconds(33) // ~30 fps — плавно и легковесно
+        Interval = TimeSpan.FromMilliseconds(33) // ~30 fps
     };
     private static long _startTimestamp;
     private static double _phase;

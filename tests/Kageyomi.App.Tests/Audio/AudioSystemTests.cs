@@ -47,7 +47,7 @@ public sealed class AudioSystemTests(ITestOutputHelper output)
         var clip = AudioTestData.ConstantClip("ui", 16384, frames: 100);
         Assert.True(mixer.PlayOneShot(clip, AudioBus.UiSfx, gain: 1f, maxVoices: 1, minIntervalMs: 0));
 
-        // 0.5 (sample) * 0.5 (master) * 0.5 (ui) * 32767 ≈ 4096.
+        // 0.5 (сэмпл) * 0.5 (общая громкость) * 0.5 (UI) * 32767 ≈ 4096.
         var rendered = AudioTestData.Render(mixer, 1);
         Assert.InRange(rendered[0].Left, 4090, 4100);
         Assert.InRange(rendered[0].Right, 4090, 4100);
@@ -424,21 +424,21 @@ public sealed class AudioSystemTests(ITestOutputHelper output)
             using var restrictedManifest = JsonDocument.Parse(File.ReadAllText(restrictedManifestPath));
             var restrictedAssets = restrictedManifest.RootElement.GetProperty("assets").EnumerateArray().ToArray();
 
-            // (a) All missing + non-strict passes
+            // Все файлы отсутствуют, нестрогий режим: проверка пропускается.
             Assert.False(ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: false));
 
-            // (b) All missing + strict fails
+            // Все файлы отсутствуют, строгий режим: ошибка.
             Assert.ThrowsAny<Exception>(() =>
                 ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: true));
 
-            // (c) Partial set (1 of 3) + non-strict fails
+            // Неполный набор (1 из 3), нестрогий режим: ошибка.
             string menuPath = Path.Combine(tempRoot, "Music", "menu_theme.wav");
             Directory.CreateDirectory(Path.GetDirectoryName(menuPath)!);
             File.WriteAllBytes(menuPath, [1, 2, 3, 4]);
             Assert.ThrowsAny<Exception>(() =>
                 ValidateRestrictedAudioAssets(tempRoot, notice, paths, restrictedAssets, requireAll: false));
 
-            // (d) Corrupted/wrong-hash file even when all 3 paths exist + non-strict fails
+            // Повреждённые файлы (неверный хеш) при наличии всех 3 путей: ошибка даже в нестрогом режиме.
             string battlePath = Path.Combine(tempRoot, "Music", "battle_theme.wav");
             string victoryPath = Path.Combine(tempRoot, "Stingers", "match_victory.wav");
             Directory.CreateDirectory(Path.GetDirectoryName(victoryPath)!);

@@ -78,7 +78,7 @@ namespace Kageyomi.Core.Results
        IntRect WorldHitbox);
 
    /// <summary>
-   /// Полностью неизменяемый снимок одного кадра для Rendering, прогноза и повтора.
+   /// Неизменяемый снимок кадра для Rendering, прогноза и повтора.
    /// </summary>
    public sealed record FrameSnapshot
    {

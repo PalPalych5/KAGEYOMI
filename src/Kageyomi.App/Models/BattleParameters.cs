@@ -163,7 +163,6 @@ public static class BattleParameters
             ? direction
             : throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимое направление DI.");
 
-    /// <summary>Возвращает точку радиальной схемы для направления DI из Core.</summary>
     public static SpatialOption GetDiOption(DIDirection direction)
     {
         (int X, int Y) = direction switch
@@ -183,7 +182,6 @@ public static class BattleParameters
         return Di.First(option => option.X == X && option.Y == Y);
     }
 
-    /// <summary>Текстовая подпись направления DI для HUD и подсказок.</summary>
     public static string GetDiDirectionName(DIDirection direction) => GetDiOption(direction).Name;
 
     public static bool TryFromIntensityLevel(int level, out MoveIntensity intensity)

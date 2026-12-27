@@ -570,7 +570,7 @@ public sealed class AudioLoadingTests
     [Fact]
     public void WavPcmDecoder_DecodesSeekableStreamWithoutSpanOverrideIdenticallyWithoutLargeTempBuffer()
     {
-        var samples = new short[512 * 1024]; // 1 MiB PCM (> 64 KiB chunk size)
+        var samples = new short[512 * 1024]; // 1 МиБ PCM (> размера чанка 64 КиБ)
         for (int i = 0; i < samples.Length; i++)
             samples[i] = unchecked((short)((i * 37) ^ (i >> 3)));
 

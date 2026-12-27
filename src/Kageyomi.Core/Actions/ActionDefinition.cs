@@ -41,9 +41,6 @@ namespace Kageyomi.Core.Actions
       public bool SupportsFreeCancelArming { get; init; }
    }
 
-   /// <summary>
-   /// Неизменяемое описание игрового действия (атаки, перемещения, защиты).
-   /// </summary>
    public sealed record ActionDefinition
    {
       private readonly IReadOnlyList<TimedBox> _hitboxTimeline = [];

@@ -16,7 +16,7 @@ check_links() {
 
 check_links "$app"
 timeout -k 5s 60s xvfb-run -a -s '-screen 0 1920x1080x24' "$app" --smoke-test "$work/report"
-# The smoke report may begin with a UTF-8 BOM.
+# Отчёт smoke-теста может начинаться с UTF-8 BOM.
 sed '1s/^\xEF\xBB\xBF//' "$work/report/smoke_report.txt" > "$work/status"
 grep -Fx 'Status=OK' "$work/status"
 grep -Fx 'Screen=LanHostSetup' "$work/status"

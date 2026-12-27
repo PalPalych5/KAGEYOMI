@@ -61,8 +61,8 @@ internal static class FighterAnimationResolver
         return result;
     }
 
-    // Низкоуровневые кадры демонстраций сохраняют прежний контракт.
-    // Новые клипы смогут передавать уже рассчитанный скелет в RenderFighter.
+    // Сохраняет контракт низкоуровневых кадров демонстраций;
+    // фазовые клипы передают уже рассчитанный скелет в ResolvedPose.
     public static SkeletonPose ResolvePose(in RenderFighter fighter)
     {
         if (fighter.ResolvedPose is { } resolved) return resolved;

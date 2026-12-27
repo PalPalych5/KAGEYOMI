@@ -7,8 +7,7 @@ namespace Kageyomi.App.ViewModels;
 
 /// <summary>
 /// ViewModel экрана настроек: управляет параметрами экрана, игры и звука,
-/// отложенным сохранением громкости при перетаскивании ползунков и
-/// и подключением звуковой подсистемы.
+/// отложенным сохранением громкости и подключением звуковой подсистемы.
 /// </summary>
 public class SettingsViewModel : ReactiveObject, IDisposable
 {
@@ -159,11 +158,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable
         _showArenaGrid,
         AudioSettings);
 
-    /// <summary>
-    /// Есть ли отложенная запись громкости после перетаскивания ползунка.
-    /// Секция «Звук» показывается всегда; звуковая подсистема
-    /// подключается через наблюдателя и получает актуальные значения.
-    /// </summary>
+    /// <summary>Есть ли отложенная запись громкости после перетаскивания ползунка.</summary>
     public bool HasPendingSave
     {
         get
@@ -180,10 +175,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable
 
     public void ToggleActionNames() => ShowActionNames = !ShowActionNames;
 
-    /// <summary>
-    /// Подключает наблюдателя звуковой подсистемы и немедленно передаёт
-    /// ему текущие настройки.
-    /// </summary>
     public void AttachAudioObserver(IAudioSettingsObserver observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
@@ -191,10 +182,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable
         observer.Apply(AudioSettings);
     }
 
-    /// <summary>
-    /// Возвращает все параметры экрана, игры и звука к значениям по умолчанию
-    /// и немедленно сохраняет их на диск.
-    /// </summary>
     public void ResetToDefaults()
     {
         var defaults = UserSettings.Default;
@@ -224,7 +211,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable
         SaveImmediately();
     }
 
-    /// <summary>Немедленно сохраняет отложенные изменения громкости, если они есть.</summary>
     public void FlushPendingSave()
     {
         // Запись выполняется под тем же замком, что и планирование debounce:

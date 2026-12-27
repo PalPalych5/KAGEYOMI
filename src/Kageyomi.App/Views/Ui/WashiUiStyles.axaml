@@ -25,7 +25,6 @@
         </RadialGradientBrush>
     </Styles.Resources>
 
-    <!-- Тонкое кистевое подчёркивание заголовка на светлом листе васи -->
     <Style Selector="Border.washi-underline">
         <Setter Property="Height" Value="3" />
         <Setter Property="Background" Value="{DynamicResource WashiInk}" />
@@ -36,7 +35,6 @@
         </Setter>
     </Style>
 
-    <!-- Выразительный тонкий горизонтальный разделитель строк на бумаге васи -->
     <Style Selector="Border.washi-divider">
         <Setter Property="Height" Value="2" />
         <Setter Property="Background" Value="{DynamicResource WashiInk}" />
@@ -179,7 +177,6 @@
         <Setter Property="Opacity" Value="1" />
     </Style>
 
-    <!-- Сдержанная кнопка с тонким кистевым подчёркиванием (для «Назад», «Отмена» и подтверждения) -->
     <Style Selector="Button.washi-underline-btn">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -301,7 +298,6 @@
         </Setter>
     </Style>
 
-    <!-- Единая тонкая нейтральная полоса прокрутки без трека, стрелок и подложки. -->
     <Style Selector="ScrollViewer.washi-thin-scroll /template/ ScrollBar#PART_VerticalScrollBar">
         <Setter Property="Width" Value="8" />
         <Setter Property="MinWidth" Value="8" />
@@ -435,7 +431,6 @@
         <Setter Property="Foreground" Value="#655A4F" />
     </Style>
 
-    <!-- Общие стили полей ввода с кистевым мазком (MatchSetupView, LanSetupView) -->
     <Style Selector="Grid.brush-field">
         <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="Background" Value="Transparent" />

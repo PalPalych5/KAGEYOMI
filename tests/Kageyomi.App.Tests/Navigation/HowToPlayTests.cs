@@ -11,10 +11,6 @@ using Xunit;
 
 namespace Kageyomi.App.Tests.Navigation;
 
-/// <summary>
-/// Ключевые контракты справки: наличие 6 разделов, точность чисел относительно DefaultActionCatalog
-/// и переключение разделов в HowToPlayViewModel (без парсинга XAML и поиска подстрок).
-/// </summary>
 public sealed class HowToPlayTests
 {
     private static readonly string[] ExpectedSections =

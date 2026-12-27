@@ -79,7 +79,7 @@ internal static class CombatAudioMapper
             case CombatEventType.Knockout:
             case CombatEventType.Timeout:
             case CombatEventType.Draw:
-                // Завершение матча озвучивается отдельным стингером исхода.
+                // Завершение матча озвучивается стингером исхода; исчезновение снаряда не озвучивается.
                 break;
         }
     }

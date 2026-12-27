@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace Kageyomi.App.Audio;
 
-/// <summary>Константы WinMM waveOut и флаги WAVEHDR.</summary>
 internal static class WaveOutNativeConstants
 {
     public const uint WaveMapper = 0xFFFFFFFF;

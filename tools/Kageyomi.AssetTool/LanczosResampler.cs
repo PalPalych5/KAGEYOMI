@@ -8,10 +8,7 @@ internal enum ResampleMode
     Straight
 }
 
-/// <summary>
-/// Детерминированный двухпроходный сепарабельный ресемплер Lanczos-3 (IEEE-754 double).
-/// Поддерживает режимы premultiplied (корректные полупрозрачные края) и straight (исторический профиль Pillow).
-/// </summary>
+/// <summary>Детерминированный двухпроходный сепарабельный ресемплер Lanczos-3 (IEEE-754 double) с режимами premultiplied (полупрозрачные края) и straight.</summary>
 internal static class LanczosResampler
 {
     private const double SupportRadius = 3.0;

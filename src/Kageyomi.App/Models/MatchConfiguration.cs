@@ -8,10 +8,7 @@ public enum MatchMode
     Training
 }
 
-/// <summary>
-/// Параметры запуска локального матча или свободной тренировки.
-/// Не содержит игровых правил: только то, что пользователь выбрал на экране подготовки.
-/// </summary>
+/// <summary>Параметры запуска локального матча или тренировки.</summary>
 public sealed record MatchConfiguration(
     MatchMode Mode,
     string PlayerOneName,

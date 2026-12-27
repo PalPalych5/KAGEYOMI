@@ -294,7 +294,7 @@ internal static class RuntimeAssetPipeline
         var changedCount = 0;
         var skippedCount = 0;
 
-        // 0. Исключения из правайзинга: возвращаем оригинал из резервного каталога при расхождении размеров.
+        // 0. Исключения из ресайзинга: восстанавливаем оригинал из резервного каталога при расхождении размеров.
         foreach (var (rel, reason) in RuntimeAssetRules.KeepOriginal)
         {
             var dstPath = ResolveSafePath(assetsDir, rel);
@@ -333,7 +333,7 @@ internal static class RuntimeAssetPipeline
             }
         }
 
-        // 1. Правайзинг.
+        // 1. Ресайзинг.
         if (!onlyLossless)
         {
             foreach (var rule in RuntimeAssetRules.All)

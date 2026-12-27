@@ -93,9 +93,6 @@ public interface IAudioSettingsObserver
     void Apply(AudioSettings settings);
 }
 
-/// <summary>
-/// Полный снимок пользовательских настроек приложения.
-/// </summary>
 public sealed record UserSettings(
     bool ShowActionNames,
     DisplayMode Mode,

@@ -34,7 +34,7 @@ public static class MainMenuLayout
     public const double RowSpacing = 4.0;
     public const double ItemMinWidth = 440.0;
 
-    // Универсальный чёрный мазок наведения (Этап I.1: высота -16%, ширина -7.5%, единый размер для всех 6 пунктов).
+    // Единый мазок наведения для всех 6 пунктов.
     public const double StrokeWidth = 606.0;
     public const double StrokeHeight = 92.0;
     public static Thickness StrokeMargin { get; } = new(-96.0, 0.0, 0.0, 0.0);
@@ -44,7 +44,6 @@ public static class MainMenuLayout
     public const double UiTop = 120.0;
     public const double UiRight = 768.0;
     public const double UiBottom = 936.0;
-    // Тренировка временно исключена из пользовательской навигации (отдельное продуктовое решение).
 
     /// <summary>
     /// Рассчитывает неискажающее размещение пейзажа (UniformToFill) и равномерный масштаб

@@ -654,7 +654,6 @@
         <Grid x:Name="GuideLayout"
               Margin="86,81,86,41"
               ColumnDefinitions="430,54,*">
-            <!-- Левая колонка: заголовок, постоянное оглавление, «Назад». -->
             <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto">
                 <TextBlock x:Name="GuideTitle"
                            Grid.Row="0"
@@ -718,7 +717,6 @@
                     Background="{DynamicResource GuideRule}"
                     Opacity="0.78" />
 
-            <!-- Правая колонка: только один заголовок открытого раздела и прокрутка. -->
             <Grid Grid.Column="2">
                 <ScrollViewer x:Name="TopicScroll"
                               Classes="washi-thin-scroll"

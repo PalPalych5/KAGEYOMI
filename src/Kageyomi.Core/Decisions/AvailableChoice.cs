@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Kageyomi.Core.Decisions
 {
    /// <summary>
-   /// Описание одного допустимого или заблокированного решения для UI в текущем окне выбора.
+   /// Допустимое или заблокированное решение в текущем окне выбора.
    /// </summary>
    public sealed record AvailableChoice
    {

@@ -88,7 +88,6 @@ public partial class VolumeSlider : UserControl
         set => SetValue(TrackWidthProperty, value);
     }
 
-    /// <summary>Вызывается по окончании перетаскивания или клика по дорожке.</summary>
     public event Action? DragCompleted;
 
     /// <summary>

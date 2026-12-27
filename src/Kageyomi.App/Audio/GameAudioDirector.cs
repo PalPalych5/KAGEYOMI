@@ -22,7 +22,6 @@ internal interface IGameAudio : IAudioSettingsObserver, IDisposable
     void SetPaused(bool paused);
 }
 
-/// <summary>Беззвучная реализация для тестов, дизайнера и диагностических запусков.</summary>
 internal sealed class NullGameAudio : IGameAudio
 {
     public static NullGameAudio Instance { get; } = new();

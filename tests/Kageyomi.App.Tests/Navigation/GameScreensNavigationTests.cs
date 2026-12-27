@@ -321,11 +321,9 @@ public sealed class GameScreensNavigationTests : IDisposable
         model.StartPreparedLocal(model.MatchSetup.BuildConfiguration());
         var battle = Assert.IsType<BattleViewModel>(model.Battle);
 
-        // На локальном матче вызов не должен падать и не создаёт Results до финала.
         model.SyncResultsNetworkState();
         Assert.Null(model.Results);
 
-        // После Dispose подписки на Battle сняты и повторные вызовы безопасны.
         model.Dispose();
         model.SyncResultsNetworkState();
         Assert.Null(model.Results);

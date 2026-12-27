@@ -29,7 +29,6 @@ public sealed class EffectsAndArenaLayerTests
         layer.UpdateFrame(in baseFrame);
         layer.UpdateCamera(in camera);
 
-        // Появление эффекта удара.
         var activeEffect = new RenderCombatEffect(CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, 0, 1.2, 0);
         var impactFrame = baseFrame with
         {
@@ -39,7 +38,6 @@ public sealed class EffectsAndArenaLayerTests
         layer.UpdateFrame(in impactFrame);
         Assert.True(activeEffect.IsVisible);
 
-        // Движение камеры при видимом эффекте остаётся корректным.
         var zoomed = CoordinateTransform.ForViewport(new Size(1280, 720), -18, 18, 0, 9, horizontalPan: 2.0, zoom: 1.5);
         layer.UpdateCamera(in zoomed);
 

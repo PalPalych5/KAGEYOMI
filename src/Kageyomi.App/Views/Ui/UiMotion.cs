@@ -23,9 +23,6 @@ public enum ScreenTransitionKind
     InkToWashi
 }
 
-/// <summary>
-/// Направление раскрытия листа бумаги васи.
-/// </summary>
 public enum WashiUnfurlDirection
 {
     Vertical,
@@ -99,9 +96,6 @@ public static class UiMotion
         return ScreenTransitionKind.WashiVeil;
     }
 
-    /// <summary>
-    /// Создаёт и гарантирует TransformGroup (ScaleTransform + TranslateTransform) на элементе.
-    /// </summary>
     internal static (ScaleTransform Scale, TranslateTransform Translate) EnsureMotionTransform(
         Control target,
         RelativePoint origin)
@@ -125,9 +119,6 @@ public static class UiMotion
         return (scale, translate);
     }
 
-    /// <summary>
-    /// Безопасно сбрасывает прозрачность и трансформации элемента.
-    /// </summary>
     internal static void ResetVisualState(Control target, double opacity = 1.0)
     {
         target.Opacity = opacity;

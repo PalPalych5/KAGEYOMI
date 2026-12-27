@@ -101,7 +101,7 @@ internal sealed class AudioMixer : IAudioSampleSource
         }
     }
 
-    /// <summary>Запускает одноразовый звук с проверкой дублей и перегрузки голосов.</summary>
+    /// <summary>Запускает одноразовый звук с учётом паузы для боевых SFX, минимального интервала и лимитов голосов.</summary>
     public bool PlayOneShot(
         PcmClip clip,
         AudioBus bus,

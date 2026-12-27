@@ -185,7 +185,6 @@ public sealed class LanIntegrationTests
             await ObserveTaskAsync(connectTask);
         }
 
-        // Порт должен быть освобождён сразу после отмены.
         using var probe = new TcpListener(IPAddress.Loopback, port);
         probe.Start();
         probe.Stop();
@@ -399,12 +398,11 @@ public sealed class LanIntegrationTests
             Assert.Equal(PlayerId.Player1, hostVm.LocalPlayerId);
             Assert.Equal(PlayerId.Player2, clientVm.LocalPlayerId);
 
-            // Точка расширения для прогнозирования (Issue #40): копия публичного состояния изолирована.
+            // Копия публичного состояния для прогнозирования изолирована.
             var publicCopy = clientVm.GetPublicStateCopy();
             Assert.NotNull(publicCopy);
             Assert.NotSame(clientVm.GetPublicStateCopy(), publicCopy);
 
-            // Хост отправляет Wait; клиент ещё не готов.
             var window = hostVm.Snapshot.ActiveDecisionWindow!;
             var hostSubmit = await hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken);
             Assert.True(hostSubmit.IsValid);
@@ -415,7 +413,7 @@ public sealed class LanIntegrationTests
             Assert.Contains("Ожидание соперника", hostVm.ResolutionStatusText);
             Assert.True(clientVm.CanEdit);
 
-            // Клиент отправляет Step -> возникает асимметричное окно (только у одного бойца).
+            // Step против Wait создаёт асимметричное окно решений.
             var clientSubmit = await clientAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player2, StepForwardChoice(), TestContext.Current.CancellationToken);
             Assert.True(clientSubmit.IsValid);
 
@@ -428,7 +426,7 @@ public sealed class LanIntegrationTests
             Assert.Equal(hostVm.Snapshot.Player1.Health, clientVm.Snapshot.Player1.Health);
             Assert.Equal(hostVm.Snapshot.Player2.Health, clientVm.Snapshot.Player2.Health);
 
-            // Точка расширения для повторов (Issue #41): MatchRecord идентичен на обеих сторонах.
+            // MatchRecord идентичен на обеих сторонах.
             var hostRecord = hostVm.GetMatchRecordCopy();
             var clientRecord = clientVm.GetMatchRecordCopy();
             Assert.NotNull(hostRecord);
@@ -464,7 +462,6 @@ public sealed class LanIntegrationTests
         Assert.Equal(0, hostInitial.FrameIndex);
         Assert.Equal(0, clientInitial.FrameIndex);
 
-        // Реальное LAN-рукопожатие и несимметричное окно после Wait/Step.
         var window = hostAdapter.CurrentWindow!;
         var validations = await Task.WhenAll(
             hostAdapter.SubmitChoiceAsync(window.TurnIndex, window.FrameIndex, PlayerId.Player1, WaitChoice(), TestContext.Current.CancellationToken),
@@ -619,7 +616,6 @@ public sealed class LanIntegrationTests
             Assert.Equal("Сетевой матч", hostResults.Eyebrow);
             Assert.True(hostResults.CanRequestRematch);
 
-            // Хост запрашивает реванш -> ждёт клиента.
             await hostVm.RequestRematchAsync(TestContext.Current.CancellationToken);
             hostResults.UpdateNetworkRematchState(hostVm.LocalRematchRequested, hostVm.OpponentRematchRequested, hostVm.IsDisconnected, hostVm.TurnError);
             await WaitUntilAsync(() => clientVm.OpponentRematchRequested);
@@ -629,7 +625,6 @@ public sealed class LanIntegrationTests
             Assert.Equal("Ожидание…", hostResults.RematchButtonLabel);
             Assert.Equal("Принять реванш", clientResults.RematchButtonLabel);
 
-            // Клиент принимает реванш -> MatchReset у обоих.
             await clientVm.RequestRematchAsync(TestContext.Current.CancellationToken);
             await WaitUntilAsync(() => hostResetCount == 1 && clientResetCount == 1);
             Assert.False(hostVm.IsMatchFinished);
@@ -637,7 +632,6 @@ public sealed class LanIntegrationTests
             Assert.Equal(0, hostVm.Snapshot.FrameIndex);
             Assert.Equal(0, clientVm.Snapshot.FrameIndex);
 
-            // Отключение клиента во время матча -> терминальный статус у хоста без зависания.
             await clientAdapter.DisconnectAsync("Выход клиента.");
             await WaitUntilAsync(() => hostVm.IsDisconnected && hostVm.ShowTerminalStatus);
             Assert.False(hostVm.CanEdit);
@@ -1015,7 +1009,6 @@ public sealed class LanIntegrationTests
             Assert.Contains(nameof(BattleViewModel.CanLockIn), changed);
             Assert.Equal("Недопустимый ход.", vm.ConfirmationHelp);
 
-            // Следующее действие пользователя очищает сообщение об ошибке.
             vm.SelectAction(null);
             Assert.NotEqual("Недопустимый ход.", vm.ConfirmationHelp);
         }
@@ -1054,7 +1047,6 @@ public sealed class LanIntegrationTests
             Assert.True(vm.CanEdit);
             Assert.Equal("Команда устарела.", vm.ConfirmationHelp);
 
-            // Выбор нового действия очищает ошибку.
             var newWaitOption = vm.ActionGroups
                 .SelectMany(g => g.Options)
                 .First(o => o.Key == "wait");
@@ -1118,7 +1110,6 @@ public sealed class LanIntegrationTests
             Assert.True(vm.HasSelectedAction);
             Assert.True(waitOption.IsSelected);
 
-            // Окно решений исчезает (действие больше не доступно).
             session.CanSubmit = false;
             session.IsWaitingForOpponent = true;
             session.RaiseStateChanged();
@@ -1184,7 +1175,7 @@ public sealed class LanIntegrationTests
             Assert.Contains(nameof(BattleViewModel.CanLockIn), changed);
             Assert.Equal(1, submitCalls);
 
-            // Повторная отправка — осмысленное действие, очищающее старую ошибку.
+            // Повторная отправка очищает старую ошибку.
             session.SubmitHandler = (_, _, _, _) =>
             {
                 Interlocked.Increment(ref submitCalls);
@@ -1258,7 +1249,6 @@ public sealed class LanIntegrationTests
         Assert.Equal(expectedReason, adapter.DisconnectReason);
         Assert.True(stateChangedCount >= 1);
 
-        // Повторные уведомления не доставляют событие повторно и не меняют причину.
         session.RaiseStateChanged();
         session.RaiseDisconnected("Повторное уведомление.");
         session.RaiseStateChanged();

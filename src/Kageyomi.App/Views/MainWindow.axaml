@@ -48,7 +48,7 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch" />
 
-        <!-- Контекстный оверлей художественных переходов между экранами. Всегда пропускает ввод. -->
+        <!-- Контекстный оверлей переходов между экранами; пропускает ввод. -->
         <ui:ScreenTransitionOverlay x:Name="ScreenTransition" ZIndex="2" IsHitTestVisible="False" />
 
         <!-- Экран настроек: тёмная текстура суми-э из главного меню либо затемнение боя из паузы -->
@@ -85,11 +85,9 @@
                        VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Меню паузы и общий шаблон диалога подтверждения поверх затемнённого боя -->
         <Grid x:Name="PauseOverlay" ZIndex="5" IsVisible="False">
             <Border x:Name="PauseScrim" Background="{DynamicResource WashiScrim}" />
 
-            <!-- Вертикальный лист васи: меню паузы -->
             <Viewbox x:Name="PauseItems" Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"
                      HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid Width="376" Height="548">
@@ -131,7 +129,6 @@
                 </Grid>
             </Viewbox>
 
-            <!-- Горизонтальный лист васи: общий диалог подтверждения -->
             <Viewbox x:Name="ConfirmNavigation" IsVisible="False"
                      Stretch="Uniform" StretchDirection="DownOnly" Margin="28,24"
                      HorizontalAlignment="Center" VerticalAlignment="Center">

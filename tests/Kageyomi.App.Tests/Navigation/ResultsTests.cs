@@ -10,9 +10,6 @@ namespace Kageyomi.App.Tests.Navigation;
 
 public sealed class ResultsTests
 {
-    /// <summary>
-    /// Финальный снимок через Core-маппер для проверки всех исходов матча (включая нокаут и ничью).
-    /// </summary>
     private static FrameSnapshot CreateFinalSnapshot(
         MatchOutcome outcome,
         int playerOneHealth = 100,
@@ -46,10 +43,6 @@ public sealed class ResultsTests
         return SnapshotMapper.CreateSnapshot(state);
     }
 
-    /// <summary>
-    /// Реальный таймаут через Core: оба бойца ждут, лимит матча истекает, исход
-    /// (победа по здоровью или ничья) вычисляет SimulationEngine.
-    /// </summary>
     private static FrameSnapshot SimulateTimeout(int timeLimitFrames, int playerOneHealth, int playerTwoHealth)
     {
         var engine = new SimulationEngine();
@@ -78,10 +71,6 @@ public sealed class ResultsTests
         return final;
     }
 
-    /// <summary>
-    /// Реальный двойной нокаут через Core: оба бойца одновременно убивают друг друга
-    /// обменом ударов, и движок выставляет структурированную причину DoubleKnockout.
-    /// </summary>
     private static FrameSnapshot SimulateDoubleKnockout()
     {
         var engine = new SimulationEngine();

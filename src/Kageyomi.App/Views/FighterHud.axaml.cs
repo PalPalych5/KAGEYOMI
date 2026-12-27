@@ -109,7 +109,6 @@ public partial class FighterHud : UserControl
         // Единая с InkMeter огибающая прозрачности: мягкое дыхание вокруг момента переключения (phase = 0.5).
         double waveOpacity = Math.Clamp(0.55 + 0.45 * Math.Abs(_phase * 2.0 - 1.0), 0.55, 1.0);
 
-        // Здоровье
         bool hpChanged = pred is not null && pred.Health != actual.Health;
         if (hpChanged && showForecast)
         {
@@ -126,7 +125,6 @@ public partial class FighterHud : UserControl
             FighterHpText.Opacity = hpChanged ? waveOpacity : 1.0;
         }
 
-        // Всплеск
         bool burstChanged = pred is not null && pred.BurstPercent != actual.BurstPercent;
         ApplyStatLabel(BurstLabel1, burstChanged, showForecast,
             $"Всплеск {actual.BurstPercent}%", $"Всплеск {pred?.BurstPercent ?? actual.BurstPercent}%",
@@ -135,7 +133,6 @@ public partial class FighterHud : UserControl
             $"Всплеск {actual.BurstPercent}%", $"Всплеск {pred?.BurstPercent ?? actual.BurstPercent}%",
             statActualBrush, forecastBrush, waveOpacity);
 
-        // Супер
         bool superChanged = pred is not null && pred.SuperPercent != actual.SuperPercent;
         ApplyStatLabel(SuperLabel1, superChanged, showForecast,
             $"Супер {actual.SuperPercent}%", $"Супер {pred?.SuperPercent ?? actual.SuperPercent}%",

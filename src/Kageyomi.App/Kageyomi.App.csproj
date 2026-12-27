@@ -10,10 +10,9 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-    <!-- ReactiveUI.Binding 12.1.0 по умолчанию использует экспериментальные [InterceptsLocation]-перехватчики,
-         которые Visual Studio design-time IntelliSense не всегда сопоставляет в out-of-proc Roslyn-хосте
-         (ложные RXUIBIND021). Переключение на типизированные compile-time перегрузки (ReactiveUIBindingUseInterceptors=false)
-         сохраняет полную генерацию кода без рефлексии, Unsafe-методов и подавления анализаторов. -->
+    <!-- ReactiveUI.Binding по умолчанию использует экспериментальные [InterceptsLocation]-перехватчики,
+         которые out-of-proc Roslyn-хост Visual Studio не всегда сопоставляет (ложные RXUIBIND021).
+         Типизированные compile-time перегрузки сохраняют генерацию кода без рефлексии и подавления анализаторов. -->
     <ReactiveUIBindingUseInterceptors>false</ReactiveUIBindingUseInterceptors>
     <!-- Требуется source generator'у [LibraryImport] для WinMM P/Invoke (SYSLIB1054); ручной unsafe-код не используется. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

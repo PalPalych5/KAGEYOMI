@@ -127,7 +127,7 @@ internal static class DefenseAnimation
         var rest = Rest(fighter, frameIndex);
         var release = fighter.Grounded ? Stance(90, 93, 18, 8, 162, 172, .70) :
             Absolute(90, 93, 18, 8, 162, 172, -44, -105, -132, -91);
-        // Старые снимки без идентификатора начинались сразу с импульса.
+        // Для снимков без идентификатора действия начинаем сразу с фазы импульса.
         // В бою MoveFrame отсчитывает выполненные кадры, включая подготовку.
         var definition = DefaultActionCatalog.BurstAction;
         var clock = time is { } sample && sample.Definition.Id == definition.Id

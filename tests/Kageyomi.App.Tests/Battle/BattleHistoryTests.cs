@@ -307,7 +307,7 @@ public sealed class BattleHistoryTests
 
         var entries = BattleHistoryFormatter.Format(events, "Ая", "Рэн");
 
-        // Важные события важнее технических, даже если техническая запись новее.
+        // Боевые события имеют приоритет над техническими, даже если технические новее.
         Assert.Equal(3, entries.Count);
         Assert.Contains(entries, entry => entry.FrameIndex == 1 && entry.EventText == "Быстрый удар");
         Assert.Contains(entries, entry => entry.FrameIndex == 3 && entry.EventText == "Блок");

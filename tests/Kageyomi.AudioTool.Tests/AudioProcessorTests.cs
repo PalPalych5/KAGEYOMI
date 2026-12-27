@@ -91,7 +91,7 @@ public sealed class AudioProcessorTests : IDisposable
         }
 
         var faded = AudioProcessor.ApplyEdgeFades(new AudioBuffer(samples, sampleRate, 2));
-        // Оба края должны быть затуханы на обоих каналах.
+        // Оба края должны плавно затухать на обоих каналах.
         Assert.Equal(0.0, faded.Samples[0], precision: 12);
         Assert.Equal(0.0, faded.Samples[1], precision: 12);
         Assert.True(Math.Abs(faded.Samples[^2]) < 0.01);
@@ -192,7 +192,7 @@ public sealed class AudioProcessorTests : IDisposable
         BitConverter.GetBytes(16).CopyTo(bytes, 16);
         BitConverter.GetBytes((short)1).CopyTo(bytes, 20);
         BitConverter.GetBytes((short)2).CopyTo(bytes, 22);
-        BitConverter.GetBytes(0).CopyTo(bytes, 24); // invalid sampleRate = 0
+        BitConverter.GetBytes(0).CopyTo(bytes, 24); // некорректная частота sampleRate = 0
         BitConverter.GetBytes((short)16).CopyTo(bytes, 34);
         System.Text.Encoding.ASCII.GetBytes("data").CopyTo(bytes, 36);
         BitConverter.GetBytes(0).CopyTo(bytes, 40);

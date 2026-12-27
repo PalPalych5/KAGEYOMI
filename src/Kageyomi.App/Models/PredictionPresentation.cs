@@ -17,7 +17,6 @@ public sealed record PredictionHypothesis(
     DecisionChoice? DecisionChoice = null,
     string? Key = null)
 {
-    /// <summary>Показывать ли пояснение гипотезы в списке.</summary>
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
 }
 
@@ -103,16 +102,13 @@ public sealed class PredictionPresentation
     {
     }
 
-    /// <summary>Состояние «прогноза нет»: HasForecast == false.</summary>
     public static PredictionPresentation None { get; } = new();
 
-    /// <summary>Есть ли рассчитанный прогноз, который можно показывать.</summary>
     public bool HasForecast { get; private init; }
 
     /// <summary>Игрок, с позиции которого показан прогноз.</summary>
     public PlayerId ActivePlayerId { get; private init; } = PlayerId.Player1;
 
-    /// <summary>Соперник активного игрока.</summary>
     public PlayerId OpponentPlayerId => ActivePlayerId == PlayerId.Player1
         ? PlayerId.Player2
         : PlayerId.Player1;
@@ -120,19 +116,14 @@ public sealed class PredictionPresentation
     public string PlayerName { get; private init; } = DefaultPlayerName;
     public string OpponentName { get; private init; } = DefaultOpponentName;
 
-    /// <summary>Выбранное действие игрока (подпись передал контроллер).</summary>
     public string PlayerActionName { get; private init; } = UnspecifiedActionName;
-    /// <summary>Предполагаемое действие соперника (подпись передал контроллер либо её дала выбранная гипотеза).</summary>
     public string OpponentActionName { get; private init; } = UnspecifiedActionName;
 
-    /// <summary>Число кадров в FrameSnapshots прогноза.</summary>
     public int FrameCount { get; private init; }
-    /// <summary>Число кадров с правильным склонением: «6 кадров», «3 кадра», «1 кадр».</summary>
     public string FrameCountText { get; private init; } = string.Empty;
 
     public int StartTurnIndex { get; private init; }
     public int StartFrameIndex { get; private init; }
-    /// <summary>Контекст базового снимка: «От хода 1, кадра 0».</summary>
     public string StartContextText { get; private init; } = string.Empty;
 
     public IReadOnlyList<PredictionResourceChange> PlayerChanges { get; private init; } = EmptyChanges;
@@ -169,11 +160,9 @@ public sealed class PredictionPresentation
     public string EventsEmptyText { get; } = NoEventsText;
 
     public bool IsTruncated { get; private init; }
-    /// <summary>Предупреждение об усечении или null, если прогноз не усечён.</summary>
     public string? TruncationWarning { get; private init; }
 
     public PredictionEndpointKind EndpointKind { get; private init; } = PredictionEndpointKind.Unknown;
-    /// <summary>Подпись строки «куда ведёт прогноз»: «Следующее окно решений» или «Завершение матча».</summary>
     public string EndpointLabel { get; private init; } = "Следующее окно решений";
     public string EndpointText { get; private init; } = UndefinedText;
     public bool IsMatchFinished => EndpointKind == PredictionEndpointKind.MatchFinished;
@@ -184,13 +173,6 @@ public sealed class PredictionPresentation
     /// Строит состояние панели из уже готового прогноза. Отсутствующие подписи заменяются
     /// нейтральными значениями по умолчанию, отсутствующие данные не восполняются.
     /// </summary>
-    /// <param name="result">Готовый результат расчёта; панель его не пересчитывает.</param>
-    /// <param name="baseSnapshot">Снимок, от которого рассчитан прогноз (даёт ход и кадр старта).</param>
-    /// <param name="activePlayerId">Игрок, с позиции которого отображается прогноз.</param>
-    /// <param name="playerActionName">Подпись выбранного действия активного игрока.</param>
-    /// <param name="opponentActionName">Подпись предполагаемого действия соперника.</param>
-    /// <param name="playerName">Имя активного игрока; по умолчанию «Игрок 1» или «Игрок 2» по идентификатору.</param>
-    /// <param name="opponentName">Имя соперника; по умолчанию имя второго участника относительно активного игрока.</param>
     public static PredictionPresentation Create(
         PredictionResult result,
         FrameSnapshot baseSnapshot,

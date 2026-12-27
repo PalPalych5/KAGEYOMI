@@ -424,10 +424,6 @@ public class BattleViewModel : ReactiveObject, IDisposable
             ? GetPlayerName(player)
             : string.Empty;
 
-    /// <summary>
-    /// Подпись активного выбора в верхней ленте. В тренировке явно показывает режим,
-    /// чтобы один человек понимал, что скрытой передачи управления нет.
-    /// </summary>
     private static readonly CompositeFormat ActiveFighterFormat = CompositeFormat.Parse(BattleText.ActiveFighter);
     private static readonly CompositeFormat HandoffToFormat = CompositeFormat.Parse(BattleText.HandoffTo);
 
@@ -1245,7 +1241,6 @@ public class BattleViewModel : ReactiveObject, IDisposable
         _isSubmitting = true;
         try
         {
-            // Новый осмысленный запуск отправки снимает прошлую ошибку.
             _submissionError = null;
             RefreshWindow();
             var result = await session.SubmitChoiceAsync(

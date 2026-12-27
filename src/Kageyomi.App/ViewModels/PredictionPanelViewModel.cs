@@ -48,7 +48,6 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
         set => ChangeActivePlayerId(value, rebuildForecast: true);
     }
 
-    /// <summary>Имя активного игрока; по умолчанию «Игрок 1» или «Игрок 2» по идентификатору.</summary>
     public string PlayerName
     {
         get => _playerName ?? DefaultPlayerNameFor(_activePlayerId);
@@ -68,7 +67,6 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
         }
     }
 
-    /// <summary>Имя соперника; по умолчанию имя второго участника относительно активного игрока.</summary>
     public string OpponentName
     {
         get => _opponentName ?? DefaultOpponentNameFor(_activePlayerId);
@@ -88,7 +86,6 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
         }
     }
 
-    /// <summary>Гипотезы о действии соперника, переданные контроллером. Порядок сохраняется.</summary>
     public IReadOnlyList<PredictionHypothesis> OpponentOptions => _opponentOptions;
 
     public bool HasOpponentOptions => _opponentOptions.Length > 0;
@@ -107,7 +104,6 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
 
     public bool HasSelectedOpponent => _selectedOpponent is not null;
 
-    /// <summary>Текущее отображаемое состояние. Без прогноза — <see cref="PredictionPresentation.None"/>.</summary>
     public PredictionPresentation Forecast => _forecast;
 
     public bool HasForecast => _forecast.HasForecast;
@@ -180,7 +176,6 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
     public bool UsesExternalHypothesisPicker { get; } = usesExternalHypothesisPicker;
 
 
-    /// <summary>Текст пустого состояния; можно переопределить из хоста.</summary>
     public string EmptyStateText
     {
         get => _emptyStateText;
@@ -198,10 +193,8 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
     /// </summary>
     public bool IsStale => _isStale;
 
-    /// <summary>Подпись для состояния IsStale.</summary>
     public string StaleText { get; } = StaleMessage;
 
-    /// <summary>Подпись на случай пустого списка гипотез.</summary>
     public string NoOpponentOptionsText => OpponentRequiresChoice
         ? NoOpponentOptionsMessage
         : "Соперник продолжает текущее действие; гипотеза не требуется.";
@@ -280,10 +273,6 @@ public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
             OpponentChanged?.Invoke(this, null);
     }
 
-    /// <summary>
-    /// Выбирает гипотезу соперника (null снимает выбор). Смена выбора снимает показанный прогноз
-    /// и помечает его устаревшим, затем поднимается <see cref="OpponentChanged"/>.
-    /// </summary>
     public void SelectOpponent(PredictionHypothesis? hypothesis)
     {
         if (Equals(_selectedOpponent, hypothesis))

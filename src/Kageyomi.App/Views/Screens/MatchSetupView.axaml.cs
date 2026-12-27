@@ -24,11 +24,9 @@ public partial class MatchSetupView : UserControl
 
         var metrics = MatchSetupLayout.Compute(Bounds.Size);
 
-        // Фон и вся сцена — в одной системе координат 1920×1080.
         StageViewbox.Width = metrics.StageWidth;
         StageViewbox.Height = metrics.StageHeight;
 
-        // Заголовок: крупная каллиграфия; положение и размер — по концепту/видимой зоне.
         TitleBlock.Margin = new Thickness(0, metrics.TitleTop, 0, 0);
         SetupTitle.FontSize = metrics.TitleFontSize;
         TitleUnderline.Width = metrics.UnderlineWidth;
@@ -40,8 +38,6 @@ public partial class MatchSetupView : UserControl
         ApplyField(PlayerTwoField, PlayerTwoInput, PlayerTwoNameDisplay, metrics.RightField,
             metrics.FieldFontSize, metrics.FieldHorizontalPadding);
 
-        // Крупные кнопки — в нижних углах, зеркально; при 4:3/16:10 сдвигаются
-        // внутрь видимой области, сохраняя размер и пропорции концепта.
         ApplyButton(BackFromSetup, metrics.BackButton, metrics.BackButton.X > 40.1);
         ApplyButton(StartMatchButton, metrics.StartButton, metrics.StartButton.X < 1519.9);
     }

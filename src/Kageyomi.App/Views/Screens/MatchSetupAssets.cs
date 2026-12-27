@@ -24,7 +24,6 @@ public static class MatchSetupAssets
     private static Bitmap? _selectionPlayerOne;
     private static Bitmap? _selectionPlayerTwo;
 
-    /// <summary>Сколько растров реально декодировано за время жизни процесса.</summary>
     internal static int DecodeCount { get; private set; }
 
     public static Bitmap Background => Get(ref _background, "local_setup_background.jpg");
@@ -50,7 +49,6 @@ public static class MatchSetupAssets
         }
     }
 
-    /// <summary>Освобождает декодированные растры после закрытия окна.</summary>
     internal static void Dispose()
     {
         lock (Gate)

@@ -1,6 +1,6 @@
 # Руководство разработчика (CONTRIBUTING)
 
-Для разработки используйте .NET 11 SDK и системные библиотеки своей ОС. Python и внешний Asset-Workspace не нужны. Для строгой публикации дополнительно требуются три локальных WAV с проверенными SHA-256.
+Для разработки достаточно .NET 11 SDK и системных библиотек ОС. Для строгой публикации дополнительно требуются три локальных WAV с проверенными SHA-256.
 
 ## 1. Требования к окружению
 
@@ -17,7 +17,7 @@
 | `src/Kageyomi.Core/` | Детерминированная боевая симуляция, действия, фреймдата, повторы и сетевой протокол LAN (без UI). |
 | `src/Kageyomi.Rendering/` | Общая графика и слои рендеринга (Avalonia + SkiaSharp). |
 | `src/Kageyomi.App/` | Десктоп-приложение Avalonia, ViewModel, AXAML, аудиовывод и `Assets/`. |
-| `tools/Kageyomi.AssetTool/` | CLI подготовки графики (иконка `.ico`, правайзинг PNG, проверка манифеста). |
+| `tools/Kageyomi.AssetTool/` | CLI подготовки графики (иконка `.ico`, масштабирование PNG, проверка манифеста). |
 | `tools/Kageyomi.AudioTool/` | CLI подготовки и проверки аудио (`prepare`, `check-cc0`, загрузка ограниченных треков). |
 | `tools/Kageyomi.Bench/` | Профилирование и бенчмарки. |
 | `tests/` | Модульные и интеграционные тесты (`Core`, `Rendering`, `App`, `AudioTool`, `AssetTool`). |
@@ -121,7 +121,7 @@ dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --
 & "$env:TEMP\kgy-publish\KAGEYOMI.exe" --smoke-test "$env:TEMP\kgy-smoke"
 ```
 
-Для Linux x64 (на Ubuntu 24.04 или WSL2):
+Для Linux x64 (проверка выполнена в CI, WSL2/WSLg Ubuntu 24.04 и Xvfb; полная приёмка на нативном десктопе Linux ещё не выполнена):
 
 ```bash
 bash tools/package-linux.sh

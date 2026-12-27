@@ -41,7 +41,7 @@ internal sealed class RenderBackendProbe : Control
         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         IsHitTestVisible = false;
-        Opacity = 0.004; // Non-zero so compositor does not cull the 1x1 probe.
+        Opacity = 0.004; // Ненулевая прозрачность, чтобы композитор не отсёк зонд 1x1.
     }
 
     public SkiaBackendSnapshot? LatestSnapshot

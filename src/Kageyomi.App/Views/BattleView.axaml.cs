@@ -241,8 +241,7 @@ public partial class BattleView : UserControl
             ActiveRibbonSlot.TranslatePoint(new Point(0, 0), FrameAdvantageOverlay) is not { } anchor)
             return;
 
-        // Прозрачная область подсказки точно перекрывает ленту активного игрока
-        // без добавления второго мазка и без влияния на высоту HUD.
+        // Область подсказки перекрывает ленту активного игрока, не меняя высоту HUD.
         double width = Math.Max(1, ActiveRibbonSlot.Bounds.Width);
         double height = Math.Max(1, ActiveRibbonSlot.Bounds.Height);
         if (Math.Abs(FrameAdvantageSlot.Width - width) > 0.5)

@@ -8,8 +8,6 @@ namespace Kageyomi.App.Multiplayer;
 
 /// <summary>
 /// Единый контракт игровой сессии для локального и сетевого боя.
-/// Позволяет <c>BattleViewModel</c> использовать общий интерфейс выбора действий,
-/// воспроизведения кадров и обработки завершения матча без дублирования логики.
 /// </summary>
 internal interface IBattleSession : IAsyncDisposable
 {

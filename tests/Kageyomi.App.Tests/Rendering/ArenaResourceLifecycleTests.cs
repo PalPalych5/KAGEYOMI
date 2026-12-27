@@ -11,10 +11,6 @@ using Xunit;
 
 namespace Kageyomi.App.Tests.Rendering;
 
-/// <summary>
-/// Регрессии жизненного цикла ленивой загрузки растров арены: однократная подготовка,
-/// отмена, повтор после ошибки, освобождение при закрытии окна.
-/// </summary>
 [Collection("SakuraArena")]
 public sealed class ArenaResourceLifecycleTests : IDisposable
 {

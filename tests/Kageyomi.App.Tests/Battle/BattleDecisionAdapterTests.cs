@@ -37,7 +37,6 @@ public sealed class BattleDecisionAdapterTests
         var prompt = session.CurrentWindow!.GetPrompt(PlayerId.Player1)!;
         var actions = BattleActionCatalog.CreateLocalGroups(prompt).SelectMany(g => g.Options).ToArray();
 
-        // Берём ожидаемые доступные приёмы прямо из Core
         var expectedAvailableIds = prompt.AvailableChoices
             .Where(c => c.IsAvailable && c.Action is not null)
             .Select(c => c.Action!.Id)
@@ -53,7 +52,6 @@ public sealed class BattleDecisionAdapterTests
         Assert.NotEmpty(expectedAvailableIds);
         Assert.Equal(expectedAvailableIds, actualAvailableIds);
 
-        // Каждая привязанная кнопка в App должна повторять доступность из CoreChoice
         Assert.All(
             actions.Where(a => a.CoreChoice is not null),
             a => Assert.Equal(a.CoreChoice!.IsAvailable, a.IsAvailable));

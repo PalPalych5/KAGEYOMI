@@ -60,11 +60,11 @@
 - **Управление:** мышь и клавиатура.
 - **Разрешение:** от `800×600`; рекомендуется `1920×1080`.
 
-*Примечание:* для Linux используется протокол PulseAudio/PipeWire; проверка выполнена в окружении WSL2/WSLg (Ubuntu 24.04) и Xvfb.
+*Примечание:* для Linux используется протокол PulseAudio/PipeWire. Сборка и запуск проверены в CI, WSL2/WSLg (Ubuntu 24.04) и Xvfb; полная приёмка на нативном десктопе Linux ещё не выполнена.
 
 ## Загрузка и запуск
 
-Скачайте дистрибутив для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime или Python не требуется.
+Скачайте дистрибутив для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime не требуется.
 
 - **Windows:** запустите `KAGEYOMI-vX.Y.Z-win-x64.exe`.
 - **Linux:** распакуйте `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz`, убедитесь в наличии системных библиотек из `README.md` внутри архива и выполните `./KAGEYOMI`.

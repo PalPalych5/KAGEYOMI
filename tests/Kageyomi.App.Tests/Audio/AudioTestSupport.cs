@@ -222,7 +222,7 @@ internal static class AudioTestWav
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
         writer.Write("RIFF"u8);
-        writer.Write(0u); // placeholder
+        writer.Write(0u); // заглушка размера RIFF, заполняется ниже
         writer.Write("WAVE"u8);
 
         if (extraChunkId is not null)

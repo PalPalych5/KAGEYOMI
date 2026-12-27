@@ -541,7 +541,6 @@ internal static partial class BattlePerformanceBenchmark
         await MeasureConfigAsync("layers_6_deck_cache", originalLayers.Count, hudVisible: true, deckMaskVisible: true, cacheHud: false, cacheDeck: true);
         await MeasureConfigAsync("layers_6_both_cache", originalLayers.Count, hudVisible: true, deckMaskVisible: true, cacheHud: true, cacheDeck: true);
 
-        // Восстанавливаем исходное состояние.
         scene.EnvironmentLayers = originalLayers;
         if (hudBar is not null) { hudBar.IsVisible = true; hudBar.CacheMode = null; }
         deckBgBorder?.OpacityMask = originalMask;

@@ -1,5 +1,5 @@
 <Project>
-  <!-- Explicitly imported by the CI smoke step only. Never used by a release profile itself. -->
+  <!-- Импортируется явно только в smoke-шаге CI; релизными профилями не используется. -->
   <Target Name="RequireRestrictedAudioAssetsForPublish" BeforeTargets="PrepareForPublish">
     <Error Condition="'$(GITHUB_ACTIONS)' != 'true' Or '$(RUNNER_TEMP)' == '' Or '$(RequireRestrictedAudio)' != 'false'
                       Or '$([MSBuild]::NormalizeDirectory($(PublishDir)))' != '$([MSBuild]::NormalizeDirectory($(RUNNER_TEMP), kageyomi-smoke))'"

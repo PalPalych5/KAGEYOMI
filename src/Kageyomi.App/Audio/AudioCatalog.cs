@@ -6,10 +6,6 @@ namespace Kageyomi.App.Audio;
 
 internal sealed record AudioLoopSpec(string RelativePath, float Gain);
 
-/// <summary>
-/// Централизованный каталог аудиоресурсов KAGEYOMI: пути в Avalonia-ресурсах,
-/// шины громкости, базовые усиления и ограничения полифонии/частоты запуска.
-/// </summary>
 internal static class AudioCatalog
 {
     public const string AssetRoot = "avares://KAGEYOMI/Assets/Audio/";
@@ -86,7 +82,6 @@ internal static class AudioCatalog
             .Concat(CombatCues.Values.Select(spec => spec.RelativePath))
             .Distinct(StringComparer.Ordinal);
 
-    /// <summary>Короткие эффекты и стингеры, которые разумно предзагрузить в фоне.</summary>
     public static IEnumerable<string> PreloadPaths =>
         UiCues.Values.Select(spec => spec.RelativePath)
             .Concat(CombatCues.Values.Select(spec => spec.RelativePath))

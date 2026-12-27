@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
 
 namespace Kageyomi.App.Audio;
 
-/// <summary>Аргументы запроса звука интерфейса через визуальное дерево.</summary>
 public class UiAudioRequestedEventArgs(RoutedEvent routedEvent, AudioUiCue cue) : RoutedEventArgs(routedEvent)
 {
     public AudioUiCue Cue { get; } = cue;
@@ -55,7 +54,6 @@ internal static class UiAudioRouting
     }
 }
 
-/// <summary>Классификация стандартных кнопок по семантике UI-звука.</summary>
 internal static class UiAudioCueResolver
 {
     private static readonly HashSet<string> BackButtons =

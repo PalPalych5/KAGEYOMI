@@ -6,8 +6,6 @@ namespace Kageyomi.Rendering.Animation;
 
 internal static class FighterPoses
 {
-    // Исходные угловые позы.
-
     private static readonly JointAngles IdleAngles =
         JointAngles.Idle;
 
@@ -86,8 +84,6 @@ internal static class FighterPoses
             RearShin = -40
         };
 
-    // Кэш рассчитанных статических поз.
-
     private static readonly SkeletonPose Idle =
         Create(IdleAngles);
 
@@ -133,16 +129,11 @@ internal static class FighterPoses
         };
     }
 
-    /// <summary>
-    /// Возвращает промежуточную позу.
-    /// Степень завершённости перехода: от 0 до 1.
-    /// </summary>
     public static SkeletonPose Get(
         FighterPoseKind from,
         FighterPoseKind to,
         double progress)
     {
-        // Обычные переходы между позами.
         if (from == to ||
             !double.IsFinite(progress) ||
             progress >= 1.0)

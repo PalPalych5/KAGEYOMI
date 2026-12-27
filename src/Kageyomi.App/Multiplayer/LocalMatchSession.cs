@@ -10,14 +10,8 @@ using Kageyomi.Core.Multiplayer;
 namespace Kageyomi.App.Multiplayer;
 
 /// <summary>
-/// Локальная игровая сессия.
-///
-/// Владеет авторитетным состоянием матча и скрытыми
-/// подтверждёнными решениями участников.
-///
-/// Публичные операции должны вызываться последовательно
-/// из потока владельца сессии.
-/// Расчёт симуляции выполняется вне этого потока.
+/// Локальная игровая сессия: владеет авторитетным состоянием матча и скрытыми решениями.
+/// Публичные операции вызываются последовательно из потока владельца; расчёт выполняется вне него.
 /// </summary>
 internal sealed class LocalMatchSession : IBattleSession
 {
@@ -149,7 +143,6 @@ internal sealed class LocalMatchSession : IBattleSession
                 "Игрок не может подтвердить решение сейчас.");
         }
 
-        // Правила доступности действий определяет только Core.
         var validation = _simulator.ValidateChoice(
             _state,
             player,
@@ -203,9 +196,6 @@ internal sealed class LocalMatchSession : IBattleSession
     /// </summary>
     internal GameState GetPublicStateCopy() => _state.Clone();
 
-    /// <summary>
-    /// Завершает передачу управления следующему игроку.
-    /// </summary>
     public bool AcceptHandoff()
     {
         return IsHandoff &&
@@ -213,11 +203,8 @@ internal sealed class LocalMatchSession : IBattleSession
     }
 
     /// <summary>
-    /// Рассчитывает следующий участок матча после получения
-    /// всех необходимых решений.
-    ///
-    /// Отменённый или неудачный расчёт не изменяет
-    /// авторитетное состояние сессии.
+    /// Рассчитывает следующий участок матча после получения всех решений.
+    /// Отменённый или неудачный расчёт не изменяет авторитетное состояние сессии.
     /// </summary>
     public async Task<ResolvedTurn> ResolveAsync(
         CancellationToken cancellationToken = default)
@@ -280,7 +267,6 @@ internal sealed class LocalMatchSession : IBattleSession
             // Записываем только успешно разрешённое окно, до публикации состояния.
             _recorder.Append(resolved);
 
-            // Публикуем результат только после успешного расчёта.
             _state = result.State;
             Snapshot = finalSnapshot;
             _decisions = nextDecisions;

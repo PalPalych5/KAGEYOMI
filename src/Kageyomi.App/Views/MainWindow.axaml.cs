@@ -93,7 +93,6 @@ public partial class MainWindow : Window
         _pauseHighlight = new ExclusiveHighlightGroup(PauseItems, _pauseMenuButtons);
         _confirmHighlight = new ExclusiveHighlightGroup(ConfirmNavigation, _confirmButtons);
 
-        // Общие аниматоры раскрытия и закрытия бумаги васи для паузы, подтверждений и настроек.
         _pauseAnimator = new WashiSheetAnimator(PauseItems, PauseScrim, WashiUnfurlDirection.Vertical, "Pause");
         _confirmAnimator = new WashiSheetAnimator(ConfirmNavigation, PauseScrim, WashiUnfurlDirection.Horizontal, "Confirm");
         _settingsAnimator = new WashiSheetAnimator(SettingsScreen, SettingsBackdropLayer, WashiUnfurlDirection.Horizontal, "Settings");

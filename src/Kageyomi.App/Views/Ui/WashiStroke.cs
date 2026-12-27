@@ -31,9 +31,6 @@ public sealed class WashiStroke
     public static Thickness GetStrokeMargin(Control element) => element.GetValue(StrokeMarginProperty);
     public static void SetStrokeMargin(Control element, Thickness value) => element.SetValue(StrokeMarginProperty, value);
 
-    /// <summary>
-    /// Рассчитывает ширину мазка от фактической ширины текстовой надписи.
-    /// </summary>
     public static double ComputeWidth(
         double labelWidth,
         double factor = DefaultWidthFactor,

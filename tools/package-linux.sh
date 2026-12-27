@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# From repository root: bash tools/package-linux.sh [published-directory [output-directory]]
+# Запуск из корня репозитория: bash tools/package-linux.sh [каталог-публикации [каталог-вывода]]
 set -euo pipefail
 
 project=src/Kageyomi.App/Kageyomi.App.csproj

@@ -11,10 +11,6 @@ using Xunit;
 
 namespace Kageyomi.App.Tests.Multiplayer;
 
-/// <summary>
-/// Компактные проверки контрактов LAN-экранов по классам эквивалентности:
-/// валидация IPv4/порта/имени, фильтрация физических интерфейсов, состояния ожидания/отмены/ошибки.
-/// </summary>
 public sealed class LanSetupTests
 {
     private static readonly LanAddressCandidate[] SampleCandidates =
