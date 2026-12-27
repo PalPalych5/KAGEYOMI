@@ -100,7 +100,7 @@ public sealed class WaveOutAudioOutputTests
     public async Task DisposeDuringActiveRenderWaitsForRenderBeforeNativeCleanup()
     {
         var api = new FakeWaveOutNativeApi();
-        var source = new BlockingAudioSource { BlockNextRender = true };
+        using var source = new BlockingAudioSource { BlockNextRender = true };
         bool resetWhileRendering = false;
         api.OnReset = () => resetWhileRendering |= source.IsRendering;
         var output = CreateOutput(api, shutdownTimeoutMilliseconds: 2000);
@@ -133,7 +133,7 @@ public sealed class WaveOutAudioOutputTests
     public async Task ShutdownTimeoutReturnsWithoutUnsafeCleanupAndThreadCleansLater()
     {
         var api = new FakeWaveOutNativeApi();
-        var source = new BlockingAudioSource { BlockNextRender = true };
+        using var source = new BlockingAudioSource { BlockNextRender = true };
         bool resetWhileRendering = false;
         api.OnReset = () => resetWhileRendering |= source.IsRendering;
         var output = CreateOutput(api, shutdownTimeoutMilliseconds: 60);

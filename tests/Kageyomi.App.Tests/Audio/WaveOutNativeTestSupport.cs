@@ -343,10 +343,11 @@ internal sealed partial class FakeWaveOutNativeApi : IWaveOutNativeApi
     private static partial bool SetEvent(IntPtr hEvent);
 }
 
-internal sealed class BlockingAudioSource : IAudioSampleSource
+internal sealed class BlockingAudioSource : IAudioSampleSource, IDisposable
 {
     private readonly ManualResetEventSlim _entered = new(false);
     private readonly ManualResetEventSlim _release = new(false);
+    private int _disposed;
     private int _renderCalls;
     private volatile bool _rendering;
     private volatile bool _block;
@@ -370,5 +371,14 @@ internal sealed class BlockingAudioSource : IAudioSampleSource
         if (_block)
             _release.Wait(TimeSpan.FromSeconds(10));
         _rendering = false;
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        _entered.Dispose();
+        _release.Dispose();
     }
 }
