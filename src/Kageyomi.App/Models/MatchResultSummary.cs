@@ -32,7 +32,7 @@ public sealed record ResultStat(string Label, string Value)
 /// <summary>
 /// Чистый итог матча, вычисленный из финального <see cref="FrameSnapshot"/>.
 /// Модель не обращается к UI и симуляции и не добавляет показателей, которых нет в снимке:
-/// доступны только исход, причина, финальное здоровье, вычисленный по нему урон,
+/// доступны только исход, причина, финальное здоровье,
 /// номер хода, число кадров и длительность в секундах.
 /// </summary>
 public sealed record MatchResultSummary
@@ -112,12 +112,6 @@ public sealed record MatchResultSummary
             ? PlayerTwoName
             : null;
 
-    /// <summary>Потерянное здоровье первого бойца (maxHealth − health, не меньше нуля).</summary>
-    public int PlayerOneDamage => Math.Max(0, PlayerOneMaxHealth - PlayerOneHealth);
-
-    /// <summary>Потерянное здоровье второго бойца (maxHealth − health, не меньше нуля).</summary>
-    public int PlayerTwoDamage => Math.Max(0, PlayerTwoMaxHealth - PlayerTwoHealth);
-
     public double DurationSeconds => Frames / (double)SimulationConstants.FramesPerSecond;
 
     public double PlayerOneHealthFraction => ComputeHealthFraction(PlayerOneHealth, PlayerOneMaxHealth);
@@ -127,10 +121,6 @@ public sealed record MatchResultSummary
     public string PlayerOneHealthText => $"{PlayerOneHealth} / {PlayerOneMaxHealth}";
 
     public string PlayerTwoHealthText => $"{PlayerTwoHealth} / {PlayerTwoMaxHealth}";
-
-    public string PlayerOneDamageText => PlayerOneDamage.ToString(CultureInfo.InvariantCulture);
-
-    public string PlayerTwoDamageText => PlayerTwoDamage.ToString(CultureInfo.InvariantCulture);
 
     public string TurnsValue => Turns.ToString(CultureInfo.InvariantCulture);
 

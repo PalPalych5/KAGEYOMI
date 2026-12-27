@@ -130,8 +130,6 @@ public sealed class ResultsTests
         Assert.Equal("Самурай", vm.PlayerTwoName);
         Assert.Equal("72 / 100", vm.PlayerOneHealth);
         Assert.Equal("0 / 100", vm.PlayerTwoHealth);
-        Assert.Equal("28", vm.PlayerOneDamage);
-        Assert.Equal("100", vm.PlayerTwoDamage);
         Assert.True(vm.PlayerOneWon);
         Assert.False(vm.PlayerTwoWon);
         Assert.False(vm.IsDraw);
@@ -186,8 +184,6 @@ public sealed class ResultsTests
         Assert.Equal("Нокаут", vm.ReasonText);
         Assert.Equal("0 / 100", vm.PlayerOneHealth);
         Assert.Equal("37 / 100", vm.PlayerTwoHealth);
-        Assert.Equal("100", vm.PlayerOneDamage);
-        Assert.Equal("63", vm.PlayerTwoDamage);
         Assert.False(vm.PlayerOneWon);
         Assert.True(vm.PlayerTwoWon);
         Assert.False(vm.IsDraw);
@@ -216,8 +212,6 @@ public sealed class ResultsTests
         Assert.Equal("ВРЕМЯ ВЫШЛО", vm.ReasonCaption);
         Assert.Equal("72 / 100", vm.PlayerOneHealth);
         Assert.Equal("55 / 100", vm.PlayerTwoHealth);
-        Assert.Equal("28", vm.PlayerOneDamage);
-        Assert.Equal("45", vm.PlayerTwoDamage);
         Assert.Equal(6, vm.Frames);
         Assert.Equal(1, vm.Turns);
         Assert.Equal("0,1 с", vm.TimeValue);
@@ -249,8 +243,6 @@ public sealed class ResultsTests
         Assert.Null(vm.WinnerName);
         Assert.Equal("40 / 100", vm.PlayerOneHealth);
         Assert.Equal("40 / 100", vm.PlayerTwoHealth);
-        Assert.Equal("60", vm.PlayerOneDamage);
-        Assert.Equal("60", vm.PlayerTwoDamage);
         Assert.Equal("Ходов: 5", vm.TurnsLabel);
         Assert.Equal("Кадров: 30", vm.FramesLabel);
         Assert.Equal("Длительность: 0,5 с", vm.TimeLabel);
@@ -279,8 +271,6 @@ public sealed class ResultsTests
         Assert.Null(vm.WinnerName);
         Assert.Equal("0 / 100", vm.PlayerOneHealth);
         Assert.Equal("0 / 100", vm.PlayerTwoHealth);
-        Assert.Equal("100", vm.PlayerOneDamage);
-        Assert.Equal("100", vm.PlayerTwoDamage);
     }
 
     [Fact]
@@ -301,7 +291,7 @@ public sealed class ResultsTests
     }
 
     [Fact]
-    public void HealthDamageTimeFramesAndTurnsComeFromFinalSnapshot()
+    public void HealthTimeFramesAndTurnsComeFromFinalSnapshot()
     {
         var snapshot = CreateFinalSnapshot(
             MatchOutcome.TimeoutWin(PlayerId.Player1),
@@ -314,17 +304,13 @@ public sealed class ResultsTests
 
         var vm = new ResultsViewModel(snapshot, "Анна", "Борис");
 
-        // Здоровье и урон — из снимка, максимум берётся у каждого бойца свой.
+        // Здоровье — из снимка, максимум берётся у каждого бойца свой.
         Assert.Equal("90 / 120", vm.PlayerOneHealth);
         Assert.Equal("64 / 100", vm.PlayerTwoHealth);
-        Assert.Equal("30", vm.PlayerOneDamage);
-        Assert.Equal("36", vm.PlayerTwoDamage);
         Assert.Equal(90, vm.PlayerOneHealthValue);
         Assert.Equal(64, vm.PlayerTwoHealthValue);
         Assert.Equal(120, vm.PlayerOneMaxHealthValue);
         Assert.Equal(100, vm.PlayerTwoMaxHealthValue);
-        Assert.Equal(30, vm.PlayerOneDamageValue);
-        Assert.Equal(36, vm.PlayerTwoDamageValue);
         Assert.Equal(0.75, vm.PlayerOneHealthFraction, 6);
         Assert.Equal(0.64, vm.PlayerTwoHealthFraction, 6);
 

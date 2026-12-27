@@ -119,12 +119,6 @@ public class ResultsViewModel(
 
     public string PlayerTwoHealth => Summary.PlayerTwoHealthText;
 
-    /// <summary>Потерянное первым бойцом здоровье для показа (например «28»).</summary>
-    public string PlayerOneDamage => Summary.PlayerOneDamageText;
-
-    /// <summary>Потерянное вторым бойцом здоровье для показа (например «28»).</summary>
-    public string PlayerTwoDamage => Summary.PlayerTwoDamageText;
-
     public int PlayerOneHealthValue => Summary.PlayerOneHealth;
 
     public int PlayerTwoHealthValue => Summary.PlayerTwoHealth;
@@ -132,10 +126,6 @@ public class ResultsViewModel(
     public int PlayerOneMaxHealthValue => Summary.PlayerOneMaxHealth;
 
     public int PlayerTwoMaxHealthValue => Summary.PlayerTwoMaxHealth;
-
-    public int PlayerOneDamageValue => Summary.PlayerOneDamage;
-
-    public int PlayerTwoDamageValue => Summary.PlayerTwoDamage;
 
     public double PlayerOneHealthFraction => Summary.PlayerOneHealthFraction;
 
