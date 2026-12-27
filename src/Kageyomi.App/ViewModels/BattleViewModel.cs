@@ -36,6 +36,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
     private int _choiceRejectionVersion;
     private string? _turnError;
     private bool _turnErrorFromDisconnect;
+    private bool _isDisconnected;
     private string? _networkDisconnectReason;
     private string? _networkDisconnectTitle;
     private string? _networkDisconnectDetail;
@@ -158,7 +159,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
     public bool IsOpponentReady => !_stopped && _session.IsOpponentReady;
     public bool LocalRematchRequested => _session.LocalRematchRequested;
     public bool OpponentRematchRequested => _session.OpponentRematchRequested;
-    public bool IsDisconnected => _session.IsDisconnected;
+    public bool IsDisconnected => Volatile.Read(ref _isDisconnected);
     public string? NetworkDisconnectReason => _networkDisconnectReason;
     public bool CanReturnToMenuFromTerminal => IsNetworked && IsDisconnected && ShowTerminalStatus;
 
@@ -1644,6 +1645,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
         _networkDisconnectReason = null;
         _networkDisconnectTitle = null;
         _networkDisconnectDetail = null;
+        Volatile.Write(ref _isDisconnected, false);
         _submissionError = null;
         _matchFinishedSignaled = false;
         ClearBattleHistory();
@@ -1733,6 +1735,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
             _turnError = null;
             _turnErrorFromDisconnect = false;
         }
+        Volatile.Write(ref _isDisconnected, true);
     }
 
     private bool ClearStaleDisconnectTurnError()
