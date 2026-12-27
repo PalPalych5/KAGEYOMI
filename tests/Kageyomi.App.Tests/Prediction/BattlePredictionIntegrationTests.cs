@@ -11,13 +11,11 @@ namespace Kageyomi.App.Tests;
 
 public sealed class BattlePredictionIntegrationTests
 {
-    private static BattleViewModel CreateBattle() => new(
-        () => new LocalMatchSession(),
-        () => new FramePlaybackController((_, _) => Task.CompletedTask),
-        "Синий", "Красный");
+    private static BattleViewModel CreateBattle() =>
+        BattleTestFactory.Create(playerOneName: "Синий", playerTwoName: "Красный");
 
     private static ActionOption Action(BattleViewModel battle, string key) =>
-        battle.ActionGroups.SelectMany(group => group.Options).Single(option => option.Key == key);
+        BattleTestFactory.FindAction(battle, key);
 
     private static void SelectWaitHypothesis(BattleViewModel battle) =>
         battle.PredictionPanel.SelectedOpponent = battle.PredictionPanel.OpponentOptions.First(option =>

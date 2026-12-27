@@ -17,17 +17,8 @@ public sealed class BattleActionIntegrationTests
         SimulationEngine engine,
         GameState? state = null,
         string? playerOneName = null,
-        string? playerTwoName = null)
-    {
-        var initial = state;
-        return new BattleViewModel(
-            () => initial is null
-                ? new LocalMatchSession(engine)
-                : new LocalMatchSession(engine, initial.Clone()),
-            () => new FramePlaybackController((_, _) => Task.CompletedTask),
-            playerOneName,
-            playerTwoName);
-    }
+        string? playerTwoName = null) =>
+        BattleTestFactory.Create(engine, state, playerOneName, playerTwoName);
 
     private static GameState WithPrompt(
         SimulationEngine engine,

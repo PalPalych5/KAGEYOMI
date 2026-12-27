@@ -8,15 +8,10 @@ namespace Kageyomi.App.Tests;
 public sealed class BattleLifecycleTests
 {
     private static BattleViewModel CreateBattle(int timeLimit = SimulationConstants.DefaultMatchTimeLimitFrames) =>
-        new(() => new LocalMatchSession(timeLimitFrames: timeLimit),
-            () => new FramePlaybackController((_, _) => Task.CompletedTask));
+        BattleTestFactory.Create(timeLimit);
 
-    private static Task SubmitWait(BattleViewModel battle)
-    {
-        battle.SelectAction(battle.ActionGroups.SelectMany(g => g.Options).Single(a => a.Key == "wait"));
-        Assert.True(battle.CanLockIn);
-        return battle.LockInAsync();
-    }
+    private static Task SubmitWait(BattleViewModel battle) =>
+        BattleTestFactory.SubmitWaitAsync(battle);
 
     [Fact]
     public async Task PauseBlocksInputAndHandoffWithoutLosingSelection()

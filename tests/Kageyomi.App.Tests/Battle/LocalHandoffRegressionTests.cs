@@ -53,16 +53,10 @@ public sealed class LocalHandoffRegressionTests
     }
 
     private static BattleViewModel CreateBattle(int timeLimit = SimulationConstants.DefaultMatchTimeLimitFrames) =>
-        new(() => new LocalMatchSession(timeLimitFrames: timeLimit),
-            () => new FramePlaybackController((_, _) => Task.CompletedTask));
+        BattleTestFactory.Create(timeLimit);
 
-    private static async Task Wait(BattleViewModel battle)
-    {
-        var action = battle.ActionGroups.SelectMany(g => g.Options).Single(a => a.Key == "wait");
-        battle.SelectAction(action);
-        Assert.True(battle.CanLockIn);
-        await battle.LockInAsync();
-    }
+    private static Task Wait(BattleViewModel battle) =>
+        BattleTestFactory.SubmitWaitAsync(battle);
 
     [Fact]
     public async Task NewWindowHandoffBlocksInputUntilAcceptedAndRespectsPause()

@@ -13,9 +13,7 @@ namespace Kageyomi.App.Tests;
 /// </summary>
 public sealed class LocalMatchIntegrationTests
 {
-    private static BattleViewModel CreateBattle() =>
-        new(() => new LocalMatchSession(),
-            () => new FramePlaybackController((_, _) => Task.CompletedTask));
+    private static BattleViewModel CreateBattle() => BattleTestFactory.Create();
 
     [Theory]
     [InlineData(PlayerId.Player1)]
