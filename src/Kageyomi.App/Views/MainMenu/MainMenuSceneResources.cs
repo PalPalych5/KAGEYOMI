@@ -419,15 +419,19 @@ internal sealed class MainMenuSceneResources : IDisposable
         using var src = DecodeBitmap(relativePath);
         var w = src.Width;
         var h = src.Height;
-        var px = src.Pixels;
+        // Штатные маски Gray8 уже содержат нужную яркость. Pixels разворачивает
+        // каждую в полноразмерный SKColor[]. Для цветных масок сохраняем красный канал.
+        var gray = src.GetPixelSpan();
+        var colors = src.ColorType == SKColorType.Gray8 ? null : src.Pixels;
+        var stride = colors is null ? src.RowBytes : w;
 
         int minX = w, minY = h, maxX = -1, maxY = -1;
         for (var y = 0; y < h; y++)
         {
-            var row = y * w;
+            var row = y * stride;
             for (var x = 0; x < w; x++)
             {
-                if (px[row + x].Red > 1)
+                if ((colors is null ? gray[row + x] : colors[row + x].Red) > 1)
                 {
                     if (x < minX) minX = x;
                     if (x > maxX) maxX = x;
@@ -461,7 +465,7 @@ internal sealed class MainMenuSceneResources : IDisposable
         for (var y = 0; y < ch; y++)
         {
             var sy = cropY + y;
-            var srcRow = sy * w + cropX;
+            var srcRow = sy * stride + cropX;
             var dstRow = y * cw;
             var onInnerY = (padT > 0 && y < padT) || (padB > 0 && y >= ch - padB);
             if (onInnerY) continue;
@@ -469,7 +473,7 @@ internal sealed class MainMenuSceneResources : IDisposable
             {
                 var onInnerX = (padL > 0 && x < padL) || (padR > 0 && x >= cw - padR);
                 if (!onInnerX)
-                    alphaBytes[dstRow + x] = px[srcRow + x].Red;
+                    alphaBytes[dstRow + x] = colors is null ? gray[srcRow + x] : colors[srcRow + x].Red;
             }
         }
 
