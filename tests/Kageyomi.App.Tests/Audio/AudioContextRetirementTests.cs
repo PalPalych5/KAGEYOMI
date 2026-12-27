@@ -156,6 +156,30 @@ public sealed class AudioContextRetirementTests
     }
 
     [Fact]
+    public async Task ReturningToBattleDuringCrossfadeReusesPlayingClip()
+    {
+        var provider = CreateLongCueProvider();
+        var output = new FakeAudioOutput();
+        using var director = new GameAudioDirector(provider, output);
+        await director.WaitForPendingLoadsAsync();
+
+        director.SetMusic(AudioMusicTrack.Battle);
+        await director.WaitForPendingLoadsAsync();
+        Render(output, AudioFormat.OutputSampleRate);
+        director.SetMusic(AudioMusicTrack.Menu);
+        await director.WaitForPendingLoadsAsync();
+        var blend = Render(output, AudioFormat.OutputSampleRate / 10);
+        Assert.True(LastLeft(blend) > 0);
+
+        director.SetMusic(AudioMusicTrack.Battle);
+        await director.WaitForPendingLoadsAsync();
+        var resumed = Render(output, AudioFormat.OutputSampleRate);
+        Assert.Equal(1, provider.OpenCount(AudioCatalog.GetMusic(AudioMusicTrack.Battle)!.RelativePath));
+        Assert.Equal(1, director.Mixer.ActiveVoiceCount);
+        Assert.True(LastLeft(resumed) > 0);
+    }
+
+    [Fact]
     public async Task MusicAmbienceAndUiVoicesSurviveCombatContextRetirement()
     {
         var provider = CreateLongCueProvider();

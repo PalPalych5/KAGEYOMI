@@ -31,6 +31,10 @@ internal class AudioClipRepository : IDisposable
     private readonly IAudioAssetProvider _provider;
     private readonly object _gate = new();
     private readonly Dictionary<string, PcmClip> _clips = new(StringComparer.Ordinal);
+    // Активный и затухающий голос микшера владеет PCM. После затухания
+    // не удерживаем 22 МиБ музыки боя до закрытия приложения.
+    private static readonly string BattleMusicPath = AudioCatalog.GetMusic(AudioMusicTrack.Battle)!.RelativePath;
+    private WeakReference<PcmClip>? _battleMusic;
     private readonly Dictionary<string, Task<PcmClip?>> _inFlight = new(StringComparer.Ordinal);
     private readonly Dictionary<string, FailureState> _failures = new(StringComparer.Ordinal);
     private readonly Func<long> _clockMs;
@@ -61,8 +65,15 @@ internal class AudioClipRepository : IDisposable
                 clip = null;
                 return false;
             }
-            return _clips.TryGetValue(relativePath, out clip);
+            return TryGetCachedLocked(relativePath, out clip);
         }
+    }
+
+    private bool TryGetCachedLocked(string path, out PcmClip? clip)
+    {
+        if (_battleMusic is not null && path == BattleMusicPath)
+            return _battleMusic.TryGetTarget(out clip);
+        return _clips.TryGetValue(path, out clip);
     }
 
     /// <summary>
@@ -81,7 +92,7 @@ internal class AudioClipRepository : IDisposable
         {
             if (_disposed)
                 return Task.FromResult<PcmClip?>(null);
-            if (_clips.TryGetValue(relativePath, out var cached))
+            if (TryGetCachedLocked(relativePath, out var cached))
                 return Task.FromResult<PcmClip?>(cached);
             long now = _clockMs();
             if (_failures.TryGetValue(relativePath, out var failure) && now < failure.RetryAfterMs)
@@ -122,7 +133,10 @@ internal class AudioClipRepository : IDisposable
                 return null;
             if (clip is not null)
             {
-                _clips[relativePath] = clip;
+                if (relativePath == BattleMusicPath)
+                    _battleMusic = new(clip);
+                else
+                    _clips[relativePath] = clip;
                 _failures.Remove(relativePath);
                 return clip;
             }
@@ -163,6 +177,7 @@ internal class AudioClipRepository : IDisposable
                 return;
             _disposed = true;
             _clips.Clear();
+            _battleMusic = null;
             _inFlight.Clear();
             _failures.Clear();
         }
