@@ -371,6 +371,19 @@ namespace Kageyomi.Core.Tests
       }
 
       [Fact]
+      public async Task BrokenPipeSendingDisconnect_PreservesLocalClose()
+      {
+         var (host, client) = await ConnectLoopbackAsync();
+         await using var hostLifetime = host;
+         await using var clientLifetime = client;
+         var brokenPipe = new IOException("Broken pipe", new SocketException((int)SocketError.Shutdown));
+         await client.DisconnectAsync("local", (_, _) => Task.FromException(brokenPipe));
+         Assert.Equal(NetworkSessionStatus.Disconnected, client.Status);
+         Assert.Equal(DisconnectKind.SessionClosed, client.DisconnectKind);
+         Assert.Null(client.LastError);
+      }
+
+      [Fact]
       public async Task NonSocketIoFailureDuringDisconnectIsNotSuppressed()
       {
          var (host, client) = await ConnectLoopbackAsync();

@@ -201,9 +201,12 @@ namespace Kageyomi.Core.Multiplayer
             if (stream is not null)
                await send(stream, reason).ConfigureAwait(false);
          }
-         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException || IsTransportAbort(ex))
+         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException ||
+                                    IsTransportAbort(ex) ||
+                                    ex is IOException { InnerException: SocketException { SocketErrorCode: SocketError.Shutdown } })
          {
-            // Уведомить уже отключившегося участника невозможно.
+            // При встречном закрытии сокета Linux может вернуть EPIPE (Shutdown) при отправке
+            // последнего сообщения. Только здесь, при локальном отключении, это штатный исход.
          }
          catch (Exception ex)
          {
