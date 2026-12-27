@@ -38,21 +38,20 @@
     <ProjectReference Include="..\Kageyomi.Rendering\Kageyomi.Rendering.csproj" />
   </ItemGroup>
 
-  <Target Name="ExcludeDiagnosticsSupportFromReleaseCopy"
-          AfterTargets="ResolveAssemblyReferences"
+  <Target Name="ExcludeDiagnosticsSupportInNonDebug"
+          AfterTargets="ResolvePackageAssets"
           Condition="'$(Configuration)' != 'Debug'">
     <ItemGroup>
-      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
-                               Condition="$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('AvaloniaUI.DiagnosticsSupport'))" />
-    </ItemGroup>
-  </Target>
-
-  <Target Name="ExcludeDiagnosticsSupportFromReleasePublish"
-          AfterTargets="ComputeFilesToPublish"
-          Condition="'$(Configuration)' != 'Debug'">
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.Filename)').StartsWith('AvaloniaUI.DiagnosticsSupport'))" />
+      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)"
+                                      Condition="'%(ResolvedCompileFileDefinitions.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(ResolvedCompileFileDefinitions.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+                             Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+                            Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(NativeCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <ResourceCopyLocalItems Remove="@(ResourceCopyLocalItems)"
+                              Condition="'%(ResourceCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(ResourceCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
     </ItemGroup>
   </Target>
 
