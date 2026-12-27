@@ -18,8 +18,7 @@ public sealed class AudioFreshnessTests
 
     private static TestAudioAssetProvider CreateBlockingProvider(
         string blockedPath,
-        ManualResetEventSlim entered,
-        ManualResetEventSlim release)
+        AsyncAudioGate gate)
     {
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(blockedPath, 1234, frames: 441, sampleRate: 44100);
@@ -27,8 +26,7 @@ public sealed class AudioFreshnessTests
         {
             if (path != blockedPath)
                 return;
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
+            gate.EnterAndWait(TimeSpan.FromSeconds(5));
         };
         return provider;
     }
@@ -45,15 +43,14 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task CombatCueIsDroppedAfterNavigationToAnotherScreen()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(
                 NavigationGeneration: 1,
@@ -61,13 +58,13 @@ public sealed class AudioFreshnessTests
                 IsBattleScreen: false,
                 AudioMatchPhase.InProgress));
 
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.StartedOneShotCount);
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -75,48 +72,46 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task CombatCueIsDroppedAfterMatchFinishedOrRestarted()
     {
-        using (var entered = new ManualResetEventSlim(false))
-        using (var release = new ManualResetEventSlim(false))
+        using (var gate = new AsyncAudioGate())
         {
-            var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+            var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
             var (director, _) = await CreateReadyDirectorAsync(provider);
             try
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayCombat(AudioCombatCue.HitLight);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+                Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
                 director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.Finished));
-                release.Set();
+                gate.Release();
                 await director.WaitForPendingLoadsAsync();
                 Assert.Equal(0, director.Mixer.StartedOneShotCount);
             }
             finally
             {
-                release.Set();
+                gate.Release();
                 director.Dispose();
             }
         }
 
-        using (var entered = new ManualResetEventSlim(false))
-        using (var release = new ManualResetEventSlim(false))
+        using (var gate = new AsyncAudioGate())
         {
-            var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+            var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
             var (director, _) = await CreateReadyDirectorAsync(provider);
             try
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayCombat(AudioCombatCue.HitLight);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+                Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
                 director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.InProgress));
-                release.Set();
+                gate.Release();
                 await director.WaitForPendingLoadsAsync();
                 Assert.Equal(0, director.Mixer.StartedOneShotCount);
             }
             finally
             {
-                release.Set();
+                gate.Release();
                 director.Dispose();
             }
         }
@@ -125,25 +120,24 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task CombatCueStartedBeforePauseIsDroppedAfterUnpauseEvenIfLoadCompletesLater()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.SetPaused(true);
             director.SetPaused(false);
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.StartedOneShotCount);
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -151,18 +145,17 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task CombatCueCompletingWhilePausedIsNotReplayedAfterUnpause()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.SetPaused(true);
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.StartedOneShotCount);
 
@@ -171,7 +164,7 @@ public sealed class AudioFreshnessTests
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -179,25 +172,24 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task CombatCueIsDroppedAfterAudioDispose()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
         var (director, output) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.Dispose();
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.StartedOneShotCount);
             Assert.Equal(1, output.DisposeCount);
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -205,49 +197,47 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task UiCueSurvivesPauseToggleButIsDroppedAfterNavigation()
     {
-        using (var entered = new ManualResetEventSlim(false))
-        using (var release = new ManualResetEventSlim(false))
+        using (var gate = new AsyncAudioGate())
         {
-            var provider = CreateBlockingProvider("Ui/ui_click.wav", entered, release);
+            var provider = CreateBlockingProvider("Ui/ui_click.wav", gate);
             var (director, _) = await CreateReadyDirectorAsync(provider);
             try
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayUi(AudioUiCue.Click);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+                Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
                 director.SetPaused(true);
                 director.SetPaused(false);
-                release.Set();
+                gate.Release();
                 await director.WaitForPendingLoadsAsync();
                 Assert.Equal(1, director.Mixer.StartedOneShotCount);
             }
             finally
             {
-                release.Set();
+                gate.Release();
                 director.Dispose();
             }
         }
 
-        using (var entered = new ManualResetEventSlim(false))
-        using (var release = new ManualResetEventSlim(false))
+        using (var gate = new AsyncAudioGate())
         {
-            var provider = CreateBlockingProvider("Ui/ui_click.wav", entered, release);
+            var provider = CreateBlockingProvider("Ui/ui_click.wav", gate);
             var (director, _) = await CreateReadyDirectorAsync(provider);
             try
             {
                 director.UpdatePlaybackContext(BattleInProgress);
                 director.PlayUi(AudioUiCue.Click);
-                Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+                Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
                 director.UpdatePlaybackContext(new AudioPlaybackContext(1, 1, false, AudioMatchPhase.InProgress));
-                release.Set();
+                gate.Release();
                 await director.WaitForPendingLoadsAsync();
                 Assert.Equal(0, director.Mixer.StartedOneShotCount);
             }
             finally
             {
-                release.Set();
+                gate.Release();
                 director.Dispose();
             }
         }
@@ -256,19 +246,18 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task OutcomeStingerSurvivesResultsNavigationAndPauseAndPlaysAfterUnpause()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Stingers/match_draw.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Stingers/match_draw.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 1, true, AudioMatchPhase.Finished));
             director.PlayCombat(AudioCombatCue.MatchDraw);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(1, 1, false, AudioMatchPhase.Finished));
             director.SetPaused(true);
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.StartedOneShotCount);
 
@@ -277,7 +266,7 @@ public sealed class AudioFreshnessTests
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -285,25 +274,24 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task MatchStartStingerSurvivesPauseSpanningLoad()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Stingers/match_start.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Stingers/match_start.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.MatchStart);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.SetPaused(true);
             director.SetPaused(false);
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(1, director.Mixer.StartedOneShotCount);
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -311,24 +299,23 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task OutcomeStingerIsDroppedWhenMatchIsReplaced()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Stingers/match_victory.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Stingers/match_victory.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 1, true, AudioMatchPhase.Finished));
             director.PlayCombat(AudioCombatCue.MatchVictory);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.InProgress));
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(0, director.Mixer.StartedOneShotCount);
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
@@ -336,19 +323,18 @@ public sealed class AudioFreshnessTests
     [Fact]
     public async Task SharedLoadDropsStaleRequesterAndPlaysCurrentRequesterOnce()
     {
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        var provider = CreateBlockingProvider("Combat/hit_light.wav", entered, release);
+        using var gate = new AsyncAudioGate();
+        var provider = CreateBlockingProvider("Combat/hit_light.wav", gate);
         var (director, _) = await CreateReadyDirectorAsync(provider);
         try
         {
             director.UpdatePlaybackContext(BattleInProgress);
             director.PlayCombat(AudioCombatCue.HitLight);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.UpdatePlaybackContext(new AudioPlaybackContext(0, 2, true, AudioMatchPhase.InProgress));
             director.PlayCombat(AudioCombatCue.HitLight);
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
 
             Assert.Equal(1, provider.OpenCount("Combat/hit_light.wav"));
@@ -356,7 +342,7 @@ public sealed class AudioFreshnessTests
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Kageyomi.App.Audio;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
@@ -339,6 +341,56 @@ internal static class AudioTestData
         var buffer = new short[frames * 2];
         mixer.Render(buffer);
         return [.. Enumerable.Range(0, frames).Select(i => new RenderSample(buffer[i * 2], buffer[i * 2 + 1]))];
+    }
+
+    public static async Task<bool> WaitUntilAsync(
+        Func<bool> condition,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline)
+                return false;
+            await Task.Delay(10, cancellationToken).ConfigureAwait(false);
+        }
+        return true;
+    }
+}
+
+internal sealed class AsyncAudioGate : IDisposable
+{
+    private readonly TaskCompletionSource<int> _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ManualResetEventSlim _release = new(false);
+
+    public int EnteredThreadId => _entered.Task.IsCompletedSuccessfully ? _entered.Task.Result : 0;
+
+    public void EnterAndWait(TimeSpan maxWait)
+    {
+        _entered.TrySetResult(Environment.CurrentManagedThreadId);
+        _release.Wait(maxWait);
+    }
+
+    public async Task<bool> WaitEnteredAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _entered.Task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    public void Release() => _release.Set();
+
+    public void Dispose()
+    {
+        _release.Set();
+        _release.Dispose();
     }
 }
 

@@ -11,6 +11,7 @@ internal sealed partial class PulseAudioOutput : IAudioOutput
     private const int Frames = 441; // 10 ms at 44.1 kHz
     private readonly Lock _gate = new();
     private volatile bool _running;
+    private bool _opening;
     private bool _disposed;
 
     public bool IsRunning => _running;
@@ -23,13 +24,19 @@ internal sealed partial class PulseAudioOutput : IAudioOutput
 
         lock (_gate)
         {
-            if (_disposed || _running)
+            if (_disposed || _opening || _running)
                 return false;
+            _opening = true;
+        }
 
+        // pa_simple_new can block. Dispose must be able to cancel the handoff while it runs.
+        nint stream = 0;
+        bool handedOff = false;
+        try
+        {
             // PA_SAMPLE_S16LE, PA_STREAM_PLAYBACK. Other buffer limits use server defaults.
             SampleSpec spec = new(3, AudioFormat.OutputSampleRate, AudioFormat.OutputChannels);
             BufferAttributes buffers = new(uint.MaxValue, Frames * 4 * 4, uint.MaxValue, Frames * 4, uint.MaxValue);
-            nint stream;
             try
             {
                 stream = Open(0, "KAGEYOMI", 1, 0, "Game", in spec, 0, in buffers, 0);
@@ -41,18 +48,28 @@ internal sealed partial class PulseAudioOutput : IAudioOutput
             if (stream == 0)
                 return false;
 
-            try
+            lock (_gate)
             {
+                if (_disposed)
+                    return false;
+
                 _running = true;
                 new Thread(() => Pump(stream, source)) { IsBackground = true, Name = "KAGEYOMI PulseAudio" }.Start();
+                handedOff = true;
                 return true;
             }
-            catch
+        }
+        finally
+        {
+            lock (_gate)
             {
-                _running = false;
-                Free(stream);
-                throw;
+                _opening = false;
+                if (!handedOff)
+                    _running = false;
             }
+
+            if (stream != 0 && !handedOff)
+                Free(stream);
         }
     }
 
@@ -82,7 +99,7 @@ internal sealed partial class PulseAudioOutput : IAudioOutput
 
     public void Dispose()
     {
-        // Only the writer releases the stream. Never wait for blocking native I/O on the UI thread.
+        // The opener or the writer owns the stream. Never wait for native I/O here.
         lock (_gate)
         {
             _disposed = true;

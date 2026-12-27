@@ -33,13 +33,8 @@ public sealed class AudioLoadingTests
         const string path = "Ui/ui_click.wav";
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 12345, frames: 100, sampleRate: 8000);
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        provider.BeforeOpen = _ =>
-        {
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
-        };
+        using var gate = new AsyncAudioGate();
+        provider.BeforeOpen = _ => gate.EnterAndWait(TimeSpan.FromSeconds(5));
         var repository = new AudioClipRepository(provider);
         try
         {
@@ -47,10 +42,10 @@ public sealed class AudioLoadingTests
                 .Select(_ => repository.LoadAsync(path, TestContext.Current.CancellationToken))
                 .ToArray();
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             Assert.Equal(1, provider.OpenCount(path));
 
-            release.Set();
+            gate.Release();
             var results = await Task.WhenAll(tasks);
             Assert.All(results, clip => Assert.NotNull(clip));
             Assert.Same(results[0], results[1]);
@@ -62,7 +57,7 @@ public sealed class AudioLoadingTests
         }
         finally
         {
-            release.Set();
+            gate.Release();
             repository.Dispose();
         }
     }
@@ -142,32 +137,27 @@ public sealed class AudioLoadingTests
         const string path = "Ui/ui_click.wav";
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 1000, frames: 50, sampleRate: 8000);
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        provider.BeforeOpen = _ =>
-        {
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
-        };
+        using var gate = new AsyncAudioGate();
+        provider.BeforeOpen = _ => gate.EnterAndWait(TimeSpan.FromSeconds(5));
         using var repository = new AudioClipRepository(provider);
         try
         {
             var shared = repository.LoadAsync(path, TestContext.Current.CancellationToken);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             using var cancellation = new CancellationTokenSource();
             var waiter = repository.LoadAsync(path, cancellation.Token);
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter);
 
-            release.Set();
+            gate.Release();
             var clip = await shared;
             Assert.NotNull(clip);
             Assert.Equal(1, provider.OpenCount(path));
         }
         finally
         {
-            release.Set();
+            gate.Release();
         }
     }
 
@@ -177,28 +167,23 @@ public sealed class AudioLoadingTests
         const string path = "Ui/ui_click.wav";
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 1000, frames: 50, sampleRate: 8000);
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        provider.BeforeOpen = _ =>
-        {
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
-        };
+        using var gate = new AsyncAudioGate();
+        provider.BeforeOpen = _ => gate.EnterAndWait(TimeSpan.FromSeconds(5));
         var repository = new AudioClipRepository(provider);
         try
         {
             var loadTask = repository.LoadAsync(path, TestContext.Current.CancellationToken);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             repository.Dispose();
-            release.Set();
+            gate.Release();
 
             Assert.Null(await loadTask);
             Assert.Null(await repository.LoadAsync(path, TestContext.Current.CancellationToken));
         }
         finally
         {
-            release.Set();
+            gate.Release();
             repository.Dispose();
         }
     }
@@ -225,15 +210,8 @@ public sealed class AudioLoadingTests
         const string path = "Music/menu_theme.wav";
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 5000, frames: 2205, sampleRate: 22050, channels: 2);
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        int openThreadId = 0;
-        provider.BeforeOpen = _ =>
-        {
-            openThreadId = Environment.CurrentManagedThreadId;
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
-        };
+        using var gate = new AsyncAudioGate();
+        provider.BeforeOpen = _ => gate.EnterAndWait(TimeSpan.FromSeconds(5));
         var output = new FakeAudioOutput();
         using var director = new GameAudioDirector(provider, output);
         try
@@ -243,19 +221,19 @@ public sealed class AudioLoadingTests
             director.SetMusic(AudioMusicTrack.Menu);
             watch.Stop();
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             Assert.True(watch.ElapsedMilliseconds < 200, $"SetMusic blocked for {watch.ElapsedMilliseconds} ms.");
-            Assert.NotEqual(Environment.CurrentManagedThreadId, openThreadId);
+            Assert.NotEqual(Environment.CurrentManagedThreadId, gate.EnteredThreadId);
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
 
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(1, director.Mixer.ActiveVoiceCount);
             Assert.Equal(AudioMusicTrack.Menu, director.CurrentMusic);
         }
         finally
         {
-            release.Set();
+            gate.Release();
         }
     }
 
@@ -265,22 +243,14 @@ public sealed class AudioLoadingTests
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave("Music/menu_theme.wav", 2000, frames: 22050, sampleRate: 22050, channels: 2);
         provider.AddConstantWave("Music/battle_theme.wav", 8000, frames: 22050, sampleRate: 22050, channels: 2);
-        using var menuEntered = new ManualResetEventSlim(false);
-        using var menuRelease = new ManualResetEventSlim(false);
-        using var battleEntered = new ManualResetEventSlim(false);
-        using var battleRelease = new ManualResetEventSlim(false);
+        using var menuGate = new AsyncAudioGate();
+        using var battleGate = new AsyncAudioGate();
         provider.BeforeOpen = path =>
         {
             if (path == "Music/menu_theme.wav")
-            {
-                menuEntered.Set();
-                menuRelease.Wait(TimeSpan.FromSeconds(5));
-            }
+                menuGate.EnterAndWait(TimeSpan.FromSeconds(5));
             else if (path == "Music/battle_theme.wav")
-            {
-                battleEntered.Set();
-                battleRelease.Wait(TimeSpan.FromSeconds(5));
-            }
+                battleGate.EnterAndWait(TimeSpan.FromSeconds(5));
         };
         var output = new FakeAudioOutput();
         using var director = new GameAudioDirector(provider, output);
@@ -289,13 +259,13 @@ public sealed class AudioLoadingTests
             await director.WaitForPendingLoadsAsync();
             director.Apply(new AudioSettings(100, 100, 100, 100, 100));
             director.SetMusic(AudioMusicTrack.Menu);
-            Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await menuGate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.SetMusic(AudioMusicTrack.Battle);
-            Assert.True(battleEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
-            battleRelease.Set();
+            Assert.True(await battleGate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            battleGate.Release();
             Assert.True(
-                SpinWait.SpinUntil(() => director.Mixer.ActiveVoiceCount == 1, TimeSpan.FromSeconds(2)),
+                await AudioTestData.WaitUntilAsync(() => director.Mixer.ActiveVoiceCount == 1, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken),
                 "Battle track was not applied.");
 
             var buffer = new short[44100 * 2];
@@ -303,7 +273,7 @@ public sealed class AudioLoadingTests
             int expected = (int)Math.Round(8000 * AudioCatalog.GetMusic(AudioMusicTrack.Battle)!.Gain);
             Assert.InRange(buffer[^2], expected - 100, expected + 100);
 
-            menuRelease.Set();
+            menuGate.Release();
             await director.WaitForPendingLoadsAsync();
             output.Source.Render(buffer);
             Assert.InRange(buffer[^2], expected - 100, expected + 100);
@@ -311,8 +281,8 @@ public sealed class AudioLoadingTests
         }
         finally
         {
-            menuRelease.Set();
-            battleRelease.Set();
+            menuGate.Release();
+            battleGate.Release();
         }
     }
 
@@ -322,22 +292,14 @@ public sealed class AudioLoadingTests
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave("Ambience/menu_garden.wav", 2000, frames: 22050, sampleRate: 22050, channels: 2);
         provider.AddConstantWave("Ambience/battle_waterfall.wav", 8000, frames: 22050, sampleRate: 22050, channels: 2);
-        using var menuEntered = new ManualResetEventSlim(false);
-        using var menuRelease = new ManualResetEventSlim(false);
-        using var battleEntered = new ManualResetEventSlim(false);
-        using var battleRelease = new ManualResetEventSlim(false);
+        using var menuGate = new AsyncAudioGate();
+        using var battleGate = new AsyncAudioGate();
         provider.BeforeOpen = path =>
         {
             if (path == "Ambience/menu_garden.wav")
-            {
-                menuEntered.Set();
-                menuRelease.Wait(TimeSpan.FromSeconds(5));
-            }
+                menuGate.EnterAndWait(TimeSpan.FromSeconds(5));
             else if (path == "Ambience/battle_waterfall.wav")
-            {
-                battleEntered.Set();
-                battleRelease.Wait(TimeSpan.FromSeconds(5));
-            }
+                battleGate.EnterAndWait(TimeSpan.FromSeconds(5));
         };
         var output = new FakeAudioOutput();
         using var director = new GameAudioDirector(provider, output);
@@ -346,13 +308,13 @@ public sealed class AudioLoadingTests
             await director.WaitForPendingLoadsAsync();
             director.Apply(new AudioSettings(100, 100, 100, 100, 100));
             director.SetAmbience(AudioAmbienceTrack.Menu);
-            Assert.True(menuEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await menuGate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.SetAmbience(AudioAmbienceTrack.Battle);
-            Assert.True(battleEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
-            battleRelease.Set();
+            Assert.True(await battleGate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            battleGate.Release();
             Assert.True(
-                SpinWait.SpinUntil(() => director.Mixer.ActiveVoiceCount == 1, TimeSpan.FromSeconds(2)),
+                await AudioTestData.WaitUntilAsync(() => director.Mixer.ActiveVoiceCount == 1, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken),
                 "Battle ambience was not applied.");
 
             var buffer = new short[44100 * 2];
@@ -360,7 +322,7 @@ public sealed class AudioLoadingTests
             int expected = (int)Math.Round(8000 * AudioCatalog.GetAmbience(AudioAmbienceTrack.Battle)!.Gain);
             Assert.InRange(buffer[^2], expected - 100, expected + 100);
 
-            menuRelease.Set();
+            menuGate.Release();
             await director.WaitForPendingLoadsAsync();
             output.Source.Render(buffer);
             Assert.InRange(buffer[^2], expected - 100, expected + 100);
@@ -368,8 +330,8 @@ public sealed class AudioLoadingTests
         }
         finally
         {
-            menuRelease.Set();
-            battleRelease.Set();
+            menuGate.Release();
+            battleGate.Release();
         }
     }
 
@@ -381,13 +343,8 @@ public sealed class AudioLoadingTests
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 1234, frames: 441, sampleRate: 44100);
         provider.AddConstantWave(combatPath, 1234, frames: 441, sampleRate: 44100);
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        provider.BeforeOpen = _ =>
-        {
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
-        };
+        using var gate = new AsyncAudioGate();
+        provider.BeforeOpen = _ => gate.EnterAndWait(TimeSpan.FromSeconds(5));
         var output = new FakeAudioOutput();
         using var director = new GameAudioDirector(provider, output);
         try
@@ -398,17 +355,17 @@ public sealed class AudioLoadingTests
             director.PlayCombat(AudioCombatCue.HitLight);
             watch.Stop();
 
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             Assert.True(watch.ElapsedMilliseconds < 200, $"Cue request blocked for {watch.ElapsedMilliseconds} ms.");
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
 
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
             Assert.Equal(2, director.Mixer.ActiveVoiceCount);
         }
         finally
         {
-            release.Set();
+            gate.Release();
         }
     }
 
@@ -509,22 +466,17 @@ public sealed class AudioLoadingTests
         const string path = "Music/menu_theme.wav";
         var provider = new TestAudioAssetProvider();
         provider.AddConstantWave(path, 5000, frames: 2205, sampleRate: 22050, channels: 2);
-        using var entered = new ManualResetEventSlim(false);
-        using var release = new ManualResetEventSlim(false);
-        provider.BeforeOpen = _ =>
-        {
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
-        };
+        using var gate = new AsyncAudioGate();
+        provider.BeforeOpen = _ => gate.EnterAndWait(TimeSpan.FromSeconds(5));
         var output = new FakeAudioOutput();
         var director = new GameAudioDirector(provider, output);
         try
         {
             director.SetMusic(AudioMusicTrack.Menu);
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.True(await gate.WaitEnteredAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             director.Dispose();
-            release.Set();
+            gate.Release();
             await director.WaitForPendingLoadsAsync();
 
             Assert.Equal(0, director.Mixer.ActiveVoiceCount);
@@ -533,7 +485,7 @@ public sealed class AudioLoadingTests
         }
         finally
         {
-            release.Set();
+            gate.Release();
             director.Dispose();
         }
     }
