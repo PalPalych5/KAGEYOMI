@@ -319,7 +319,11 @@ public sealed class InkMeter : ProgressBar
     internal static void Preload(CancellationToken token)
     {
         lock (ImagesLock)
+        {
+            // Задача может впервые получить управление уже после Closed и DisposeImages.
+            token.ThrowIfCancellationRequested();
             _imagesDisposed = false;
+        }
 
         foreach (var name in HudImageNames)
             ImageFor(name, token);

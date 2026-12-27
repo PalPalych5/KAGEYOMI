@@ -189,6 +189,20 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task CancellingPreparationAfterPublicationKeepsSharedLayersUsable()
+    {
+        var layers = MakeLayers(2, out var images);
+        SakuraArena.LoadOverrideForTests = _ => layers;
+        await SakuraArena.PrepareAsync(TestContext.Current.CancellationToken);
+
+        // Арена уже готова, пока параллельная загрузка HUD ещё может быть отменена.
+        SakuraArena.CancelPendingLoad();
+
+        Assert.Same(layers, await SakuraArena.PrepareAsync(TestContext.Current.CancellationToken));
+        Assert.All(images, image => Assert.Equal(0, image.DisposeCount));
+    }
+
+    [Fact]
     public async Task DisposeLoadedReleasesLayersOnceAndAllowsReload()
     {
         var calls = 0;
