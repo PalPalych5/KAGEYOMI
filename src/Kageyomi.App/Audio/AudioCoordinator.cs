@@ -22,12 +22,7 @@ internal class AudioCoordinator : IDisposable
     private bool _pendingMatchStart;
     private AudioCombatCue? _pendingOutcomeCue;
     private bool _disposed;
-    private long _navigationGeneration;
-    private long _matchGeneration;
-    private long _replayGeneration;
-    private bool _isBattleScreen;
-    private bool _isReplay;
-    private AudioMatchPhase _matchPhase = AudioMatchPhase.None;
+    private AudioPlaybackContext _context = new(0, 0, IsBattleScreen: false, AudioMatchPhase.None);
 
     public AudioCoordinator(MainViewModel model, IGameAudio audio)
     {
@@ -38,8 +33,11 @@ internal class AudioCoordinator : IDisposable
         _feed = new BattleAudioFeed(audio);
 
         _paused = model.IsBattleMenuOpen;
-        _isBattleScreen = model.CurrentScreen == AppScreen.Battle;
-        _isReplay = model.CurrentScreen == AppScreen.Replay;
+        _context = _context with
+        {
+            IsBattleScreen = model.CurrentScreen == AppScreen.Battle,
+            IsReplay = model.CurrentScreen == AppScreen.Replay
+        };
         PublishPlaybackContext();
         _feed.SetPaused(_paused);
         _audio.SetPaused(_paused);
@@ -55,24 +53,18 @@ internal class AudioCoordinator : IDisposable
             AttachReplay(model.Replay);
     }
 
-    private void PublishPlaybackContext()
-    {
-        _audio.UpdatePlaybackContext(new AudioPlaybackContext(
-            _navigationGeneration,
-            _matchGeneration,
-            _isBattleScreen,
-            _matchPhase,
-            _isReplay,
-            _replayGeneration));
-    }
+    private void PublishPlaybackContext() => _audio.UpdatePlaybackContext(_context);
 
     private void OnScreenChanged(AppScreen from, AppScreen to)
     {
         if (_disposed)
             return;
-        _navigationGeneration++;
-        _isBattleScreen = to == AppScreen.Battle;
-        _isReplay = to == AppScreen.Replay;
+        _context = _context with
+        {
+            NavigationGeneration = _context.NavigationGeneration + 1,
+            IsBattleScreen = to == AppScreen.Battle,
+            IsReplay = to == AppScreen.Replay
+        };
         PublishPlaybackContext();
         ApplyTracks(to);
         if (to != AppScreen.Battle && _paused)
@@ -92,7 +84,7 @@ internal class AudioCoordinator : IDisposable
     {
         DetachReplay();
         _replay = replay;
-        _replayGeneration++;
+        _context = _context with { ReplayGeneration = _context.ReplayGeneration + 1 };
         if (replay is not null)
         {
             _replayAdapter = new ReplayAudioAdapter(_audio, replay);
@@ -118,7 +110,7 @@ internal class AudioCoordinator : IDisposable
     {
         if (_disposed)
             return;
-        _replayGeneration++;
+        _context = _context with { ReplayGeneration = _context.ReplayGeneration + 1 };
         PublishPlaybackContext();
     }
 
@@ -130,7 +122,7 @@ internal class AudioCoordinator : IDisposable
         // пользовательская пауза, перемотка/рестарт и выход обрабатываются отдельно.
         if (!playing && _replay is { CanPlay: false })
             return;
-        _replayGeneration++;
+        _context = _context with { ReplayGeneration = _context.ReplayGeneration + 1 };
         PublishPlaybackContext();
     }
 
@@ -157,12 +149,15 @@ internal class AudioCoordinator : IDisposable
         }
 
         _battle = battle;
-        _matchGeneration++;
-        _matchPhase = battle is null
-            ? AudioMatchPhase.None
-            : battle.Snapshot.MatchStatus == MatchStatus.Finished
-                ? AudioMatchPhase.Finished
-                : AudioMatchPhase.InProgress;
+        _context = _context with
+        {
+            MatchGeneration = _context.MatchGeneration + 1,
+            MatchPhase = battle is null
+                ? AudioMatchPhase.None
+                : battle.Snapshot.MatchStatus == MatchStatus.Finished
+                    ? AudioMatchPhase.Finished
+                    : AudioMatchPhase.InProgress
+        };
         PublishPlaybackContext();
         _feed.Reset();
         _pendingMatchStart = battle is not null;
@@ -220,8 +215,11 @@ internal class AudioCoordinator : IDisposable
     {
         if (_disposed)
             return;
-        _matchGeneration++;
-        _matchPhase = AudioMatchPhase.Finished;
+        _context = _context with
+        {
+            MatchGeneration = _context.MatchGeneration + 1,
+            MatchPhase = AudioMatchPhase.Finished
+        };
         PublishPlaybackContext();
         var cue = ResolveOutcomeCue(
             outcome,
@@ -265,12 +263,15 @@ internal class AudioCoordinator : IDisposable
 
     private void BeginNewMatch()
     {
-        _matchGeneration++;
-        _matchPhase = _battle?.Snapshot.MatchStatus == MatchStatus.Finished
-            ? AudioMatchPhase.Finished
-            : _battle is null
-                ? AudioMatchPhase.None
-                : AudioMatchPhase.InProgress;
+        _context = _context with
+        {
+            MatchGeneration = _context.MatchGeneration + 1,
+            MatchPhase = _battle?.Snapshot.MatchStatus == MatchStatus.Finished
+                ? AudioMatchPhase.Finished
+                : _battle is null
+                    ? AudioMatchPhase.None
+                    : AudioMatchPhase.InProgress
+        };
         PublishPlaybackContext();
         _feed.Reset();
         _pendingMatchStart = _battle is not null;
