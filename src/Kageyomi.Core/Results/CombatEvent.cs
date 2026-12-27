@@ -1,4 +1,4 @@
-﻿namespace Kageyomi.Core
+namespace Kageyomi.Core.Results
 {
    /// <summary>
    /// Неизменяемое событие боя, зафиксированное в конкретном кадре симуляции.

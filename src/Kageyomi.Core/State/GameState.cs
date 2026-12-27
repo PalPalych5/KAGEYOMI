@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.State
 {
    public sealed class ProjectileState
    {

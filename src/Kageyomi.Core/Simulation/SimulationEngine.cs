@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Simulation
 {
    public class SimulationEngine : IGameSimulator
    {

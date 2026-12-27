@@ -1,8 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Decisions
 {
    /// <summary>
    /// Описание одного допустимого или заблокированного решения для UI в текущем окне выбора.

@@ -23,4 +23,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Kageyomi.Core.Actions" />
+    <Using Include="Kageyomi.Core.Common" />
+    <Using Include="Kageyomi.Core.Decisions" />
+    <Using Include="Kageyomi.Core.Results" />
+    <Using Include="Kageyomi.Core.Simulation" />
+    <Using Include="Kageyomi.Core.State" />
+  </ItemGroup>
 </Project>

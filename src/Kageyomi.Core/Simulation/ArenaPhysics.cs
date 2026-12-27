@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Simulation
 {
    /// <summary>
    /// Пространственная физика арены: перемещение, гравитация, приземление, симметричный pushbox и обновление Facing.

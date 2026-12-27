@@ -20,8 +20,8 @@ public enum InkStyleSet { Ink, Watercolor }
 
 public sealed class InkMeter : ProgressBar
 {
-    public const double CancelLimit = Core.SimulationConstants.DefaultMaxFreeCancelCharges;
-    public const double AirLimit = Core.SimulationConstants.DefaultMaxAirOptions;
+    public const double CancelLimit = SimulationConstants.DefaultMaxFreeCancelCharges;
+    public const double AirLimit = SimulationConstants.DefaultMaxAirOptions;
 
     private const double HealthFillStart = 0.0211;
     private const double HealthFillEnd = 0.9922;

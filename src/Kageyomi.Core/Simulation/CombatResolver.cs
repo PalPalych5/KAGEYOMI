@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Simulation
 {
    internal readonly record struct CombatResolutionSummary(
        bool Player1StruckThisFrame,

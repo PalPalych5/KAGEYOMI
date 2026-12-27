@@ -329,13 +329,13 @@ public sealed class AudioSystemTests(ITestOutputHelper output)
     [Fact]
     public void OutcomeResolverSelectsStinger()
     {
-        var draw = new Kageyomi.Core.MatchOutcome(Kageyomi.Core.MatchOutcomeType.Draw, null, Kageyomi.Core.MatchEndReason.TimeExpired);
+        var draw = new MatchOutcome(MatchOutcomeType.Draw, null, MatchEndReason.TimeExpired);
         Assert.Equal(AudioCombatCue.MatchDraw, AudioCoordinator.ResolveOutcomeCue(draw, false, null));
 
-        var p1Wins = Kageyomi.Core.MatchOutcome.Knockout(Kageyomi.Core.PlayerId.Player1);
+        var p1Wins = MatchOutcome.Knockout(PlayerId.Player1);
         Assert.Equal(AudioCombatCue.MatchVictory, AudioCoordinator.ResolveOutcomeCue(p1Wins, false, null));
-        Assert.Equal(AudioCombatCue.MatchVictory, AudioCoordinator.ResolveOutcomeCue(p1Wins, true, Kageyomi.Core.PlayerId.Player1));
-        Assert.Equal(AudioCombatCue.MatchDefeat, AudioCoordinator.ResolveOutcomeCue(p1Wins, true, Kageyomi.Core.PlayerId.Player2));
+        Assert.Equal(AudioCombatCue.MatchVictory, AudioCoordinator.ResolveOutcomeCue(p1Wins, true, PlayerId.Player1));
+        Assert.Equal(AudioCombatCue.MatchDefeat, AudioCoordinator.ResolveOutcomeCue(p1Wins, true, PlayerId.Player2));
     }
 
     [Fact]

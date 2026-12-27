@@ -1,8 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Decisions
 {
    public sealed record PlayerDecisionPrompt
    {

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -17,4 +17,12 @@
     <InternalsVisibleTo Include="Kageyomi.Bench" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Kageyomi.Core.Actions" />
+    <Using Include="Kageyomi.Core.Common" />
+    <Using Include="Kageyomi.Core.Decisions" />
+    <Using Include="Kageyomi.Core.Results" />
+    <Using Include="Kageyomi.Core.Simulation" />
+    <Using Include="Kageyomi.Core.State" />
+  </ItemGroup>
 </Project>

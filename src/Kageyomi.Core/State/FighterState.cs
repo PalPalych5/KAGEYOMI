@@ -1,6 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.State
 {
    public sealed class ComboState
    {

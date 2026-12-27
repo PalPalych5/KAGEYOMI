@@ -1,7 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Actions
 {
    public sealed record TimedBox(
        int StartFrame,

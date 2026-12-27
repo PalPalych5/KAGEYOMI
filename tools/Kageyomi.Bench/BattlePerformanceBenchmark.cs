@@ -681,7 +681,7 @@ internal static partial class BattlePerformanceBenchmark
                     var p2x = 2.0 - Math.Sin(walkPhase * 0.3) * 2.5;
                     var showImpact = (tick % 20) < 6;
                     var effects = showImpact
-                        ? new RenderCombatEffects([new RenderCombatEffect(Kageyomi.Core.CombatEventType.Hit, Kageyomi.Core.PlayerId.Player1, Kageyomi.Core.PlayerId.Player2, (p1x + p2x) / 2, 1.1, tick % RenderCombatEffect.HitDurationFrames)])
+                        ? new RenderCombatEffects([new RenderCombatEffect(CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, (p1x + p2x) / 2, 1.1, tick % RenderCombatEffect.HitDurationFrames)])
                         : null;
                     var nextFrame = new RenderFrame(
                         FrameIndex: tick,
@@ -810,7 +810,7 @@ internal static partial class BattlePerformanceBenchmark
                     if (s % 2 == 0)
                     {
                         var effects = (s % 24 < 6)
-                            ? new RenderCombatEffects([new RenderCombatEffect(Kageyomi.Core.CombatEventType.Hit, Kageyomi.Core.PlayerId.Player1, Kageyomi.Core.PlayerId.Player2, 0, 1.1, s % RenderCombatEffect.HitDurationFrames)])
+                            ? new RenderCombatEffects([new RenderCombatEffect(CombatEventType.Hit, PlayerId.Player1, PlayerId.Player2, 0, 1.1, s % RenderCombatEffect.HitDurationFrames)])
                             : null;
                         sc.SetCurrentValue(BattleSceneControl.FrameProperty, origFrame with
                         {

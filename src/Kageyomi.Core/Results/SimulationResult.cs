@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Results
 {
    /// <summary>
    /// Результат расчёта симуляции от текущего окна выбора до следующего окна или конца матча.

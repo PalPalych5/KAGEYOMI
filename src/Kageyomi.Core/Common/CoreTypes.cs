@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 [assembly: InternalsVisibleTo("Kageyomi.Core.Tests")]
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Common
 {
    /// <summary>
    /// Согласованные константы симуляции и системы координат.
