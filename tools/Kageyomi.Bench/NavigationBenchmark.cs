@@ -12,9 +12,8 @@ using Avalonia.VisualTree;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
 using Kageyomi.App.Views.MainMenu;
-using Kageyomi.Rendering.Controls;
-
 using Kageyomi.Bench;
+using Kageyomi.Rendering.Controls;
 
 namespace Kageyomi.App.Diagnostics;
 

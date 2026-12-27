@@ -15,12 +15,11 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views;
+using Kageyomi.Bench;
 using Kageyomi.Rendering.Controls;
 using Kageyomi.Rendering.Controls.Layers;
 using Kageyomi.Rendering.Models;
 using SkiaSharp;
-
-using Kageyomi.Bench;
 
 namespace Kageyomi.App.Diagnostics;
 

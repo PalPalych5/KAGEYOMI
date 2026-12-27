@@ -202,7 +202,7 @@ namespace Kageyomi.Core.Multiplayer
                    "Клиент покинул матч.",
                    HandleMessageAsync,
                    () => StateChanged?.Invoke(),
-                   (st, rsn, kind, src, aborted) => TerminateSessionAsync(st, rsn, kind, src, aborted)));
+                   (st, rsn, kind, src, aborted) => TerminateSessionAsync(st, rsn, kind, src, aborted)), CancellationToken.None);
                receiveLoopStarted = true;
             }
 

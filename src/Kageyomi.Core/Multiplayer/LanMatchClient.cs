@@ -186,7 +186,7 @@ namespace Kageyomi.Core.Multiplayer
                    "Хост закрыл матч.",
                    HandleMessageAsync,
                    () => StateChanged?.Invoke(),
-                   (st, rsn, kind, src, aborted) => TerminateSessionAsync(st, rsn, kind, src, aborted)));
+                   (st, rsn, kind, src, aborted) => TerminateSessionAsync(st, rsn, kind, src, aborted)), CancellationToken.None);
                receiveLoopStarted = true;
             }
 
