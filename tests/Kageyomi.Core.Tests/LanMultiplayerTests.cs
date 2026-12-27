@@ -35,8 +35,8 @@ namespace Kageyomi.Core.Tests
          try
          {
             host.StartListening(IPAddress.Loopback, port: 0);
-            var acceptTask = host.AcceptClientAsync(TestToken);
-            await client.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
+            var acceptTask = host.AcceptClientAsync(cancellationToken: TestToken);
+            await client.ConnectAsync("127.0.0.1", host.BoundPort, cancellationToken: TestToken);
             await acceptTask;
             return (host, client);
          }
@@ -55,9 +55,9 @@ namespace Kageyomi.Core.Tests
          await using var client = new LanMatchClient("Client");
          host.StartListening(IPAddress.Loopback, port: 0);
 
-         var acceptTask = host.AcceptClientAsync(TestToken);
+         var acceptTask = host.AcceptClientAsync(cancellationToken: TestToken);
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", host.BoundPort, TestToken, protocolVersionOverride: 999));
+             client.ConnectAsync("127.0.0.1", host.BoundPort, protocolVersionOverride: 999, cancellationToken: TestToken));
 
          await Assert.ThrowsAsync<InvalidOperationException>(() => acceptTask);
          Assert.Equal(NetworkSessionStatus.Faulted, client.Status);
@@ -188,8 +188,8 @@ namespace Kageyomi.Core.Tests
          await using var client = new LanMatchClient("Client");
          host.StartListening(IPAddress.Loopback, port: 0);
 
-         var acceptTask = host.AcceptClientAsync(TestToken);
-         await client.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
+         var acceptTask = host.AcceptClientAsync(cancellationToken: TestToken);
+         await client.ConnectAsync("127.0.0.1", host.BoundPort, cancellationToken: TestToken);
          await acceptTask;
 
          Assert.True((await client.SubmitLocalChoiceAsync(1, 0, DecisionChoice.StartMove("wait"), TestToken)).IsValid);
@@ -214,14 +214,14 @@ namespace Kageyomi.Core.Tests
          serverAcceptCts.CancelAfter(TimeSpan.FromSeconds(5));
 
          await using var client = new LanMatchClient("Client");
-         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         var connectTask = client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken);
          using var peer = await listener.AcceptTcpClientAsync(serverAcceptCts.Token);
 
          await WaitUntilAsync(() => client.Status == NetworkSessionStatus.Handshaking);
 
          // Параллельное повторное подключение должно отклоняться
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", port, TestToken));
+             client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken));
 
          // Отключение во время рукопожатия должно отменить ConnectAsync и оставить статус Disconnected
          await client.DisconnectAsync("Отмена пользователем.");
@@ -231,7 +231,7 @@ namespace Kageyomi.Core.Tests
 
          // Повторное подключение после отключения также запрещено
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", port, TestToken));
+             client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken));
       }
 
       // Контролируем реальный TCP reset и закрытие дескрипторов через internal TransportClient.
@@ -364,8 +364,8 @@ namespace Kageyomi.Core.Tests
          await oldClose.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
          Assert.Equal(NetworkSessionStatus.Listening, host.Status);
          await using var next = new LanMatchClient("Next");
-         var accept = host.AcceptClientAsync(TestToken);
-         await next.ConnectAsync("127.0.0.1", host.BoundPort, TestToken);
+         var accept = host.AcceptClientAsync(cancellationToken: TestToken);
+         await next.ConnectAsync("127.0.0.1", host.BoundPort, cancellationToken: TestToken);
          await accept;
          Assert.Equal(NetworkSessionStatus.InMatch, host.Status);
       }
@@ -474,10 +474,10 @@ namespace Kageyomi.Core.Tests
          host.StartListening(IPAddress.Loopback, port: 0);
 
          using var acceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
-         var firstAcceptTask = host.AcceptClientAsync(acceptCts.Token);
+         var firstAcceptTask = host.AcceptClientAsync(cancellationToken: acceptCts.Token);
 
          // Параллельный вызов AcceptClientAsync должен быть отклонён немедленно
-         await Assert.ThrowsAsync<InvalidOperationException>(() => host.AcceptClientAsync(acceptCts.Token));
+         await Assert.ThrowsAsync<InvalidOperationException>(() => host.AcceptClientAsync(cancellationToken: acceptCts.Token));
 
          acceptCts.Cancel();
          await Assert.ThrowsAnyAsync<OperationCanceledException>(() => firstAcceptTask);
@@ -585,7 +585,7 @@ namespace Kageyomi.Core.Tests
                }
             };
 
-            var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+            var connectTask = client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken);
             using var peer = await listener.AcceptTcpClientAsync(TestToken);
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
@@ -597,7 +597,7 @@ namespace Kageyomi.Core.Tests
             Assert.Equal(1, disconnectedEvents);
             Assert.Null(Transport(client));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                client.ConnectAsync("127.0.0.1", port, TestToken));
+                client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken));
          }
       }
 
@@ -612,7 +612,7 @@ namespace Kageyomi.Core.Tests
          int disconnectedEvents = 0;
          client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
 
-         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         var connectTask = client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken);
          using var peer = await listener.AcceptTcpClientAsync(TestToken);
          var hello = await TcpMessageFramer.ReadMessageAsync(peer.GetStream(), TestToken);
          Assert.NotNull(hello);
@@ -627,7 +627,7 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(1, disconnectedEvents);
          Assert.Null(Transport(client));
          await Assert.ThrowsAsync<InvalidOperationException>(() =>
-             client.ConnectAsync("127.0.0.1", port, TestToken));
+             client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken));
       }
 
       [Fact]
@@ -641,7 +641,7 @@ namespace Kageyomi.Core.Tests
          int disconnectedEvents = 0;
          client.Disconnected += _ => Interlocked.Increment(ref disconnectedEvents);
 
-         var connectTask = client.ConnectAsync("127.0.0.1", port, TestToken);
+         var connectTask = client.ConnectAsync("127.0.0.1", port, cancellationToken: TestToken);
          using var peer = await listener.AcceptTcpClientAsync(TestToken);
          var hello = await TcpMessageFramer.ReadMessageAsync(peer.GetStream(), TestToken);
          Assert.NotNull(hello);

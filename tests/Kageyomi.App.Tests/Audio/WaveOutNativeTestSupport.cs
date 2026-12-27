@@ -12,14 +12,12 @@ namespace Kageyomi.App.Tests;
 /// блокирование отдельных нативных вызовов и позволяет воспроизводить ошибки
 /// без реального устройства.
 /// </summary>
-internal sealed class BlockingNativeCall : IDisposable
+internal sealed class BlockingNativeCall(string operation) : IDisposable
 {
     private readonly ManualResetEventSlim _entered = new(false);
     private readonly ManualResetEventSlim _released = new(false);
 
-    public BlockingNativeCall(string operation) => Operation = operation;
-
-    public string Operation { get; }
+    public string Operation { get; } = operation;
     public bool HasEntered => _entered.IsSet;
     public bool WaitUntilEntered(TimeSpan timeout) => _entered.Wait(timeout);
     public void Release() => _released.Set();

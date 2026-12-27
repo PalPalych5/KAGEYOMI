@@ -124,7 +124,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                     // Наблюдательный хук не должен срывать установление соединения.
                     Trace.TraceWarning($"HostListening subscriber failed: {error.Message}");
                 }
-                await host.AcceptClientAsync(cancellationToken).ConfigureAwait(false);
+                await host.AcceptClientAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
                 return host;
             }
 
@@ -132,7 +132,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
             {
                 var client = new LanMatchClient(settings.PlayerName);
                 created = client;
-                await client.ConnectAsync(settings.Address, settings.Port, cancellationToken).ConfigureAwait(false);
+                await client.ConnectAsync(settings.Address, settings.Port, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return client;
             }
 

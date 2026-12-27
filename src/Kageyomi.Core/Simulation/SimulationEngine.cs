@@ -351,7 +351,7 @@ namespace Kageyomi.Core
 
       private void ApplyChoicesSimultaneously(
           GameState state,
-          IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer,
+          Dictionary<PlayerId, DecisionChoice> choicesByPlayer,
           List<CombatEvent> initialEvents)
       {
          if (choicesByPlayer.TryGetValue(PlayerId.Player1, out var p1Choice))

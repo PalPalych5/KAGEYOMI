@@ -9,30 +9,24 @@ namespace Kageyomi.App.ViewModels;
 /// Состояние экрана результатов матча для биндинга. Все подписи и значения вычисляются
 /// один раз из <see cref="MatchResultSummary"/>; экран не запрашивает Core и не меняет матч.
 /// </summary>
-public class ResultsViewModel : ReactiveObject
+/// <param name="finalSnapshot">Финальный снимок завершённого матча (с заполненным <see cref="FrameSnapshot.Outcome"/>).</param>
+/// <param name="playerOneName">Имя первого бойца; пустое значение заменяется на «Игрок 1».</param>
+/// <param name="playerTwoName">Имя второго бойца; пустое значение заменяется на «Игрок 2».</param>
+/// <param name="isTraining">Матч был тренировкой: меняет только надпись-контекст.</param>
+/// <param name="canReplay">Доступен ли повтор; при false кнопка повтора скрыта и событие не поднимается.</param>
+/// <param name="isNetworked">Матч был сетевым (LAN): включает двухсторонний статус реванша.</param>
+public class ResultsViewModel(
+    FrameSnapshot finalSnapshot,
+    string playerOneName,
+    string playerTwoName,
+    bool isTraining = false,
+    bool canReplay = false,
+    bool isNetworked = false) : ReactiveObject
 {
     private bool _localRematchRequested;
     private bool _opponentRematchRequested;
     private bool _isDisconnected;
     private string? _disconnectReason;
-
-    /// <param name="finalSnapshot">Финальный снимок завершённого матча (с заполненным <see cref="FrameSnapshot.Outcome"/>).</param>
-    /// <param name="playerOneName">Имя первого бойца; пустое значение заменяется на «Игрок 1».</param>
-    /// <param name="playerTwoName">Имя второго бойца; пустое значение заменяется на «Игрок 2».</param>
-    /// <param name="isTraining">Матч был тренировкой: меняет только надпись-контекст.</param>
-    /// <param name="canReplay">Доступен ли повтор; при false кнопка повтора скрыта и событие не поднимается.</param>
-    /// <param name="isNetworked">Матч был сетевым (LAN): включает двухсторонний статус реванша.</param>
-    public ResultsViewModel(
-        FrameSnapshot finalSnapshot,
-        string playerOneName,
-        string playerTwoName,
-        bool isTraining = false,
-        bool canReplay = false,
-        bool isNetworked = false)
-    {
-        Summary = MatchResultSummary.FromSnapshot(finalSnapshot, playerOneName, playerTwoName, isTraining, isNetworked);
-        CanReplay = canReplay;
-    }
 
     public bool IsNetworked => Summary.IsNetworked;
 
@@ -106,10 +100,10 @@ public class ResultsViewModel : ReactiveObject
     }
 
     /// <summary>Полный итог матча; доступен, если экрану нужны дополнительные поля модели.</summary>
-    public MatchResultSummary Summary { get; }
+    public MatchResultSummary Summary { get; } = MatchResultSummary.FromSnapshot(finalSnapshot, playerOneName, playerTwoName, isTraining, isNetworked);
 
     /// <summary>Можно ли просмотреть полную запись завершённого матча.</summary>
-    public bool CanReplay { get; }
+    public bool CanReplay { get; } = canReplay;
 
     /// <summary>Надпись-контекст: «Локальный матч» или «Тренировка».</summary>
     public string Eyebrow => Summary.Eyebrow;

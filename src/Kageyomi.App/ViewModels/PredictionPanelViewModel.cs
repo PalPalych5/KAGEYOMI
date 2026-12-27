@@ -12,13 +12,13 @@ namespace Kageyomi.App.ViewModels;
 /// внешний контроллер: готовый PredictionResult, базовый снимок и выбранную гипотезу.
 /// Расчёт прогноза, набор доступных гипотез и подписи действий остаются за контроллером.
 /// </summary>
-public class PredictionPanelViewModel : ReactiveObject
+public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false) : ReactiveObject
 {
     public const string DefaultEmptyStateText = "Прогноз ещё не рассчитан.";
     public const string StaleMessage = "Условия изменились — прогноз устарел. Выполните расчёт заново.";
     public const string NoOpponentOptionsMessage = "Нет доступных гипотез.";
 
-    private IReadOnlyList<PredictionHypothesis> _opponentOptions = [];
+    private PredictionHypothesis[] _opponentOptions = [];
     private PredictionHypothesis? _selectedOpponent;
     private PredictionPresentation _forecast = PredictionPresentation.None;
     private PlayerId _activePlayerId = PlayerId.Player1;
@@ -91,7 +91,7 @@ public class PredictionPanelViewModel : ReactiveObject
     /// <summary>Гипотезы о действии соперника, переданные контроллером. Порядок сохраняется.</summary>
     public IReadOnlyList<PredictionHypothesis> OpponentOptions => _opponentOptions;
 
-    public bool HasOpponentOptions => _opponentOptions.Count > 0;
+    public bool HasOpponentOptions => _opponentOptions.Length > 0;
     public bool ShowPicker => HasOpponentOptions && OpponentRequiresChoice;
     public bool HasNonZeroAdvantage => HasForecast && Forecast.FrameAdvantage is int value && value != 0;
 
@@ -176,13 +176,8 @@ public class PredictionPanelViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(HasNonZeroAdvantage));
     }
 
-    public PredictionPanelViewModel(bool usesExternalHypothesisPicker = false)
-    {
-        UsesExternalHypothesisPicker = usesExternalHypothesisPicker;
-    }
-
     /// <summary>Боевой экран размещает компактный выбор гипотезы рядом с ареной.</summary>
-    public bool UsesExternalHypothesisPicker { get; }
+    public bool UsesExternalHypothesisPicker { get; } = usesExternalHypothesisPicker;
 
 
     /// <summary>Текст пустого состояния; можно переопределить из хоста.</summary>

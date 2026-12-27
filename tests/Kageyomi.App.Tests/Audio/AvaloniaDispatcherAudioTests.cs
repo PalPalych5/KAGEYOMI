@@ -107,20 +107,14 @@ public sealed class AvaloniaDispatcherAudioTests
         }
     }
 
-    private sealed class FakeNetworkMatchSession : INetworkMatchSession
+    private sealed class FakeNetworkMatchSession(FrameSnapshot snapshot, PlayerId localPlayerId) : INetworkMatchSession
     {
-        public FakeNetworkMatchSession(FrameSnapshot snapshot, PlayerId localPlayerId)
-        {
-            CurrentSnapshot = snapshot;
-            LocalPlayerId = localPlayerId;
-        }
-
         public NetworkSessionRole Role => NetworkSessionRole.Client;
-        public PlayerId LocalPlayerId { get; }
+        public PlayerId LocalPlayerId { get; } = localPlayerId;
         public string HostPlayerName => "Хост";
         public string ClientPlayerName => "Клиент";
         public NetworkSessionStatus Status { get; set; } = NetworkSessionStatus.InMatch;
-        public FrameSnapshot? CurrentSnapshot { get; set; }
+        public FrameSnapshot? CurrentSnapshot { get; set; } = snapshot;
         public DecisionWindow? CurrentWindow => CurrentSnapshot?.ActiveDecisionWindow;
         public bool IsFinished { get; set; }
         public bool IsAwaitingLocalChoice { get; set; } = true;

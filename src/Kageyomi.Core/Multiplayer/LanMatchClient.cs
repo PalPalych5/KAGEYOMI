@@ -76,11 +76,11 @@ namespace Kageyomi.Core.Multiplayer
       public async Task ConnectAsync(
           string ipAddress,
           int port,
-          CancellationToken cancellationToken = default,
           TimeSpan? connectTimeout = null,
           TimeSpan? handshakeTimeout = null,
           int protocolVersionOverride = NetworkProtocolConstants.ProtocolVersion,
-          string? rulesetVersionOverride = null)
+          string? rulesetVersionOverride = null,
+          CancellationToken cancellationToken = default)
       {
          if (port is < 1 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port), "Порт должен быть в диапазоне 1..65535.");

@@ -10,11 +10,9 @@ using Xunit;
 
 namespace Kageyomi.App.Tests;
 
-public sealed class AudioSystemTests
+public sealed class AudioSystemTests(ITestOutputHelper output)
 {
-    private readonly ITestOutputHelper _output;
-
-    public AudioSystemTests(ITestOutputHelper output) => _output = output;
+    private readonly ITestOutputHelper _output = output;
 
     private static AudioSettings FullSettings() => new(100, 100, 100, 100, 100);
 

@@ -81,8 +81,8 @@ public sealed class LanIntegrationTests
         try
         {
             await Task.WhenAll(
-                host.AcceptClientAsync(cts.Token),
-                client.ConnectAsync("127.0.0.1", port, cts.Token));
+                host.AcceptClientAsync(cancellationToken: cts.Token),
+                client.ConnectAsync("127.0.0.1", port, cancellationToken: cts.Token));
             return (host, client);
         }
         catch

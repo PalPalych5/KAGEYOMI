@@ -102,8 +102,8 @@ namespace Kageyomi.Core.Multiplayer
       /// Ожидает одного клиента, проверяет совместимость протокола и начинает матч.
       /// </summary>
       public async Task AcceptClientAsync(
-          CancellationToken cancellationToken = default,
-          TimeSpan? handshakeTimeout = null)
+          TimeSpan? handshakeTimeout = null,
+          CancellationToken cancellationToken = default)
       {
          TcpListener listener;
          lock (_core.Sync)

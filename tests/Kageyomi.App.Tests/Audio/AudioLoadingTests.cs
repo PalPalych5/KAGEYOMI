@@ -538,11 +538,9 @@ public sealed class AudioLoadingTests
         }
     }
 
-    private sealed class CountingReadStream : Stream
+    private sealed class CountingReadStream(MemoryStream inner) : Stream
     {
-        private readonly MemoryStream _inner;
-
-        public CountingReadStream(MemoryStream inner) => _inner = inner;
+        private readonly MemoryStream _inner = inner;
 
         public int ReadCalls { get; private set; }
         public long BytesRead { get; private set; }

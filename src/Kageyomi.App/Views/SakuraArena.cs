@@ -328,7 +328,7 @@ internal static class SakuraArena
         cropH = maxY - minY + 1;
     }
 
-    private static Bitmap ToAvaloniaBitmap(SKBitmap src, bool isOpaque, CancellationToken cancellationToken)
+    private static WriteableBitmap ToAvaloniaBitmap(SKBitmap src, bool isOpaque, CancellationToken cancellationToken)
     {
         SKBitmap? converted = null;
         try

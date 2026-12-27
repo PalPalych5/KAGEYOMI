@@ -249,7 +249,7 @@ public sealed class ArenaResourceLifecycleTests : IDisposable
         Assert.All(images, image => Assert.Equal(1, image.DisposeCount));
     }
 
-    private static IReadOnlyList<ArenaPlane> MakeLayers(int count, out IReadOnlyList<FakeImage> images)
+    private static System.Collections.ObjectModel.ReadOnlyCollection<ArenaPlane> MakeLayers(int count, out IReadOnlyList<FakeImage> images)
     {
         var created = new List<FakeImage>(count);
         var planes = new List<ArenaPlane>(count);

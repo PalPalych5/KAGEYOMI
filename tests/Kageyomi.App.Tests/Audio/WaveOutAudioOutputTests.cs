@@ -777,11 +777,9 @@ public sealed class WaveOutAudioOutputTests
         public void Render(Span<short> destination) => destination.Clear();
     }
 
-    private sealed class DisposeOnRenderSource : IAudioSampleSource
+    private sealed class DisposeOnRenderSource(WaveOutAudioOutput output) : IAudioSampleSource
     {
-        private readonly WaveOutAudioOutput _output;
-
-        public DisposeOnRenderSource(WaveOutAudioOutput output) => _output = output;
+        private readonly WaveOutAudioOutput _output = output;
 
         public void Render(Span<short> destination)
         {

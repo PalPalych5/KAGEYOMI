@@ -8,14 +8,9 @@ using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Tests;
 
-internal sealed class FakeBattleSession : IBattleSession
+internal sealed class FakeBattleSession(FrameSnapshot snapshot) : IBattleSession
 {
-    public FakeBattleSession(FrameSnapshot snapshot)
-    {
-        Snapshot = snapshot;
-    }
-
-    public FrameSnapshot Snapshot { get; set; }
+    public FrameSnapshot Snapshot { get; set; } = snapshot;
     public DecisionWindow? CurrentWindow => Snapshot.ActiveDecisionWindow;
     public bool IsFinished { get; set; }
     public bool IsNetworked { get; set; } = true;

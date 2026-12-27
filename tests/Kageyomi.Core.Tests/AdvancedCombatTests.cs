@@ -9,7 +9,7 @@ namespace Kageyomi.Core.Tests
    public class AdvancedCombatTests
    {
       private readonly DefaultActionCatalog _catalog = new();
-      private readonly IGameSimulator _simulator;
+      private readonly SimulationEngine _simulator;
         private static readonly int[] expected = [6, 5, 4, 3, 2];
 
         public AdvancedCombatTests()
@@ -17,18 +17,12 @@ namespace Kageyomi.Core.Tests
          _simulator = new SimulationEngine(_catalog);
       }
 
-      private sealed class CustomBurstCatalog : IActionCatalog
+      private sealed class CustomBurstCatalog(IActionCatalog inner, ActionDefinition customBurst) : IActionCatalog
       {
-         private readonly IActionCatalog _inner;
-         private readonly ActionDefinition _customBurst;
+         private readonly IActionCatalog _inner = inner;
+         private readonly ActionDefinition _customBurst = customBurst;
 
-         public CustomBurstCatalog(IActionCatalog inner, ActionDefinition customBurst)
-         {
-            _inner = inner;
-            _customBurst = customBurst;
-         }
-
-         public ActionDefinition? GetById(string actionId) =>
+            public ActionDefinition? GetById(string actionId) =>
              string.Equals(actionId, "burst", StringComparison.Ordinal)
                  ? _customBurst
                  : _inner.GetById(actionId);

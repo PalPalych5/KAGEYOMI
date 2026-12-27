@@ -8,7 +8,7 @@ namespace Kageyomi.Core.Tests
    public class MovementSimulationTests
    {
       private readonly DefaultActionCatalog _catalog = new();
-      private readonly IGameSimulator _simulator;
+      private readonly SimulationEngine _simulator;
 
       public MovementSimulationTests()
       {
