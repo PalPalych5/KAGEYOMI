@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
+using Kageyomi.App.Views.Screens;
 using Kageyomi.Core;
+using SkiaSharp;
 using Xunit;
 
 namespace Kageyomi.App.Tests.Navigation;
@@ -83,5 +86,54 @@ public sealed class HowToPlayTests
         Assert.False(vm.CanGoPrevious);
         vm.Next();
         Assert.Equal(ExpectedSections[1], vm.SelectedSection.Title);
+    }
+
+    [Theory]
+    [InlineData(800, 600)]
+    [InlineData(853, 480)]
+    [InlineData(960, 540)]
+    [InlineData(1024, 768)]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void CycleStepTitlesFitOnSingleLineAcrossSupportedSizes(double width, double height)
+    {
+        var metrics = HowToPlayLayout.Compute(width, height);
+        // Column width matches UniformGrid(Columns=4) minus scrollbar (16 px) and margin/padding (6 + 8 = 14 px).
+        double availableTextWidth =
+            (width - 2.0 * metrics.HorizontalMargin - metrics.SidebarWidth - metrics.GutterWidth - metrics.ContentPaddingRight - 16.0) / 4.0
+            - 14.0;
+
+        string fontPath = Path.Combine(FindRepoRoot(), "src", "Kageyomi.App", "Assets", "Fonts", "Caveat", "Caveat.ttf");
+        using var typeface = SKTypeface.FromFile(fontPath);
+        Assert.NotNull(typeface);
+        using var font = new SKFont(typeface, (float)metrics.CycleTitleFont);
+
+        var titles = HowToPlayContent.Sections
+            .SelectMany(s => s.Blocks)
+            .OfType<GuideCycleDiagram>()
+            .SelectMany(d => d.Steps)
+            .Select(s => s.Title)
+            .ToArray();
+        Assert.NotEmpty(titles);
+
+        foreach (var title in titles)
+        {
+            float measured = font.MeasureText(title);
+            Assert.True(
+                measured <= availableTextWidth,
+                $"'{title}' at {width}x{height} (font={metrics.CycleTitleFont:F2}px) measured {measured:F2}px > available {availableTextWidth:F2}px.");
+        }
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "KAGEYOMI.slnx")))
+                return dir.FullName;
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("KAGEYOMI.slnx not found above test binary directory.");
     }
 }
