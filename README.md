@@ -150,16 +150,23 @@ dotnet restore KAGEYOMI.slnx --locked-mode
 dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o publish/stage
 ```
 
-Офлайн-скрипты подготовки графических и CC0-аудиоресурсов вынесены в необязательное внешнее рабочее пространство `KAGEYOMI-Asset-Workspace`. Оно **не требуется** для обычной разработки, сборки, запуска, тестирования, изменения UI/ресурсов или публикации игры: все готовые графические файлы, иконки, шрифты и 20 звуков CC0 уже находятся в `src/Kageyomi.App/Assets/`, а 3 аудиотрека с ограниченной лицензией загружает встроенная утилита на .NET 11 (`tools/Kageyomi.AudioTool`). Python не является зависимостью проекта.
+Офлайн-инструменты подготовки графики и аудио встроены в решение на **.NET 11**:
+
+- `tools/Kageyomi.AssetTool` — сборка `AppIcon.ico` из [tools/branding/source/](tools/branding/source/), правайзинг PNG (`resize`), проверка всех 74 записей манифеста (`runtime --check`) на `SkiaSharp` (MIT).
+- `tools/Kageyomi.AudioTool` — подготовка любых локальных `.wav`/`.mp3`/`.ogg` (`prepare`), проверка 20 встроенных CC0-звуков (`check-cc0`) и загрузка 3 локальных ограниченных треков (`--check` / default).
+
+Python и внешнее рабочее пространство `KAGEYOMI-Asset-Workspace` **не требуются** ни для обычной разработки, ни для подготовки новых ресурсов, ни для публикации игры. Подробное руководство для контрибьюторов: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Флаг `--no-restore` при публикации повторно использует уже проверенный в `--locked-mode` граф зависимостей. Свойство `<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>` в `Kageyomi.App.csproj` обеспечивает одинаковый граф зависимостей и загрузку `ILLink.RoslynAnalyzer.dll` как при обычной сборке, так и при публикации; при обновлении патч-версии .NET 11 SDK, изменяющей версию `Microsoft.NET.ILLink.Tasks`, обновите lock-файлы командой `dotnet restore KAGEYOMI.slnx --force-evaluate`.
 
 ### Документация
 
+- [Руководство разработчика (CONTRIBUTING)](CONTRIBUTING.md)
 - [Игровые механики и дизайн](docs/GAME_DESIGN.md)
 - [Архитектура проекта](docs/ARCHITECTURE.md)
-- [История обновлений](CHANGELOG.md)
+- [Подготовка графических ресурсов](tools/assets/README.md)
 - [Подготовка аудиоресурсов](tools/audio/README.md)
+- [История обновлений](CHANGELOG.md)
 - [Выпуск релизов](docs/RELEASING.md)
 
 ## Авторы

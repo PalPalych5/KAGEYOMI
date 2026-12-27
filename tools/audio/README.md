@@ -44,9 +44,26 @@ Workflow `.github/workflows/strict-audio.yml` доступен для [ручн�
 - Готовые WAV пишутся в игнорируемые Git пути `src/Kageyomi.App/Assets/Audio/...`. Единым источником эталонных SHA-256 является `tools/audio/restricted-audio.manifest.json` — `Kageyomi.App.csproj` читает ожидаемые хеши напрямую из него при проверке `KGY002` (без дублирования хешей в `.csproj`).
 - Обычная сборка (`dotnet build` / запуск из IDE) не запускает `AudioTool` и выдаёт информационное сообщение `KGY001`, если 3 ограниченных файла отсутствуют. Строгая сборка (`-p:RequireRestrictedAudio=true`) и **любая** публикация (`dotnet publish`) завершаются ошибкой `KGY001` (отсутствие файлов) или `KGY002` (несовпадение SHA-256).
 
-## Офлайн-подготовка CC0-ресурсов (вне основного репозитория)
+## Проверка и подготовка CC0 / собственных аудиоресурсов
 
-Скрипты подготовки CC0-звуков и исходники не хранятся в основном репозитории `KAGEYOMI`. В Git сохранён только манифест `tools/audio/audio-assets.manifest.json` для проверки происхождения, лицензий и SHA-256 встроенных файлов.
+Утилита `tools/Kageyomi.AudioTool` полностью заменяет бывший Python-скрипт `prepare_audio_assets.py` и поддерживает декодирование `.wav` (PCM 16/24/32-bit, float32), `.mp3` (`NLayer`) и `.ogg` (`NVorbis`):
+
+```powershell
+# Проверить все 20 встроенных CC0 WAV по манифесту (без сети)
+dotnet run --project tools/Kageyomi.AudioTool -c Release -- check-cc0
+
+# Подготовить новый звуковой эффект (SFX: моно, 44.1 кГц, peak -3 dBFS, обрезка тишины и фейды)
+dotnet run --project tools/Kageyomi.AudioTool -c Release -- prepare `
+  --input path/to/source.wav `
+  --output src/Kageyomi.App/Assets/Audio/Combat/my_sfx.wav `
+  --kind sfx
+
+# Подготовить зацикленный эмбиенс (моно, 22.05 кГц, RMS -28 dBFS, кроссфейд цикла 1.5 с)
+dotnet run --project tools/Kageyomi.AudioTool -c Release -- prepare `
+  --input path/to/garden.wav `
+  --output src/Kageyomi.App/Assets/Audio/Ambience/my_ambience.wav `
+  --kind ambience --loop-fade-s 1.5
+```
 
 ## Лицензии и состав ресурсов
 
