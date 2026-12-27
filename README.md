@@ -48,24 +48,32 @@
 - **Интерактивное прогнозирование.** Прогноз рассчитывается тем же детерминированным движком на копии публичного состояния и позволяет проверить гипотезы о действиях соперника до подтверждения хода.
 - **Полный набор тактических приёмов.** Наземное и воздушное перемещение, удары, захваты, блоки, парирования, уклонения, накопление энергии и суперприёмы.
 - **Три режима игры.** Локальный матч за одним компьютером, сетевой поединок по LAN (прямое подключение по IPv4 и порту `7777`) и непрерывный повтор завершённого матча с перемоткой и выбором скорости.
-- **Живая графика и звук.** Многослойный пейзаж с сакурой и водопадами, силуэтные бойцы, чернильные эффекты, динамическая камера, атмосферные циклы окружения и пять раздельных каналов громкости.
+- **Графика и звук.** Многослойный пейзаж с сакурой и водопадами, силуэтные бойцы, чернильные эффекты, динамическая камера, атмосферные циклы окружения и пять раздельных каналов громкости.
+
+## Платформы и системные требования
+
+| Платформа | Требования | Статус проверки |
+| --- | --- | --- |
+| **Windows x64** | Windows 10 / 11 (x64), поддержка OpenGL | Локально проверена сборка, тесты и автономный `KAGEYOMI.exe` |
+| **Linux x64** | Ubuntu 24.04 и совместимые дистрибутивы, X11 или Wayland с XWayland, системный `libpulse0` (PulseAudio или PipeWire) | Реализовано; локально проверено в **WSL2/WSLg (Ubuntu 24.04)** и **Xvfb**. Проверка на нативном физическом Linux и удалённом Linux CI выполняется перед выпуском |
+
+- **Управление:** мышь и клавиатура.
+- **Разрешение:** от `800×600`; рекомендуется `1920×1080`.
 
 ## Загрузка и запуск
 
-Скачайте архив или исполняемый файл для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime не требуется.
+Скачайте дистрибутив для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime или Python не требуется.
 
-- **Windows:** Windows 10 / 11 (x64), автономный single-file `KAGEYOMI.exe`.
-- **Linux:** Ubuntu 24.04 и совместимые дистрибутивы (x64, X11/XWayland, системный `libpulse0` / PipeWire с протоколом PulseAudio), архив `tar.gz`. Подробности и зависимости описаны в [docs/CROSS_PLATFORM_SUPPORT.md](docs/CROSS_PLATFORM_SUPPORT.md).
-- **Управление:** мышь и клавиатура.
-- **Рекомендуемое разрешение:** 1920×1080.
+- **Windows:** запустите `KAGEYOMI-vX.Y.Z-win-x64.exe`.
+- **Linux:** распакуйте `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz`, убедитесь в наличии системных библиотек из `README.md` внутри архива и выполните `./KAGEYOMI`.
 
-Подробные правила, описание приёмов и горячие клавиши доступны внутри игры в разделе «Как играть».
+Правила, описание приёмов и горячие клавиши доступны внутри игры в разделе «Как играть».
 
 ## Сборка из исходного кода
 
-Для разработки и сборки требуется **.NET 11 SDK**:
+Требуется **.NET 11.0.101 SDK** (зафиксирован в `global.json`):
 
-```powershell
+```bash
 dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
 dotnet build KAGEYOMI.slnx -c Release --no-restore
 dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
@@ -73,11 +81,11 @@ dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 
 Запуск тестов:
 
-```powershell
+```bash
 dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 ```
 
-Для публикации и локальной сборки с полным саундтреком требуются три музыкальных трека с ограниченной лицензией — порядок их получения описан в [tools/audio/README.md](tools/audio/README.md). Подробности о разработке, ресурсах и тестировании доступны в [CONTRIBUTING.md](CONTRIBUTING.md).
+Для публикации и локальной сборки с полным саундтреком требуются три музыкальных трека с ограниченной лицензией — порядок их получения описан в [tools/audio/README.md](tools/audio/README.md). Подробности о разработке, Linux/WSLg и упаковке доступны в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Технологии
 
@@ -86,42 +94,25 @@ dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 | Платформа и язык | .NET 11, C# |
 | Интерфейс | Avalonia UI 12.2, ReactiveUI.Avalonia 12.1 |
 | Графика и рендеринг | SkiaSharp 3.119 |
-| Аудиовывод | Windows: WinMM (`waveOut`); Linux: PulseAudio / PipeWire (`libpulse-simple.so.0`) через `[LibraryImport]` |
+| Аудиовывод | Windows: WinMM (`waveOut`); Linux: PulseAudio / PipeWire (`libpulse-simple.so.0`) |
 | Тестирование | xUnit v3, Microsoft.Testing.Platform v2 |
-
-## Архитектура
-
-Решение разделено на три основных проекта и автономные утилиты:
-
-- `src/Kageyomi.Core` — детерминированная боевая симуляция, приёмы, прогнозирование, повторы и сетевой протокол LAN.
-- `src/Kageyomi.Rendering` — процедурная отрисовка, анимации, эффекты и камера.
-- `src/Kageyomi.App` — интерфейс Avalonia, ViewModel, навигация и аудиоподсистема.
-- `tools/Kageyomi.AssetTool` и `tools/Kageyomi.AudioTool` — автономные CLI-утилиты подготовки и проверки графики и аудио.
-- `tools/Kageyomi.Bench` — профилирование производительности и памяти.
-
-Подробнее: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Документация
 
 - [Руководство разработчика](CONTRIBUTING.md)
-- [Игровые механики и дизайн](docs/GAME_DESIGN.md)
 - [Архитектура проекта](docs/ARCHITECTURE.md)
-- [Поддержка Windows и Linux](docs/CROSS_PLATFORM_SUPPORT.md)
-- [Подготовка графических ресурсов](tools/assets/README.md)
-- [Подготовка аудиоресурсов](tools/audio/README.md)
-- [История обновлений](CHANGELOG.md)
+- [Игровые механики и дизайн](docs/GAME_DESIGN.md)
 - [Выпуск релизов](docs/RELEASING.md)
-- [Отчёт об архитектурном рефакторинге](docs/REFACTORING_REPORT.md)
+- [История обновлений](CHANGELOG.md)
+- [Инструменты графики](tools/assets/README.md) и [аудио](tools/audio/README.md)
 
-## Участники проекта
+## Авторы и лицензирование
 
-- [PalPalych5](https://github.com/PalPalych5)
-- Mark Staricyn
-- Vissg
+Участники: [PalPalych5](https://github.com/PalPalych5), Mark Staricyn, Vissg.
 
-## Лицензия и атрибуция ресурсов
+Обязательная атрибуция музыкальных ресурсов:
 
-- 音楽：音ノ庵（OTO NO IORI） — https://stock.st-mahoroba.com/
+- 音楽：音ノ庵（OTO NO IORI）　https://stock.st-mahoroba.com/
 - Music: WAFU Sound Works — https://wafusoundworks.itch.io/
 
-Полный перечень сторонних компонентов, шрифтов, иконок, звуков и условий их использования приведён в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Отдельный файл `LICENSE` для исходного кода в корне репозитория на данный момент отсутствует.
+Полный перечень сторонних компонентов, шрифтов, иконок, звуков и условий их использования приведён в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Отдельный файл `LICENSE` для исходного кода в корне репозитория на данный момент отсутствует (выбор лицензии ожидает согласования с соавторами).

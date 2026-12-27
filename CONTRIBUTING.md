@@ -4,9 +4,11 @@
 
 ## 1. Требования к окружению
 
-- **.NET 11 SDK** (проверка: `dotnet --version`).
-- Windows x64 (WinMM) или Ubuntu 24.04 x64 (X11 и PulseAudio). См. [подготовку Linux, WSLg и проверку публикации](docs/CROSS_PLATFORM_SUPPORT.md).
+- **.NET 11.0.101 SDK** (зафиксирован в `global.json`; проверка: `dotnet --version`).
+- Windows x64 (WinMM) или Ubuntu 24.04 x64 (X11/XWayland и PulseAudio/PipeWire).
 - IDE: Visual Studio, JetBrains Rider или VS Code (C# Dev Kit).
+
+На Ubuntu 24.04 установите клиентские библиотеки из [packaging/linux/README.md](packaging/linux/README.md), а для локального smoke-теста и диагностики также `xvfb`, `xauth`, `desktop-file-utils`, `pulseaudio-utils`, `mesa-utils`. В WSLg используйте штатный сервер `PULSE_SERVER` (не запускайте второй демон поверх него). При отсутствии аппаратного драйвера в WSLg для отдельного процесса можно задать `LD_LIBRARY_PATH=/usr/lib/wsl/lib GALLIUM_DRIVER=d3d12`.
 
 ## 2. Структура решения
 
@@ -115,9 +117,22 @@ dotnet format analyzers KAGEYOMI.slnx --verify-no-changes --severity info
 # Single-file публикация win-x64 (требуются 3 локальных аудиофайла)
 dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o "$env:TEMP\kgy-publish"
 
-# Smoke-test без GUI-подтверждения
+# Smoke-test Windows без GUI-подтверждения
 & "$env:TEMP\kgy-publish\KAGEYOMI.exe" --smoke-test "$env:TEMP\kgy-smoke"
 ```
+
+Для Linux x64 (на Ubuntu 24.04 или WSL2):
+
+```bash
+bash tools/package-linux.sh
+(cd publish && sha256sum -c *.tar.gz.sha256)
+stage=$(mktemp -d)
+tar -xzf publish/KAGEYOMI-v*-linux-x64.tar.gz -C "$stage"
+desktop-file-validate "$stage/KAGEYOMI/KAGEYOMI.desktop"
+bash .github/scripts/smoke-linux.sh "$stage/KAGEYOMI"
+```
+
+Аудиоподсистема Linux использует системную `libpulse-simple.so.0` (пакет `libpulse0`, 44 100 Гц, 2 канала `S16LE`). Для запуска аудиотестов с обязательным устройством на Linux задайте `KAGEYOMI_REQUIRE_AUDIO_DEVICE=1`. Скрипт `.github/scripts/ci-pulse.sh` предназначен только для изолированных раннеров GitHub Actions (`ubuntu-24.04`).
 
 ## 11. Правила Git
 
