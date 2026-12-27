@@ -787,7 +787,7 @@ namespace Kageyomi.Core.Tests
              .First(c => c.Action?.Id == "step");
          Assert.Equal("step", rtChoice.Action!.Id);
 
-         // Сообщение в точном формате 804c5a8 (с "actionId") должно успешно десериализоваться.
+         // Сообщение в формате протокола v1 (с "actionId") должно успешно десериализоваться.
          var baselineJson = """{"kind":"StartMove","actionId":"step","displayName":"Step","description":"Move","isAvailable":true,"unavailableReason":"None","unavailableMessage":null,"allowedDirections":["Forward","Backward"],"allowedIntensities":["Low","Medium","High"],"allowedDIDirections":[],"canArmFreeCancel":false}""";
          var parsed = System.Text.Json.JsonSerializer.Deserialize<AvailableChoice>(baselineJson, options);
          Assert.NotNull(parsed);

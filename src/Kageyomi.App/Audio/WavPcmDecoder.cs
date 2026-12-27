@@ -108,9 +108,7 @@ internal static class WavPcmDecoder
                 if (canSeek)
                 {
                     decoded = new short[sampleCount];
-                    // Avalonia SlicedStream не переопределяет Read(Span<byte>), из-за чего
-                    // ReadExactly(Span<byte>) арендует временный буфер полного размера в ArrayPool
-                    // (32 МиБ LOH для 22 МиБ battle_theme.wav). Читаем порциями через Read(byte[]).
+                    // Read(byte[]) вместо ReadExactly(Span<byte>): SlicedStream иначе арендует 32 МиБ в LOH.
                     ReadSeekablePcm16(stream, MemoryMarshal.AsBytes(decoded.AsSpan()));
                 }
                 else

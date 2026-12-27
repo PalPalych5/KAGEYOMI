@@ -554,7 +554,7 @@ internal sealed partial class AudioFetcher : IDisposable
             attemptsMade = attempt;
             try
             {
-                // ResponseHeadersRead stops HttpClient's timer before the body is read.
+                // ResponseHeadersRead останавливает таймер HttpClient до чтения тела ответа.
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 deadline.CancelAfter(_http.Timeout);
                 try

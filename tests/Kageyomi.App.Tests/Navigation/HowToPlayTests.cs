@@ -98,7 +98,7 @@ public sealed class HowToPlayTests
     public void CycleStepTitlesFitOnSingleLineAcrossSupportedSizes(double width, double height)
     {
         var metrics = HowToPlayLayout.Compute(width, height);
-        // Column width matches UniformGrid(Columns=4) minus scrollbar (16 px) and margin/padding (6 + 8 = 14 px).
+        // Ширина колонки UniformGrid(4) за вычетом прокрутки (16 px) и полей/отступов (14 px).
         double availableTextWidth =
             (width - 2.0 * metrics.HorizontalMargin - metrics.SidebarWidth - metrics.GutterWidth - metrics.ContentPaddingRight - 16.0) / 4.0
             - 14.0;

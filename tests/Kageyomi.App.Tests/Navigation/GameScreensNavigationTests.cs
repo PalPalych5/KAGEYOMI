@@ -283,9 +283,8 @@ public sealed class GameScreensNavigationTests : IDisposable
         Assert.False(model.IsMainMenuVisible);
         Assert.Contains(nameof(MainViewModel.IsSettingsOpen), notifications);
         Assert.Contains(nameof(MainViewModel.IsMainMenuVisible), notifications);
-        // ReactiveUI's WhenAnyValue subscription is registered inside the constructor,
-        // before external PropertyChanged listeners, so the derived OAPH notification
-        // fires synchronously during RaiseAndSetIfChanged ahead of later subscribers.
+        // Подписка WhenAnyValue регистрируется в конструкторе раньше внешних обработчиков,
+        // поэтому вычисляемое свойство уведомляет слушателей до исходного.
         Assert.True(notifications.IndexOf(nameof(MainViewModel.IsMainMenuVisible)) <
                     notifications.IndexOf(nameof(MainViewModel.IsSettingsOpen)));
 

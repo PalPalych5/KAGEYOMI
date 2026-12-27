@@ -8,7 +8,7 @@ namespace Kageyomi.App.Audio;
 internal sealed partial class PulseAudioOutput : IAudioOutput
 {
     private const string Library = "libpulse-simple.so.0";
-    private const int Frames = 441; // 10 ms at 44.1 kHz
+    private const int Frames = 441; // 10 мс при 44,1 кГц
     private readonly Lock _gate = new();
     private volatile bool _running;
     private bool _opening;
@@ -29,12 +29,12 @@ internal sealed partial class PulseAudioOutput : IAudioOutput
             _opening = true;
         }
 
-        // pa_simple_new can block. Dispose must be able to cancel the handoff while it runs.
+        // pa_simple_new может блокироваться: Dispose должен уметь отменить запуск вне _gate.
         nint stream = 0;
         bool handedOff = false;
         try
         {
-            // PA_SAMPLE_S16LE, PA_STREAM_PLAYBACK. Other buffer limits use server defaults.
+            // PA_SAMPLE_S16LE, PA_STREAM_PLAYBACK; остальные лимиты буфера — по умолчанию сервера.
             SampleSpec spec = new(3, AudioFormat.OutputSampleRate, AudioFormat.OutputChannels);
             BufferAttributes buffers = new(uint.MaxValue, Frames * 4 * 4, uint.MaxValue, Frames * 4, uint.MaxValue);
             try
@@ -99,7 +99,7 @@ internal sealed partial class PulseAudioOutput : IAudioOutput
 
     public void Dispose()
     {
-        // The opener or the writer owns the stream. Never wait for native I/O here.
+        // Поток освобождает либо открывший вызов, либо рабочий поток; здесь I/O не ждём.
         lock (_gate)
         {
             _disposed = true;

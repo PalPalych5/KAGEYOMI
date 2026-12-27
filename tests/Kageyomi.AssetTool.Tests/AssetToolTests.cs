@@ -125,12 +125,12 @@ public sealed class AssetToolTests : IDisposable
         Assert.Equal(50, info.Height);
         Assert.True(PngMetadata.ReadPreservedChunks(dstPath).ContainsKey("sRGB"));
 
-        // If both requested dimensions exceed source, ResizeSingle skips upscaling and keeps original size.
+        // При запросе размеров больше исходного масштабирование вверх пропускается.
         var skipped = RuntimeAssetPipeline.ResizeSingle(dstPath, Path.Combine(_tempDir, "same.png"), 200, 100, ResampleMode.Premultiplied);
         Assert.Equal(100, skipped.Width);
         Assert.Equal(50, skipped.Height);
 
-        // Mixed upscale + downscale is rejected with InvalidDataException.
+        // Смешанное увеличение и уменьшение отклоняется.
         Assert.Throws<InvalidDataException>(() =>
             RuntimeAssetPipeline.ResizeSingle(dstPath, Path.Combine(_tempDir, "mixed.png"), 200, 40, ResampleMode.Premultiplied));
     }

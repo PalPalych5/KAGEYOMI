@@ -549,7 +549,7 @@ public sealed class AudioLoadingTests
     public void WavPcmDecoder_RejectsHugeChunkSizeBeforeAllocation()
     {
         byte[] wav = AudioTestWav.CreatePcm16(new short[16 * 2], 44100, 2);
-        // Set data chunk size to 400 MB on a tiny seekable stream (must fail immediately without OOM).
+        // Заведомо огромный data-чанк (400 МБ) для проверки отказа без OOM.
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(wav.AsSpan(40, 4), 400u * 1024u * 1024u);
         using var stream = new MemoryStream(wav);
 
@@ -560,7 +560,7 @@ public sealed class AudioLoadingTests
     public void WavPcmDecoder_RejectsHugeChunkSizeOnNonSeekableStreamBeforeAllocation()
     {
         byte[] wav = AudioTestWav.CreatePcm16(new short[16 * 2], 44100, 2);
-        // Set data chunk size to 400 MB on a tiny non-seekable stream (must fail immediately at EOF without 400 MB allocation).
+        // Заведомо огромный data-чанк (400 МБ) в non-seekable потоке: отказ на EOF без большой аллокации.
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(wav.AsSpan(40, 4), 400u * 1024u * 1024u);
         using var stream = new NonSeekableStream(wav, maxChunkSize: 64);
 

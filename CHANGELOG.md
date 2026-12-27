@@ -6,10 +6,6 @@
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-27
-
-Кроссплатформенное обновление **KAGEYOMI**: добавлена поддержка **Linux x64** (X11/XWayland + PulseAudio/PipeWire), автономные C#-инструменты подготовки графики и аудио, оптимизации декодирования и памяти, а также упрощённый процесс выпуска (GitHub Flow).
-
 ### Добавлено
 
 - **Поддержка Linux x64**:
@@ -172,8 +168,7 @@
 - **Звуковое сопровождение** отсутствует (настройки каналов громкости сохраняются).
 - Тренировочный режим исключён из планов проекта.
 
-[Unreleased]: https://github.com/PalPalych5/KAGEYOMI/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/PalPalych5/KAGEYOMI/compare/v1.0.0...v1.1.0
+[Unreleased]: https://github.com/PalPalych5/KAGEYOMI/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/PalPalych5/KAGEYOMI/releases/tag/v1.0.0
 [0.2.0]: https://github.com/PalPalych5/KAGEYOMI/releases/tag/v0.2.0
 [0.1.0]: https://github.com/PalPalych5/KAGEYOMI/releases/tag/v0.1.0

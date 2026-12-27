@@ -166,7 +166,7 @@ internal static class AudioProcessor
 
                 if (formatTag == 0xFFFE && size >= 40)
                 {
-                    // WAVE_FORMAT_EXTENSIBLE: SubFormat GUID starts at offset 24 (first 2 bytes are format code).
+                    // WAVE_FORMAT_EXTENSIBLE: код формата в первых двух байтах SubFormat GUID (смещение 24).
                     formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmt.Slice(24, 2));
                 }
 
@@ -697,7 +697,7 @@ internal static class AudioProcessor
             remaining -= usable;
             if (read != usable)
             {
-                // Keep alignment if a stream ever returned an odd byte count.
+                // Сохраняем выравнивание по 16-битным сэмплам при нечётном чтении.
                 fs.Position -= (read - usable);
             }
         }

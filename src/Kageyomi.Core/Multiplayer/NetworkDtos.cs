@@ -80,11 +80,7 @@ namespace Kageyomi.Core.Multiplayer
 
    internal sealed record DisconnectPayload(string Reason);
 
-   // Явная wire-граница для изменяемых внутренних классов симуляции (GameState, FighterState, ProjectileState, ComboState)
-   // и команд выбора (DecisionChoiceDto / PlayerChoiceDto).
-   // Неизменяемые value-records и публичные снимки (IntVector2, IntRect, ArenaState, MatchOutcome,
-   // FighterSnapshot, ProjectileSnapshot, CombatEvent, AvailableChoice, PlayerDecisionPrompt,
-   // DecisionWindow, FrameSnapshot) сериализуются напрямую со строгими настройками TcpMessageFramer.
+   // Явные DTO для изменяемых классов состояния и команд; неизменяемые снимки сериализуются напрямую.
    internal sealed record ComboStateDto(int HitCount, int DamageScalingMilli);
 
    internal sealed record ProjectileStateDto(

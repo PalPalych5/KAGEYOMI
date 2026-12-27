@@ -66,7 +66,7 @@ public sealed class AudioProcessorTests : IDisposable
     public void TrimSilenceAndEdgeFades_RemoveLeadingAndTrailingSilence()
     {
         var samples = new double[44100];
-        // Put a loud pulse in the middle (0.2s .. 0.3s)
+        // Импульс в середине записи (0,2–0,3 с).
         for (var i = 8820; i < 13230; i++)
             samples[i] = 0.5 * Math.Sin(2.0 * Math.PI * 440.0 * i / 44100.0);
 

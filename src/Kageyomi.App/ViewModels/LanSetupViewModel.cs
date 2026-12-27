@@ -549,7 +549,7 @@ public class LanSetupViewModel : ReactiveObject
         }
         catch (ObjectDisposedException)
         {
-            // Request already completed and disposed concurrently.
+            // Запрос уже завершился и освободился в другом потоке.
         }
         SetPhase(LanSetupPhase.Editing);
     }

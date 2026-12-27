@@ -136,6 +136,6 @@ bash .github/scripts/smoke-linux.sh "$stage/KAGEYOMI"
 
 ## 11. Правила Git
 
-- Не коммитьте ограниченные исходники и WAV (`design-workspace/`, 3 закрытых трека), временные файлы и отчёты аудита.
+- Не коммитьте ограниченные исходники и WAV (`design-workspace/`, 3 закрытых трека), временные файлы и локальные черновики.
 - При изменении версий пакетов в `Directory.Packages.props` обновляйте lock-файлы: `dotnet restore KAGEYOMI.slnx --force-evaluate` и проверяйте `--locked-mode`.
 - Не добавляйте `#pragma warning disable`, `NoWarn` или `[SuppressMessage]` ради скрытия диагностик.
