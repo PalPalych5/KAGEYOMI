@@ -7,13 +7,13 @@ namespace Kageyomi.App.Views.MainMenu;
 /// Работает в координатной системе эталона (1672×941) с плавной инерцией ветра, без округления
 /// координат и без выделений памяти на кадр.
 /// </summary>
-public sealed class SakuraPetalSystem
+internal sealed class SakuraPetalSystem
 {
     public const float CanvasWidth = 1672f;
     public const float CanvasHeight = 941f;
     public const int SpriteCount = 16;
 
-    public struct Petal
+    internal struct Petal
     {
         public float X;
         public float Y;
