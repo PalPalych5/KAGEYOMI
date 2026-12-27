@@ -35,6 +35,7 @@ namespace Kageyomi.Core.Multiplayer
       public GameState? State;
       public FrameSnapshot? CurrentSnapshot;
       public string? LastError;
+      public DisconnectKind DisconnectKind = DisconnectKind.None;
       public bool LocalRematchRequested;
       public bool OpponentRematchRequested;
       public bool Disposed;
@@ -79,6 +80,8 @@ namespace Kageyomi.Core.Multiplayer
          _decisionLog.Clear();
          _recordedSnapshots.Clear();
          _recordedEvents.Clear();
+         _recordedSnapshots.Add(initialSnapshot);
+         _recordedEvents.AddRange(initialSnapshot.Events);
          LocalRematchRequested = false;
          OpponentRematchRequested = false;
          Status = NetworkSessionStatus.InMatch;
@@ -126,7 +129,7 @@ namespace Kageyomi.Core.Multiplayer
       public async Task DeclineRematchAsync(
           CancellationToken cancellationToken,
           Action onStateChanged,
-          Func<NetworkSessionStatus, string, Task> onFault)
+          Func<NetworkSessionStatus, string, DisconnectKind, Task> onFault)
       {
          NetworkStream? stream;
          lock (Sync)
@@ -147,7 +150,7 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (Exception ex)
          {
-            await onFault(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+            await onFault(NetworkSessionStatus.Faulted, ex.Message, DisconnectKind.TransportError).ConfigureAwait(false);
          }
       }
 
@@ -155,11 +158,12 @@ namespace Kageyomi.Core.Multiplayer
           string? reason,
           Func<NetworkStream, string?, Task> send,
           bool cancelDuringHandshake,
-          Func<NetworkSessionStatus, string, TaskCompletionSource?, Task> terminate)
+          Func<NetworkSessionStatus, string, DisconnectKind, TaskCompletionSource?, Task> terminate)
       {
          NetworkStream? stream;
          CancellationTokenSource? sessionCts = null;
          TaskCompletionSource completion;
+         bool inHandshake;
          lock (Sync)
          {
             if (Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
@@ -169,7 +173,7 @@ namespace Kageyomi.Core.Multiplayer
 
             // Клиент во время рукопожатия не отправляет Disconnect по сети и сразу отменяет ожидание,
             // чтобы ConnectAsync завершился OperationCanceledException, а не ObjectDisposedException.
-            bool inHandshake = cancelDuringHandshake &&
+            inHandshake = cancelDuringHandshake &&
                 Status is NetworkSessionStatus.Connecting or NetworkSessionStatus.Handshaking;
             stream = inHandshake ? null : Stream;
             sessionCts = inHandshake ? SessionCts : null;
@@ -177,8 +181,9 @@ namespace Kageyomi.Core.Multiplayer
             completion = Disconnect = new(TaskCreationOptions.RunContinuationsAsynchronously);
          }
 
+         var kind = inHandshake ? DisconnectKind.CancelledBeforeStart : DisconnectKind.SessionClosed;
          try { sessionCts?.Cancel(); } catch (ObjectDisposedException) { }
-         return DisconnectCoreAsync(stream, reason, completion, send, terminate);
+         return DisconnectCoreAsync(stream, reason, kind, completion, send, terminate);
       }
 
       public async Task SendDisconnectAsync(NetworkStream stream, string? reason, string defaultReason)
@@ -190,9 +195,10 @@ namespace Kageyomi.Core.Multiplayer
       private async Task DisconnectCoreAsync(
           NetworkStream? stream,
           string? reason,
+          DisconnectKind kind,
           TaskCompletionSource completion,
           Func<NetworkStream, string?, Task> send,
-          Func<NetworkSessionStatus, string, TaskCompletionSource?, Task> terminate)
+          Func<NetworkSessionStatus, string, DisconnectKind, TaskCompletionSource?, Task> terminate)
       {
          var outcome = NetworkSessionStatus.Disconnected;
          try
@@ -207,12 +213,13 @@ namespace Kageyomi.Core.Multiplayer
          catch (Exception ex)
          {
             outcome = NetworkSessionStatus.Faulted;
+            kind = DisconnectKind.TransportError;
             reason = ex.Message;
          }
 
          try
          {
-            await terminate(outcome, reason ?? "Сессия завершена.", completion).ConfigureAwait(false);
+            await terminate(outcome, reason ?? "Сессия завершена.", kind, completion).ConfigureAwait(false);
          }
          finally
          {
@@ -249,7 +256,7 @@ namespace Kageyomi.Core.Multiplayer
           string peerDisconnectDefaultReason,
           Func<NetworkStream, NetworkEnvelope, CancellationToken, Task> handleMessageAsync,
           Action onStateChanged,
-          Func<NetworkSessionStatus, string, NetworkStream?, bool, Task> terminateAsync)
+          Func<NetworkSessionStatus, string, DisconnectKind, NetworkStream?, bool, Task> terminateAsync)
       {
          _inReceiveLoop.Value = true;
          var token = sessionCts.Token;
@@ -265,14 +272,14 @@ namespace Kageyomi.Core.Multiplayer
                }
                catch (IOException ex) when (IsTransportAbort(ex))
                {
-                  await terminateAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}", stream, true)
+                  await terminateAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}", DisconnectKind.TransportError, stream, true)
                       .ConfigureAwait(false);
                   return;
                }
 
                if (envelope is null)
                {
-                  await terminateAsync(NetworkSessionStatus.Disconnected, peerEofReason, stream, false)
+                  await terminateAsync(NetworkSessionStatus.Disconnected, peerEofReason, DisconnectKind.PeerLeft, stream, false)
                       .ConfigureAwait(false);
                   return;
                }
@@ -292,6 +299,7 @@ namespace Kageyomi.Core.Multiplayer
                      await terminateAsync(
                          NetworkSessionStatus.Disconnected,
                          envelope.Disconnect?.Reason ?? peerDisconnectDefaultReason,
+                         DisconnectKind.PeerLeft,
                          stream,
                          false).ConfigureAwait(false);
                      return;
@@ -305,9 +313,14 @@ namespace Kageyomi.Core.Multiplayer
          catch (OperationCanceledException) when (token.IsCancellationRequested)
          {
          }
+         catch (Exception ex) when (ex is InvalidDataException or JsonException)
+         {
+            await terminateAsync(NetworkSessionStatus.Faulted, $"Ошибка протокола: {ex.Message}", DisconnectKind.ProtocolError, stream, false)
+                .ConfigureAwait(false);
+         }
          catch (Exception ex)
          {
-            await terminateAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}", stream, false)
+            await terminateAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}", DisconnectKind.TransportError, stream, false)
                 .ConfigureAwait(false);
          }
          finally
@@ -323,6 +336,7 @@ namespace Kageyomi.Core.Multiplayer
           Func<Action?>? detachExtraLocked,
           Action<string> onDisconnected,
           Action onStateChanged,
+          DisconnectKind kind = DisconnectKind.SessionClosed,
           NetworkStream? source = null,
           bool abortedRead = false,
           TaskCompletionSource? closing = null)
@@ -344,6 +358,7 @@ namespace Kageyomi.Core.Multiplayer
             {
                status = NetworkSessionStatus.Disconnected;
                reason = DisconnectReason;
+               kind = DisconnectKind.SessionClosed;
             }
 
             bool alreadyTerminated = Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted;
@@ -351,6 +366,7 @@ namespace Kageyomi.Core.Multiplayer
             if (!alreadyTerminated)
             {
                Status = status;
+               DisconnectKind = kind;
                LastError = status == NetworkSessionStatus.Faulted ? reason : null;
             }
 

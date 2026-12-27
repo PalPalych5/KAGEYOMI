@@ -683,21 +683,25 @@ public sealed class LanIntegrationTests
     [Fact]
     public void DisconnectStatusFormatter_ReplacesTechnicalMessagesWithFriendlyCopy()
     {
-        var (closedTitle, closedDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Сессия закрыта.");
+        var (closedTitle, closedDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(DisconnectKind.SessionClosed);
         Assert.Equal("Соперник покинул матч", closedTitle);
         Assert.DoesNotContain("Сессия закрыта", closedTitle);
         Assert.DoesNotContain("Сессия закрыта", closedDetail);
 
-        var (clientLeftTitle, _) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Клиент отключился.");
+        var (clientLeftTitle, _) = NetworkBattleSessionAdapter.FormatDisconnectStatus(DisconnectKind.PeerLeft);
         Assert.Equal("Соперник покинул матч", clientLeftTitle);
 
-        var (cancelTitle, cancelDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Отменено до начала боя.");
+        var (cancelTitle, cancelDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(DisconnectKind.CancelledBeforeStart);
         Assert.Equal("Матч отменён", cancelTitle);
         Assert.False(string.IsNullOrWhiteSpace(cancelDetail));
 
-        var (netTitle, netDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Сетевая ошибка: connection reset");
+        var (netTitle, netDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(DisconnectKind.TransportError);
         Assert.Equal("Соединение потеряно", netTitle);
         Assert.False(string.IsNullOrWhiteSpace(netDetail));
+
+        var (protoTitle, protoDetail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(DisconnectKind.ProtocolError, "Bad payload.");
+        Assert.Equal("Ошибка протокола", protoTitle);
+        Assert.Equal("Bad payload.", protoDetail);
     }
 
     [Fact]
@@ -1246,7 +1250,7 @@ public sealed class LanIntegrationTests
 
         dispatcher.Drain();
 
-        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus("Сессия закрыта.");
+        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(DisconnectKind.SessionClosed);
         var expectedReason = $"{title}. {detail}";
         Assert.Equal(1, disconnectedCount);
         Assert.True(adapter.IsDisconnected);
@@ -1757,6 +1761,7 @@ public sealed class LanIntegrationTests
         public bool OpponentRematchRequested { get; set; }
         public bool IsDisconnected { get; set; }
         public string? DisconnectReason { get; set; }
+        public DisconnectKind DisconnectKind { get; set; }
 
         public Func<int, int, PlayerId, DecisionChoice, Task<ValidationResult>>? SubmitHandler { get; set; }
 
@@ -1809,6 +1814,7 @@ public sealed class LanIntegrationTests
         public bool LocalRematchRequested => false;
         public bool OpponentRematchRequested => false;
         public string? LastError => null;
+        public DisconnectKind DisconnectKind => DisconnectKind.None;
 
         public event Action? StateChanged { add { } remove { } }
         public event Action<ResolvedTurn>? TurnResolved { add { } remove { } }
@@ -1894,6 +1900,7 @@ public sealed class LanIntegrationTests
         public bool LocalRematchRequested { get; set; }
         public bool OpponentRematchRequested { get; set; }
         public string? LastError { get; set; }
+        public DisconnectKind DisconnectKind { get; set; }
 
         public int DisconnectCalls { get; private set; }
         public int DisposeCalls { get; private set; }

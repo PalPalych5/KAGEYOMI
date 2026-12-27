@@ -36,6 +36,7 @@ internal interface IBattleSession : IAsyncDisposable
     bool OpponentRematchRequested { get; }
     bool IsDisconnected { get; }
     string? DisconnectReason { get; }
+    DisconnectKind DisconnectKind { get; }
 
     Task<ValidationResult> SubmitChoiceAsync(
         int turnIndex,

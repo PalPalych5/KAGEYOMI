@@ -602,6 +602,7 @@ public sealed class AudioIntegrationTests : IDisposable
         public bool OpponentRematchRequested => false;
         public bool IsDisconnected { get; set; }
         public string? DisconnectReason { get; set; }
+        public DisconnectKind DisconnectKind { get; set; }
         public Func<int, int, PlayerId, DecisionChoice, Task<ValidationResult>>? SubmitHandler { get; set; }
 
         public event Action? StateChanged { add { } remove { } }
@@ -656,6 +657,7 @@ public sealed class AudioIntegrationTests : IDisposable
         public bool LocalRematchRequested => false;
         public bool OpponentRematchRequested => false;
         public string? LastError => null;
+        public DisconnectKind DisconnectKind => DisconnectKind.None;
         public Func<int, int, DecisionChoice, Task<ValidationResult>>? SubmitHandler { get; set; }
         public GameState? GetPublicStateCopy() => null;
         public MatchRecord? GetMatchRecordCopy() => null;

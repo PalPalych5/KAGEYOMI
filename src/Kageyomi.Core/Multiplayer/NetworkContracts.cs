@@ -34,6 +34,17 @@ namespace Kageyomi.Core.Multiplayer
       Faulted
    }
 
+   /// <summary>Типизированная причина завершения сетевой сессии (без изменения формата ProtocolVersion = 1).</summary>
+   public enum DisconnectKind
+   {
+      None,
+      PeerLeft,
+      CancelledBeforeStart,
+      TransportError,
+      ProtocolError,
+      SessionClosed
+   }
+
    /// <summary>
    /// Авторитетный результат разрешения одного хода матча (локального или сетевого).
    /// Не содержит скрытых данных до завершения окна.
@@ -75,6 +86,7 @@ namespace Kageyomi.Core.Multiplayer
       bool LocalRematchRequested { get; }
       bool OpponentRematchRequested { get; }
       string? LastError { get; }
+      DisconnectKind DisconnectKind { get; }
 
       /// <summary>
       /// Возвращает изолированную копию публичного GameState (без скрытых команд соперника)

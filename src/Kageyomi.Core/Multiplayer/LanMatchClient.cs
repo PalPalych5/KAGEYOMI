@@ -44,6 +44,7 @@ namespace Kageyomi.Core.Multiplayer
       public DecisionWindow? CurrentWindow { get { lock (_core.Sync) return _core.CurrentSnapshot?.ActiveDecisionWindow; } }
       public bool IsFinished { get { lock (_core.Sync) return _core.Status == NetworkSessionStatus.Finished; } }
       public string? LastError { get { lock (_core.Sync) return _core.LastError; } }
+      public DisconnectKind DisconnectKind { get { lock (_core.Sync) return _core.DisconnectKind; } }
 
       public bool IsAwaitingLocalChoice
       {
@@ -109,6 +110,7 @@ namespace Kageyomi.Core.Multiplayer
 
             _core.Status = NetworkSessionStatus.Connecting;
             _core.LastError = null;
+            _core.DisconnectKind = DisconnectKind.None;
             _core.Client = client;
             _core.SessionCts = sessionCts;
          }
@@ -187,7 +189,7 @@ namespace Kageyomi.Core.Multiplayer
                    "Хост закрыл матч.",
                    HandleMessageAsync,
                    () => StateChanged?.Invoke(),
-                   (st, rsn, src, aborted) => TerminateSessionAsync(st, rsn, src, aborted)));
+                   (st, rsn, kind, src, aborted) => TerminateSessionAsync(st, rsn, kind, src, aborted)));
                receiveLoopStarted = true;
             }
 
@@ -195,19 +197,19 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (OperationCanceledException)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.", DisconnectKind.CancelledBeforeStart).ConfigureAwait(false);
             throw;
          }
          catch (Exception ex) when (ex is ObjectDisposedException or IOException &&
              (cancellationToken.IsCancellationRequested || sessionCts.IsCancellationRequested))
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.", DisconnectKind.CancelledBeforeStart).ConfigureAwait(false);
             var token = cancellationToken.IsCancellationRequested ? cancellationToken : sessionCts.Token;
             throw new OperationCanceledException("Подключение отменено или истекло время ожидания.", ex, token);
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message, DisconnectKind.TransportError).ConfigureAwait(false);
             throw;
          }
          finally
@@ -268,7 +270,7 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка отправки команды: {ex.Message}").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка отправки команды: {ex.Message}", DisconnectKind.TransportError).ConfigureAwait(false);
             return ValidationResult.Fail(UnavailableReason.InvalidParameters, ex.Message);
          }
       }
@@ -293,7 +295,7 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message, DisconnectKind.TransportError).ConfigureAwait(false);
          }
       }
 
@@ -301,7 +303,7 @@ namespace Kageyomi.Core.Multiplayer
           _core.DeclineRematchAsync(
               cancellationToken,
               () => StateChanged?.Invoke(),
-              (st, rsn) => TerminateSessionAsync(st, rsn));
+              (st, rsn, kind) => TerminateSessionAsync(st, rsn, kind));
 
       public Task DisconnectAsync(string? reason = null) =>
           DisconnectAsync(reason, (stream, r) => _core.SendDisconnectAsync(stream, r, "Клиент завершил сессию."));
@@ -311,7 +313,7 @@ namespace Kageyomi.Core.Multiplayer
               reason,
               send,
               cancelDuringHandshake: true,
-              (st, rsn, closing) => TerminateSessionAsync(st, rsn, closing: closing));
+              (st, rsn, kind, closing) => TerminateSessionAsync(st, rsn, kind, closing: closing));
 
       public ValueTask DisposeAsync() =>
           _core.DisposeAsync(reason => DisconnectAsync(reason));
@@ -450,6 +452,7 @@ namespace Kageyomi.Core.Multiplayer
       private Task TerminateSessionAsync(
           NetworkSessionStatus status,
           string reason,
+          DisconnectKind kind = DisconnectKind.SessionClosed,
           NetworkStream? source = null,
           bool abortedRead = false,
           TaskCompletionSource? closing = null) =>
@@ -464,6 +467,7 @@ namespace Kageyomi.Core.Multiplayer
               detachExtraLocked: null,
               msg => Disconnected?.Invoke(msg),
               () => StateChanged?.Invoke(),
+              kind,
               source,
               abortedRead,
               closing);

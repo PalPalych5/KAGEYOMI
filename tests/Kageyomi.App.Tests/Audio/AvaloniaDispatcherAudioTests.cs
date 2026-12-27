@@ -129,6 +129,7 @@ public sealed class AvaloniaDispatcherAudioTests
         public bool LocalRematchRequested => false;
         public bool OpponentRematchRequested => false;
         public string? LastError => null;
+        public DisconnectKind DisconnectKind => DisconnectKind.None;
         public GameState? GetPublicStateCopy() => null;
         public MatchRecord? GetMatchRecordCopy() => null;
 

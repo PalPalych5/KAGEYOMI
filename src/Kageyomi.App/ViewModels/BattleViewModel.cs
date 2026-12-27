@@ -1716,7 +1716,7 @@ public class BattleViewModel : ReactiveObject, IDisposable
 
     private void ApplyDisconnectStatus(string? rawReason, bool setTurnError)
     {
-        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(rawReason);
+        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(_session.DisconnectKind, rawReason);
         _networkDisconnectTitle = title;
         _networkDisconnectDetail = detail;
         _networkDisconnectReason = string.IsNullOrWhiteSpace(detail) ? title : $"{title}. {detail}";

@@ -427,8 +427,10 @@ namespace Kageyomi.Core.Tests
              host.CurrentSnapshot!.FrameIndex == 0 &&
              client.CurrentSnapshot!.FrameIndex == 0);
 
-         Assert.Empty(host.GetMatchRecordCopy()!.FrameSnapshots);
-         Assert.Empty(client.GetMatchRecordCopy()!.FrameSnapshots);
+         var hostFrame0 = Assert.Single(host.GetMatchRecordCopy()!.FrameSnapshots);
+         var clientFrame0 = Assert.Single(client.GetMatchRecordCopy()!.FrameSnapshots);
+         Assert.Equal(0, hostFrame0.FrameIndex);
+         Assert.Equal(0, clientFrame0.FrameIndex);
       }
 
       [Fact]

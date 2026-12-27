@@ -325,6 +325,7 @@ internal class LocalMatchSession : IBattleSession
     bool IBattleSession.OpponentRematchRequested => false;
     bool IBattleSession.IsDisconnected => false;
     string? IBattleSession.DisconnectReason => null;
+    Kageyomi.Core.Multiplayer.DisconnectKind IBattleSession.DisconnectKind => Kageyomi.Core.Multiplayer.DisconnectKind.None;
 
     event Action? IBattleSession.StateChanged { add { } remove { } }
     event Action<ResolvedTurn>? IBattleSession.TurnResolved { add { } remove { } }
