@@ -38,7 +38,7 @@ public sealed class PerfBenchmarkOptions
     public int Runs { get; init; } = 3;
     public double ScenarioSeconds { get; init; } = 2.5;
     public int SoakCycles { get; init; } = 15;
-    public double SoakMinutes { get; init; } = 0;
+    public double SoakMinutes { get; init; }
     public bool TrimTransparent { get; init; } = true;
     public int? MaxLayerWidth { get; init; }
 
@@ -314,7 +314,7 @@ internal static partial class BattlePerformanceBenchmark
 
         if (options.ScreenshotDir is not null)
         {
-            await CaptureScreenshotsAsync(window, battleView, battleScene, battleVm, options.ScreenshotDir);
+            await CaptureScreenshotsAsync(window, battleScene, battleVm, options.ScreenshotDir);
         }
 
         if (options.RunLayerProfile)
@@ -348,7 +348,7 @@ internal static partial class BattlePerformanceBenchmark
                     battleVm.CancelCurrentSelection();
                     await PumpFramesAsync(window, 6);
 
-                    var result = await RunScenarioAsync(window, battleView, battleScene, battleVm, probe, scenario, run, options.ScenarioSeconds);
+                    var result = await RunScenarioAsync(window, battleScene, battleVm, probe, scenario, run, options.ScenarioSeconds);
                     results.Add(result);
                 }
             }
@@ -586,7 +586,6 @@ internal static partial class BattlePerformanceBenchmark
 
     private static async Task<ScenarioRunResult> RunScenarioAsync(
         MainWindow window,
-        BattleView battleView,
         BattleSceneControl scene,
         BattleViewModel battleVm,
         RenderBackendProbe probe,
@@ -904,7 +903,6 @@ internal static partial class BattlePerformanceBenchmark
 
     private static async Task CaptureScreenshotsAsync(
         MainWindow window,
-        BattleView battleView,
         BattleSceneControl scene,
         BattleViewModel battleVm,
         string dir)

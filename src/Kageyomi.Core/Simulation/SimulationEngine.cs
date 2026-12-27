@@ -103,7 +103,7 @@ namespace Kageyomi.Core
 
             if (isHitCancelWindow && currentAction is not null)
             {
-               AddHitCancelChoices(fighter, currentAction, choices);
+               AddHitCancelChoices(fighter, choices);
             }
             else if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
             {
@@ -1072,8 +1072,8 @@ namespace Kageyomi.Core
          if (p1Primary is null && p2Primary is null)
             return null;
 
-         var p1Prompt = p1Primary ?? TryCreateFreeCancelPrompt(state, state.Player1);
-         var p2Prompt = p2Primary ?? TryCreateFreeCancelPrompt(state, state.Player2);
+         var p1Prompt = p1Primary ?? TryCreateFreeCancelPrompt(state.Player1);
+         var p2Prompt = p2Primary ?? TryCreateFreeCancelPrompt(state.Player2);
 
          var prompts = new List<PlayerDecisionPrompt>(2);
          if (p1Prompt is not null) prompts.Add(p1Prompt);
@@ -1130,7 +1130,7 @@ namespace Kageyomi.Core
          return null;
       }
 
-      private PlayerDecisionPrompt? TryCreateFreeCancelPrompt(GameState state, FighterState fighter)
+      private PlayerDecisionPrompt? TryCreateFreeCancelPrompt(FighterState fighter)
       {
          if (fighter.CurrentMoveId is null)
             return null;
@@ -1444,7 +1444,7 @@ namespace Kageyomi.Core
                 opponent.HasPendingHitCancel;
       }
 
-      private void AddHitCancelChoices(FighterState fighter, ActionDefinition currentAction, List<AvailableChoice> choices)
+      private void AddHitCancelChoices(FighterState fighter, List<AvailableChoice> choices)
       {
          foreach (var action in _catalog.GetAll())
          {

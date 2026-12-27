@@ -60,7 +60,7 @@ internal sealed class FakeWaveOutNativeApi : IWaveOutNativeApi
     public uint PrepareResult { get; set; }
     public uint WriteResult { get; set; }
     public uint ResetResult { get; set; }
-    public uint UnprepareResult { get; set; } = 0;
+    public uint UnprepareResult { get; set; }
     public int UnprepareStillPlayingRemaining { get; set; }
     public uint CloseResult { get; set; }
     public bool MarkDoneOnWrite { get; set; } = true;

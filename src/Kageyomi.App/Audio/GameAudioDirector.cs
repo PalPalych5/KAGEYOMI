@@ -144,7 +144,7 @@ internal class GameAudioDirector : IGameAudio
             return;
         }
 
-        bool started = false;
+        bool started;
         try
         {
             started = _output.TryStart(_mixer, AudioFormat.Output);
