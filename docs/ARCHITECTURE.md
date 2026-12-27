@@ -20,7 +20,10 @@ KAGEYOMI/
 │   ├── Kageyomi.Rendering.Tests/# Проверки камеры, слоёв и рендеринга
 │   ├── Kageyomi.AudioTool.Tests/# Проверки утилиты загрузки/обработки аудио
 │   └── Kageyomi.App.Tests/      # Интеграция Core/Rendering, UI, LAN, аудио, повторов
-└── tools/                       # Пайплайны графики, звука и брендинга
+└── tools/
+    ├── Kageyomi.AudioTool/      # Загрузка и проверка целостности restricted-аудио
+    ├── Kageyomi.Bench/          # Профилирование FPS, памяти, GPU-кэша и alpha-scan (вынесено из App/Diagnostics)
+    └── assets/audio/branding/main-menu/ # Офлайн Python-пайплайны подготовки ресурсов
 ```
 
 Существующие проекты и ссылки уже проверены по репозиторию:
@@ -33,6 +36,7 @@ flowchart TD
     TestsCore["Kageyomi.Core.Tests<br/>xUnit"] --> Core
     TestsRendering["Kageyomi.Rendering.Tests<br/>xUnit"] --> Rendering
     TestsApp["Kageyomi.App.Tests<br/>xUnit"] --> App
+    Bench["tools/Kageyomi.Bench<br/>профилирование"] -.->|InternalsVisibleTo| App
 ```
 
 **Запрещённые зависимости:** `Core` от Avalonia, ReactiveUI, `App` или `Rendering`; `Rendering` от `App`; `Core` от тестового проекта.
@@ -43,7 +47,7 @@ flowchart TD
 
 | Проект | Принадлежащие ему компоненты | Не делает |
 |---|---|---|
-| `Core` | `GameState`, `FighterState`, `ActionDefinition`, `DecisionWindow`, `DecisionChoice`, `SimulationEngine`, правила боя, прогноз, снимки кадров, запись матча и LAN-протокол (`LanMatchHost`, `LanMatchClient`) | Не создаёт окон, не использует UI-потоки |
+| `Core` | `GameState`, `FighterState` (`ClearActiveMove`), `ActionDefinition`, `DecisionWindow`, `DecisionChoice`, `SimulationEngine` (`FinishStep`), правила боя, прогноз, снимки кадров, запись матча и LAN-протокол (`LanMatchHost`, `LanMatchClient`, `LanSessionCore`, гибридный `TcpMessageFramer`/`NetworkDtos`) | Не создаёт окон, не использует UI-потоки |
 | `Rendering` | `BattleSceneControl`, слои арены/бойцов/эффектов/прогноза, процедурные анимации, чернильные эффекты, снаряды, автоматическая камера и `CoordinateTransform`, адаптер `FrameSnapshot` → `RenderFrame` | Не изменяет HP, игровые координаты и правила; не управляет навигацией |
 | `App` | `MainWindow`, экраны меню/подготовки/справочника/LAN/боя/результатов/повтора/настроек, ViewModel, аудиоподсистема, адаптеры боевых сессий, запись и воспроизведение повторов | Не определяет победителя или физику |
 | `Core.Tests` | Тесты кадров, движения, состояния, контрактов, прогноза, боевых механик, LAN-протокола и границ времени | Не зависит от UI |
@@ -231,16 +235,18 @@ App.axaml / MainWindow (навигация, оверлеи, подтвержде
   Overlays
     SettingsView + SettingsViewModel
   Multiplayer
-    IBattleSession, LocalBattleSessionAdapter, NetworkBattleSessionAdapter
-    LocalMatchSession + LocalDecisionCollection + ResolvedMatchTurn
+    IBattleSession, NetworkBattleSessionAdapter, ResolvedTurn (в Core.Multiplayer)
+    LocalMatchSession (напрямую реализует IBattleSession) + LocalDecisionCollection
     LanMatchConnector (связывает экраны с LanMatchHost/LanMatchClient)
     BattlePrediction
     FramePlaybackController (покадровое воспроизведение хода)
   Models/Replay
     MatchRecorder, MatchRecord, ReplayController, ReplayPresentation
   Audio
-    AudioCoordinator, GameAudioDirector, AudioMixer, WaveOutAudioOutput, ReplayAudioAdapter
-  Diagnostics/ (захват экранов, замеры и проверки)
+    AudioCoordinator (единый AudioPlaybackContext), GameAudioDirector (LoopChannel<TTrack>), AudioMixer, WaveOutAudioOutput, ReplayAudioAdapter
+  Views/Ui
+    WashiUiStyles.axaml (единые стили ScrollViewer.washi-thin-scroll, Button.brush-button и кисти WashiButtonPaperWash/WashiContentPaperWash)
+    BattleHistoryLine (создаёт только активное визуальное дерево)
 ```
 
 Оркестрацию матча выполняют `MainWindow` (навигация, фокус, ресурсы и диалоги), `MainViewModel` (логический экран, результаты и повтор), `BattleViewModel` (сбор ввода, HUD, прогноз, публикация кадров и сетевые статусы) и общий контракт `IBattleSession`. В локальном режиме `LocalMatchSession` хранит авторитетное `GameState` и скрытые подтверждённые решения, а расчёт участка выполняет через `Core`. В LAN-режиме `LanMatchHost` авторитетно рассчитывает бой, а `NetworkBattleSessionAdapter` на клиенте и хосте предоставляет тот же интерфейс сессии, что и локальный режим. Правила боя не зависят от режима и не дублируются в UI.
@@ -300,11 +306,11 @@ App.axaml / MainWindow (навигация, оверлеи, подтвержде
 | Компонент | Ответственность |
 |---|---|
 | `IBattleSession` | Текущее публичное состояние/окно, подтверждение решения, готовность, расчёт участка, прогноз, запись матча, реванш и отключение |
-| `LocalMatchSession` / `LocalBattleSessionAdapter` | Оба игрока на одном ПК, буфер скрытых команд, поочерёдная передача управления и вызов Core |
-| `NetworkBattleSessionAdapter` | Обёртка `INetworkMatchSession` для боевого экрана, результатов и повтора на хосте и клиенте |
-| `LanMatchHost` / `LanMatchClient` | TCP-соединение, рукопожатие с версиями протокола и правил, обмен решениями, авторитетная симуляция на хосте |
+| `LocalMatchSession` | Оба игрока на одном ПК, напрямую реализует `IBattleSession` (explicit interface implementation), буфер скрытых команд, поочерёдная передача управления и вызов Core |
+| `NetworkBattleSessionAdapter` | Обёртка `INetworkMatchSession` для боевого экрана, результатов и повтора на хосте и клиенте (единый `ResolvedTurn` из `Core.Multiplayer`) |
+| `LanMatchHost` / `LanMatchClient` / `LanSessionCore` | Композиция общего `LanSessionCore` (транспорт, блокировки, история, `Dispose`), TCP-соединение, рукопожатие с версиями протокола и правил, авторитетная симуляция на хосте |
 | `LanMatchConnector` | Создание хоста/подключение клиента по параметрам LAN-экранов, отмена операций и передача установленной сессии в `MainViewModel` |
-| `TcpMessageFramer` / `NetworkDtos` | JSON-сообщения `System.Text.Json` с префиксом длины и ограничением размера кадра (`MaxFrameSizeBytes`) |
+| `TcpMessageFramer` / `NetworkDtos` | Гибридная сериализация `System.Text.Json`: явные DTO на границах (`DecisionChoiceDto`, изменяемые состояния) и прямая сериализация неизменяемых снимков со строгой проверкой (`UnmappedMemberHandling.Disallow`, строковые enum, `ActionDefinitionByIdConverter`, `NonNullReadOnlyListConverterFactory`, `MaxFrameSizeBytes`) |
 
 Протокол использует `ProtocolVersion = 1`, `RulesetVersion = "0.1.0"` и порт по умолчанию `7777`. Сообщения передают `Hello`/`Welcome`, начало матча, подтверждение выбора, статус готовности, разрешённый участок (`TurnResolved`) с публичными командами, снимками и событиями, а также ошибки/завершение сессии. Хост принимает решение только назначенного игрока, проверяет номер окна, доступность и параметры, отвергает повторные и устаревшие команды. Скрытые команды не отправляются до разрешения окна и не попадают в публичное состояние; прогноз строится только по публичному состоянию и гипотезам.
 
@@ -403,7 +409,7 @@ App.axaml / MainWindow (навигация, оверлеи, подтвержде
 | `MatchRecord` | `Core` → `App` | Запись завершённого матча, результаты и экран повтора |
 | `INetworkMatchSession` | `Core` → `App` | Сетевые сессии хоста и клиента, рукопожатие, решения, готовность, результаты и реванш |
 
-Реализованные контракты сессии: публичная полная копия состояния для локального прогноза (без буфера скрытых выборов), `DecisionChoice`, `ResolvedMatchTurn` с применёнными командами/снимками/событиями, `IBattleSession` и `INetworkMatchSession`. `FrameSnapshot` не заменяет полное состояние для расчёта прогноза: он предназначен для рисования, прогноза и повтора.
+Реализованные контракты сессии: публичная полная копия состояния для локального прогноза (без буфера скрытых выборов), `DecisionChoice`, `ResolvedTurn` (в `Kageyomi.Core.Multiplayer`) с применёнными командами/снимками/событиями, `IBattleSession` и `INetworkMatchSession`. `FrameSnapshot` не заменяет полное состояние для расчёта прогноза: он предназначен для рисования, прогноза и повтора.
 
 Только `Core` задаёт систему координат, направление `Facing`, порядок кадров, значения enum и условия готовности. Типы не должны ссылаться на `Brush`, `Control`, `Dispatcher` или `ReactiveObject`.
 
@@ -438,7 +444,7 @@ App.axaml / MainWindow (навигация, оверлеи, подтвержде
 | LAN: отключение и версия | Понятная ошибка; матч не продолжает симуляцию по фиктивной команде |
 | Временные границы боя | Симуляция не зацикливается и корректно определяет конец матча |
 
-В GitHub Actions выполняются подготовка restricted-аудиоресурсов, тесты утилиты загрузки, сборка и `dotnet test` для всего решения. Проверки разделены по четырём проектам: `Kageyomi.Core.Tests` (правила и симуляция), `Kageyomi.Rendering.Tests` (камера, слои и рендеринг), `Kageyomi.AudioTool.Tests` (загрузка и обработка аудио) и `Kageyomi.App.Tests` (интеграция UI, LAN, аудио, прогноза и повторов).
+В GitHub Actions выполняются подготовка restricted-аудиоресурсов, тесты утилиты загрузки, сборка и `dotnet test` для всего решения (**567 тестов**, из них `Core`: 99, `Rendering`: 19, `AudioTool`: 31, `App`: 418; общая фабрика интеграционных тестов `BattleTestFactory`). В `MainViewModel` для вычисляемых флагов видимости используются `ObservableAsPropertyHelper<bool>` (`ReactiveUI`), а в `SettingsViewModel.ResetToDefaults()` — подавление промежуточного сохранения через `_suppressSave` в `try/finally`. Проверки разделены по четырём проектам: `Kageyomi.Core.Tests` (правила и симуляция), `Kageyomi.Rendering.Tests` (камера, слои и рендеринг), `Kageyomi.AudioTool.Tests` (загрузка и обработка аудио) и `Kageyomi.App.Tests` (интеграция UI, LAN, аудио, прогноза и повторов).
 
 ## 13. Границы и вопросы для фиксации в GDD
 
