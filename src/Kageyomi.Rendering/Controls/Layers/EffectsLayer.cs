@@ -12,8 +12,6 @@ namespace Kageyomi.Rendering.Controls.Layers;
 /// </summary>
 internal sealed class EffectsLayer : Control
 {
-    private readonly FrameEffectsRenderer _renderer = new();
-
     private RenderFrame _frame;
     private CoordinateTransform _camera;
 
@@ -47,6 +45,6 @@ internal sealed class EffectsLayer : Control
     {
         base.Render(context);
 
-        _renderer.Draw(context, in _camera, in _frame);
+        FrameEffectsRenderer.Draw(context, in _camera, in _frame);
     }
 }

@@ -93,9 +93,9 @@ public sealed class LanIntegrationTests
         }
     }
 
-    private static DecisionChoice WaitChoice() => DecisionChoice.StartMove("wait");
+    private static DecisionChoice.StartMoveChoice WaitChoice() => DecisionChoice.StartMove("wait");
 
-    private static DecisionChoice StepForwardChoice() =>
+    private static DecisionChoice.StartMoveChoice StepForwardChoice() =>
         DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium);
 
     [Fact]

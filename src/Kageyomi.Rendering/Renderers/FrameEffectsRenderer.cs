@@ -10,7 +10,7 @@ namespace Kageyomi.Rendering.Renderers;
 /// </summary>
 internal sealed class FrameEffectsRenderer
 {
-    internal void Draw(DrawingContext context, in CoordinateTransform camera,
+    internal static void Draw(DrawingContext context, in CoordinateTransform camera,
         in RenderFrame frame, int? forecastBaseFrameIndex = null)
     {
         if (!camera.IsValid)

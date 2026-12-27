@@ -1431,7 +1431,7 @@ namespace Kageyomi.Core
           currentAction.CancelRules.AllowFreeCancel &&
           fighter.MoveFrame >= currentAction.CancelRules.FreeCancelMinFrame;
 
-      private bool CanOfferFreeCancelInWindow(GameState state, FighterState fighter, ActionDefinition currentAction)
+      private static bool CanOfferFreeCancelInWindow(GameState state, FighterState fighter, ActionDefinition currentAction)
       {
          if (!CanOfferFreeCancel(fighter, currentAction))
             return false;
