@@ -510,10 +510,7 @@ internal sealed class MainMenuSceneResources : IDisposable
     private static SKImage LoadImage(string relativePath)
     {
         using var stream = AssetLoader.Open(new Uri(Root + relativePath));
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        memory.Position = 0;
-        using var data = SKData.Create(memory);
+        using var data = SKData.Create(stream);
         return SKImage.FromEncodedData(data)
             ?? throw new InvalidOperationException($"Не удалось декодировать SKImage {relativePath}");
     }
@@ -521,10 +518,7 @@ internal sealed class MainMenuSceneResources : IDisposable
     private static SKBitmap DecodeBitmap(string relativePath)
     {
         using var stream = AssetLoader.Open(new Uri(Root + relativePath));
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        memory.Position = 0;
-        return SKBitmap.Decode(memory)
+        return SKBitmap.Decode(stream)
             ?? throw new InvalidOperationException($"Не удалось декодировать SKBitmap {relativePath}");
     }
 
