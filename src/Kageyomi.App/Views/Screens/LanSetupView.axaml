@@ -114,93 +114,19 @@
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Поля имени/адреса/порта повторяют эталон подготовки локального матча:
-             синяя кисть для хоста (игрок 1), киноварная для гостя (игрок 2), Caveat Bold,
-             белый текст и естественный LineHeight шрифта без обрезки выносов. -->
-        <Style Selector="Grid.brush-field">
-            <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="Grid.brush-field Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-        <Style Selector="TextBox.brush-field-input">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="42,0" />
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="42" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="CaretBrush" Value="#FFFFFF" />
-            <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
-            <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
-            <Setter Property="AcceptsReturn" Value="False" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="ClipToBounds" Value="True" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="Cursor" Value="IBeam" />
-        </Style>
-        <Style Selector="TextBox.brush-field-input:pointerover /template/ Border#PART_BorderElement,
-                         TextBox.brush-field-input:focus /template/ Border#PART_BorderElement,
-                         TextBox.brush-field-input /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="0" />
-        </Style>
-        <!-- Вне редактирования показываем начало значения с многоточием; при фокусе
-             TextBox показывает весь текст с горизонтальной прокруткой за кареткой.
-             Симметричный горизонтальный Margin внутри ScrollViewer защищает наклонные
-             выносы Caveat и каретку на границах строки. -->
+        <!-- Поля имени/адреса/порта: базовые стили Grid.brush-field / TextBox.brush-field-input /
+             TextBlock.brush-field-display вынесены в WashiUiStyles.axaml. -->
         <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Opacity" Value="0" />
             <Setter Property="Margin" Value="{DynamicResource LanFieldPresenterMargin}" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Opacity" Value="1" />
         </Style>
         <!-- В пустом сфокусированном поле центрированная каретка оказывается ровно
              поверх подсказки. На время фокуса подсказка скрывается, чтобы каретка
-             не пересекала её буквы; без фокуса пустое поле по-прежнему показывает
-             имя/адрес по умолчанию. Отступ и снятый clip защищают правый наклон
-             последнего символа Caveat («1», «0», «7»). -->
+             не пересекала её буквы. -->
         <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Placeholder">
-            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="Padding" Value="{DynamicResource LanFieldPresenterMargin}" />
         </Style>
         <Style Selector="TextBox.brush-field-input:focus /template/ TextBlock#PART_Placeholder">
             <Setter Property="Opacity" Value="0" />
-        </Style>
-        <Style Selector="TextBlock.brush-field-display">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="42" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Padding" Value="42,0" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="Focusable" Value="False" />
-        </Style>
-        <Style Selector="Grid.brush-field:focus-within TextBlock.brush-field-display">
-            <Setter Property="IsVisible" Value="False" />
         </Style>
 
         <!-- Адреса: функциональные подписи Lora, основной адрес крупнее метаданных.
