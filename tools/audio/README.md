@@ -28,14 +28,14 @@ dotnet run --project tools/Kageyomi.AudioTool -c Release -- --check
 dotnet run --project tools/Kageyomi.AudioTool -c Release -- --write-manifest
 
 # Модульные тесты утилиты
-dotnet test tests/Kageyomi.AudioTool.Tests -c Release
+dotnet test --project tests/Kageyomi.AudioTool.Tests/Kageyomi.AudioTool.Tests.csproj -c Release
 ```
 
 ### Проверки GitHub Actions
 
-При push и pull request в `main` обычный CI собирает и тестирует игру без трёх ограниченных WAV на Ubuntu и Windows. Итоговая проверка `Build and Test` требует успеха обеих платформ. CI также проверяет отказ публикации с ошибкой `KGY001`.
+При push и pull request в `develop` и `main` обычный CI собирает и тестирует игру без трёх ограниченных WAV на Ubuntu и Windows. Итоговая проверка `Build and Test` требует успеха обеих платформ. CI также проверяет отказ публикации с ошибкой `KGY001`.
 
-Workflow `.github/workflows/strict-audio.yml` доступен для [ручного запуска через GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow): выберите **Actions → Strict Audio Verification → Run workflow**. Эта проверка на обеих ОС не обязательна для слияния в `main`.
+Workflow `.github/workflows/strict-audio.yml` доступен для [ручного запуска через GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow): выберите **Actions → Strict Audio Verification → Run workflow**. Эта проверка на обеих ОС не обязательна для слияния в `develop` и `main`.
 
 Автоматический выпуск через `release.yml` по-прежнему зависит от доступности сторонних музыкальных сайтов. Подготовка и строгая проверка аудио обязательны при каждом выпуске. Если вместо файла пришёл HTML даже при HTTP 200, сайт мог заблокировать автоматическую загрузку. Проверьте источник и повторите запуск позднее.
 

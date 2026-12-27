@@ -11,17 +11,19 @@
 - **Pre-release vs Release**: версии `0.x.y` и любые версии с суффиксом предварительного выпуска публикуются как GitHub **Pre-release**.
 - Версия приложения независима от `ProtocolVersion` и `RulesetVersion` в `src/Kageyomi.Core`.
 
-## Модель ветвления (GitHub Flow)
+## Модель ветвления
 
-Используется упрощённая модель **GitHub Flow**:
+Используется следующая модель ветвления:
 
-- `main` — единственная постоянная ветка, готовая к выпуску.
-- `feature/*`, `fix/*`, `docs/*` — короткоживущие ветки под конкретную задачу, вливаются в `main` через Pull Request (Merge Commit).
-- Аннотированные теги `vX.Y.Z` ставятся непосредственно на коммите `main`.
+- `main` — ветка стабильной версии, готовая к выпуску.
+- `develop` — постоянная ветка интеграции и предрелизной стабилизации.
+- `feature/*`, `fix/*`, `refactor/*` — рабочие ветки под конкретную задачу, ответвляются от `develop` и вливаются в `develop` через Pull Request (Merge Commit).
+- `release/vX.Y.Z` — релизные ветки при необходимости создаются из `develop` для финальной подготовки выпуска и вливаются в `main` (с последующей синхронизацией `develop`).
+- Аннотированные теги `vX.Y.Z` ставятся непосредственно на итоговом коммите `main`.
 
 ## Порядок выпуска новой версии
 
-1. Создайте ветку от актуального `main` (или используйте ветку задачи):
+1. Создайте релизную ветку `release/vX.Y.Z` от актуального `develop` (либо подготовьте изменения через рабочую ветку, влитую в `develop`):
    - обновите `VersionPrefix` (и при необходимости `VersionSuffix`) в `Directory.Build.props`;
    - перенесите изменения в `CHANGELOG.md` в секцию `## [X.Y.Z] - YYYY-MM-DD` и обновите ссылки сравнения внизу файла;
    - при необходимости актуализируйте `README.md` и `THIRD_PARTY_NOTICES.md`.
@@ -32,7 +34,7 @@
    dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
    dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build
    ```
-3. Отправьте ветку в `origin` и откройте Pull Request в `main`.
+3. Отправьте ветку в `origin` и откройте Pull Request в `main` (для обычных задач Pull Request открываются в `develop`).
 4. Дождитесь зелёного прогона `CI` (Windows + Linux, Debug + Release, smoke-тесты) и, при необходимости, запустите вручную `Strict Audio Verification` (`workflow_dispatch`).
 5. Влейте Pull Request в `main` через **Merge Commit**.
 6. На итоговом коммите `main` создайте аннотированный тег и отправьте его:
@@ -48,7 +50,7 @@
    - соберёт и проверит `KAGEYOMI-vX.Y.Z-win-x64.exe` (`ProductVersion`, `FileVersion`, отсутствие `.pdb` и тестов, smoke-тест);
    - соберёт и проверит `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz` (`tools/package-linux.sh`, `desktop-file-validate`, SHA-256, Xvfb smoke-тест);
    - создаст GitHub Release с артефактами Windows, Linux, их `.sha256`, `THIRD_PARTY_NOTICES.md` и заметками из `CHANGELOG.md`.
-8. Удалите завершённую ветку задачи.
+8. При необходимости синхронизируйте `develop` с `main` и удалите завершённую ветку задачи или релиза.
 
 ## Ручная проверка workflow
 
