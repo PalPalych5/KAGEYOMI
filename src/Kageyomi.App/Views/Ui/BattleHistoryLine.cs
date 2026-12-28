@@ -39,18 +39,18 @@ public sealed class BattleHistoryLine : Grid
 
     private readonly bool _compact;
     private readonly bool _inlineDamage;
-    private readonly TextBlock _actor;
-    private readonly TextBlock _actorColon;
-    private readonly TextBlock _event;
-    private readonly TextBlock _consequence;
-    private readonly TextBlock _damage;
-    private readonly InlineGroup _group;
+    private readonly TextBlock? _actor;
+    private readonly TextBlock? _actorColon;
+    private readonly TextBlock? _event;
+    private readonly TextBlock? _consequence;
+    private readonly TextBlock? _damage;
+    private readonly InlineGroup? _group;
     private readonly Image? _separator;
-    private readonly TextBlock _compactActor;
-    private readonly TextBlock _compactDetail;
-    private readonly TextBlock _compactDamage;
+    private readonly TextBlock? _compactActor;
+    private readonly TextBlock? _compactDetail;
+    private readonly TextBlock? _compactDamage;
     private readonly Image? _compactSeparator;
-    private readonly TextBlock _inlineText;
+    private readonly TextBlock? _inlineText;
     private string _actorName = string.Empty;
     private bool? _actorTooltipShown;
     private readonly UiMotion.TransitionTokenSource _revealTokens = new();
@@ -74,15 +74,64 @@ public sealed class BattleHistoryLine : Grid
         _inlineDamage = inlineDamage;
         Focusable = false;
 
-        _inlineText = new TextBlock
+        if (inlineDamage)
         {
-            FontSize = compact ? 12 : 13.5,
-            LineHeight = compact ? 16 : 19,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            MinWidth = 0,
-            Focusable = false
-        };
+            _inlineText = new TextBlock
+            {
+                FontSize = compact ? 12 : 13.5,
+                LineHeight = compact ? 16 : 19,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                MinWidth = 0,
+                Focusable = false
+            };
+
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            RowDefinitions = [with("Auto")];
+            Children.Add(_inlineText);
+            SetRow(_inlineText, 0);
+            return;
+        }
+
+        if (compact)
+        {
+            _compactActor = CreateCompactCell();
+            _compactActor.TextTrimming = TextTrimming.CharacterEllipsis;
+            _compactActor.IsVisible = false;
+
+            _compactDamage = CreateCompactCell();
+            _compactDamage.TextAlignment = TextAlignment.Right;
+            _compactDamage.FontWeight = FontWeight.SemiBold;
+            _compactDamage.Foreground = DamageBrush;
+
+            _compactDetail = CreateCompactCell();
+            _compactDetail.TextWrapping = TextWrapping.Wrap;
+            _compactDetail.Foreground = NeutralBrush;
+
+            _compactSeparator = CreateSeparator();
+
+            ColumnDefinitions = [with("*,Auto")];
+            RowDefinitions = [with("14,Auto,1.5")];
+
+            Children.Add(_compactActor);
+            SetRow(_compactActor, 0);
+            SetColumn(_compactActor, 0);
+
+            Children.Add(_compactDamage);
+            SetRow(_compactDamage, 0);
+            SetColumn(_compactDamage, 1);
+
+            Children.Add(_compactDetail);
+            SetRow(_compactDetail, 1);
+            SetColumn(_compactDetail, 0);
+            SetColumnSpan(_compactDetail, 2);
+
+            Children.Add(_compactSeparator);
+            SetRow(_compactSeparator, 2);
+            SetColumn(_compactSeparator, 0);
+            SetColumnSpan(_compactSeparator, 2);
+            return;
+        }
 
         _actor = CreateCell();
         _actor.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -106,81 +155,11 @@ public sealed class BattleHistoryLine : Grid
         _damage.FontWeight = FontWeight.SemiBold;
 
         _group = new InlineGroup(_actor, _actorColon, _event, _consequence, SetActorTruncated);
-
-        _compactActor = CreateCompactCell();
-        _compactActor.TextTrimming = TextTrimming.CharacterEllipsis;
-        _compactActor.IsVisible = false;
-
-        _compactDamage = CreateCompactCell();
-        _compactDamage.TextAlignment = TextAlignment.Right;
-        _compactDamage.FontWeight = FontWeight.SemiBold;
-        _compactDamage.Foreground = DamageBrush;
-
-        _compactDetail = CreateCompactCell();
-        _compactDetail.TextWrapping = TextWrapping.Wrap;
-        _compactDetail.Foreground = NeutralBrush;
-
-        if (inlineDamage)
-        {
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-            RowDefinitions = new RowDefinitions("Auto");
-            Children.Add(_inlineText);
-            SetRow(_inlineText, 0);
-            return;
-        }
-
-        _separator = new Image
-        {
-            Height = 1.5,
-            Source = SeparatorSourceValue.Value,
-            Stretch = Stretch.Fill,
-            Opacity = 0.30,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            UseLayoutRounding = false,
-            IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapInterpolationMode(_separator, BitmapInterpolationMode.HighQuality);
-
-        _compactSeparator = new Image
-        {
-            Height = 1.5,
-            Source = SeparatorSourceValue.Value,
-            Stretch = Stretch.Fill,
-            Opacity = 0.30,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            UseLayoutRounding = false,
-            IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapInterpolationMode(_compactSeparator, BitmapInterpolationMode.HighQuality);
-
-        if (compact)
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto");
-            RowDefinitions = new RowDefinitions("14,Auto,1.5");
-
-            Children.Add(_compactActor);
-            SetRow(_compactActor, 0);
-            SetColumn(_compactActor, 0);
-
-            Children.Add(_compactDamage);
-            SetRow(_compactDamage, 0);
-            SetColumn(_compactDamage, 1);
-
-            Children.Add(_compactDetail);
-            SetRow(_compactDetail, 1);
-            SetColumn(_compactDetail, 0);
-            SetColumnSpan(_compactDetail, 2);
-
-            Children.Add(_compactSeparator);
-            SetRow(_compactSeparator, 2);
-            SetColumn(_compactSeparator, 0);
-            SetColumnSpan(_compactSeparator, 2);
-            return;
-        }
+        _separator = CreateSeparator();
 
         Height = 20;
-        ColumnDefinitions = new ColumnDefinitions("*,34");
-        RowDefinitions = new RowDefinitions("18,2");
+        ColumnDefinitions = [with("*,34")];
+        RowDefinitions = [with("18,2")];
 
         Children.Add(_group);
         SetRow(_group, 0);
@@ -193,6 +172,22 @@ public sealed class BattleHistoryLine : Grid
         Children.Add(_separator);
         SetRow(_separator, 1);
         SetColumnSpan(_separator, 2);
+    }
+
+    private static Image CreateSeparator()
+    {
+        var separator = new Image
+        {
+            Height = 1.5,
+            Source = SeparatorSourceValue.Value,
+            Stretch = Stretch.Fill,
+            Opacity = 0.30,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            UseLayoutRounding = false,
+            IsHitTestVisible = false
+        };
+        RenderOptions.SetBitmapInterpolationMode(separator, BitmapInterpolationMode.HighQuality);
+        return separator;
     }
 
     public BattleHistoryEntry? Entry
@@ -209,16 +204,16 @@ public sealed class BattleHistoryLine : Grid
 
     internal void ApplyFontFamily(FontFamily family)
     {
-        _actor.FontFamily = family;
-        _actorColon.FontFamily = family;
-        _event.FontFamily = family;
-        _consequence.FontFamily = family;
-        _damage.FontFamily = family;
-        _compactActor.FontFamily = family;
-        _compactDetail.FontFamily = family;
-        _compactDamage.FontFamily = family;
-        _inlineText.FontFamily = family;
-        _group.InvalidateMeasure();
+        _actor?.FontFamily = family;
+        _actorColon?.FontFamily = family;
+        _event?.FontFamily = family;
+        _consequence?.FontFamily = family;
+        _damage?.FontFamily = family;
+        _compactActor?.FontFamily = family;
+        _compactDetail?.FontFamily = family;
+        _compactDamage?.FontFamily = family;
+        _inlineText?.FontFamily = family;
+        _group?.InvalidateMeasure();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -239,8 +234,8 @@ public sealed class BattleHistoryLine : Grid
         }
         else if (change.Property == ShowSeparatorProperty)
         {
-            if (_separator is not null) _separator.IsVisible = ShowSeparator;
-            if (_compactSeparator is not null) _compactSeparator.IsVisible = ShowSeparator;
+            _separator?.IsVisible = ShowSeparator;
+            _compactSeparator?.IsVisible = ShowSeparator;
         }
     }
 
@@ -318,15 +313,15 @@ public sealed class BattleHistoryLine : Grid
             _actorName = string.Empty;
             _actorTooltipShown = null;
             UpdateActorTooltip(false);
-            _actor.Text = string.Empty;
+            _actor!.Text = string.Empty;
             _actor.IsVisible = false;
-            _actorColon.IsVisible = false;
-            _event.Text = string.Empty;
-            _consequence.Text = string.Empty;
+            _actorColon!.IsVisible = false;
+            _event!.Text = string.Empty;
+            _consequence!.Text = string.Empty;
             _consequence.IsVisible = false;
-            _damage.Text = string.Empty;
+            _damage!.Text = string.Empty;
             Opacity = 1;
-            _group.InvalidateMeasure();
+            _group!.InvalidateMeasure();
             return;
         }
 
@@ -340,40 +335,41 @@ public sealed class BattleHistoryLine : Grid
             ? FontWeight.SemiBold
             : FontWeight.Normal;
 
-        _actor.Text = entry.ActorName;
+        _actor!.Text = entry.ActorName;
         _actor.IsVisible = hasActor;
         _actor.Foreground = actorBrush;
         _actor.FontWeight = actorWeight;
 
-        _actorColon.IsVisible = hasActor;
+        _actorColon!.IsVisible = hasActor;
         _actorColon.Foreground = actorBrush;
         _actorColon.FontWeight = actorWeight;
 
-        _event.Text = entry.EventText;
+        _event!.Text = entry.EventText;
 
-        _consequence.Text = entry.ConsequenceLabel;
+        _consequence!.Text = entry.ConsequenceLabel;
         _consequence.IsVisible = !string.IsNullOrWhiteSpace(entry.Consequence);
 
-        _damage.Text = entry.DamageText;
+        _damage!.Text = entry.DamageText;
         Opacity = entry.IsLatest ? 1.0 : 0.86;
-        _group.InvalidateMeasure();
+        _group!.InvalidateMeasure();
     }
 
     private void RebuildInline()
     {
-        _inlineText.Inlines?.Clear();
+        var inlineText = _inlineText!;
+        inlineText.Inlines?.Clear();
         if (Entry is not { } entry)
         {
             _actorName = string.Empty;
-            ToolTip.SetTip(_inlineText, null);
+            ToolTip.SetTip(inlineText, null);
             Opacity = 1;
             return;
         }
 
         _actorName = entry.ActorName;
-        ToolTip.SetTip(_inlineText, string.IsNullOrWhiteSpace(entry.ActorName) ? null : entry.PlainText);
+        ToolTip.SetTip(inlineText, string.IsNullOrWhiteSpace(entry.ActorName) ? null : entry.PlainText);
 
-        var inlines = _inlineText.Inlines!;
+        var inlines = inlineText.Inlines!;
         bool hasActor = !string.IsNullOrWhiteSpace(entry.ActorName);
         if (hasActor)
         {
@@ -423,10 +419,10 @@ public sealed class BattleHistoryLine : Grid
         {
             _actorName = string.Empty;
             UpdateCompactActorTooltip(false);
-            _compactActor.Text = string.Empty;
+            _compactActor!.Text = string.Empty;
             _compactActor.IsVisible = false;
-            _compactDetail.Text = string.Empty;
-            _compactDamage.Text = string.Empty;
+            _compactDetail!.Text = string.Empty;
+            _compactDamage!.Text = string.Empty;
             Opacity = 1;
             return;
         }
@@ -440,12 +436,12 @@ public sealed class BattleHistoryLine : Grid
             ? FontWeight.SemiBold
             : FontWeight.Normal;
 
-        _compactActor.Text = hasActor ? entry.ActorLabel : string.Empty;
+        _compactActor!.Text = hasActor ? entry.ActorLabel : string.Empty;
         _compactActor.IsVisible = hasActor;
         _compactActor.Foreground = actorBrush;
         _compactActor.FontWeight = actorWeight;
-        _compactDetail.Text = entry.CompactDetailText;
-        _compactDamage.Text = entry.DamageText;
+        _compactDetail!.Text = entry.CompactDetailText;
+        _compactDamage!.Text = entry.DamageText;
         Opacity = entry.IsLatest ? 1.0 : 0.86;
     }
 
@@ -456,7 +452,7 @@ public sealed class BattleHistoryLine : Grid
 
     private void UpdateActorTooltip(bool showFullName)
     {
-        if (_actorTooltipShown == showFullName)
+        if (_actor is null || _actorTooltipShown == showFullName)
             return;
 
         _actorTooltipShown = showFullName;
@@ -465,7 +461,8 @@ public sealed class BattleHistoryLine : Grid
 
     private void UpdateCompactActorTooltip(bool hasActor)
     {
-        ToolTip.SetTip(_compactActor, hasActor ? _actorName : null);
+        if (_compactActor is not null)
+            ToolTip.SetTip(_compactActor, hasActor ? _actorName : null);
     }
 
     private static IBrush BrushFor(BattleHistoryTone tone) => tone switch
@@ -517,17 +514,17 @@ public sealed class BattleHistoryLine : Grid
             _actorNaturalWidth = MeasureNatural(_actor);
             _colonNaturalWidth = _actor.IsVisible ? MeasureNatural(_actorColon) : 0;
 
-            var widths = ComputeWidths(availableSize.Width);
+            var (Actor, Event, Consequence) = ComputeWidths(availableSize.Width);
             if (_actor.IsVisible)
             {
-                _actor.Measure(new Size(widths.Actor, double.PositiveInfinity));
+                _actor.Measure(new Size(Actor, double.PositiveInfinity));
                 _actorColon.Measure(new Size(_colonNaturalWidth, double.PositiveInfinity));
             }
 
             if (_event.IsVisible)
-                _event.Measure(new Size(widths.Event, double.PositiveInfinity));
+                _event.Measure(new Size(Event, double.PositiveInfinity));
             if (_consequence.IsVisible)
-                _consequence.Measure(new Size(widths.Consequence, double.PositiveInfinity));
+                _consequence.Measure(new Size(Consequence, double.PositiveInfinity));
 
             bool hasActor = _actor.IsVisible && _actor.DesiredSize.Width > 0;
             double actorBlockWidth = hasActor ? _actor.DesiredSize.Width + _colonNaturalWidth : 0;
@@ -546,10 +543,10 @@ public sealed class BattleHistoryLine : Grid
 
         protected override Size ArrangeOverride(Size finalSize)
         {
-            var widths = ComputeWidths(finalSize.Width);
-            bool hasActor = _actor.IsVisible && widths.Actor > 0;
+            var (Actor, Event, Consequence) = ComputeWidths(finalSize.Width);
+            bool hasActor = _actor.IsVisible && Actor > 0;
             double colonWidth = hasActor ? _colonNaturalWidth : 0;
-            double actorWidth = hasActor ? Math.Min(_actor.DesiredSize.Width, widths.Actor) : 0;
+            double actorWidth = hasActor ? Math.Min(_actor.DesiredSize.Width, Actor) : 0;
             _setActorTruncated(hasActor && _actorNaturalWidth > actorWidth + 0.5);
 
             double x = 0;
@@ -565,7 +562,7 @@ public sealed class BattleHistoryLine : Grid
                 if (x > 0)
                     x += ActorGap;
                 double eventWidth = Math.Min(
-                    Math.Min(_event.DesiredSize.Width, widths.Event),
+                    Math.Min(_event.DesiredSize.Width, Event),
                     Math.Max(0, finalSize.Width - x));
                 _event.Arrange(new Rect(x, 0, eventWidth, finalSize.Height));
                 x += eventWidth;
@@ -576,7 +573,7 @@ public sealed class BattleHistoryLine : Grid
                 if (x > 0)
                     x += EventGap;
                 double consequenceWidth = Math.Min(
-                    Math.Min(_consequence.DesiredSize.Width, widths.Consequence),
+                    Math.Min(_consequence.DesiredSize.Width, Consequence),
                     Math.Max(0, finalSize.Width - x));
                 _consequence.Arrange(new Rect(x, 0, consequenceWidth, finalSize.Height));
             }

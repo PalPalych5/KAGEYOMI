@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generator": "tools/audio/prepare_audio_assets.py",
+  "generator": "offline:prepare_audio_assets.py",
   "assets": [
     {
       "output": "Ambience/menu_garden.wav",

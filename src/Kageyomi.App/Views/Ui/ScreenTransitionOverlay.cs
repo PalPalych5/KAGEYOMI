@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -33,7 +35,8 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
     };
 
     private static Bitmap? _brushEdgeBitmap;
-    private static readonly object BrushLock = new();
+    private static bool _brushEdgeLoadAttempted;
+    private static readonly Lock BrushLock = new();
 
     private readonly Border _veil;
     private readonly Image _brushBand;
@@ -80,16 +83,18 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
     {
         lock (BrushLock)
         {
-            if (_brushEdgeBitmap is not null)
+            if (_brushEdgeLoadAttempted)
                 return _brushEdgeBitmap;
 
+            _brushEdgeLoadAttempted = true;
             try
             {
                 using var stream = AssetLoader.Open(new Uri("avares://KAGEYOMI/Assets/Deck/horizontal.png"));
                 _brushEdgeBitmap = new Bitmap(stream);
             }
-            catch
+            catch (Exception error) when (error is FileNotFoundException or InvalidDataException or IOException or ArgumentException)
             {
+                Trace.TraceWarning($"Failed to load screen transition brush edge: {error.Message}");
                 _brushEdgeBitmap = null;
             }
 
@@ -112,15 +117,15 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
 
         _currentIncoming = incoming;
         var (generation, token) = _tokens.Begin();
-        return RunTransitionAsync(kind, incoming, generation, token, perfLabel);
+        return RunTransitionAsync(kind, incoming, generation, perfLabel, token);
     }
 
     private async Task RunTransitionAsync(
         ScreenTransitionKind kind,
         Control? incoming,
         int generation,
-        CancellationToken token,
-        string? perfLabel)
+        string? perfLabel,
+        CancellationToken token)
     {
         ActiveKind = kind;
         IsVisible = true;
@@ -179,8 +184,7 @@ public sealed class ScreenTransitionOverlay : Grid, IDisposable
                     _brushBand.Opacity = startBandOpacity * (1.0 - progress);
                     _bandTranslate.Y = -4.0 + 32.0 * progress;
 
-                    if (incomingTranslate is not null)
-                        incomingTranslate.Y = startIncomingY * (1.0 - progress);
+                    incomingTranslate?.Y = startIncomingY * (1.0 - progress);
                 },
                 token,
                 perfLabel ?? $"Screen:{kind}");

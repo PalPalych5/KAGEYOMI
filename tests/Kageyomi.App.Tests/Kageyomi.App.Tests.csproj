@@ -6,11 +6,28 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <ReactiveUIBindingUseInterceptors>false</ReactiveUIBindingUseInterceptors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="xunit.v3.mtp-v2" />
     <ProjectReference Include="..\..\src\Kageyomi.App\Kageyomi.App.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Kageyomi.App.Tests.Audio" />
+    <Using Include="Kageyomi.App.Tests.Battle" />
+    <Using Include="Kageyomi.App.Tests.Infrastructure" />
+    <Using Include="Kageyomi.App.Tests.Multiplayer" />
+    <Using Include="Kageyomi.App.Tests.Replay" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Kageyomi.Core.Actions" />
+    <Using Include="Kageyomi.Core.Common" />
+    <Using Include="Kageyomi.Core.Decisions" />
+    <Using Include="Kageyomi.Core.Results" />
+    <Using Include="Kageyomi.Core.Simulation" />
+    <Using Include="Kageyomi.Core.State" />
   </ItemGroup>
 </Project>

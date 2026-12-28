@@ -61,14 +61,13 @@ internal static class FighterAnimationResolver
         return result;
     }
 
-    // Низкоуровневые кадры демонстраций сохраняют прежний контракт.
-    // Новые клипы смогут передавать уже рассчитанный скелет в RenderFighter.
+    // Сохраняет контракт низкоуровневых кадров демонстраций;
+    // фазовые клипы передают уже рассчитанный скелет в ResolvedPose.
     public static SkeletonPose ResolvePose(in RenderFighter fighter)
     {
         if (fighter.ResolvedPose is { } resolved) return resolved;
         if (fighter.StepPose is { } step) return StepAnimation.ToSkeleton(in step);
-        return FighterPoses.Get(fighter.FromPose, fighter.Pose, fighter.PoseBlend,
-            fighter.WalkFrame, fighter.AnimationProgress);
+        return FighterPoses.Get(fighter.FromPose, fighter.Pose, fighter.PoseBlend);
     }
 
     private static double World(int value) => value / (double)SimulationConstants.UnitsPerWorldUnit;

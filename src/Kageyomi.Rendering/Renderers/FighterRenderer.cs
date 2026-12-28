@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
-using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Animation;
+using Kageyomi.Rendering.Geometry;
 using Kageyomi.Rendering.Models;
 
 namespace Kageyomi.Rendering.Renderers;
@@ -41,15 +41,15 @@ public sealed class FighterRenderer
         GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
         RadiusX = new RelativeScalar(0.5, RelativeUnit.Relative),
         RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
-        GradientStops = new GradientStops
-        {
+        GradientStops =
+        [
             new(Color.FromArgb(186, color.R, color.G, color.B), 0),
             new(Color.FromArgb(144, color.R, color.G, color.B), 0.22),
             new(Color.FromArgb(72, color.R, color.G, color.B), 0.48),
             new(Color.FromArgb(22, color.R, color.G, color.B), 0.72),
             new(Color.FromArgb(4, color.R, color.G, color.B), 0.90),
             new(Color.FromArgb(0, color.R, color.G, color.B), 1)
-        }
+        ]
     };
 
     internal readonly record struct GroundMarkerLayout(Point Center, double HalfWidth, double HalfHeight);
@@ -65,7 +65,7 @@ public sealed class FighterRenderer
         return new GroundMarkerLayout(center, MarkerHalfWidth * scale * spread, MarkerHalfHeight * scale);
     }
 
-    public void DrawGroundMarker(DrawingContext context, in CoordinateTransform transform,
+    public static void DrawGroundMarker(DrawingContext context, in CoordinateTransform transform,
         double x, double y, bool isPlayerOne)
     {
         if (!transform.IsValid)
@@ -85,25 +85,6 @@ public sealed class FighterRenderer
     // Не накапливаем историю: не более одной геометрии последней позы на игрока.
     private readonly PoseCache _playerOne = new();
     private readonly PoseCache _playerTwo = new();
-
-    public void Draw(
-        DrawingContext context,
-        in CoordinateTransform transform,
-        double x,
-        double y,
-        int facing,
-        FighterPoseKind poseKind,
-        FighterPoseKind fromPose,
-        double poseBlend,
-        int walkFrame,
-        double animationProgress,
-        bool isPlayerOne,
-        StepPose? stepPose = null)
-    {
-        var fighter = new RenderFighter(x, y, facing, poseKind, fromPose, poseBlend,
-            walkFrame, animationProgress) { StepPose = stepPose };
-        Draw(context, in transform, in fighter, isPlayerOne);
-    }
 
     internal void Draw(DrawingContext context, in CoordinateTransform transform,
         in RenderFighter fighter, bool isPlayerOne)
@@ -129,7 +110,7 @@ public sealed class FighterRenderer
             return;
 
         SkeletonPose pose = FighterAnimationResolver.ResolvePose(in fighter);
-        var geometry = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose, fighter.Headband);
+        var (Body, Headband) = (isPlayerOne ? _playerOne : _playerTwo).Get(in pose, fighter.Headband);
         Point origin = transform.ToScreen(fighter.X, fighter.Y);
         double scale = transform.Scale;
         int facing = fighter.Facing < 0 ? -1 : 1;
@@ -139,8 +120,8 @@ public sealed class FighterRenderer
         {
             // Цельный силуэт без обводки; единственный локальный цвет —
             // тканевая повязка, не контур лица или суставов.
-            context.DrawGeometry(body, null, geometry.Body);
-            context.DrawGeometry(headband, null, geometry.Headband);
+            context.DrawGeometry(body, null, Body);
+            context.DrawGeometry(headband, null, Headband);
         }
     }
 

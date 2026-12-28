@@ -5,21 +5,21 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kageyomi.App.Audio;
+using Kageyomi.App.Models;
 using Kageyomi.App.ViewModels;
 using Kageyomi.App.Views.Ui;
-using Avalonia.Controls;
-using Avalonia.Data.Converters;
 
 namespace Kageyomi.App.Views;
 
 public partial class BattleView : UserControl
 {
-    internal static bool EnableInputCoalescing { get; set; } = false;
     internal static bool EnableResizeGuard { get; set; } = true;
 
     private bool _confirmOnSpaceRelease;
@@ -27,12 +27,9 @@ public partial class BattleView : UserControl
     private IPointer? _cameraPointer;
     private double _cameraPointerX;
     private bool _cameraDragged;
-    private double _pendingPanDelta;
-    private double _pendingZoomDelta;
-    private double _pendingZoomX;
-    private bool _cameraFlushScheduled;
     private double _lastActionWidth = -1;
     private double _lastTileWidth = -1;
+    private bool _tooltipCloseQueued;
     private double _lastExpandedWidth = -1;
     private double _lastSuperWidth = -1;
     private string? _lastHudBreakpoint;
@@ -60,6 +57,7 @@ public partial class BattleView : UserControl
     public BattleView()
     {
         InitializeComponent();
+        DiPicker.ChoiceInvoked += (_, option) => OnDiChoice(option);
         BattleScene.EnvironmentLayers = SakuraArena.Layers;
         EnvironmentHost.Child = BattleScene.DetachEnvironment();
         AddHandler(KeyDownEvent, OnCancelKey, RoutingStrategies.Tunnel);
@@ -243,8 +241,7 @@ public partial class BattleView : UserControl
             ActiveRibbonSlot.TranslatePoint(new Point(0, 0), FrameAdvantageOverlay) is not { } anchor)
             return;
 
-        // Прозрачная область подсказки точно перекрывает ленту активного игрока
-        // без добавления второго мазка и без влияния на высоту HUD.
+        // Область подсказки перекрывает ленту активного игрока, не меняя высоту HUD.
         double width = Math.Max(1, ActiveRibbonSlot.Bounds.Width);
         double height = Math.Max(1, ActiveRibbonSlot.Bounds.Height);
         if (Math.Abs(FrameAdvantageSlot.Width - width) > 0.5)
@@ -259,12 +256,10 @@ public partial class BattleView : UserControl
 
     private void AttachBattleModel()
     {
-        if (_observedBattle is not null)
-            _observedBattle.PropertyChanged -= OnBattleViewModelPropertyChanged;
+        _observedBattle?.PropertyChanged -= OnBattleViewModelPropertyChanged;
 
         _observedBattle = DataContext as BattleViewModel;
-        if (_observedBattle is not null)
-            _observedBattle.PropertyChanged += OnBattleViewModelPropertyChanged;
+        _observedBattle?.PropertyChanged += OnBattleViewModelPropertyChanged;
 
         UpdateHistoryVisibility();
     }
@@ -292,7 +287,16 @@ public partial class BattleView : UserControl
             or nameof(BattleViewModel.IsMatchFinished)
             or nameof(BattleViewModel.TurnError))
         {
-            CloseTooltips();
+            if (!_tooltipCloseQueued)
+            {
+                _tooltipCloseQueued = true;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _tooltipCloseQueued = false;
+                    if (this.IsAttachedToVisualTree())
+                        CloseTooltips();
+                });
+            }
         }
     }
 
@@ -380,7 +384,7 @@ public partial class BattleView : UserControl
         }
     }
 
-    private void OnDiChoice(object? sender, Kageyomi.App.Models.SpatialOption option)
+    private void OnDiChoice(Kageyomi.App.Models.SpatialOption option)
     {
         if (DataContext is BattleViewModel battle && battle.IsDiAvailable)
             battle.DiSelection = option;
@@ -483,63 +487,12 @@ public partial class BattleView : UserControl
 
     private void ResetCameraAndPendingInput()
     {
-        _pendingPanDelta = 0;
-        _pendingZoomDelta = 0;
         BattleScene.ResetCamera();
     }
 
-    private void QueueCameraPan(double delta)
-    {
-        if (!EnableInputCoalescing)
-        {
-            BattleScene.PanBy(delta);
-            return;
-        }
-        _pendingPanDelta += delta;
-        ScheduleCameraFlush();
-    }
+    private void QueueCameraPan(double delta) => BattleScene.PanBy(delta);
 
-    private void QueueCameraZoom(double wheelDelta, double viewportX)
-    {
-        if (!EnableInputCoalescing)
-        {
-            BattleScene.ZoomAt(wheelDelta, viewportX);
-            return;
-        }
-        _pendingZoomDelta += wheelDelta;
-        _pendingZoomX = viewportX;
-        ScheduleCameraFlush();
-    }
-
-    private void ScheduleCameraFlush()
-    {
-        if (_cameraFlushScheduled)
-            return;
-
-        if (TopLevel.GetTopLevel(this) is not { } topLevel)
-        {
-            FlushPendingCameraInput();
-            return;
-        }
-
-        _cameraFlushScheduled = true;
-        topLevel.RequestAnimationFrame(_ => FlushPendingCameraInput());
-    }
-
-    private void FlushPendingCameraInput()
-    {
-        _cameraFlushScheduled = false;
-        var pan = _pendingPanDelta;
-        var zoom = _pendingZoomDelta;
-        var zoomX = _pendingZoomX;
-        _pendingPanDelta = 0;
-        _pendingZoomDelta = 0;
-
-        if (zoom != 0)
-            BattleScene.ZoomAt(zoom, zoomX);
-        if (pan != 0)
-            BattleScene.PanBy(pan);
-    }
+    private void QueueCameraZoom(double wheelDelta, double viewportX) => BattleScene.ZoomAt(wheelDelta, viewportX);
 
     private void OnCancelKey(object? sender, KeyEventArgs e)
     {
@@ -557,9 +510,7 @@ public partial class BattleView : UserControl
 
         UiAudio.Request(this, AudioUiCue.Back);
         var closedTooltip = CloseTooltips();
-        if (DataContext is BattleViewModel battle && battle.CancelCurrentSelection())
-            Focus();
-        else if (!closedTooltip)
+        if (!closedTooltip)
             MenuRequested?.Invoke(this, e);
 
         e.Handled = true;
@@ -618,8 +569,7 @@ public partial class BattleView : UserControl
         if (source is not Visual sourceVisual)
             return;
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        if (focused is null || ReferenceEquals(focused, this))
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused || ReferenceEquals(focused, this))
             return;
         if (!ReferenceEquals(focused, sourceVisual) && !focused.IsVisualAncestorOf(sourceVisual))
             return;
@@ -711,13 +661,13 @@ public partial class BattleView : UserControl
         var (_, translate) = UiMotion.EnsureMotionTransform(ActionLayout, RelativePoint.TopLeft);
         ActionLayout.Opacity = 0.0;
         translate.Y = 5.0;
-        _ = RunActionLayoutRevealAsync(generation, token, translate);
+        _ = RunActionLayoutRevealAsync(generation, translate, token);
     }
 
     private async System.Threading.Tasks.Task RunActionLayoutRevealAsync(
         int generation,
-        System.Threading.CancellationToken token,
-        Avalonia.Media.TranslateTransform translate)
+        Avalonia.Media.TranslateTransform translate,
+        System.Threading.CancellationToken token)
     {
         try
         {

@@ -10,7 +10,6 @@ using ReactiveUI;
 
 namespace Kageyomi.App.ViewModels;
 
-/// <summary>Этап LAN-экрана: редактирование, ожидание хоста, подключение гостя или ошибка.</summary>
 public enum LanSetupPhase
 {
     Editing,
@@ -25,7 +24,7 @@ public enum LanSetupPhase
 /// основное действие недоступно, и экран ничего не имитирует. Ожидание, подключение,
 /// отмена и ошибка являются реальными состояниями ожидания коннектора.
 /// </summary>
-public sealed class LanSetupViewModel : ViewModelBase
+public class LanSetupViewModel : ReactiveObject
 {
     internal const string DefaultFailureDetail = "Соединение не установлено. Попробуйте ещё раз.";
 
@@ -54,7 +53,7 @@ public sealed class LanSetupViewModel : ViewModelBase
 
     /// <param name="mode">Создание матча (Host) или подключение к хосту (Join).</param>
     /// <param name="connector">
-    /// Контракт будущей сетевой сессии Issue #35. Пока он не передан, основное действие
+    /// Контракт сетевого подключения. Пока он не передан, основное действие
     /// недоступно: ожидание и подключение не изображаются без реального транспорта.
     /// </param>
     /// <param name="localAddressProvider">
@@ -105,16 +104,12 @@ public sealed class LanSetupViewModel : ViewModelBase
 
     public bool IsJoin => Mode == LanSetupMode.Join;
 
-    /// <summary>Заголовок экрана: «Создать матч» для хоста или «Подключиться» для гостя.</summary>
     public string Title => _title;
 
-    /// <summary>Подпись основного действия в состоянии редактирования.</summary>
     public string ActionLabel => _actionLabel;
 
-    /// <summary>Краткое пояснение только для хоста; у гостя заголовок сам задаёт действие.</summary>
     public string Subtitle => _subtitle;
 
-    /// <summary>Имя по умолчанию для текущего режима: «Игрок 1» (Host) или «Игрок 2» (Join).</summary>
     public string DefaultPlayerName => _defaultPlayerName;
 
     public LanSetupPhase Phase => _phase;
@@ -129,16 +124,12 @@ public sealed class LanSetupViewModel : ViewModelBase
 
     public bool IsBusy => IsWaitingForOpponent || IsConnecting;
 
-    /// <summary>Поля и основное действие формы видны в редактировании и после ошибки.</summary>
     public bool IsEditingFormVisible => !IsBusy;
 
-    /// <summary>Подпись основной кнопки: действие формы либо «Отменить» во время операции.</summary>
     public string PrimaryActionLabel => IsBusy ? "Отменить" : _actionLabel;
 
-    /// <summary>«Назад» недоступно на время ожидания/подключения — сначала отмена.</summary>
     public bool CanGoBack => !IsBusy;
 
-    /// <summary>Заголовок состояния ожидания/подключения для центральной области.</summary>
     public string StatusTitle => _phase switch
     {
         LanSetupPhase.WaitingForOpponent => "Ожидание соперника",
@@ -146,7 +137,6 @@ public sealed class LanSetupViewModel : ViewModelBase
         _ => string.Empty
     };
 
-    /// <summary>Функциональная деталь состояния: порт хоста или адрес и порт подключения.</summary>
     public string StatusDetail => _phase switch
     {
         LanSetupPhase.WaitingForOpponent when _activeSettings is not null =>
@@ -156,15 +146,12 @@ public sealed class LanSetupViewModel : ViewModelBase
         _ => string.Empty
     };
 
-    /// <summary>Заголовок ошибки соединения; пустая строка вне состояния ошибки.</summary>
     public string ErrorTitle => IsFailed
         ? IsHost ? "Не удалось создать матч" : "Не удалось подключиться"
         : string.Empty;
 
-    /// <summary>Понятная причина ошибки, предоставленная коннектором, либо нейтральный текст.</summary>
     public string ErrorDetail => IsFailed ? _errorDetail ?? DefaultFailureDetail : string.Empty;
 
-    /// <summary>Введённое имя бойца. Пустая строка допустима и заменяется именем по умолчанию.</summary>
     public string PlayerName
     {
         get => _playerName;
@@ -179,7 +166,6 @@ public sealed class LanSetupViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Порт в виде строки: проверяется как целое число 1..65535. По умолчанию «7777».</summary>
     public string PortText
     {
         get => _portText;
@@ -195,10 +181,7 @@ public sealed class LanSetupViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// IPv4-адрес компьютера-хоста. Используется только в режиме Join; в режиме Host
-    /// поле скрыто и не требуется. По умолчанию пусто.
-    /// </summary>
+    /// <summary>IPv4-адрес хоста (только для режима Join).</summary>
     public string HostAddress
     {
         get => _hostAddress;
@@ -220,21 +203,13 @@ public sealed class LanSetupViewModel : ViewModelBase
     /// </summary>
     public string EffectivePlayerName => LanSetupRules.NormalizePlayerName(_playerName, _defaultPlayerName);
 
-    /// <summary>Ошибка порта или null.</summary>
-    public string? PortError
-    {
-        get
-        {
-            LanSetupRules.TryParsePort(_portText, out _, out var error);
-            return error;
-        }
-    }
+    public string? PortError =>
+        LanSetupRules.TryParsePort(_portText, out _, out var error) ? null : error;
 
     public bool HasPortError => PortError is not null;
 
     public bool ShowPortError => HasPortError && _portTouched;
 
-    /// <summary>Проверенный порт или null, пока ввод некорректен.</summary>
     public int? ParsedPort => LanSetupRules.TryParsePort(_portText, out var port, out _) ? port : null;
 
     /// <summary>
@@ -263,7 +238,7 @@ public sealed class LanSetupViewModel : ViewModelBase
         get
         {
             if (!IsHost)
-                return Array.Empty<LanAddressOption>();
+                return [];
 
             if (_cachedAddressOptions is null)
                 LoadAddressOptions();
@@ -274,27 +249,20 @@ public sealed class LanSetupViewModel : ViewModelBase
 
     public bool HasLocalAddresses => IsHost && AddressOptions.Count > 0;
 
-    /// <summary>Сообщение, если не найден ни один подходящий физический интерфейс.</summary>
     public string NoSuitableInterfaceMessage =>
         IsHost && !HasLocalAddresses
             ? "Подходящий сетевой интерфейс не найден. Проверьте подключение к Wi‑Fi или Ethernet. Для игры на одном ПК введите 127.0.0.1 на экране подключения."
             : string.Empty;
 
-    /// <summary>Заголовок правого блока адресов с согласованием числа.</summary>
     public string AddressSectionTitle =>
         IsHost && AddressOptions.Count == 1
             ? "Адрес для подключения"
             : "Адреса для подключения";
 
-    /// <summary>Строковое представление адресов для диагностики и совместимости.</summary>
     public IReadOnlyList<string> LocalAddresses => IsHost
         ? AddressOptions.Select(option => option.Address).ToArray()
-        : Array.Empty<string>();
+        : [];
 
-    /// <summary>
-    /// Перечитывает список физических сетевых интерфейсов (например, после подключения
-    /// кабеля или смены Wi‑Fi).
-    /// </summary>
     public void RefreshLocalAddresses()
     {
         if (!IsHost)
@@ -314,7 +282,6 @@ public sealed class LanSetupViewModel : ViewModelBase
     /// </summary>
     public bool CanStart => _connector is not null && !IsBusy && ValidationMessage is null;
 
-    /// <summary>Основная кнопка: запуск/повтор при корректном вводе либо отмена операции.</summary>
     public bool CanUsePrimaryAction => IsBusy || CanStart;
 
     /// <summary>
@@ -345,7 +312,6 @@ public sealed class LanSetupViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ShowAddressError));
     }
 
-    /// <summary>Показывает ошибки проверяемых полей, когда пользователь попытался отправить форму.</summary>
     public void MarkAllFieldsTouched()
     {
         var changed = !_portTouched || !_addressTouched;
@@ -408,8 +374,9 @@ public sealed class LanSetupViewModel : ViewModelBase
             if (write is not null)
                 await write.ConfigureAwait(true);
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Trace.TraceWarning($"Failed to copy LAN address: {error.Message}");
             return false;
         }
 
@@ -438,15 +405,14 @@ public sealed class LanSetupViewModel : ViewModelBase
         {
             provided = _localAddressProvider?.Invoke();
         }
-        catch (Exception)
+        catch (Exception error)
         {
             // Сбой поставщика адресов — вспомогательной информации — не должен ронять экран.
+            Trace.TraceWarning($"Failed to enumerate local LAN addresses: {error.Message}");
             provided = null;
         }
 
-        _cachedAddressOptions = LanSetupRules.NormalizeLocalAddressCandidates(provided)
-            .Select(candidate => new LanAddressOption(candidate))
-            .ToArray();
+        _cachedAddressOptions = [.. LanSetupRules.NormalizeLocalAddressCandidates(provided).Select(candidate => new LanAddressOption(candidate))];
     }
 
     /// <summary>
@@ -499,6 +465,9 @@ public sealed class LanSetupViewModel : ViewModelBase
         }
         catch (Exception error)
         {
+            if (error is not LanConnectionException)
+                Trace.TraceWarning($"LAN connection failed unexpectedly: {error.Message}");
+
             if (!request.IsCancellationRequested && ReferenceEquals(_connectionRequest, request))
             {
                 var detail = error is LanConnectionException ? error.Message.Trim() : DefaultFailureDetail;
@@ -546,7 +515,14 @@ public sealed class LanSetupViewModel : ViewModelBase
         if (_preparedSettings is not null)
             PreparedSettings = null;
 
-        pending?.Cancel();
+        try
+        {
+            pending?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Запрос уже завершился и освободился в другом потоке.
+        }
         SetPhase(LanSetupPhase.Editing);
     }
 

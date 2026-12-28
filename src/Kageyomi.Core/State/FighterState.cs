@@ -1,13 +1,13 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.State
 {
    public sealed class ComboState
    {
       public int HitCount { get; set; }
       public int DamageScalingMilli { get; set; } = SimulationConstants.UnitsPerWorldUnit;
 
-      public ComboState Clone() => new() // Это для прогнозирования.
+      public ComboState Clone() => new()
       {
          HitCount = HitCount,
          DamageScalingMilli = DamageScalingMilli
@@ -37,8 +37,7 @@ namespace Kageyomi.Core
       public IntVector2 Velocity { get; set; } = IntVector2.Zero;
 
       /// <summary>
-      /// Фактическое смещение бойца за последний симулированный кадр
-      /// после учёта границ арены и pushbox-отталкивания.
+      /// Фактическое смещение бойца за последний симулированный кадр (после ограничений арены и pushbox).
       /// </summary>
       public IntVector2 FrameDisplacement { get; set; } = IntVector2.Zero;
       public FacingDirection Facing { get; set; } = FacingDirection.Right;
@@ -92,7 +91,7 @@ namespace Kageyomi.Core
       public bool HasPendingHitReaction { get; set; }
       public bool HasPendingHitCancel { get; set; }
       public ComboState Combo { get; set; } = new();
-      public HashSet<PlayerId> AttackHitRegistry { get; set; } = new();
+      public HashSet<PlayerId> AttackHitRegistry { get; set; } = [];
 
       public bool IsReadyForNewMove =>
           CurrentMoveId is null &&
@@ -105,6 +104,21 @@ namespace Kageyomi.Core
           BlockstunFrames <= 0 &&
           IsKnockedDown &&
           KnockdownFrames <= 0;
+
+      public void ClearActiveMove()
+      {
+         CurrentMoveId = null;
+         MoveFrame = 0;
+         MovePhase = MovePhase.None;
+         CurrentMoveDirection = MoveDirection.Neutral;
+         CurrentMoveIntensity = MoveIntensity.Medium;
+         IsFreeCancelArmed = false;
+         FreeCancelOfferedInCurrentWindow = false;
+         HasPendingHitCancel = false;
+         InvulnerabilityFrames = 0;
+         BlockStartedFrame = null;
+         AttackHitRegistry.Clear();
+      }
 
       public FighterState Clone() => new()
       {
@@ -140,7 +154,7 @@ namespace Kageyomi.Core
          HasPendingHitReaction = HasPendingHitReaction,
          HasPendingHitCancel = HasPendingHitCancel,
          Combo = Combo.Clone(),
-         AttackHitRegistry = new HashSet<PlayerId>(AttackHitRegistry),
+         AttackHitRegistry = [with(AttackHitRegistry)],
          FrameDisplacement = FrameDisplacement,
       };
    }

@@ -29,7 +29,7 @@ namespace Kageyomi.App.Views.Screens;
 public partial class LanSetupView : UserControl
 {
     private static readonly TimeSpan CopyFeedbackLifetime = TimeSpan.FromSeconds(2);
-    private readonly UiMotion.TransitionTokenSource _pulseTokens = new();
+    private UiMotion.TransitionTokenSource _pulseTokens = new();
     private DispatcherTimer? _copyFeedbackTimer;
     private TextBox[]? _inputFields;
     private LanSetupViewModel? _observedModel;
@@ -106,6 +106,8 @@ public partial class LanSetupView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         StopStatusPulse();
+        _pulseTokens.Dispose();
+        _pulseTokens = new();
         DetachModel();
         _copyFeedbackTimer?.Stop();
         _copyFeedbackTimer = null;
@@ -125,18 +127,16 @@ public partial class LanSetupView : UserControl
 
         DetachModel();
         _observedModel = next;
-        if (_observedModel is not null)
-            _observedModel.PropertyChanged += OnModelPropertyChanged;
+        _observedModel?.PropertyChanged += OnModelPropertyChanged;
         UpdateStatusPulse();
     }
 
     private void DetachModel()
     {
-        if (_observedModel is not null)
-        {
-            _observedModel.PropertyChanged -= OnModelPropertyChanged;
-            _observedModel = null;
-        }
+        _copyFeedbackTimer?.Stop();
+        _copyFeedbackTimer = null;
+        _observedModel?.PropertyChanged -= OnModelPropertyChanged;
+        _observedModel = null;
     }
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -175,10 +175,8 @@ public partial class LanSetupView : UserControl
     private void StopStatusPulse()
     {
         _pulseTokens.Cancel();
-        if (HostWaitingTitle is not null)
-            HostWaitingTitle.Opacity = 1.0;
-        if (JoinConnectingTitle is not null)
-            JoinConnectingTitle.Opacity = 1.0;
+        HostWaitingTitle?.Opacity = 1.0;
+        JoinConnectingTitle?.Opacity = 1.0;
     }
 
     private void ApplyResponsiveMetrics()
@@ -227,9 +225,9 @@ public partial class LanSetupView : UserControl
         ContentGrid.Margin = new Thickness(m.HorizontalMargin, m.TopMargin, m.HorizontalMargin, m.BottomMargin);
 
         HostContent.Width = m.HostContentWidth;
-        HostContent.ColumnDefinitions = new ColumnDefinitions(string.Create(
+        HostContent.ColumnDefinitions = [with(string.Create(
             CultureInfo.InvariantCulture,
-            $"{m.FormWidth:0.##},{m.ColumnGap:0.##},*"));
+            $"{m.FormWidth:0.##},{m.ColumnGap:0.##},*"))];
         JoinContent.Width = m.JoinWidth;
         AddressScroll.Width = m.AddressWidth;
         PageSubtitle.MaxWidth = m.AddressWidth;
@@ -402,22 +400,29 @@ public partial class LanSetupView : UserControl
 
     private async void OnCopyAddressClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: LanAddressOption option } ||
-            DataContext is not LanSetupViewModel model)
-            return;
-
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is null)
-            return;
-
-        var copied = await model.CopyAddressAsync(option.Address, async text =>
+        try
         {
-            var operation = clipboard.SetTextAsync(text);
-            if (operation is not null)
-                await operation;
-        });
-        if (copied)
-            BeginCopyFeedback(model);
+            if (sender is not Button { DataContext: LanAddressOption option } ||
+                DataContext is not LanSetupViewModel model)
+                return;
+
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is null)
+                return;
+
+            var copied = await model.CopyAddressAsync(option.Address, async text =>
+            {
+                var operation = clipboard.SetTextAsync(text);
+                if (operation is not null)
+                    await operation;
+            });
+            if (copied && ReferenceEquals(DataContext, model))
+                BeginCopyFeedback(model);
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError($"Copy address click failed: {error}");
+        }
     }
 
     private void OnRefreshAddressesClick(object? sender, RoutedEventArgs e)
@@ -443,13 +448,27 @@ public partial class LanSetupView : UserControl
 
     private async void OnPrimaryClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is LanSetupViewModel model)
-            await model.SubmitPrimaryAsync();
+        try
+        {
+            if (DataContext is LanSetupViewModel model)
+                await model.SubmitPrimaryAsync();
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError($"LAN primary action failed: {error}");
+        }
     }
 
-    private async Task SubmitFromKeyboardAsync(LanSetupViewModel model)
+    private static async Task SubmitFromKeyboardAsync(LanSetupViewModel model)
     {
-        await model.SubmitPrimaryAsync();
+        try
+        {
+            await model.SubmitPrimaryAsync();
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError($"LAN keyboard submit failed: {error}");
+        }
     }
 
     private void OnBackClick(object? sender, RoutedEventArgs e) =>

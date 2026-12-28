@@ -4,7 +4,7 @@ using Kageyomi.Core;
 
 namespace Kageyomi.App.Models;
 
-/// <summary>Цветовой акцент блока руководства. Цвет участвует только в пояснении механик.</summary>
+/// <summary>Цветовой акцент руководства; используется только в пояснении механик.</summary>
 public enum GuideAccent
 {
     Ink,
@@ -12,51 +12,39 @@ public enum GuideAccent
     Vermilion
 }
 
-/// <summary>Базовый тип содержательного блока раздела.</summary>
 public abstract record GuideBlock;
 
-/// <summary>Обычный абзац руководства.</summary>
 public sealed record GuideParagraph(string Text) : GuideBlock;
 
-/// <summary>Подзаголовок внутри раздела.</summary>
 public sealed record GuideSubheading(string Text) : GuideBlock;
 
-/// <summary>Пункт списка правил: короткий лид и продолжение.</summary>
 public sealed record GuideBullet(string Lead, string Text)
 {
     public string FullText => string.IsNullOrWhiteSpace(Lead) ? Text : $"{Lead} — {Text}";
 }
 
-/// <summary>Список правил или особенностей взаимодействия.</summary>
 public sealed record GuideBulletList(IReadOnlyList<GuideBullet> Items) : GuideBlock;
 
-/// <summary>Строка действия: существующая пиктограмма, название, пояснение и числовые характеристики.</summary>
 public sealed record GuideAction(string IconKey, string Name, string Summary, string Meta);
 
-/// <summary>Группа действий одного назначения.</summary>
 public sealed record GuideActionGroup(IReadOnlyList<GuideAction> Items) : GuideBlock;
 
-/// <summary>Шаг программной схемы игрового цикла.</summary>
 public sealed record GuideCycleStep(string Number, string Title, string Text);
 
-/// <summary>Компактная схема цикла «остановка — выбор — подтверждение — розыгрыш».</summary>
 public sealed record GuideCycleDiagram(string Caption, IReadOnlyList<GuideCycleStep> Steps) : GuideBlock;
 
-/// <summary>Фаза приёма для диаграммы «Подготовка / Активная фаза / Восстановление».</summary>
 public sealed record GuidePhase(string Name, string EnglishName, string Text, GuideAccent Accent)
 {
     public bool IsAzure => Accent == GuideAccent.Azure;
     public bool IsVermilion => Accent == GuideAccent.Vermilion;
 }
 
-/// <summary>Программно собранная диаграмма фаз и контактных областей.</summary>
 public sealed record GuidePhaseDiagram(
     string Caption,
     string SupportLine,
     IReadOnlyList<GuidePhase> Phases,
     string Hint) : GuideBlock;
 
-/// <summary>Индикатор ресурса с экрана боя и его пояснение.</summary>
 public sealed record GuideResourceItem(
     InkGauge Gauge,
     bool Red,
@@ -68,34 +56,26 @@ public sealed record GuideResourceItem(
     string Reading,
     string Text);
 
-/// <summary>Набор переиспользуемых индикаторов ресурсов.</summary>
 public sealed record GuideResourceBoard(
     string Caption,
     IReadOnlyList<GuideResourceItem> Items,
     string Footnote) : GuideBlock;
 
-/// <summary>Поле наглядного примера панели прогноза.</summary>
 public sealed record GuideForecastField(string Label, string Value);
 
-/// <summary>Схема возможностей прогноза без выдуманного результата расчёта.</summary>
 public sealed record GuideForecastExample(
     string Caption,
     IReadOnlyList<GuideForecastField> Fields,
     string Footnote) : GuideBlock;
 
-/// <summary>Лента кадров повтора: подписи меток и пояснение.</summary>
 public sealed record GuideReplayStrip(string Caption, IReadOnlyList<string> Marks, string Text) : GuideBlock;
 
-/// <summary>Строка таблицы управления.</summary>
 public sealed record GuideControlRow(string Input, string Action);
 
-/// <summary>Группа управления для одного контекста.</summary>
 public sealed record GuideControlGroup(string Title, IReadOnlyList<GuideControlRow> Rows);
 
-/// <summary>Компактная таблица способов управления игрой.</summary>
 public sealed record GuideControlsTable(IReadOnlyList<GuideControlGroup> Groups) : GuideBlock;
 
-/// <summary>Раздел руководства: внутренний стабильный ключ, название, лид и редактируемые блоки.</summary>
 public sealed record HowToPlaySection(
     string Number,
     string Title,
@@ -109,12 +89,7 @@ public sealed record HowToPlaySection(
     public string Heading => Title;
 }
 
-/// <summary>
-/// Содержимое экрана «Как играть» для завершённой версии KAGEYOMI.
-/// Материал описывает утверждённые правила и возможности игры с точки зрения игрока;
-/// сведения о состоянии разработки, внутренних подсистемах и будущих подключениях
-/// в пользовательский текст не входят.
-/// </summary>
+/// <summary>Содержимое экрана «Как играть» с точки зрения игрока, без сведений о разработке.</summary>
 public static class HowToPlayContent
 {
     public const string ScreenTitle = "Как играть";

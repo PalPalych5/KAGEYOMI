@@ -2,13 +2,12 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Multiplayer;
 
 /// <summary>
 /// Единый контракт игровой сессии для локального и сетевого боя.
-/// Позволяет <c>BattleViewModel</c> использовать общий интерфейс выбора действий,
-/// воспроизведения кадров и обработки завершения матча без дублирования логики.
 /// </summary>
 internal interface IBattleSession : IAsyncDisposable
 {
@@ -35,6 +34,7 @@ internal interface IBattleSession : IAsyncDisposable
     bool OpponentRematchRequested { get; }
     bool IsDisconnected { get; }
     string? DisconnectReason { get; }
+    DisconnectKind DisconnectKind { get; }
 
     Task<ValidationResult> SubmitChoiceAsync(
         int turnIndex,
@@ -45,7 +45,7 @@ internal interface IBattleSession : IAsyncDisposable
 
     bool AcceptHandoff();
 
-    Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default);
+    Task<ResolvedTurn> ResolveAsync(CancellationToken cancellationToken = default);
 
     Task RequestRematchAsync(CancellationToken cancellationToken = default);
 
@@ -55,23 +55,25 @@ internal interface IBattleSession : IAsyncDisposable
 
     /// <summary>
     /// Возвращает изолированную копию публичного <see cref="GameState"/> без скрытых
-    /// решений соперника (точка расширения для прогнозирования, Issue #40).
+    /// решений соперника для расчёта прогноза.
     /// </summary>
     GameState? GetPublicStateCopy();
+
+    private static readonly SimulationEngine DefaultSimulator = new();
 
     /// <summary>
     /// Считает прогноз по переданной изолированной копии публичного состояния.
     /// Сетевой режим использует стандартный Core; локальный — симулятор своей сессии.
     /// </summary>
-    PredictionResult Predict(PredictionRequest request) => new SimulationEngine().Predict(request);
+    PredictionResult Predict(PredictionRequest request) => DefaultSimulator.Predict(request);
 
     /// <summary>
-    /// Возвращает копию истории матча для повтора и проверки синхронизации (Issue #41).
+    /// Возвращает копию истории матча для повтора и проверки синхронизации.
     /// </summary>
     MatchRecord? GetMatchRecordCopy();
 
     event Action? StateChanged;
-    event Action<ResolvedMatchTurn>? TurnResolved;
+    event Action<ResolvedTurn>? TurnResolved;
     event Action<string>? ChoiceRejected;
     event Action? MatchReset;
     event Action<string>? Disconnected;

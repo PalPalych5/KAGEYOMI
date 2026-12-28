@@ -25,7 +25,6 @@ public sealed record BattleHistoryEntry(
 
     public string ConsequenceLabel => string.IsNullOrWhiteSpace(Consequence) ? string.Empty : $"\u00b7 {Consequence}";
 
-    /// <summary>Приём и последствие для компактной строки хроники через пробел.</summary>
     public string CompactDetailText => string.Join(" ", new[]
     {
         EventText,
@@ -56,7 +55,7 @@ internal static class BattleHistoryFormatter
         int limit = DefaultEntryLimit)
     {
         if (events.Count == 0 || limit <= 0)
-            return Array.Empty<BattleHistoryEntry>();
+            return [];
 
         var names = new Dictionary<PlayerId, string>
         {
@@ -84,7 +83,7 @@ internal static class BattleHistoryFormatter
             entries = SelectRecent(entries, limit);
 
         if (entries.Count == 0)
-            return Array.Empty<BattleHistoryEntry>();
+            return [];
 
         var result = entries.Select(candidate => candidate.Entry).ToList();
         for (int i = 0; i < result.Count; i++)
@@ -114,7 +113,7 @@ internal static class BattleHistoryFormatter
         }
 
         selectedIndices.Sort();
-        return selectedIndices.Select(index => candidates[index]).ToList();
+        return [.. selectedIndices.Select(index => candidates[index])];
     }
 
     private static void AppendFrameEntries(

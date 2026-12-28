@@ -25,8 +25,8 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
     private readonly int _bufferMilliseconds;
     private readonly int _waitTimeoutMilliseconds;
     private readonly int _shutdownTimeoutMilliseconds;
-    private readonly object _stateGate = new();
-    private readonly object _nativeGate = new();
+    private readonly Lock _stateGate = new();
+    private readonly Lock _nativeGate = new();
     private static readonly int WaveHeaderSize = Marshal.SizeOf<WaveOutHeader>();
 
     private enum LifecycleState
@@ -64,14 +64,10 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         int shutdownTimeoutMilliseconds = DefaultShutdownTimeoutMilliseconds)
     {
         ArgumentNullException.ThrowIfNull(native);
-        if (bufferCount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(bufferCount));
-        if (bufferMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(bufferMilliseconds));
-        if (waitTimeoutMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(waitTimeoutMilliseconds));
-        if (shutdownTimeoutMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(shutdownTimeoutMilliseconds));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferCount);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitTimeoutMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shutdownTimeoutMilliseconds);
 
         _native = native;
         _platformSupported = platformSupported;
@@ -88,7 +84,7 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
             lock (_stateGate)
             {
                 return _state == LifecycleState.Running &&
-                       _session is { Running: true, Thread: { IsAlive: true } };
+                       _session is { Running: true, Thread.IsAlive: true };
             }
         }
     }
@@ -166,7 +162,7 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
 
     private bool IsRunningLocked() =>
         _state == LifecycleState.Running &&
-        _session is { Running: true, Thread: { IsAlive: true } };
+        _session is { Running: true, Thread.IsAlive: true };
 
     private DeviceSession? TryOpenSession(IAudioSampleSource source, AudioFormat format)
     {
@@ -186,8 +182,13 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
 
         uint result;
         IntPtr handle = IntPtr.Zero;
+        bool handleRefAdded = false;
         try
         {
+            // Удерживаем refcount SafeWaitHandle на всё время жизни нативной сессии waveOut,
+            // чтобы нативный драйвер не получил освобождённый дескриптор события.
+            bufferDone.SafeWaitHandle.DangerousAddRef(ref handleRefAdded);
+            session.BufferDoneHandleRefAdded = handleRefAdded;
             result = _native.WaveOutOpen(
                 out handle,
                 WaveOutNativeConstants.WaveMapper,
@@ -221,7 +222,16 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
             {
                 var data = new short[samplesPerBuffer];
                 var dataHandle = GCHandle.Alloc(data, GCHandleType.Pinned);
-                var headerPtr = Marshal.AllocHGlobal(WaveHeaderSize);
+                IntPtr headerPtr;
+                try
+                {
+                    headerPtr = Marshal.AllocHGlobal(WaveHeaderSize);
+                }
+                catch
+                {
+                    dataHandle.Free();
+                    throw;
+                }
                 slots[i] = new BufferSlot(data, dataHandle, headerPtr);
             }
         }
@@ -252,6 +262,11 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
 
     private void ReleaseOpenFailure(DeviceSession session)
     {
+        if (session.BufferDoneHandleRefAdded && session.BufferDone is not null)
+        {
+            session.BufferDoneHandleRefAdded = false;
+            session.BufferDone.SafeWaitHandle.DangerousRelease();
+        }
         session.BufferDone?.Dispose();
         session.BufferDone = null;
         session.Source = null;
@@ -532,8 +547,7 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
                 _disposed = true;
             }
             session = _session;
-            if (session is not null)
-                session.Running = false;
+            session?.Running = false;
             if (alreadyDisposed && session is null)
                 return;
         }
@@ -653,6 +667,12 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
                     session.Slots = null;
                 }
 
+                if (session.BufferDoneHandleRefAdded && session.BufferDone is not null)
+                {
+                    session.BufferDoneHandleRefAdded = false;
+                    session.BufferDone.SafeWaitHandle.DangerousRelease();
+                }
+
                 session.BufferDone?.Dispose();
                 session.BufferDone = null;
                 session.Source = null;
@@ -678,18 +698,12 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         }
     }
 
-    private sealed class DeviceSession
+    private sealed class DeviceSession(IAudioSampleSource source)
     {
-        public DeviceSession(IAudioSampleSource source)
-        {
-            Source = source;
-            BufferDone = new AutoResetEvent(false);
-            Cancellation = new CancellationTokenSource();
-        }
-
-        public IAudioSampleSource? Source;
-        public AutoResetEvent? BufferDone;
-        public CancellationTokenSource Cancellation;
+        public IAudioSampleSource? Source = source;
+        public AutoResetEvent? BufferDone = new(false);
+        public bool BufferDoneHandleRefAdded;
+        public CancellationTokenSource Cancellation = new();
         public IntPtr DeviceHandle;
         public BufferSlot?[]? Slots;
         public Thread? Thread;
@@ -698,25 +712,25 @@ internal sealed class WaveOutAudioOutput : IAudioOutput
         public volatile bool CleanupReleased;
     }
 
-    private sealed class BufferSlot : IDisposable
+    private sealed class BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr) : IDisposable
     {
-        public BufferSlot(short[] data, GCHandle dataHandle, IntPtr headerPtr)
-        {
-            Data = data;
-            DataHandle = dataHandle;
-            HeaderPtr = headerPtr;
-        }
+        private IntPtr _headerPtr = headerPtr;
+        private int _disposed;
 
-        public short[] Data { get; }
-        public GCHandle DataHandle { get; }
-        public IntPtr HeaderPtr { get; }
+        public short[] Data { get; } = data;
+        public GCHandle DataHandle { get; } = dataHandle;
+        public IntPtr HeaderPtr => Volatile.Read(ref _headerPtr);
         public bool Prepared;
         public bool Queued;
 
         public void Dispose()
         {
-            if (HeaderPtr != IntPtr.Zero)
-                Marshal.FreeHGlobal(HeaderPtr);
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
+            var ptr = Interlocked.Exchange(ref _headerPtr, IntPtr.Zero);
+            if (ptr != IntPtr.Zero)
+                Marshal.FreeHGlobal(ptr);
             if (DataHandle.IsAllocated)
                 DataHandle.Free();
         }

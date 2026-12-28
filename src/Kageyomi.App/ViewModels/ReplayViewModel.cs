@@ -10,7 +10,7 @@ using ReactiveUI;
 namespace Kageyomi.App.ViewModels;
 
 /// <summary>Модель экрана повтора. Не управляет состоянием сыгранного матча.</summary>
-public sealed class ReplayViewModel : ViewModelBase
+public class ReplayViewModel : ReactiveObject
 {
     private readonly ReplayPresentation _replay;
     private ReplayPresentationFrame _current;
@@ -18,7 +18,7 @@ public sealed class ReplayViewModel : ViewModelBase
     private readonly int[] _eventCountByPosition;
     private int _displayedEventCount = -1;
     private bool _notifiedPlaying;
-    private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
+    private IReadOnlyList<BattleHistoryEntry> _battleHistory = [];
     private string _eventText = string.Empty;
 
     /// <summary>Каждый реально продвинутый кадр повтора, строго по порядку (включая промежуточные при 2×).</summary>
@@ -41,7 +41,7 @@ public sealed class ReplayViewModel : ViewModelBase
             events.AddRange(record.FrameSnapshots[i].Events);
             _eventCountByPosition[i] = events.Count;
         }
-        _events = events.ToArray();
+        _events = [.. events];
         UpdateChronicle();
     }
 

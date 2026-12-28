@@ -21,19 +21,17 @@ public readonly struct CoordinateTransform
     // ограничивает масштаб по видимости обоих бойцов.
     public const double MaxZoom = 2.4;
 
-    // Мировые параметры арены.
     public double WorldLeft { get; }
     public double WorldRight { get; }
     public double WorldFloorY { get; }
 
     // Опорная высота представления в Rendering (не физический потолок Core;
-    // используется для WorldTop, ArenaBounds и старых конструкторов с подгонкой под область просмотра, но не задаёт масштаб ForViewport).
+    // используется для WorldTop и ArenaBounds, но не задаёт масштаб ForViewport).
     public double ArenaHeight { get; }
 
     public double ArenaWidth => WorldRight - WorldLeft;
     public double WorldTop => WorldFloorY + ArenaHeight;
 
-    // Экранные параметры.
     public double Scale { get; }
     public double Left { get; }
     public double Top { get; }
@@ -63,39 +61,11 @@ public readonly struct CoordinateTransform
         Size viewport, double worldLeft, double worldRight, double worldFloorY, double visibleHeight,
         double horizontalPan = 0, double zoom = 1) =>
         new(viewport, worldLeft, worldRight, worldFloorY, visibleHeight, padding: 0,
-            anchorFloor: true, horizontalPan, zoom);
-
-    // Совместимость с существующим демонстрационным режимом.
-    public CoordinateTransform(
-        Size viewport,
-        double arenaWidth,
-        double arenaHeight,
-        double padding = 24)
-        : this(
-            viewport,
-            -arenaWidth / 2,
-            arenaWidth / 2,
-            0,
-            arenaHeight,
-            padding)
-    {
-    }
-
-    // Основной конструктор с произвольными границами.
-    public CoordinateTransform(
-        Size viewport,
-        double worldLeft,
-        double worldRight,
-        double worldFloorY,
-        double visibleHeight,
-        double padding = 24)
-        : this(viewport, worldLeft, worldRight, worldFloorY, visibleHeight, padding, anchorFloor: false, horizontalPan: 0, zoom: 1)
-    {
-    }
+            horizontalPan, zoom);
 
     private CoordinateTransform(
         Size viewport, double worldLeft, double worldRight, double worldFloorY,
-        double visibleHeight, double padding, bool anchorFloor, double horizontalPan, double zoom)
+        double visibleHeight, double padding, double horizontalPan, double zoom)
     {
         WorldLeft = worldLeft;
         WorldRight = worldRight;
@@ -133,22 +103,16 @@ public readonly struct CoordinateTransform
             return;
         }
 
-        var cameraHeight = anchorFloor
-            ? availableHeight - Math.Min(FloorStrokeMargin, availableHeight / 2)
-            : availableHeight;
-        Scale = anchorFloor
-            ? Math.Min(availableWidth / DefaultVisibleWidth, cameraHeight / DefaultVisibleHeight) *
-              (double.IsFinite(zoom) && zoom > 0 ? Math.Min(zoom, MaxZoom) : 1)
-            : Math.Min(availableWidth / width, cameraHeight / visibleHeight);
+        var cameraHeight = availableHeight - Math.Min(FloorStrokeMargin, availableHeight / 2);
+        Scale = Math.Min(availableWidth / DefaultVisibleWidth, cameraHeight / DefaultVisibleHeight) *
+            (double.IsFinite(zoom) && zoom > 0 ? Math.Min(zoom, MaxZoom) : 1);
 
         var pan = double.IsFinite(horizontalPan) ? horizontalPan : 0;
         Left = (viewport.Width - width * Scale) / 2 - pan * Scale;
 
         // Резервируем передний план под ногами бойцов без изменения диапазона масштабирования и панорамирования.
         var sceneHeight = visibleHeight * Scale;
-        Top = anchorFloor
-            ? availableHeight - Math.Clamp(availableHeight * .08, Math.Min(18, availableHeight / 2), 48) - sceneHeight
-            : (viewport.Height - sceneHeight) / 2;
+        Top = availableHeight - Math.Clamp(availableHeight * .08, Math.Min(18, availableHeight / 2), 48) - sceneHeight;
 
         if (IsValid)
         {
@@ -163,7 +127,6 @@ public readonly struct CoordinateTransform
         }
     }
 
-    // Мировые координаты -> экранные.
     public Point ToScreen(double x, double y)
     {
         return new Point(
@@ -171,7 +134,6 @@ public readonly struct CoordinateTransform
             GroundY - (y - WorldFloorY) * Scale);
     }
 
-    // Экранные координаты -> мировые.
     public Point ToWorld(Point point)
     {
         if (!IsValid)

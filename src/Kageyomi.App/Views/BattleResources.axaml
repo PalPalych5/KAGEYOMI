@@ -169,8 +169,7 @@
         </Setter>
         <Setter Property="Template">
             <ControlTemplate>
-                <!-- Вся область «квадрат заряда + подпись» является одной кнопкой без
-                     дополнительной рамки или подложки; квадрат — существующий ассет HUD. -->
+                <!-- Квадрат заряда и подпись — единая кнопка без рамки; квадрат берётся из ассетов HUD. -->
                 <Border Background="Transparent" Padding="{TemplateBinding Padding}">
                     <Grid ColumnDefinitions="16,Auto" ColumnSpacing="5" VerticalAlignment="Center">
                         <Panel Grid.Column="0" Width="16" Height="13" VerticalAlignment="Center">

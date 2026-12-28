@@ -12,26 +12,18 @@ namespace Kageyomi.App.Views.Ui;
 /// Использует compositor-синхронизированный <see cref="UiMotion.RunTimelineAsync"/>, поддерживает
 /// прерываемый разворот в середине анимации и не блокирует ввод при закрытии.
 /// </summary>
-public sealed class WashiSheetAnimator : IDisposable
+public sealed class WashiSheetAnimator(
+    Control sheet,
+    Control? scrim,
+    WashiUnfurlDirection direction,
+    string? label = null) : IDisposable
 {
-    private readonly Control _sheet;
-    private readonly Control? _scrim;
-    private readonly WashiUnfurlDirection _direction;
-    private readonly string _label;
+    private readonly Control _sheet = sheet;
+    private readonly Control? _scrim = scrim;
+    private readonly WashiUnfurlDirection _direction = direction;
+    private readonly string _label = label ?? sheet.Name ?? "Sheet";
     private readonly UiMotion.TransitionTokenSource _tokens = new();
     private bool _disposed;
-
-    public WashiSheetAnimator(
-        Control sheet,
-        Control? scrim,
-        WashiUnfurlDirection direction,
-        string? label = null)
-    {
-        _sheet = sheet;
-        _scrim = scrim;
-        _direction = direction;
-        _label = label ?? sheet.Name ?? "Sheet";
-    }
 
     public Task PlayOpenAsync(bool animateScrim = true, Action? onCompleted = null)
     {
@@ -47,14 +39,14 @@ public sealed class WashiSheetAnimator : IDisposable
         }
 
         var (generation, token) = _tokens.Begin();
-        return RunOpenAsync(generation, token, animateScrim, onCompleted);
+        return RunOpenAsync(generation, animateScrim, onCompleted, token);
     }
 
     private async Task RunOpenAsync(
         int generation,
-        CancellationToken token,
         bool animateScrim,
-        Action? onCompleted)
+        Action? onCompleted,
+        CancellationToken token)
     {
         var origin = _direction == WashiUnfurlDirection.Vertical
             ? new RelativePoint(0.5, 0.16, RelativeUnit.Relative)
@@ -77,8 +69,7 @@ public sealed class WashiSheetAnimator : IDisposable
         _sheet.IsHitTestVisible = true;
         _sheet.Opacity = startOpacity;
         translate.Y = startOffsetY;
-        if (_scrim is not null)
-            _scrim.Opacity = animateScrim ? startScrimOpacity : 1.0;
+        _scrim?.Opacity = animateScrim ? startScrimOpacity : 1.0;
 
         try
         {
@@ -128,14 +119,14 @@ public sealed class WashiSheetAnimator : IDisposable
         }
 
         var (generation, token) = _tokens.Begin();
-        return RunCloseAsync(generation, token, animateScrim, onCompleted);
+        return RunCloseAsync(generation, animateScrim, onCompleted, token);
     }
 
     private async Task RunCloseAsync(
         int generation,
-        CancellationToken token,
         bool animateScrim,
-        Action? onCompleted)
+        Action? onCompleted,
+        CancellationToken token)
     {
         // Сразу отключаем hit-test, чтобы клики во время закрытия проходили к экрану ниже.
         _sheet.IsHitTestVisible = false;
@@ -199,8 +190,7 @@ public sealed class WashiSheetAnimator : IDisposable
         _tokens.Cancel();
         UiMotion.ResetVisualState(_sheet, 1.0);
         _sheet.IsHitTestVisible = true;
-        if (_scrim is not null)
-            _scrim.Opacity = 1.0;
+        _scrim?.Opacity = 1.0;
     }
 
     public void Dispose()

@@ -22,7 +22,6 @@ internal interface IGameAudio : IAudioSettingsObserver, IDisposable
     void SetPaused(bool paused);
 }
 
-/// <summary>Беззвучная реализация для тестов, дизайнера и диагностических запусков.</summary>
 internal sealed class NullGameAudio : IGameAudio
 {
     public static NullGameAudio Instance { get; } = new();
@@ -77,10 +76,10 @@ internal sealed class GameAudioDirector : IGameAudio
         PcmClip Clip,
         AudioCueContext Context);
 
-    private readonly object _controlGate = new();
-    private readonly object _pendingGate = new();
-    private readonly HashSet<Task> _pending = new();
-    private readonly List<DeferredStinger> _deferredStingers = new();
+    private readonly Lock _controlGate = new();
+    private readonly Lock _pendingGate = new();
+    private readonly HashSet<Task> _pending = [];
+    private readonly List<DeferredStinger> _deferredStingers = [];
     private readonly AudioMixer _mixer;
     private readonly AudioClipRepository _clips;
     private readonly IAudioOutput _output;
@@ -94,14 +93,19 @@ internal sealed class GameAudioDirector : IGameAudio
     private bool _paused;
     private long _pauseGeneration;
 
-    private AudioMusicTrack _music = AudioMusicTrack.None;
-    private AudioAmbienceTrack _ambience = AudioAmbienceTrack.None;
-    private bool _musicLoaded;
-    private bool _ambienceLoaded;
-    private long _musicRequestId;
-    private long _ambienceRequestId;
-    private CancellationTokenSource? _musicLoadCts;
-    private CancellationTokenSource? _ambienceLoadCts;
+    private sealed class LoopChannel<TTrack>(string slot, AudioBus bus, Func<TTrack, AudioLoopSpec?> specLookup) where TTrack : struct, Enum
+    {
+        public string Slot { get; } = slot;
+        public AudioBus Bus { get; } = bus;
+        public Func<TTrack, AudioLoopSpec?> SpecLookup { get; } = specLookup;
+        public TTrack Current;
+        public bool Loaded;
+        public long RequestId;
+        public CancellationTokenSource? LoadCts;
+    }
+
+    private readonly LoopChannel<AudioMusicTrack> _musicChannel = new("music", AudioBus.Music, AudioCatalog.GetMusic);
+    private readonly LoopChannel<AudioAmbienceTrack> _ambienceChannel = new("ambience", AudioBus.Ambience, AudioCatalog.GetAmbience);
     private CancellationTokenSource? _preloadCts;
 
     public GameAudioDirector(
@@ -132,7 +136,7 @@ internal sealed class GameAudioDirector : IGameAudio
             return;
         }
 
-        bool started = false;
+        bool started;
         try
         {
             started = _output.TryStart(_mixer, AudioFormat.Output);
@@ -145,16 +149,8 @@ internal sealed class GameAudioDirector : IGameAudio
 
         bool disposeOutput = false;
         bool startPreload = false;
-        bool startMusic = false;
-        bool startAmbience = false;
-        long musicRequestId = 0;
-        long ambienceRequestId = 0;
-        AudioMusicTrack musicTrack = AudioMusicTrack.None;
-        AudioAmbienceTrack ambienceTrack = AudioAmbienceTrack.None;
-        AudioLoopSpec? musicSpec = null;
-        AudioLoopSpec? ambienceSpec = null;
-        CancellationTokenSource? musicCts = null;
-        CancellationTokenSource? ambienceCts = null;
+        (long RequestId, AudioMusicTrack Track, AudioLoopSpec Spec, CancellationTokenSource Cts)? pendingMusic = null;
+        (long RequestId, AudioAmbienceTrack Track, AudioLoopSpec Spec, CancellationTokenSource Cts)? pendingAmbience = null;
 
         lock (_controlGate)
         {
@@ -180,31 +176,8 @@ internal sealed class GameAudioDirector : IGameAudio
                 startPreload = _preloadRequested;
                 _preloadRequested = false;
 
-                if (_music != AudioMusicTrack.None &&
-                    !_musicLoaded &&
-                    _musicLoadCts is null &&
-                    AudioCatalog.GetMusic(_music) is { } pendingMusicSpec)
-                {
-                    musicCts = new CancellationTokenSource();
-                    _musicLoadCts = musicCts;
-                    musicRequestId = _musicRequestId;
-                    musicTrack = _music;
-                    musicSpec = pendingMusicSpec;
-                    startMusic = true;
-                }
-
-                if (_ambience != AudioAmbienceTrack.None &&
-                    !_ambienceLoaded &&
-                    _ambienceLoadCts is null &&
-                    AudioCatalog.GetAmbience(_ambience) is { } pendingAmbienceSpec)
-                {
-                    ambienceCts = new CancellationTokenSource();
-                    _ambienceLoadCts = ambienceCts;
-                    ambienceRequestId = _ambienceRequestId;
-                    ambienceTrack = _ambience;
-                    ambienceSpec = pendingAmbienceSpec;
-                    startAmbience = true;
-                }
+                pendingMusic = TryStartPendingLoopLocked(_musicChannel);
+                pendingAmbience = TryStartPendingLoopLocked(_ambienceChannel);
             }
         }
 
@@ -214,12 +187,28 @@ internal sealed class GameAudioDirector : IGameAudio
             return;
         }
 
-        if (startMusic && musicCts is not null && musicSpec is not null)
-            Track(ApplyMusicAsync(musicRequestId, musicTrack, musicSpec, musicCts));
-        if (startAmbience && ambienceCts is not null && ambienceSpec is not null)
-            Track(ApplyAmbienceAsync(ambienceRequestId, ambienceTrack, ambienceSpec, ambienceCts));
+        if (pendingMusic is { } m)
+            Track(ApplyLoopAsync(_musicChannel, m.RequestId, m.Track, m.Spec, m.Cts));
+        if (pendingAmbience is { } a)
+            Track(ApplyLoopAsync(_ambienceChannel, a.RequestId, a.Track, a.Spec, a.Cts));
         if (startPreload)
             StartPreload();
+    }
+
+    private static (long RequestId, TTrack Track, AudioLoopSpec Spec, CancellationTokenSource Cts)? TryStartPendingLoopLocked<TTrack>(
+        LoopChannel<TTrack> channel) where TTrack : struct, Enum
+    {
+        if (EqualityComparer<TTrack>.Default.Equals(channel.Current, default) ||
+            channel.Loaded ||
+            channel.LoadCts is not null ||
+            channel.SpecLookup(channel.Current) is not { } spec)
+        {
+            return null;
+        }
+
+        var cts = new CancellationTokenSource();
+        channel.LoadCts = cts;
+        return (channel.RequestId, channel.Current, spec, cts);
     }
 
     private void CompleteDisposedInitialization()
@@ -257,7 +246,7 @@ internal sealed class GameAudioDirector : IGameAudio
         get
         {
             lock (_controlGate)
-                return _music;
+                return _musicChannel.Current;
         }
     }
 
@@ -266,7 +255,7 @@ internal sealed class GameAudioDirector : IGameAudio
         get
         {
             lock (_controlGate)
-                return _ambience;
+                return _ambienceChannel.Current;
         }
     }
 
@@ -278,7 +267,7 @@ internal sealed class GameAudioDirector : IGameAudio
     /// </summary>
     public void StartPreload()
     {
-        CancellationTokenSource? cts = null;
+        CancellationTokenSource cts;
         lock (_controlGate)
         {
             if (_disposed || _preloadCts is not null)
@@ -361,62 +350,58 @@ internal sealed class GameAudioDirector : IGameAudio
         }
     }
 
-    public void SetMusic(AudioMusicTrack track)
+    public void SetMusic(AudioMusicTrack track) => SetLoopTrack(_musicChannel, track);
+
+    public void SetAmbience(AudioAmbienceTrack track) => SetLoopTrack(_ambienceChannel, track);
+
+    private void SetLoopTrack<TTrack>(LoopChannel<TTrack> channel, TTrack track) where TTrack : struct, Enum
     {
+        var spec = channel.SpecLookup(track);
         CancellationTokenSource? previous;
-        AudioLoopSpec? spec = null;
         long requestId;
         bool stopCurrent;
         lock (_controlGate)
         {
             if (_disposed)
                 return;
-            if (_music == track && (_musicLoaded || _musicLoadCts is not null))
+            if (EqualityComparer<TTrack>.Default.Equals(channel.Current, track) && (channel.Loaded || channel.LoadCts is not null))
                 return;
 
-            previous = _musicLoadCts;
-            _musicLoadCts = null;
-            _music = track;
-            _musicLoaded = false;
-            requestId = ++_musicRequestId;
-            if (!IsPlayableLocked ||
-                track == AudioMusicTrack.None ||
-                (spec = AudioCatalog.GetMusic(track)) is null)
-            {
-                stopCurrent = true;
-            }
-            else
-            {
-                stopCurrent = false;
-            }
+            previous = channel.LoadCts;
+            channel.LoadCts = null;
+            channel.Current = track;
+            channel.Loaded = false;
+            requestId = ++channel.RequestId;
+            stopCurrent = !IsPlayableLocked || EqualityComparer<TTrack>.Default.Equals(track, default) || spec is null;
         }
 
         CancelQuietly(previous);
         if (stopCurrent)
         {
-            TrySetLoop("music", null, AudioBus.Music, 1f);
+            TrySetLoop(channel.Slot, null, channel.Bus, 1f);
             return;
         }
 
         var cts = new CancellationTokenSource();
         lock (_controlGate)
         {
-            if (_disposed || _musicRequestId != requestId || _music != track)
+            if (_disposed || channel.RequestId != requestId || !EqualityComparer<TTrack>.Default.Equals(channel.Current, track))
             {
                 cts.Dispose();
                 return;
             }
-            _musicLoadCts = cts;
+            channel.LoadCts = cts;
         }
 
-        Track(ApplyMusicAsync(requestId, track, spec!, cts));
+        Track(ApplyLoopAsync(channel, requestId, track, spec!, cts));
     }
 
-    private async Task ApplyMusicAsync(
+    private async Task ApplyLoopAsync<TTrack>(
+        LoopChannel<TTrack> channel,
         long requestId,
-        AudioMusicTrack track,
+        TTrack track,
         AudioLoopSpec spec,
-        CancellationTokenSource cts)
+        CancellationTokenSource cts) where TTrack : struct, Enum
     {
         try
         {
@@ -426,19 +411,26 @@ internal sealed class GameAudioDirector : IGameAudio
 
             lock (_controlGate)
             {
-                if (_disposed || _musicRequestId != requestId || _music != track || !IsPlayableLocked)
-                    return;
-                if (clip is null)
+                if (_disposed ||
+                    channel.RequestId != requestId ||
+                    !EqualityComparer<TTrack>.Default.Equals(channel.Current, track) ||
+                    !IsPlayableLocked)
                 {
-                    _mixer.SetLoop("music", null, AudioBus.Music, 1f, AudioCatalog.LoopCrossfadeMs);
-                    if (ReferenceEquals(_musicLoadCts, cts))
-                        _musicLoadCts = null;
                     return;
                 }
-                _mixer.SetLoop("music", clip, AudioBus.Music, spec.Gain, AudioCatalog.LoopCrossfadeMs);
-                _musicLoaded = true;
-                if (ReferenceEquals(_musicLoadCts, cts))
-                    _musicLoadCts = null;
+
+                if (clip is null)
+                {
+                    _mixer.SetLoop(channel.Slot, null, channel.Bus, 1f, AudioCatalog.LoopCrossfadeMs);
+                    if (ReferenceEquals(channel.LoadCts, cts))
+                        channel.LoadCts = null;
+                    return;
+                }
+
+                _mixer.SetLoop(channel.Slot, clip, channel.Bus, spec.Gain, AudioCatalog.LoopCrossfadeMs);
+                channel.Loaded = true;
+                if (ReferenceEquals(channel.LoadCts, cts))
+                    channel.LoadCts = null;
             }
         }
         catch (OperationCanceledException)
@@ -446,112 +438,14 @@ internal sealed class GameAudioDirector : IGameAudio
         }
         catch (Exception error)
         {
-            Trace.TraceWarning($"Audio music switch failed: {error.Message}");
+            Trace.TraceWarning($"Audio {channel.Slot} switch failed: {error.Message}");
         }
         finally
         {
             lock (_controlGate)
             {
-                if (ReferenceEquals(_musicLoadCts, cts))
-                    _musicLoadCts = null;
-            }
-            cts.Dispose();
-        }
-    }
-
-    public void SetAmbience(AudioAmbienceTrack track)
-    {
-        CancellationTokenSource? previous;
-        AudioLoopSpec? spec = null;
-        long requestId;
-        bool stopCurrent;
-        lock (_controlGate)
-        {
-            if (_disposed)
-                return;
-            if (_ambience == track && (_ambienceLoaded || _ambienceLoadCts is not null))
-                return;
-
-            previous = _ambienceLoadCts;
-            _ambienceLoadCts = null;
-            _ambience = track;
-            _ambienceLoaded = false;
-            requestId = ++_ambienceRequestId;
-            if (!IsPlayableLocked ||
-                track == AudioAmbienceTrack.None ||
-                (spec = AudioCatalog.GetAmbience(track)) is null)
-            {
-                stopCurrent = true;
-            }
-            else
-            {
-                stopCurrent = false;
-            }
-        }
-
-        CancelQuietly(previous);
-        if (stopCurrent)
-        {
-            TrySetLoop("ambience", null, AudioBus.Ambience, 1f);
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        lock (_controlGate)
-        {
-            if (_disposed || _ambienceRequestId != requestId || _ambience != track)
-            {
-                cts.Dispose();
-                return;
-            }
-            _ambienceLoadCts = cts;
-        }
-
-        Track(ApplyAmbienceAsync(requestId, track, spec!, cts));
-    }
-
-    private async Task ApplyAmbienceAsync(
-        long requestId,
-        AudioAmbienceTrack track,
-        AudioLoopSpec spec,
-        CancellationTokenSource cts)
-    {
-        try
-        {
-            var clip = await _clips.LoadAsync(spec.RelativePath, cts.Token).ConfigureAwait(false);
-            if (cts.Token.IsCancellationRequested)
-                return;
-
-            lock (_controlGate)
-            {
-                if (_disposed || _ambienceRequestId != requestId || _ambience != track || !IsPlayableLocked)
-                    return;
-                if (clip is null)
-                {
-                    _mixer.SetLoop("ambience", null, AudioBus.Ambience, 1f, AudioCatalog.LoopCrossfadeMs);
-                    if (ReferenceEquals(_ambienceLoadCts, cts))
-                        _ambienceLoadCts = null;
-                    return;
-                }
-                _mixer.SetLoop("ambience", clip, AudioBus.Ambience, spec.Gain, AudioCatalog.LoopCrossfadeMs);
-                _ambienceLoaded = true;
-                if (ReferenceEquals(_ambienceLoadCts, cts))
-                    _ambienceLoadCts = null;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception error)
-        {
-            Trace.TraceWarning($"Audio ambience switch failed: {error.Message}");
-        }
-        finally
-        {
-            lock (_controlGate)
-            {
-                if (ReferenceEquals(_ambienceLoadCts, cts))
-                    _ambienceLoadCts = null;
+                if (ReferenceEquals(channel.LoadCts, cts))
+                    channel.LoadCts = null;
             }
             cts.Dispose();
         }
@@ -755,7 +649,7 @@ internal sealed class GameAudioDirector : IGameAudio
         {
             Task[] snapshot;
             lock (_pendingGate)
-                snapshot = _pending.ToArray();
+                snapshot = [.. _pending];
             if (snapshot.Length == 0)
                 return;
             await Task.WhenAll(snapshot).ConfigureAwait(false);
@@ -806,10 +700,10 @@ internal sealed class GameAudioDirector : IGameAudio
                 return;
             _disposed = true;
             _available = false;
-            musicCts = _musicLoadCts;
-            _musicLoadCts = null;
-            ambienceCts = _ambienceLoadCts;
-            _ambienceLoadCts = null;
+            musicCts = _musicChannel.LoadCts;
+            _musicChannel.LoadCts = null;
+            ambienceCts = _ambienceChannel.LoadCts;
+            _ambienceChannel.LoadCts = null;
             preloadCts = _preloadCts;
             _preloadCts = null;
             _preloadRequested = false;

@@ -228,7 +228,7 @@ public sealed class AudioFetcherTests : IDisposable
         var result = await fetcher.EnsureHttpSourceAsync(entry, _sourceDir, TestContext.Current.CancellationToken);
 
         Assert.Equal(ValidMp3, await File.ReadAllBytesAsync(result, TestContext.Current.CancellationToken));
-        Assert.Equal(4, requests.Count); // 3 primary + 1 fallback
+        Assert.Equal(4, requests.Count); // 3 попытки основного URL + 1 резервного.
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], delays);
         Assert.Contains("Fallback source succeeded", log.ToString());
     }
@@ -360,7 +360,7 @@ public sealed class AudioFetcherTests : IDisposable
             if (url == "https://wafusoundworks.itch.io/dl/1")
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""<div class="upload"><div class="upload_inner">WAFU_Vol63_OGG.zip<a data-upload_id="99">Download</a></div></div>""")
+                    Content = new StringContent($"""<div class="upload"><div class="upload_inner">{entry.Source.FileName}<a data-upload_id="99">Download</a></div></div>""")
                 };
             if (url.Contains("/file/99", StringComparison.Ordinal))
             {
@@ -398,7 +398,7 @@ public sealed class AudioFetcherTests : IDisposable
             if (url.EndsWith("/download_url", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"url":"https://wafusoundworks.itch.io/dl/1"}""") };
             if (url == "https://wafusoundworks.itch.io/dl/1")
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""<div class="upload">WAFU_Vol63_OGG.zip<a data-upload_id="99">Download</a></div></div>""") };
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"""<div class="upload">{entry.Source.FileName}<a data-upload_id="99">Download</a></div></div>""") };
             if (url.Contains("/file/99", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"url":"https://itchio-mirror.abc123.r2.cloudflarestorage.com/pack.zip"}""") };
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent("not-a-zip"u8.ToArray()) };
@@ -489,5 +489,32 @@ public sealed class AudioFetcherTests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(handler(request));
+    }
+
+    [Fact]
+    public void ValidateItchArchive_RejectsOversizedZipEntry()
+    {
+        var zipPath = Path.Combine(_tempDir, "oversized.zip");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("track.ogg");
+            using var s = entry.Open();
+            var big = new byte[4096];
+            s.Write(big, 0, big.Length);
+        }
+
+        var source = new AudioSourceSpec
+        {
+            Kind = "itch_free",
+            Title = "Oversized",
+            FileName = "oversized.zip",
+            Format = "ogg",
+            ArchiveMember = "track.ogg",
+            ArchiveMemberBytes = 128,
+            Sha256 = new string('0', 64)
+        };
+        var diag = new FetchDiagnostics(1, 200, "https://example.invalid/oversized.zip", "application/zip", null, new FileInfo(zipPath).Length, "test", null);
+        var ex = Assert.Throws<FetchException>(() => AudioFetcher.ValidateItchArchive(zipPath, diag, source));
+        Assert.Contains("size limit", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

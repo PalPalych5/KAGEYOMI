@@ -59,6 +59,7 @@ internal sealed class AudioSourceSpec
     public string DownloadUrl { get; set; } = string.Empty;
     public List<string>? FallbackUrls { get; set; }
     public string? PackUrl { get; set; }
+    public string? Path { get; set; }
     public string FileName { get; set; } = string.Empty;
     public string? Format { get; set; }
     public long? Bytes { get; set; }
@@ -81,6 +82,10 @@ internal sealed class AudioPrepSpec
     public double? TargetRmsDb { get; set; }
     public double? MaxPeakDb { get; set; }
     public double? PeakDb { get; set; }
+    public double? StartSeconds { get; set; }
+    public double? DurationSeconds { get; set; }
+    public double? MaxDurationSeconds { get; set; }
+    public double? FadeOutSeconds { get; set; }
 }
 
 internal sealed class AudioRuntimeSpec

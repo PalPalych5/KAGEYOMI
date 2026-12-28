@@ -6,16 +6,6 @@ namespace Kageyomi.Rendering.Renderers;
 
 public static class ArenaRenderer
 {
-    public static void Draw(
-        DrawingContext context,
-        in CoordinateTransform transform,
-        Size viewport,
-        bool showGrid = false)
-    {
-        DrawEnvironment(context, in transform, new Rect(viewport));
-        DrawGeometry(context, in transform, viewport, showGrid);
-    }
-
     internal static void DrawEnvironment(DrawingContext context, in CoordinateTransform transform, Rect viewport)
     {
         context.FillRectangle(ArenaPalette.Background, viewport);

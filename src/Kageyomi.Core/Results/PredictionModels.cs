@@ -1,12 +1,12 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Results
 {
    public sealed record PredictionRequest
    {
       private readonly GameState _baseState = null!;
-      private readonly IReadOnlyList<PlayerChoice> _hypotheticalChoices = ImmutableArray<PlayerChoice>.Empty;
+      private readonly IReadOnlyList<PlayerChoice> _hypotheticalChoices = [];
 
       public required GameState BaseState
       {
@@ -37,9 +37,9 @@ namespace Kageyomi.Core
 
    public sealed record PredictionResult
    {
-      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = ImmutableArray<FrameSnapshot>.Empty;
-      private readonly IReadOnlyList<CombatEvent> _combatEvents = ImmutableArray<CombatEvent>.Empty;
-      private readonly IReadOnlyList<ResourceDelta> _resourceDeltas = ImmutableArray<ResourceDelta>.Empty;
+      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = [];
+      private readonly IReadOnlyList<CombatEvent> _combatEvents = [];
+      private readonly IReadOnlyList<ResourceDelta> _resourceDeltas = [];
 
       public IReadOnlyList<FrameSnapshot> FrameSnapshots
       {

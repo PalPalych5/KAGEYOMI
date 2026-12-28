@@ -5,16 +5,9 @@ using Avalonia.Interactivity;
 
 namespace Kageyomi.App.Audio;
 
-/// <summary>Аргументы запроса звука интерфейса через визуальное дерево.</summary>
-public sealed class UiAudioRequestedEventArgs : RoutedEventArgs
+public class UiAudioRequestedEventArgs(RoutedEvent routedEvent, AudioUiCue cue) : RoutedEventArgs(routedEvent)
 {
-    public UiAudioRequestedEventArgs(RoutedEvent routedEvent, AudioUiCue cue)
-        : base(routedEvent)
-    {
-        Cue = cue;
-    }
-
-    public AudioUiCue Cue { get; }
+    public AudioUiCue Cue { get; } = cue;
 }
 
 /// <summary>
@@ -61,21 +54,22 @@ internal static class UiAudioRouting
     }
 }
 
-/// <summary>Классификация стандартных кнопок по семантике UI-звука.</summary>
 internal static class UiAudioCueResolver
 {
-    private static readonly HashSet<string> BackButtons = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> BackButtons =
+    [
+        with(StringComparer.Ordinal),
         "BackFromSettings",
         "BackFromSetup",
         "BackButton",
         "CancelNavigation",
         "MainMenuButton",
         "TerminalMenuButton"
-    };
+    ];
 
-    private static readonly HashSet<string> ConfirmButtons = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> ConfirmButtons =
+    [
+        with(StringComparer.Ordinal),
         "AcceptNavigation",
         "StartMatchButton",
         "ContinueBattle",
@@ -84,13 +78,14 @@ internal static class UiAudioCueResolver
         "RematchButton",
         "PrimaryButton",
         "PauseRestartButton"
-    };
+    ];
 
-    private static readonly HashSet<string> AdjustButtons = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> AdjustButtons =
+    [
+        with(StringComparer.Ordinal),
         "PrevArrow",
         "NextArrow"
-    };
+    ];
 
     public static AudioUiCue Resolve(string? name)
     {

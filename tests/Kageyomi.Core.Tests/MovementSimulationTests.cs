@@ -1,14 +1,14 @@
 ﻿using System;
 using System.Linq;
-using Xunit;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.Core.Tests
 {
    public class MovementSimulationTests
    {
       private readonly DefaultActionCatalog _catalog = new();
-      private readonly IGameSimulator _simulator;
+      private readonly SimulationEngine _simulator;
 
       public MovementSimulationTests()
       {
@@ -20,11 +20,11 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("dash", MoveDirection.Forward, MoveIntensity.Low)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("dash", MoveDirection.Backward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.Equal(16, result.FrameSnapshots.Count);
 
@@ -44,17 +44,17 @@ namespace Kageyomi.Core.Tests
 
          // Неверная интенсивность или нейтральное направление отклоняются
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("dash", MoveDirection.Neutral, MoveIntensity.Low)),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
          Assert.Throws<InvalidOperationException>(() =>
-             _simulator.ApplyChoicesAndSimulate(state, new[]
-             {
+             _simulator.ApplyChoicesAndSimulate(state,
+             [
                 new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("dash", MoveDirection.Forward, MoveIntensity.Medium)),
                 new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-             }));
+             ]));
       }
 
       [Fact]
@@ -62,11 +62,11 @@ namespace Kageyomi.Core.Tests
       {
          var state = _simulator.CreateInitialState();
 
-         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Neutral, MoveIntensity.Low)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.Equal(13, result.FrameSnapshots.Count);
 
@@ -96,19 +96,19 @@ namespace Kageyomi.Core.Tests
          var state = _simulator.CreateInitialState();
 
          // 1. P1 прыгает вверх (13 кадров), P2 ждёт (6 + 6 + 1 кадров до выхода P1 в воздух)
-         var jumpTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var jumpTurn = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Neutral, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var waitTurn = _simulator.ApplyChoicesAndSimulate(jumpTurn.State, new[]
-         {
+         ]);
+         var waitTurn = _simulator.ApplyChoicesAndSimulate(jumpTurn.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var finishJumpTurn = _simulator.ApplyChoicesAndSimulate(waitTurn.State, new[]
-         {
+         ]);
+         var finishJumpTurn = _simulator.ApplyChoicesAndSimulate(waitTurn.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(13, finishJumpTurn.State.FrameIndex);
          Assert.True(finishJumpTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
@@ -116,10 +116,10 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(1, finishJumpTurn.State.Player1.AirOptionsRemaining);
 
          // 2. P1 делает Air Dash вперёд (13 кадров -> завершится на кадре 26), P2 доигрывает Wait (5 кадров -> кадр 18)
-         var airDashTurn = _simulator.ApplyChoicesAndSimulate(finishJumpTurn.State, new[]
-         {
+         var airDashTurn = _simulator.ApplyChoicesAndSimulate(finishJumpTurn.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward))
-         });
+         ]);
 
          Assert.Equal(5, airDashTurn.FrameSnapshots.Count);
          Assert.Equal("air_dash", airDashTurn.State.Player1.CurrentMoveId);
@@ -127,14 +127,14 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(FighterAnimationState.AirDash, airDashTurn.FrameSnapshots[1].Player1.AnimationState);
 
          // Доигрываем оставшиеся 8 кадров Air Dash
-         var finishAirDash = _simulator.ApplyChoicesAndSimulate(airDashTurn.State, new[]
-         {
+         var finishAirDash = _simulator.ApplyChoicesAndSimulate(airDashTurn.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var afterAirDash = _simulator.ApplyChoicesAndSimulate(finishAirDash.State, new[]
-         {
+         ]);
+         var afterAirDash = _simulator.ApplyChoicesAndSimulate(finishAirDash.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.True(afterAirDash.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
          Assert.False(afterAirDash.State.Player1.Grounded);
@@ -211,28 +211,27 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              state.TurnIndex,
              state.FrameIndex,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(state, PlayerId.Player1)),
                 state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
-             });
+             ]);
 
          // Ход 1 (кадры 1..6): P1 выполняет AirDash (13 кадров), P2 выполняет Wait (6 кадров)
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          // Ход 2 (кадры 7..12): P2 ждёт, P1 в Recovery начинает падать (30 -> 5 -> -45 => 0 на кадре 12)
          // Приземление на 12-м кадре досрочно завершает 13-кадровый AirDash и восстанавливает AirOptions
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(12, turn2.State.FrameIndex);
          Assert.True(turn2.State.Player1.Grounded);
@@ -251,11 +250,11 @@ namespace Kageyomi.Core.Tests
          state.Player1.Position = new IntVector2(maxX - 300, 0);
          state.Player2.Position = new IntVector2(-5000, 0);
 
-         var jumpRes = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var jumpRes = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.All(jumpRes.FrameSnapshots, s =>
          {
@@ -274,20 +273,19 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              state.TurnIndex,
              state.FrameIndex,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(state, PlayerId.Player1)),
                 state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
-             });
+             ]);
 
-         var result = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var result = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          // Кадр 1 (Y = 150, vy = -75): Jump, StateFrame = 1
          Assert.False(result.FrameSnapshots[0].Player1.Grounded);
@@ -320,25 +318,24 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              state.TurnIndex,
              state.FrameIndex,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(state, PlayerId.Player1)),
                 state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
-             });
+             ]);
 
          // Кадры 1..13: AirDash (13f), на кадре 13 завершается на Y=250 (vy=-100),
          // кадры 14..15: свободное падение (CurrentMoveId == null), кадр 16: приземление
          var prediction = _simulator.Predict(new PredictionRequest
          {
             BaseState = state,
-            HypotheticalChoices = new[]
-            {
+            HypotheticalChoices =
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("air_dash", MoveDirection.Forward)),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            },
+            ],
             FrameLimit = 18,
             StopAtNextDecision = false
          });
@@ -374,14 +371,13 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              state.TurnIndex,
              state.FrameIndex,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(state, PlayerId.Player1)),
                 state.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
-             });
+             ]);
 
          var choices = new[]
          {
@@ -399,10 +395,10 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(-6, prediction.FrameAdvantageP1);
 
          var turn1 = _simulator.ApplyChoicesAndSimulate(state, choices);
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(6, turn2.FrameSnapshots.Count);
          Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
@@ -444,14 +440,14 @@ namespace Kageyomi.Core.Tests
          AssertMatchesPredict(_simulator, s0, jumpChoices);
 
          var jumpTurn1 = _simulator.ApplyChoicesAndSimulate(s0, jumpChoices);
-         var jumpTurn2 = _simulator.ApplyChoicesAndSimulate(jumpTurn1.State, new[]
-         {
+         var jumpTurn2 = _simulator.ApplyChoicesAndSimulate(jumpTurn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var jumpTurn3 = _simulator.ApplyChoicesAndSimulate(jumpTurn2.State, new[]
-         {
+         ]);
+         var jumpTurn3 = _simulator.ApplyChoicesAndSimulate(jumpTurn2.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          var airChoices = new[]
          {
@@ -468,11 +464,11 @@ namespace Kageyomi.Core.Tests
          airMeet.Player1.Position = new IntVector2(-800, 0);
          airMeet.Player2.Position = new IntVector2(800, 0);
 
-         var airResult = _simulator.ApplyChoicesAndSimulate(airMeet, new[]
-         {
+         var airResult = _simulator.ApplyChoicesAndSimulate(airMeet,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("jump", MoveDirection.Forward, MoveIntensity.High))
-         });
+         ]);
 
          Assert.All(airResult.FrameSnapshots, snap =>
          {
@@ -492,20 +488,19 @@ namespace Kageyomi.Core.Tests
          dropState.PendingDecisionWindow = new DecisionWindow(
              dropState.TurnIndex,
              dropState.FrameIndex,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(dropState, PlayerId.Player1)),
                 dropState.PendingDecisionWindow!.GetPrompt(PlayerId.Player2)!
-             });
+             ]);
 
-         var dropResult = _simulator.ApplyChoicesAndSimulate(dropState, new[]
-         {
+         var dropResult = _simulator.ApplyChoicesAndSimulate(dropState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.True(dropResult.State.Player1.Position.X < dropResult.State.Player2.Position.X);
          Assert.True(dropResult.State.Player2.Position.X - dropResult.State.Player1.Position.X >= SimulationConstants.FighterPushboxHalfWidth * 2);

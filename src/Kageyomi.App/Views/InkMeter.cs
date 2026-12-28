@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
@@ -19,8 +20,8 @@ public enum InkStyleSet { Ink, Watercolor }
 
 public sealed class InkMeter : ProgressBar
 {
-    public const double CancelLimit = Core.SimulationConstants.DefaultMaxFreeCancelCharges;
-    public const double AirLimit = Core.SimulationConstants.DefaultMaxAirOptions;
+    public const double CancelLimit = SimulationConstants.DefaultMaxFreeCancelCharges;
+    public const double AirLimit = SimulationConstants.DefaultMaxAirOptions;
 
     private const double HealthFillStart = 0.0211;
     private const double HealthFillEnd = 0.9922;
@@ -34,11 +35,10 @@ public sealed class InkMeter : ProgressBar
 
     // Растры HUD декодируются один раз. Словарь заполняется фоновой предзагрузкой при входе в бой,
     // чтобы первый кадр боя с текущим оформлением не декодировал PNG.
-    private static readonly Dictionary<string, Bitmap> Images = new();
-    private static readonly object ImagesLock = new();
+    private static readonly Dictionary<string, Bitmap> Images = [];
+    private static readonly Lock ImagesLock = new();
 
     // Растры, которые HUD реально запрашивает в текущих ветках Render (оба цвета и все индикаторы).
-    // Резервные burst_ink_* не включены: ветка InkGauge.Burst обрабатывается super_matte-растрами.
     private static readonly string[] HudImageNames =
     [
         "hb_empty", "hb_blue", "hb_red", "hb_outline",
@@ -133,7 +133,7 @@ public sealed class InkMeter : ProgressBar
         double current = Value;
         double? future = ForecastValue;
         double delta = future.GetValueOrDefault(current) - current;
-        string signed = delta.ToString("+0;-0;0").Replace('-', '−');
+        string signed = delta.ToString("+0;-0;0", CultureInfo.CurrentCulture).Replace('-', '−');
         bool changed = future.HasValue && Math.Abs(delta) >= 0.5;
         string arrowText = changed && future is double predVal ? $"→ {predVal:0}{unit}" : string.Empty;
         string tip = $"{name}\nСейчас: {current:0}{unit} / {Maximum:0}{unit}";
@@ -319,26 +319,37 @@ public sealed class InkMeter : ProgressBar
     /// <summary>Фоновая подготовка всех растров HUD до первого кадра боя (вызывается из загрузчика боевой сцены).</summary>
     internal static void Preload(CancellationToken token)
     {
+        lock (ImagesLock)
+        {
+            // Задача может впервые получить управление уже после Closed и DisposeImages.
+            token.ThrowIfCancellationRequested();
+            _imagesDisposed = false;
+        }
+
         foreach (var name in HudImageNames)
             ImageFor(name, token);
     }
+
+    private static bool _imagesDisposed;
 
     internal static void DisposeImages()
     {
         lock (ImagesLock)
         {
+            _imagesDisposed = true;
             foreach (var bitmap in Images.Values)
                 bitmap.Dispose();
             Images.Clear();
         }
     }
 
-    private static Bitmap ImageFor(string name, CancellationToken token = default)
+    private static Bitmap? ImageFor(string name, CancellationToken token = default)
     {
         lock (ImagesLock)
         {
             // Closed отменяет подготовку до DisposeImages под тем же замком.
             token.ThrowIfCancellationRequested();
+            if (_imagesDisposed) return null;
             if (Images.TryGetValue(name, out var image)) return image;
             using var stream = AssetLoader.Open(new Uri($"avares://KAGEYOMI/Assets/ShadowInk/Hud/Washi/{name}.png"));
             return Images[name] = new Bitmap(stream);
@@ -356,6 +367,7 @@ public sealed class InkMeter : ProgressBar
             var empty = ImageFor("hb_empty");
             var fill = ImageFor($"hb_{color}");
             var outline = ImageFor("hb_outline");
+            if (empty is null || fill is null || outline is null) return;
             var outer = Fit(outline, new Rect(Bounds.Size));
 
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
@@ -379,6 +391,7 @@ public sealed class InkMeter : ProgressBar
         {
             var empty = ImageFor("super_matte_empty");
             var fill = ImageFor($"super_matte_{color}");
+            if (empty is null || fill is null) return;
             var outer = Fit(empty, new Rect(Bounds.Size));
 
             using var mirror = Red ? PushHorizontalMirror(context, outer.Center.X) : default(DrawingContext.PushedState?);
@@ -402,8 +415,9 @@ public sealed class InkMeter : ProgressBar
         {
             InkGauge.Cancel => (ImageFor($"cancel_{set}_{color}"), ImageFor($"cancel_{set}_empty"), Math.Max(1, (int)Maximum)),
             InkGauge.Air => (ImageFor($"air_{set}_{color}"), ImageFor($"air_{set}_empty"), Math.Max(1, (int)Maximum)),
-            _ => throw new ArgumentOutOfRangeException(nameof(Gauge))
+            _ => throw new InvalidOperationException($"Unsupported ink gauge: {Gauge}.")
         };
+        if (full is null || emptyCell is null) return;
 
         int actualCount = (int)Math.Clamp(Math.Round(Value), 0, count);
         int shownCount = ResolveDisplayedDiscreteCount(Value, ForecastValue, _forecastPhase, _hasForecastDelta, count);

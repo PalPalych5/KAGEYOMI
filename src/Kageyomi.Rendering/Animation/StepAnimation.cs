@@ -141,7 +141,7 @@ internal static class StepAnimation
     public static SkeletonPose ToSkeleton(in StepPose step)
     {
         double spine = JointAngles.Idle.Spine - step.Lean;
-        var front = SolveLeg(step.FrontFoot, step.HipHeight, spine);
+        var (Thigh, Shin) = SolveLeg(step.FrontFoot, step.HipHeight, spine);
         var rear = SolveLeg(step.RearFoot, step.HipHeight, spine);
         var angles = JointAngles.Idle with
         {
@@ -149,8 +149,8 @@ internal static class StepAnimation
             Neck = step.Lean * 0.7,
             FrontUpperArm = JointAngles.Idle.FrontUpperArm - step.ArmSwing,
             RearUpperArm = JointAngles.Idle.RearUpperArm + step.ArmSwing,
-            FrontThigh = front.Thigh,
-            FrontShin = front.Shin,
+            FrontThigh = Thigh,
+            FrontShin = Shin,
             RearThigh = rear.Thigh,
             RearShin = rear.Shin
         };

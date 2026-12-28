@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
@@ -16,7 +17,7 @@ public static class ResultsAssets
 {
     private const string Root = "avares://KAGEYOMI/Assets/Screens/Results/";
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
     private static Bitmap? _background;
     private static Bitmap? _azureVictory;
     private static Bitmap? _azureDraw;
@@ -25,7 +26,6 @@ public static class ResultsAssets
     private static Bitmap? _vermilionDraw;
     private static Bitmap? _vermilionDefeat;
 
-    /// <summary>Сколько растров реально декодировано за время жизни процесса.</summary>
     internal static int DecodeCount { get; private set; }
 
     public static Bitmap Background => Get(ref _background, "results_background.jpg");
@@ -51,7 +51,6 @@ public static class ResultsAssets
         }
     }
 
-    /// <summary>Освобождает декодированные растры после закрытия окна.</summary>
     internal static void Dispose()
     {
         lock (Gate)

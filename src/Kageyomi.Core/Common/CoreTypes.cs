@@ -1,11 +1,11 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 [assembly: InternalsVisibleTo("Kageyomi.Core.Tests")]
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Common
 {
    /// <summary>
-   /// Согласованные константы симуляции и системы координат.
    /// Мировая система координат: (0, 0) — центр пола арены; +X — вправо, +Y — вверх.
    /// 1 игровая единица = 1000 миллиединиц (целочисленное представление для детерминизма).
    /// </summary>
@@ -90,15 +90,15 @@ namespace Kageyomi.Core
    }
 
    /// <summary>
-   /// Ось-выровненный прямоугольник: (X, Y) — левый нижний угол, Width и Height > 0 для ненулевой области.
-   /// Вырожденные прямоугольники (Width <= 0 или Height <= 0) не пересекаются ни с какими прямоугольниками.
+   /// Выровненный по осям прямоугольник: (X, Y) — левый нижний угол, Width и Height > 0 для ненулевой области.
+   /// Вырожденные прямоугольники (Width <= 0 или Height <= 0) не пересекаются ни с какими другими.
    /// </summary>
    public readonly record struct IntRect(int X, int Y, int Width, int Height)
    {
-      public int Right => X + Width;
-      public int Top => Y + Height;
-      public bool HasArea => Width > 0 && Height > 0;
-      public IntVector2 Center => new(X + Width / 2, Y + Height / 2);
+      [JsonIgnore] public int Right => X + Width;
+      [JsonIgnore] public int Top => Y + Height;
+      [JsonIgnore] public bool HasArea => Width > 0 && Height > 0;
+      [JsonIgnore] public IntVector2 Center => new(X + Width / 2, Y + Height / 2);
 
       public bool Intersects(IntRect other) =>
           HasArea &&
@@ -199,7 +199,6 @@ namespace Kageyomi.Core
       Ground = 1,
       Air = 2,
       Hitstun = 4,
-      Blockstun = 8,
       Knockdown = 16
    }
 
@@ -224,8 +223,7 @@ namespace Kageyomi.Core
    {
       Strike,
       Throw,
-      Burst,
-      Projectile
+      Burst
    }
 
    public enum FighterAnimationState
@@ -328,7 +326,6 @@ namespace Kageyomi.Core
    public enum UnavailableReason
    {
       None,
-      NotImplemented,
       NotInDecisionWindow,
       WrongGroundState,
       InHitstun,

@@ -103,11 +103,43 @@ internal sealed class ProjectileRenderer
     private static LinearGradientBrush FlightPigment(InkEffectShape shape, Point[] contour,
         Color color, double opacity)
     {
+        double left = double.PositiveInfinity, top = double.PositiveInfinity;
+        double right = double.NegativeInfinity, bottom = double.NegativeInfinity;
+        foreach (var p in contour)
+        {
+            if (p.X < left) left = p.X;
+            if (p.X > right) right = p.X;
+            if (p.Y < top) top = p.Y;
+            if (p.Y > bottom) bottom = p.Y;
+        }
+        return BuildFlightPigment(shape, left, top, right, bottom, color, opacity);
+    }
+
+    private static LinearGradientBrush FlightPigment(InkEffectShape shape, Point[][] contours,
+        Color color, double opacity)
+    {
+        double left = double.PositiveInfinity, top = double.PositiveInfinity;
+        double right = double.NegativeInfinity, bottom = double.NegativeInfinity;
+        foreach (var contour in contours)
+        {
+            foreach (var p in contour)
+            {
+                if (p.X < left) left = p.X;
+                if (p.X > right) right = p.X;
+                if (p.Y < top) top = p.Y;
+                if (p.Y > bottom) bottom = p.Y;
+            }
+        }
+        return BuildFlightPigment(shape, left, top, right, bottom, color, opacity);
+    }
+
+    private static LinearGradientBrush BuildFlightPigment(InkEffectShape shape,
+        double left, double top, double right, double bottom, Color color, double opacity)
+    {
         // Градиент задаётся относительно границ рисуемой геометрии, а не
         // окна. У волокон свои границы, но та же мировая ось затухания.
-        double left = contour.Min(p => p.X), top = contour.Min(p => p.Y);
-        double width = Math.Max(1e-8, contour.Max(p => p.X) - left);
-        double height = Math.Max(1e-8, contour.Max(p => p.Y) - top);
+        double width = Math.Max(1e-8, right - left);
+        double height = Math.Max(1e-8, bottom - top);
         RelativePoint Relative(Point p) => new((p.X - left) / width,
             (p.Y - top) / height, RelativeUnit.Relative);
         Color Alpha(double amount) => Color.FromArgb(
@@ -116,18 +148,18 @@ internal sealed class ProjectileRenderer
         {
             StartPoint = Relative(shape.Spine[0]),
             EndPoint = Relative(shape.Spine[^1]),
-            GradientStops = new GradientStops
-            {
+            GradientStops =
+            [
                 new GradientStop(Alpha(0), 0),
                 new GradientStop(Alpha(.18), .22),
                 new GradientStop(Alpha(.55), .48),
                 new GradientStop(Alpha(1), .72),
                 new GradientStop(Alpha(1), 1)
-            }
+            ]
         };
     }
 
-    public void Draw(DrawingContext context, in CoordinateTransform camera, in RenderProjectile projectile)
+    public static void Draw(DrawingContext context, in CoordinateTransform camera, in RenderProjectile projectile)
     {
         if (Sample(in camera, in projectile) is not { } v) return;
         var shape = CreateBrush(in v);
@@ -140,6 +172,6 @@ internal sealed class ProjectileRenderer
         // Прозрачность меняется по единой оси, без полупрозрачных
         // перекрывающихся мазков. При исчезновении Core-снаряда шлейф исчезает с ним.
         InkEffectBrush.Draw(context, shape, FlightPigment(shape, shape.Body, Ink, .95),
-            FlightPigment(shape, shape.Fibers.SelectMany(c => c).ToArray(), Pigment, .82));
+            FlightPigment(shape, shape.Fibers, Pigment, .82));
     }
 }

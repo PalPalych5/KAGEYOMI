@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,8 +7,8 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using SkiaSharp;
 using Kageyomi.Rendering.Models;
+using SkiaSharp;
 
 namespace Kageyomi.App.Views;
 
@@ -29,7 +28,7 @@ internal static class SakuraArena
     internal static int? RuntimeMaxLayerWidth { get; set; }
     internal static bool TrimTransparentMargins { get; set; } = true;
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
     private static IReadOnlyList<ArenaPlane>? _layers;
     private static Task<IReadOnlyList<ArenaPlane>>? _loadTask;
     private static CancellationTokenSource? _loadCts;
@@ -146,10 +145,10 @@ internal static class SakuraArena
             }
             else
             {
-                foreach (var layer in LayerSources)
+                foreach (var (File, Layout, FloorFill, IsOpaque) in LayerSources)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    planes.Add(Load(layer.File, layer.Layout, layer.FloorFill, layer.IsOpaque, cancellationToken));
+                    planes.Add(Load(File, Layout, FloorFill, IsOpaque, cancellationToken));
                 }
 
                 result = Array.AsReadOnly(planes.ToArray());
@@ -218,14 +217,7 @@ internal static class SakuraArena
         if (!TrimTransparentMargins && RuntimeMaxLayerWidth is null)
             return new ArenaPlane(new Bitmap(stream), layout, floorFill);
 
-        using var ms = new MemoryStream();
-        stream.CopyTo(ms);
-        ms.Position = 0;
-
-        using var decoded = SKBitmap.Decode(ms);
-        if (decoded is null)
-            throw new InvalidOperationException($"Failed to decode arena layer: {file}");
-
+        using var decoded = SKBitmap.Decode(stream) ?? throw new InvalidOperationException($"Failed to decode arena layer: {file}");
         cancellationToken.ThrowIfCancellationRequested();
 
         var origW = decoded.Width;
@@ -336,7 +328,7 @@ internal static class SakuraArena
         cropH = maxY - minY + 1;
     }
 
-    private static Bitmap ToAvaloniaBitmap(SKBitmap src, bool isOpaque, CancellationToken cancellationToken)
+    private static WriteableBitmap ToAvaloniaBitmap(SKBitmap src, bool isOpaque, CancellationToken cancellationToken)
     {
         SKBitmap? converted = null;
         try

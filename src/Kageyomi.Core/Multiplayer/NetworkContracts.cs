@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -33,11 +34,22 @@ namespace Kageyomi.Core.Multiplayer
       Faulted
    }
 
+   /// <summary>Типизированная причина завершения сетевой сессии (без изменения формата ProtocolVersion = 1).</summary>
+   public enum DisconnectKind
+   {
+      None,
+      PeerLeft,
+      CancelledBeforeStart,
+      TransportError,
+      ProtocolError,
+      SessionClosed
+   }
+
    /// <summary>
-   /// Авторитетный результат разрешения одного хода сетевого матча.
+   /// Авторитетный результат разрешения одного хода матча (локального или сетевого).
    /// Не содержит скрытых данных до завершения окна.
    /// </summary>
-   public sealed record NetworkResolvedTurn(
+   public sealed record ResolvedTurn(
        DecisionWindow ResolvedWindow,
        IReadOnlyList<PlayerChoice> AppliedChoices,
        IReadOnlyList<FrameSnapshot> FrameSnapshots,
@@ -45,7 +57,10 @@ namespace Kageyomi.Core.Multiplayer
        SimulationStopReason StopReason,
        MatchOutcome Outcome)
    {
-      public FrameSnapshot FinalSnapshot => FrameSnapshots[^1];
+      public FrameSnapshot FinalSnapshot =>
+          FrameSnapshots.Count > 0
+              ? FrameSnapshots[^1]
+              : throw new InvalidDataException("ResolvedTurn contains no FrameSnapshots.");
       public DecisionWindow? NextDecisionWindow => FinalSnapshot.ActiveDecisionWindow;
    }
 
@@ -71,6 +86,7 @@ namespace Kageyomi.Core.Multiplayer
       bool LocalRematchRequested { get; }
       bool OpponentRematchRequested { get; }
       string? LastError { get; }
+      DisconnectKind DisconnectKind { get; }
 
       /// <summary>
       /// Возвращает изолированную копию публичного GameState (без скрытых команд соперника)
@@ -94,7 +110,7 @@ namespace Kageyomi.Core.Multiplayer
       Task DisconnectAsync(string? reason = null);
 
       event Action? StateChanged;
-      event Action<NetworkResolvedTurn>? TurnResolved;
+      event Action<ResolvedTurn>? TurnResolved;
       event Action<string>? ChoiceRejected;
       event Action? MatchReset;
       event Action<string>? Disconnected;

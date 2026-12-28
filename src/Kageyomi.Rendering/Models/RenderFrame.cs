@@ -14,8 +14,7 @@ public readonly record struct RenderFrame(
     double WorldFloorY,
     double ArenaHeight,
     RenderFighter Player1,
-    RenderFighter Player2,
-    RenderImpact? Impact = null
+    RenderFighter Player2
 )
 {
     /// <summary>Неизменяемый набор активных эффектов из событий Core; null при отсутствии.</summary>

@@ -2,9 +2,6 @@ using System;
 
 namespace Kageyomi.App.Views.Screens;
 
-/// <summary>
-/// Вычисленные параметры компоновки экрана настроек для конкретного размера окна.
-/// </summary>
 public readonly record struct SettingsLayoutMetrics(
     bool IsTwoColumn,
     bool UseScrollableBody,

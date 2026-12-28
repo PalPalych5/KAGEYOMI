@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.State
 {
    public sealed class ProjectileState
    {
@@ -49,7 +49,7 @@ namespace Kageyomi.Core
       public FighterState Player1 { get; set; } = new() { Id = PlayerId.Player1 };
       public FighterState Player2 { get; set; } = new() { Id = PlayerId.Player2 };
 
-      public List<ProjectileState> Projectiles { get; set; } = new();
+      public List<ProjectileState> Projectiles { get; set; } = [];
       public DecisionWindow? PendingDecisionWindow { get; set; }
       public MatchOutcome Outcome { get; set; } = MatchOutcome.None;
 
@@ -73,7 +73,7 @@ namespace Kageyomi.Core
          Arena = Arena,
          Player1 = Player1.Clone(),
          Player2 = Player2.Clone(),
-         Projectiles = Projectiles.Select(p => p.Clone()).ToList(),
+         Projectiles = [.. Projectiles.Select(p => p.Clone())],
          PendingDecisionWindow = PendingDecisionWindow,
          Outcome = Outcome
       };

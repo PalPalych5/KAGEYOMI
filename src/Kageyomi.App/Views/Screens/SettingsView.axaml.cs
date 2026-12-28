@@ -20,7 +20,6 @@ public partial class SettingsView : UserControl
     private SettingsViewModel? _model;
     private bool _assetsLoaded;
     private bool _isTwoColumnAssets;
-    private bool _syncingScrollBar;
 
     public SettingsView()
     {
@@ -65,8 +64,6 @@ public partial class SettingsView : UserControl
 
         DataContextChanged += (_, _) => AttachModel();
         SizeChanged += (_, _) => ApplyLayout();
-        BodyScroll.ScrollChanged += (_, _) => SyncScrollBar();
-        SettingsScrollBar.ValueChanged += OnScrollBarValueChanged;
     }
 
     public event Action<int>? DisplayModeStepRequested;
@@ -152,7 +149,7 @@ public partial class SettingsView : UserControl
             Grid.SetColumn(AudioSection, 2);
             Grid.SetRow(AudioSection, 0);
             ColumnsGrid.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             BodyScroll.Padding = new Thickness(0);
             TitleUnderline.Margin = new Thickness(48, 2, 48, 12);
         }
@@ -167,52 +164,17 @@ public partial class SettingsView : UserControl
             Grid.SetColumn(AudioSection, 0);
             Grid.SetRow(AudioSection, 2);
             ColumnsGrid.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+            BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             BodyScroll.Padding = new Thickness(0, 0, 12, 0);
             TitleUnderline.Margin = new Thickness(24, 2, 24, 6);
         }
 
         if (BodyScroll.Offset.Y > 0 && BodyScroll.Extent.Height <= BodyScroll.Viewport.Height + 0.5)
             BodyScroll.Offset = new Vector(BodyScroll.Offset.X, 0);
-        Dispatcher.UIThread.Post(SyncScrollBar, DispatcherPriority.Loaded);
-    }
-
-    private void SyncScrollBar()
-    {
-        if (SettingsScrollBar is null || BodyScroll is null)
-            return;
-
-        var viewport = Math.Max(0, BodyScroll.Viewport.Height);
-        var maximum = Math.Max(0, BodyScroll.Extent.Height - viewport);
-
-        _syncingScrollBar = true;
-        try
-        {
-            SettingsScrollBar.Minimum = 0;
-            SettingsScrollBar.Maximum = maximum;
-            SettingsScrollBar.ViewportSize = viewport;
-            SettingsScrollBar.Value = Math.Clamp(BodyScroll.Offset.Y, 0, maximum);
-            SettingsScrollBar.IsVisible = maximum > 0.5;
-        }
-        finally
-        {
-            _syncingScrollBar = false;
-        }
-    }
-
-    private void OnScrollBarValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_syncingScrollBar || BodyScroll is null)
-            return;
-
-        var maximum = Math.Max(0, BodyScroll.Extent.Height - BodyScroll.Viewport.Height);
-        var target = Math.Clamp(e.NewValue, 0, maximum);
-        if (Math.Abs(BodyScroll.Offset.Y - target) > 0.01)
-            BodyScroll.Offset = new Vector(BodyScroll.Offset.X, target);
     }
 
     private void UpdateSheetBitmap(bool landscape) =>
-        SheetImage.Source = landscape ? WashiUiAssets.ConfirmSheet : WashiUiAssets.SettingsSheet;
+        SheetImage.Source = WashiUiAssets.SheetForSettings(landscape);
 
     private void OnBackClick(object? sender, RoutedEventArgs e)
     {
@@ -233,8 +195,7 @@ public partial class SettingsView : UserControl
         if (visible.Count == 0)
             return;
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        var index = focused is null ? -1 : visible.IndexOf(focused);
+        var index = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused ? -1 : visible.IndexOf(focused);
         var nextIndex = index < 0
             ? (e.Key == Key.Down ? 0 : visible.Count - 1)
             : (index + (e.Key == Key.Down ? 1 : -1) + visible.Count) % visible.Count;

@@ -10,10 +10,7 @@ namespace Kageyomi.Rendering.Renderers;
 /// </summary>
 internal sealed class FrameEffectsRenderer
 {
-    private readonly CombatEffectRenderer _combat = new();
-    private readonly ProjectileRenderer _projectile = new();
-
-    internal void Draw(DrawingContext context, in CoordinateTransform camera,
+    internal static void Draw(DrawingContext context, in CoordinateTransform camera,
         in RenderFrame frame, int? forecastBaseFrameIndex = null)
     {
         if (!camera.IsValid)
@@ -25,18 +22,14 @@ internal sealed class FrameEffectsRenderer
 
         if (frame.Projectiles is { } projectiles)
             foreach (var projectile in projectiles)
-                _projectile.Draw(context, in camera, in projectile);
-
-        // Старый Impact используется только в демонстрационном режиме.
-        if (forecastBaseFrameIndex is null && frame.Impact is { IsVisible: true } impact)
-            _combat.Draw(context, in camera, in impact);
+                ProjectileRenderer.Draw(context, in camera, in projectile);
 
         if (frame.CombatEffects is not { } effects)
             return;
 
         foreach (var effect in effects)
             if (ShouldDrawCombatEffect(in effect, frame.FrameIndex, forecastBaseFrameIndex))
-                _combat.Draw(context, in camera, in effect);
+                CombatEffectRenderer.Draw(context, in camera, in effect);
     }
 
     internal static bool ShouldDrawCombatEffect(in RenderCombatEffect effect,

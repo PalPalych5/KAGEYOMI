@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -17,10 +18,12 @@ namespace Kageyomi.App.Multiplayer;
 /// </summary>
 internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly Func<LanEndpointSettings, CancellationToken, Task<INetworkMatchSession>> _establishSession;
     private INetworkMatchSession? _establishedSession;
+
+    private volatile bool _disposed;
 
     internal event Action<int>? HostListening;
 
@@ -42,6 +45,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             await DiscardEstablishedSessionLockedAsync().ConfigureAwait(false);
 
             INetworkMatchSession? created = null;
@@ -56,10 +60,25 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
+                bool disposedDuringEstablish = false;
                 lock (_sync)
                 {
-                    _establishedSession = created;
+                    if (_disposed)
+                    {
+                        disposedDuringEstablish = true;
+                    }
+                    else
+                    {
+                        _establishedSession = created;
+                        created = null;
+                    }
+                }
+
+                if (disposedDuringEstablish)
+                {
+                    await DisposeSafelyAsync(created).ConfigureAwait(false);
                     created = null;
+                    throw new ObjectDisposedException(nameof(LanMatchConnector));
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -100,11 +119,12 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
                 {
                     HostListening?.Invoke(host.BoundPort);
                 }
-                catch
+                catch (Exception error)
                 {
                     // Наблюдательный хук не должен срывать установление соединения.
+                    Trace.TraceWarning($"HostListening subscriber failed: {error.Message}");
                 }
-                await host.AcceptClientAsync(cancellationToken).ConfigureAwait(false);
+                await host.AcceptClientAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
                 return host;
             }
 
@@ -112,7 +132,7 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
             {
                 var client = new LanMatchClient(settings.PlayerName);
                 created = client;
-                await client.ConnectAsync(settings.Address, settings.Port, cancellationToken).ConfigureAwait(false);
+                await client.ConnectAsync(settings.Address, settings.Port, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return client;
             }
 
@@ -168,6 +188,10 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Не освобождаем _operationGate (SemaphoreSlim), так как конкурентные ожидающие ConnectAsync
+        // могут всё ещё ждать WaitAsync; _disposed предотвращает запуск новых подключений.
+        lock (_sync)
+            _disposed = true;
         await DiscardPendingSessionAsync().ConfigureAwait(false);
     }
 
@@ -232,9 +256,10 @@ internal sealed class LanMatchConnector : ILanMatchConnector, IAsyncDisposable
         {
             await session.DisposeAsync().ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
             // Освобождение отменённой или сбойной сессии не должно скрывать исходную ошибку.
+            Trace.TraceWarning($"Failed to dispose LAN session cleanly: {error.Message}");
         }
     }
 }

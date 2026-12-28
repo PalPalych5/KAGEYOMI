@@ -20,8 +20,6 @@
     </Design.DataContext>
 
     <UserControl.Styles>
-        <!-- Заголовок и пояснение — та же пара Caveat/Lora и та же иерархия, что на
-             подготовке к бою и в «Как играть». Без служебного eyebrow и декоративных линий. -->
         <Style Selector="TextBlock.lan-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -103,193 +101,29 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Утверждённая кистевая кнопка подготовки боя и результатов: в покое только
-             подпись Caveat; наведение и клавиатурный фокус раскрывают мазок и светлый
-             текст; нажатие приглушает мазок. Собственный шаблон исключает Fluent-хром. -->
-        <Style Selector="Button.brush-button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Panel Background="Transparent" ClipToBounds="False">
-                        <ContentPresenter Name="PART_ContentPresenter"
-                                          Background="Transparent"
-                                          BorderBrush="Transparent"
-                                          BorderThickness="0"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalAlignment="Stretch"
-                                          VerticalAlignment="Stretch" />
-                    </Panel>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button /template/ ContentPresenter#PART_ContentPresenter,
-                         Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                         Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter,
-                         Button.brush-button:focus /template/ ContentPresenter#PART_ContentPresenter,
-                         Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
-                         Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style Selector="Button.brush-button:pointerover:not(:disabled) Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible:not(:disabled) Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed:not(:disabled) Image.brush-surface">
-            <Setter Property="Opacity" Value="0.90" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled">
-            <Setter Property="Cursor" Value="Arrow" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-        </Style>
+        <!-- Кистевая кнопка; базовые стили — в WashiUiStyles.axaml. -->
         <Style Selector="TextBlock.brush-button-label">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="56" />
-            <Setter Property="Foreground" Value="#18110D" />
             <Setter Property="Padding" Value="4,0,12,4" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button:pointerover:not(:disabled) TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible:not(:disabled) TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed:not(:disabled) TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#DCC39A" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#655A4F" />
         </Style>
         <Style Selector="Ellipse.button-paper-wash">
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Поля имени/адреса/порта повторяют эталон подготовки локального матча:
-             синяя кисть для хоста (игрок 1), киноварная для гостя (игрок 2), Caveat Bold,
-             белый текст и естественный LineHeight шрифта без обрезки выносов. -->
-        <Style Selector="Grid.brush-field">
-            <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="Grid.brush-field Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-        <Style Selector="TextBox.brush-field-input">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="42,0" />
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="42" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="CaretBrush" Value="#FFFFFF" />
-            <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
-            <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
-            <Setter Property="AcceptsReturn" Value="False" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="ClipToBounds" Value="True" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="Cursor" Value="IBeam" />
-        </Style>
-        <Style Selector="TextBox.brush-field-input:pointerover /template/ Border#PART_BorderElement,
-                         TextBox.brush-field-input:focus /template/ Border#PART_BorderElement,
-                         TextBox.brush-field-input /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="0" />
-        </Style>
-        <!-- Вне редактирования показываем начало значения с многоточием; при фокусе
-             TextBox показывает весь текст с горизонтальной прокруткой за кареткой.
-             Симметричный горизонтальный Margin внутри ScrollViewer защищает наклонные
-             выносы Caveat и каретку на границах строки. -->
+        <!-- Поля ввода; базовые стили — в WashiUiStyles.axaml. -->
         <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Opacity" Value="0" />
             <Setter Property="Margin" Value="{DynamicResource LanFieldPresenterMargin}" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Opacity" Value="1" />
         </Style>
         <!-- В пустом сфокусированном поле центрированная каретка оказывается ровно
              поверх подсказки. На время фокуса подсказка скрывается, чтобы каретка
-             не пересекала её буквы; без фокуса пустое поле по-прежнему показывает
-             имя/адрес по умолчанию. Отступ и снятый clip защищают правый наклон
-             последнего символа Caveat («1», «0», «7»). -->
+             не пересекала её буквы. -->
         <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Placeholder">
-            <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="Padding" Value="{DynamicResource LanFieldPresenterMargin}" />
         </Style>
         <Style Selector="TextBox.brush-field-input:focus /template/ TextBlock#PART_Placeholder">
             <Setter Property="Opacity" Value="0" />
         </Style>
-        <Style Selector="TextBlock.brush-field-display">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="42" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Padding" Value="42,0" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="Focusable" Value="False" />
-        </Style>
-        <Style Selector="Grid.brush-field:focus-within TextBlock.brush-field-display">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
 
-        <!-- Адреса: функциональные подписи Lora, основной адрес крупнее метаданных.
-             Копирование — монохромная пиктограмма из двух наложенных листов справа
-             вплотную к адресу; после успеха она сменяется галочкой. -->
         <Style Selector="TextBlock.lan-address-heading">
             <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -498,40 +332,9 @@
             <Setter Property="Opacity" Value="0.42" />
         </Style>
 
-        <!-- Тонкая нейтральная полоса прокрутки списка адресов, как в руководстве:
-             без дорожки, стрелок и прямоугольной подложки. -->
-        <Style Selector="ScrollViewer.address-scroll /template/ ScrollBar#PART_VerticalScrollBar">
-            <Setter Property="Width" Value="8" />
-            <Setter Property="MinWidth" Value="8" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="Transparent" Width="8">
-                        <Track Name="PART_Track"
-                               Orientation="{TemplateBinding Orientation}"
-                               Minimum="{TemplateBinding Minimum}"
-                               Maximum="{TemplateBinding Maximum}"
-                               Value="{TemplateBinding Value}"
-                               ViewportSize="{TemplateBinding ViewportSize}"
-                               IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
-                                    <Thumb.Template>
-                                        <ControlTemplate>
-                                            <Border Background="#734F4237" CornerRadius="3" Margin="1,0" />
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
-        <!-- Утверждённый светлый пейзаж результатов переиспользуется во весь экран. -->
         <Image x:Name="BackgroundImage"
                Source="{x:Static screens:ResultsAssets.Background}"
                Stretch="UniformToFill"
@@ -548,36 +351,18 @@
                        Text="{Binding Title}"
                        AutomationProperties.HeadingLevel="1" />
 
-            <!-- Центральная область: у хоста форма и адреса; у гостя одна колонка полей. -->
             <Grid x:Name="MainArea" Grid.Row="1" ClipToBounds="False">
                 <Ellipse x:Name="HostContentWash"
                          Classes="content-paper-wash"
                          Width="1560" Height="620"
-                         IsVisible="{Binding IsHost}">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                             RadiusX="50%" RadiusY="50%">
-                            <GradientStop Color="#E6F6F0E2" Offset="0" />
-                            <GradientStop Color="#D6F5EEDF" Offset="0.70" />
-                            <GradientStop Color="#00F5EEDF" Offset="1" />
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
+                         Fill="{DynamicResource WashiContentPaperWash}"
+                         IsVisible="{Binding IsHost}" />
                 <Ellipse x:Name="JoinContentWash"
                          Classes="content-paper-wash"
                          Width="960" Height="650"
-                         IsVisible="{Binding IsJoin}">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                             RadiusX="50%" RadiusY="50%">
-                            <GradientStop Color="#E6F6F0E2" Offset="0" />
-                            <GradientStop Color="#D6F5EEDF" Offset="0.70" />
-                            <GradientStop Color="#00F5EEDF" Offset="1" />
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
+                         Fill="{DynamicResource WashiContentPaperWash}"
+                         IsVisible="{Binding IsJoin}" />
 
-                <!-- СОЗДАТЬ МАТЧ -->
                 <Grid x:Name="HostContent"
                       Width="1320"
                       HorizontalAlignment="Center"
@@ -593,7 +378,6 @@
                         <StackPanel x:Name="HostFormStack"
                                     VerticalAlignment="Center"
                                     IsVisible="{Binding IsEditingFormVisible}">
-                            <!-- Ошибка соединения: только текст и функциональная черта, без плашки. -->
                             <Border x:Name="HostErrorBlock"
                                     Classes="lan-error-block"
                                     IsVisible="{Binding IsFailed}">
@@ -675,7 +459,6 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- Адреса физических интерфейсов компьютера-хоста и кнопка обновления списка. -->
                     <Grid x:Name="HostAddressesPanel" Grid.Column="2" VerticalAlignment="Center">
                         <StackPanel>
                             <StackPanel x:Name="AddressHeadingRow"
@@ -700,7 +483,6 @@
                                        Classes="lan-subtitle"
                                        Text="{Binding Subtitle}" />
 
-                            <!-- Сообщение при отсутствии подходящего физического интерфейса -->
                             <Border x:Name="NoInterfaceNotice"
                                     Margin="0,0,0,8"
                                     IsVisible="{Binding !HasLocalAddresses}">
@@ -717,7 +499,7 @@
                             </Border>
 
                             <ScrollViewer x:Name="AddressScroll"
-                                          Classes="address-scroll"
+                                          Classes="washi-thin-scroll"
                                           Width="320"
                                           HorizontalAlignment="Left"
                                           MaxHeight="{DynamicResource LanAddressViewport}"
@@ -759,7 +541,6 @@
                     </Grid>
                 </Grid>
 
-                <!-- ПОДКЛЮЧИТЬСЯ -->
                 <Grid x:Name="JoinContent"
                       Width="720"
                       HorizontalAlignment="Center"
@@ -862,7 +643,6 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Подключение: крупный статус и конкретный адрес/порт, без выдуманных шагов. -->
                     <StackPanel x:Name="JoinConnectingPanel"
                                 VerticalAlignment="Center"
                                 HorizontalAlignment="Center"
@@ -882,7 +662,6 @@
                 </Grid>
             </Grid>
 
-            <!-- Нижние углы: «Назад» слева, основное действие справа. -->
             <Grid x:Name="ActionRow" Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
                 <Button x:Name="BackButton"
                         Grid.Column="0"
@@ -897,16 +676,8 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           ClipToBounds="False">
                         <Ellipse x:Name="BackWash" Classes="button-paper-wash" Width="340" Height="84"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                     RadiusX="50%" RadiusY="50%">
-                                    <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                    <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                    <GradientStop Color="#00F3E8D6" Offset="1" />
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
+                                 Fill="{DynamicResource WashiButtonPaperWash}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -930,16 +701,8 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           ClipToBounds="False">
                         <Ellipse x:Name="PrimaryWash" Classes="button-paper-wash" Width="340" Height="84"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                     RadiusX="50%" RadiusY="50%">
-                                    <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                    <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                    <GradientStop Color="#00F3E8D6" Offset="1" />
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
+                                 Fill="{DynamicResource WashiButtonPaperWash}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />

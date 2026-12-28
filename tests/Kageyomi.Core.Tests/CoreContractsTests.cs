@@ -1,14 +1,14 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using Xunit;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.Core.Tests
 {
    public class CoreContractsTests
    {
       private readonly DefaultActionCatalog _catalog = new();
-      private readonly IGameSimulator _simulator;
+      private readonly SimulationEngine _simulator;
 
       public CoreContractsTests()
       {
@@ -88,8 +88,8 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(0, original.Player1.Combo.HitCount);
          Assert.Equal(1000, original.Player1.Combo.DamageScalingMilli);
          Assert.Empty(original.Player1.AttackHitRegistry);
-         Assert.Single(original.Projectiles);
-         Assert.False(original.Projectiles[0].HasHit);
+         var item = Assert.Single(original.Projectiles);
+            Assert.False(item.HasHit);
          Assert.Equal(100, original.Projectiles[0].Position.X);
       }
 
@@ -140,8 +140,8 @@ namespace Kageyomi.Core.Tests
          Assert.Single(snapshot.ActiveDecisionWindow!.Prompts);
          var p1Prompt = snapshot.ActiveDecisionWindow.GetPrompt(PlayerId.Player1)!;
          Assert.Single(p1Prompt.Reasons);
-         Assert.Single(p1Prompt.AvailableChoices);
-         Assert.Single(p1Prompt.AvailableChoices[0].AllowedDirections);
+         var item = Assert.Single(p1Prompt.AvailableChoices);
+            Assert.Single(item.AllowedDirections);
       }
 
       [Fact]
@@ -183,7 +183,7 @@ namespace Kageyomi.Core.Tests
          var onePlayerWindow = new DecisionWindow(
              2,
              10,
-             new[] { new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.HitReaction }, new AvailableChoice[0]) });
+             [new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.HitReaction], [])]);
 
          Assert.False(onePlayerWindow.RequiresPlayer(PlayerId.Player1));
          Assert.True(onePlayerWindow.RequiresPlayer(PlayerId.Player2));
@@ -309,13 +309,12 @@ namespace Kageyomi.Core.Tests
          zeroChargeState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(zeroChargeState, PlayerId.Player1))
-             });
+             ]);
          var stepWithoutCharges = _simulator.ValidateChoice(
              zeroChargeState, PlayerId.Player1, DecisionChoice.StartMove("step", MoveDirection.Forward, MoveIntensity.Medium, armFreeCancel: true));
          Assert.False(stepWithoutCharges.IsValid);
@@ -330,13 +329,12 @@ namespace Kageyomi.Core.Tests
          fullSuperState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.Ready },
+                    [DecisionReason.Ready],
                     _simulator.GetAvailableChoices(fullSuperState, PlayerId.Player1))
-             });
+             ]);
          Assert.True(_simulator.ValidateChoice(fullSuperState, PlayerId.Player1, DecisionChoice.StartMove("energy_wave")).IsValid);
 
          var hitstunState = state.Clone();
@@ -344,13 +342,12 @@ namespace Kageyomi.Core.Tests
          hitstunState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.HitReaction, DecisionReason.BurstOpportunity },
+                    [DecisionReason.HitReaction, DecisionReason.BurstOpportunity],
                     _simulator.GetAvailableChoices(hitstunState, PlayerId.Player1))
-             });
+             ]);
          Assert.True(_simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.Burst()).IsValid);
          Assert.True(_simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.ReactWithDI(DIDirection.UpRight)).IsValid);
          Assert.True(_simulator.ValidateChoice(hitstunState, PlayerId.Player1, DecisionChoice.Continue()).IsValid);
@@ -360,13 +357,12 @@ namespace Kageyomi.Core.Tests
          lowBurstState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
+             [
                 new PlayerDecisionPrompt(
                     PlayerId.Player1,
-                    new[] { DecisionReason.HitReaction },
+                    [DecisionReason.HitReaction],
                     _simulator.GetAvailableChoices(lowBurstState, PlayerId.Player1))
-             });
+             ]);
          var lowBurstResult = _simulator.ValidateChoice(lowBurstState, PlayerId.Player1, DecisionChoice.Burst());
          Assert.False(lowBurstResult.IsValid);
          Assert.Equal(UnavailableReason.InsufficientBurst, lowBurstResult.Reason);

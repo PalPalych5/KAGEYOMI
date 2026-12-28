@@ -72,7 +72,7 @@ internal static class FighterSilhouette
         // выделяется отдельной сплошной заливкой в FighterRenderer.
         contours.AddRange(CreateHeadbandContours(in pose, motion));
         AddHead(contours, pose.Neck, pose.Head);
-        return contours.ToArray();
+        return [.. contours];
     }
 
     // Те же контуры рукава и кисти, что входят в общий силуэт.
@@ -83,7 +83,7 @@ internal static class FighterSilhouette
         AddArm(contours, pose.Shoulder,
             rear ? pose.RearElbow : pose.FrontElbow,
             rear ? pose.RearHand : pose.FrontHand);
-        return contours.ToArray();
+        return [.. contours];
     }
 
     private static void AddArm(List<Point[]> contours, Point shoulder, Point elbow, Point hand)
@@ -223,7 +223,7 @@ internal static class FighterSilhouette
             frame.At(-0.014, 0.034), frame.At(-0.070, 0.039),
             frame.At(-0.130, 0.051), frame.At(-0.129, 0.076)
         ]);
-        return contours.ToArray();
+        return [.. contours];
     }
 
     private static Point BendTail(HeadFrame frame, double x, double y, double bend)

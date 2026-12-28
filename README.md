@@ -1,177 +1,118 @@
-
 <div align="center">
 
-<img src="src/Kageyomi.App/Assets/MainMenu/Interface/Logo/kageyomi_logo.png" alt="KAGEYOMI" width="440" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/kageyomi_logo_light.png" />
+  <source media="(prefers-color-scheme: light)" srcset="src/Kageyomi.App/Assets/MainMenu/Interface/Logo/kageyomi_logo.png" />
+  <img src="src/Kageyomi.App/Assets/MainMenu/Interface/Logo/kageyomi_logo.png" alt="KAGEYOMI" width="420" />
+</picture>
 
 ### 影読み — Искусство предвидеть удар
 
-Пошаговый тактический файтинг, в котором побеждает не тот, кто быстрее нажимает кнопки, а тот, кто лучше читает противника.
+Пошаговый тактический файтинг, в котором исход поединка решает не скорость реакции, а точность расчёта.
 
-[![Release](https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat-square&color=B54A3C)](https://github.com/PalPalych5/KAGEYOMI/releases/latest)
-![Platform](https://img.shields.io/badge/Platform-Windows-4786A3?style=flat-square)
-![.NET](https://img.shields.io/badge/.NET-11-756492?style=flat-square)
-[![Build](https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&style=flat-square)](https://github.com/PalPalych5/KAGEYOMI/actions)
+<p>
+  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><img src="https://img.shields.io/github/v/release/PalPalych5/KAGEYOMI?style=flat&amp;labelColor=231F1B&amp;color=B54A3C&amp;label=Release" alt="Release" height="20" /></a>
+  <a href="https://github.com/PalPalych5/KAGEYOMI/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PalPalych5/KAGEYOMI/ci.yml?branch=main&amp;style=flat&amp;labelColor=231F1B&amp;label=CI" alt="CI" height="20" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20x64-3B6E8C?style=flat&amp;labelColor=231F1B" alt="Platform: Windows | Linux x64" height="20" />
+  <img src="https://img.shields.io/badge/.NET-11-685A78?style=flat&amp;labelColor=231F1B" alt=".NET 11" height="20" />
+  <img src="https://img.shields.io/badge/UI-Avalonia%2012-8C6A4A?style=flat&amp;labelColor=231F1B" alt="UI: Avalonia 12" height="20" />
+</p>
 
-<a href="https://github.com/PalPalych5/KAGEYOMI/releases/download/v1.0.0/KAGEYOMI-v1.0.0-win-x64.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-x64-B54A3C?style=for-the-badge&logo=github&logoColor=white" alt="Download for Windows" /></a>
-<br />
-<sub>Windows 10 / 11 · Без установки</sub>
+<p>
+  <a href="https://github.com/PalPalych5/KAGEYOMI/releases/latest"><strong>Скачать (Windows / Linux x64)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Руководство разработчика</a>
+  &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md">Архитектура</a>
+  &nbsp;·&nbsp;
+  <a href="docs/GAME_DESIGN.md">Игровой дизайн</a>
+</p>
+
+<img src="docs/screenshots/menu.jpg" alt="Главное меню KAGEYOMI" width="100%" />
 
 </div>
 
-![KAGEYOMI](docs/screenshots/menu.jpg)
+---
 
 ## Об игре
 
-Каждый удар начинается с решения.
+**KAGEYOMI** — двухмерный тактический файтинг, объединяющий глубину пошагового планирования, динамику классических боевых игр и эстетику японской живописи тушью и бумаги васи.
 
-**KAGEYOMI** — двухмерный тактический файтинг, объединяющий глубину пошаговой стратегии, динамику классических боевых игр и эстетику японской живописи тушью.
+Каждый поединок — противостояние двух решений. Бойцы выбирают действия независимо друг от друга, после чего столкновение рассчитывается покадрово с частотой **60 FPS**.
 
-Здесь скорость реакции уступает место расчёту, предвидению и психологической игре. Каждый поединок становится противостоянием двух умов: необходимо читать намерения соперника, контролировать дистанцию, грамотно расходовать ресурсы и находить момент для решающего удара.
+Концепция вдохновлена [Your Only Move Is HUSTLE](https://store.steampowered.com/app/2212330/).
 
-Концепция игры вдохновлена [Your Only Move Is HUSTLE](https://store.steampowered.com/app/2212330/).
+## Особенности
 
-## Игровой процесс
+- **Окна принятия решений.** Игра останавливается только тогда, когда у одного или обоих бойцов появляется право выбора: новый приём, отмена (`Free Cancel`), направленное влияние (`DI`) или выход из серии (`Burst`).
+- **Интерактивное прогнозирование.** Прогноз рассчитывается тем же детерминированным движком на копии публичного состояния и позволяет проверить гипотезы о действиях соперника до подтверждения хода.
+- **Полный набор тактических приёмов.** Наземное и воздушное перемещение, удары, захваты, блоки, парирования, уклонения, накопление энергии и суперприёмы.
+- **Три режима игры.** Локальный матч за одним компьютером, сетевой поединок по LAN (прямое подключение по IPv4 и порту `7777`) и непрерывный повтор завершённого матча с перемоткой и выбором скорости.
+- **Графика и звук.** Многослойный пейзаж с сакурой и водопадами, силуэтные бойцы, чернильные эффекты, динамическая камера, атмосферные циклы окружения и пять раздельных каналов громкости.
 
-### Думайте прежде, чем действовать
+## Платформы и системные требования
 
-Бой разделён на окна принятия решений. Игроки выбирают свои действия независимо друг от друга, после чего столкновение рассчитывается покадрово с частотой 60 FPS.
+| Платформа | Требования |
+| --- | --- |
+| **Windows x64** | Windows 10 / 11 (x64), поддержка OpenGL |
+| **Linux x64** | Ubuntu 24.04 и совместимые дистрибутивы, X11 или Wayland с XWayland, `libpulse0` (PulseAudio или PipeWire) |
 
-Каждый приём имеет собственные фазы подготовки, атаки и восстановления. Дистанция, положение бойцов, кадровое преимущество и доступные ресурсы определяют исход столкновения.
-
-### Предугадывайте действия соперника
-
-Интерактивная система прогнозирования позволяет увидеть возможный результат ещё до подтверждения хода.
-
-Выбирайте собственное действие, предполагайте ответ противника и наблюдайте за развитием столкновения: перемещениями бойцов, попаданиями, изменениями здоровья, ресурсов и кадрового преимущества.
-
-Однако прогноз — лишь гипотеза. Настоящее решение остаётся за соперником.
-
-### Создавайте собственную тактику
-
-Боевая система сочетает традиционные механики файтингов с возможностями пошагового планирования:
-
-- Наземное и воздушное перемещение.
-- Удары, захваты и комбинации атак.
-- Блоки, парирования и уклонения.
-- Отмена приёмов и продолжение комбинаций.
-- «Всплеск» для выхода из серии ударов.
-- Направленное влияние на отбрасывание.
-- Накопление энергии и применение суперприёмов.
-
-Победа зависит не только от выбранного удара, но и от момента, в который он применяется.
-
-## Игровые режимы
-
-| Режим | Описание |
-| :--- | :--- |
-| **Локальный матч** | Тактический поединок двух игроков за одним компьютером с передачей управления и скрытым выбором действий. |
-| **Сетевой матч** | Сражение между двумя компьютерами по локальной сети (LAN). |
-| **Повтор** | Просмотр завершённого поединка без остановок на принятие решений, с перемоткой, изменением скорости и управлением камерой. |
-
-Система повторов позволяет увидеть весь матч как непрерывное сражение, проанализировать собственные решения и проследить ключевые моменты поединка.
-
-## Визуальный стиль
-
-Художественная концепция KAGEYOMI основана на сочетании японской живописи тушью, бумаги васи и каллиграфии.
-
-Горные пейзажи, цветущая сакура, облака, водопады и традиционная архитектура создают атмосферу спокойствия, контрастирующую с напряжённостью поединков.
-
-Силуэтные бойцы, рукописная типографика, динамическая камера и чернильные боевые эффекты объединены в единую визуальную композицию. Музыкальное сопровождение и звуки природы дополняют атмосферу игры.
-
-## Начало игры
-
-Готовая версия KAGEYOMI доступна в разделе [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest).
-
-Скачайте исполняемый файл и запустите его. Дополнительная установка .NET Runtime не требуется.
-
-- **Платформа:** Windows 10 / 11 (x64).
 - **Управление:** мышь и клавиатура.
-- **Рекомендуемое разрешение:** 1920×1080.
-- **Мультиплеер:** локальный матч или LAN.
+- **Разрешение:** от `800×600`; рекомендуется `1920×1080`.
 
-Правила, описание приёмов и управление доступны непосредственно в игре в разделе «Как играть».
+## Загрузка и запуск
 
-## Разработка
+Скачайте дистрибутив для вашей платформы на странице [Releases](https://github.com/PalPalych5/KAGEYOMI/releases/latest) — установка .NET Runtime не требуется.
 
-KAGEYOMI разработана на C# с использованием .NET 11 и Avalonia UI.
+- **Windows:** запустите `KAGEYOMI-vX.Y.Z-win-x64.exe`.
+- **Linux:** распакуйте `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz`, убедитесь в наличии системных библиотек из `README.md` внутри архива и выполните `./KAGEYOMI`.
 
-В основе проекта лежит детерминированная игровая симуляция, отделённая от визуального представления. Единая модель боя используется для проведения матчей, интерактивного прогнозирования и формирования записей повторов.
+Правила, описание приёмов и горячие клавиши доступны внутри игры в разделе «Как играть».
 
-### Сборка из исходного кода
+## Сборка из исходного кода
 
-Временные публикации, серии скриншотов и экспериментальные копии проекта размещайте в отдельном каталоге внутри `$env:TEMP`. После проверки сохраните в `artifacts/` только итоговый отчёт и нужные для сравнения примеры. Удаляйте временный каталог после проверки сохранённых материалов. Уникальные исходники и аудиокэш храните отдельно от результатов сборки.
+Требуется **.NET 11.0.101 SDK** (зафиксирован в `global.json`):
 
-Перед сменой SDK или переименованием проекта выполните `dotnet clean KAGEYOMI.slnx -c Debug` и `dotnet clean KAGEYOMI.slnx -c Release`. Старые каталоги `bin` и `obj` проверяйте отдельно. Правила `.gitignore` не очищают диск.
-
-#### Обычная сборка и запуск
-
-Требуется только **.NET 11 SDK** (Visual Studio 2026, JetBrains Rider 2026.3+ или VS Code с C# Dev Kit). Python, `uv` и обращение к сайтам аудиоресурсов не нужны.
-
-```powershell
-dotnet build KAGEYOMI.slnx -c Release
+```bash
+dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
+dotnet build KAGEYOMI.slnx -c Release --no-restore
 dotnet run --project src/Kageyomi.App/Kageyomi.App.csproj -c Release
 ```
 
-Запуск тестов (xUnit v3 + Microsoft.Testing.Platform v2):
+Запуск тестов:
 
-```powershell
-dotnet test --solution KAGEYOMI.slnx -c Release --report-trx --coverlet --coverlet-output-format cobertura
+```bash
+dotnet test --solution KAGEYOMI.slnx -c Release --no-build
 ```
 
-Решение `KAGEYOMI.slnx` можно открыть и запустить напрямую из IDE (F5) без предварительного запуска скриптов. Без трёх локально подключаемых треков игра запускается со всеми 20 встроенными звуками CC0, а сборка выводит информационное сообщение `KGY001`.
+Для публикации и локальной сборки с полным саундтреком требуются три музыкальных трека с ограниченной лицензией — порядок их получения описан в [tools/audio/README.md](tools/audio/README.md). Подробности о разработке и упаковке доступны в [CONTRIBUTING.md](CONTRIBUTING.md).
 
-#### Зависимости NuGet и lock-файлы
+## Технологии
 
-Версии прямых NuGet-пакетов задаются централизованно в `Directory.Packages.props`. Для приложения и тестовых проектов (`Kageyomi.App`, `Kageyomi.App.Tests`, `Kageyomi.Core.Tests`) в репозитории хранятся файлы `packages.lock.json`, фиксирующие полный граф прямых и транзитивных зависимостей (включая `win-x64` для публикации).
+| Компонент | Стек |
+| --- | --- |
+| Платформа и язык | .NET 11, C# |
+| Интерфейс | Avalonia UI 12.2, ReactiveUI.Avalonia 12.1 |
+| Графика и рендеринг | SkiaSharp 3.119 |
+| Аудиовывод | Windows: WinMM (`waveOut`); Linux: PulseAudio / PipeWire (`libpulse-simple.so.0`) |
+| Тестирование | xUnit v3, Microsoft.Testing.Platform v2 |
 
-- Клонирование и обычная сборка: `dotnet build KAGEYOMI.slnx -c Release`
-- Строгое восстановление зафиксированных зависимостей (как в CI):
-  ```powershell
-  dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
-  ```
-- Обновление NuGet-пакета: измените версию в `Directory.Packages.props`, затем обновите lock-файлы:
-  ```powershell
-  dotnet restore KAGEYOMI.slnx --force-evaluate
-  ```
-- Проверка перед коммитом изменений зависимостей:
-  ```powershell
-  dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
-  dotnet build KAGEYOMI.slnx -c Release --no-restore
-  dotnet test KAGEYOMI.slnx -c Release --no-build
-  ```
+## Документация
 
-#### Полный саундтрек и публикация релиза
-
-Три аудиоресурса с ограниченной лицензией не хранятся в публичном репозитории (см. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Для локальной сборки с полным саундтреком и для **любой** команды `dotnet publish` используется встроенная утилита на .NET 11 (`tools/Kageyomi.AudioTool`); Python и `uv` больше не требуются:
-
-```powershell
-dotnet run --project tools/Kageyomi.AudioTool -c Release
-dotnet restore KAGEYOMI.slnx --locked-mode
-dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -o publish/stage
-```
-
-Необязательные Python-скрипты в `tools/assets`, `tools/branding`, `tools/main-menu` и `tools/audio/prepare_audio_assets.py` предназначены только для офлайн-подготовки контента и не участвуют в сборке, тестировании и публикации игры.
-
-Флаг `--no-restore` при публикации повторно использует уже проверенный в `--locked-mode` граф зависимостей. Свойство `<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>` в `Kageyomi.App.csproj` обеспечивает одинаковый граф зависимостей и загрузку `ILLink.RoslynAnalyzer.dll` как при обычной сборке, так и при публикации; при обновлении патч-версии .NET 11 SDK, изменяющей версию `Microsoft.NET.ILLink.Tasks`, обновите lock-файлы командой `dotnet restore KAGEYOMI.slnx --force-evaluate`.
-
-### Документация
-
-- [Игровые механики и дизайн](docs/GAME_DESIGN.md)
+- [Руководство разработчика](CONTRIBUTING.md)
 - [Архитектура проекта](docs/ARCHITECTURE.md)
-- [История обновлений](CHANGELOG.md)
-- [Подготовка аудиоресурсов](tools/audio/README.md)
+- [Игровые механики и дизайн](docs/GAME_DESIGN.md)
 - [Выпуск релизов](docs/RELEASING.md)
+- [История обновлений](CHANGELOG.md)
+- [Инструменты графики](tools/assets/README.md) и [аудио](tools/audio/README.md)
 
-## Авторы
+## Авторы и лицензирование
 
-- [PalPalych5](https://github.com/PalPalych5)
-- Mark Staricyn
-- Vissg
+Участники: [PalPalych5](https://github.com/PalPalych5), Mark Staricyn, Vissg.
 
-### Музыка и сторонние ресурсы
+Обязательная атрибуция музыкальных ресурсов:
 
-音楽：音ノ庵（OTO NO IORI） https://stock.st-mahoroba.com/
+- 音楽：音ノ庵（OTO NO IORI）　https://stock.st-mahoroba.com/
+- Music: WAFU Sound Works — https://wafusoundworks.itch.io/
 
-Music: WAFU Sound Works — https://wafusoundworks.itch.io/
-
-Полная информация об авторстве сторонних ресурсов и условиях их использования приведена в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Полный перечень сторонних компонентов, шрифтов, иконок, звуков и условий их использования приведён в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Отдельный файл `LICENSE` для исходного кода в корне репозитория на данный момент отсутствует (выбор лицензии ожидает согласования с соавторами).

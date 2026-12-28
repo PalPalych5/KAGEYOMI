@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace Kageyomi.App.Audio;
 
-/// <summary>Константы WinMM waveOut и флаги WAVEHDR.</summary>
 internal static class WaveOutNativeConstants
 {
     public const uint WaveMapper = 0xFFFFFFFF;
@@ -61,7 +60,7 @@ internal interface IWaveOutNativeApi
     uint WaveOutReset(IntPtr device);
 }
 
-internal sealed class WinMmWaveOutNativeApi : IWaveOutNativeApi
+internal sealed partial class WinMmWaveOutNativeApi : IWaveOutNativeApi
 {
     public uint WaveOutOpen(
         out IntPtr device,
@@ -85,8 +84,8 @@ internal sealed class WinMmWaveOutNativeApi : IWaveOutNativeApi
 
     public uint WaveOutReset(IntPtr device) => NativeWaveOutReset(device);
 
-    [DllImport("winmm.dll", EntryPoint = "waveOutOpen")]
-    private static extern uint NativeWaveOutOpen(
+    [LibraryImport("winmm.dll", EntryPoint = "waveOutOpen")]
+    private static partial uint NativeWaveOutOpen(
         out IntPtr hWaveOut,
         uint uDeviceID,
         ref WaveOutFormat lpFormat,
@@ -94,18 +93,18 @@ internal sealed class WinMmWaveOutNativeApi : IWaveOutNativeApi
         IntPtr dwInstance,
         uint dwFlags);
 
-    [DllImport("winmm.dll", EntryPoint = "waveOutClose")]
-    private static extern uint NativeWaveOutClose(IntPtr hWaveOut);
+    [LibraryImport("winmm.dll", EntryPoint = "waveOutClose")]
+    private static partial uint NativeWaveOutClose(IntPtr hWaveOut);
 
-    [DllImport("winmm.dll", EntryPoint = "waveOutPrepareHeader")]
-    private static extern uint NativeWaveOutPrepareHeader(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
+    [LibraryImport("winmm.dll", EntryPoint = "waveOutPrepareHeader")]
+    private static partial uint NativeWaveOutPrepareHeader(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
 
-    [DllImport("winmm.dll", EntryPoint = "waveOutUnprepareHeader")]
-    private static extern uint NativeWaveOutUnprepareHeader(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
+    [LibraryImport("winmm.dll", EntryPoint = "waveOutUnprepareHeader")]
+    private static partial uint NativeWaveOutUnprepareHeader(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
 
-    [DllImport("winmm.dll", EntryPoint = "waveOutWrite")]
-    private static extern uint NativeWaveOutWrite(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
+    [LibraryImport("winmm.dll", EntryPoint = "waveOutWrite")]
+    private static partial uint NativeWaveOutWrite(IntPtr hWaveOut, IntPtr lpWaveOutHdr, uint uSize);
 
-    [DllImport("winmm.dll", EntryPoint = "waveOutReset")]
-    private static extern uint NativeWaveOutReset(IntPtr hWaveOut);
+    [LibraryImport("winmm.dll", EntryPoint = "waveOutReset")]
+    private static partial uint NativeWaveOutReset(IntPtr hWaveOut);
 }

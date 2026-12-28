@@ -7,20 +7,20 @@ namespace Kageyomi.App.ViewModels;
 
 /// <summary>
 /// ViewModel экрана настроек: управляет параметрами экрана, игры и звука,
-/// отложенным сохранением громкости при перетаскивании ползунков и
-/// точкой подключения звуковой подсистемы (Issue #45).
+/// отложенным сохранением громкости и подключением звуковой подсистемы.
 /// </summary>
-public sealed class SettingsViewModel : ViewModelBase, IDisposable
+public class SettingsViewModel : ReactiveObject, IDisposable
 {
     public const int DefaultSaveDebounceMs = 250;
 
     private readonly string _settingsPath;
     private readonly TimeSpan _saveDebounce;
     private readonly Action<bool>? _onActionNamesChanged;
-    private readonly object _saveSync = new();
+    private readonly Lock _saveSync = new();
 
     private Timer? _debounceTimer;
     private bool _hasPendingSave;
+    private bool _suppressSave;
     private bool _disposed;
 
     private bool _showActionNames;
@@ -158,11 +158,7 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         _showArenaGrid,
         AudioSettings);
 
-    /// <summary>
-    /// Есть ли отложенная запись громкости после перетаскивания ползунка.
-    /// Секция «Звук» показывается всегда; звуковая подсистема (Issue #45)
-    /// подключается через наблюдателя и получает актуальные значения.
-    /// </summary>
+    /// <summary>Есть ли отложенная запись громкости после перетаскивания ползунка.</summary>
     public bool HasPendingSave
     {
         get
@@ -179,10 +175,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
 
     public void ToggleActionNames() => ShowActionNames = !ShowActionNames;
 
-    /// <summary>
-    /// Подключает наблюдателя звуковой подсистемы (Issue #45) и немедленно передаёт
-    /// ему текущие настройки.
-    /// </summary>
     public void AttachAudioObserver(IAudioSettingsObserver observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
@@ -190,89 +182,35 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         observer.Apply(AudioSettings);
     }
 
-    /// <summary>
-    /// Возвращает все параметры экрана, игры и звука к значениям по умолчанию
-    /// и немедленно сохраняет их на диск.
-    /// </summary>
     public void ResetToDefaults()
     {
         var defaults = UserSettings.Default;
         var audio = defaults.Audio;
+        var previousAudio = AudioSettings;
 
-        var modeChanged = _displayMode != defaults.Mode;
-        var gridChanged = _showArenaGrid != defaults.ShowArenaGrid;
-        var namesChanged = _showActionNames != defaults.ShowActionNames;
-
-        var masterChanged = _masterVolume != audio.MasterVolume;
-        var musicChanged = _musicVolume != audio.MusicVolume;
-        var ambienceChanged = _ambienceVolume != audio.AmbienceVolume;
-        var combatChanged = _combatSfxVolume != audio.CombatSfxVolume;
-        var uiChanged = _uiSfxVolume != audio.UiSfxVolume;
-
-        _displayMode = defaults.Mode;
-        _showArenaGrid = defaults.ShowArenaGrid;
-        _showActionNames = defaults.ShowActionNames;
-
-        _masterVolume = audio.MasterVolume;
-        _musicVolume = audio.MusicVolume;
-        _ambienceVolume = audio.AmbienceVolume;
-        _combatSfxVolume = audio.CombatSfxVolume;
-        _uiSfxVolume = audio.UiSfxVolume;
-
-        if (modeChanged)
+        _suppressSave = true;
+        try
         {
-            this.RaisePropertyChanged(nameof(DisplayMode));
-            this.RaisePropertyChanged(nameof(DisplayModeLabel));
+            DisplayMode = defaults.Mode;
+            ShowArenaGrid = defaults.ShowArenaGrid;
+            ShowActionNames = defaults.ShowActionNames;
+            MasterVolume = audio.MasterVolume;
+            MusicVolume = audio.MusicVolume;
+            AmbienceVolume = audio.AmbienceVolume;
+            CombatSfxVolume = audio.CombatSfxVolume;
+            UiSfxVolume = audio.UiSfxVolume;
         }
-        if (gridChanged)
+        finally
         {
-            this.RaisePropertyChanged(nameof(ShowArenaGrid));
-            this.RaisePropertyChanged(nameof(ArenaGridLabel));
-        }
-        if (namesChanged)
-        {
-            this.RaisePropertyChanged(nameof(ShowActionNames));
-            this.RaisePropertyChanged(nameof(ActionNamesLabel));
-            _onActionNamesChanged?.Invoke(_showActionNames);
+            _suppressSave = false;
         }
 
-        if (masterChanged)
-        {
-            this.RaisePropertyChanged(nameof(MasterVolume));
-            this.RaisePropertyChanged(nameof(MasterVolumeLabel));
-        }
-        if (musicChanged)
-        {
-            this.RaisePropertyChanged(nameof(MusicVolume));
-            this.RaisePropertyChanged(nameof(MusicVolumeLabel));
-        }
-        if (ambienceChanged)
-        {
-            this.RaisePropertyChanged(nameof(AmbienceVolume));
-            this.RaisePropertyChanged(nameof(AmbienceVolumeLabel));
-        }
-        if (combatChanged)
-        {
-            this.RaisePropertyChanged(nameof(CombatSfxVolume));
-            this.RaisePropertyChanged(nameof(CombatSfxVolumeLabel));
-        }
-        if (uiChanged)
-        {
-            this.RaisePropertyChanged(nameof(UiSfxVolume));
-            this.RaisePropertyChanged(nameof(UiSfxVolumeLabel));
-        }
-
-        var anyAudioChanged = masterChanged || musicChanged || ambienceChanged || combatChanged || uiChanged;
-        if (anyAudioChanged)
-        {
-            this.RaisePropertyChanged(nameof(AudioSettings));
+        if (AudioSettings != previousAudio)
             _audioObserver?.Apply(AudioSettings);
-        }
 
         SaveImmediately();
     }
 
-    /// <summary>Немедленно сохраняет отложенные изменения громкости, если они есть.</summary>
     public void FlushPendingSave()
     {
         // Запись выполняется под тем же замком, что и планирование debounce:
@@ -298,12 +236,16 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         this.RaiseAndSetIfChanged(ref field, clamped, propertyName);
         this.RaisePropertyChanged(labelPropertyName);
         this.RaisePropertyChanged(nameof(AudioSettings));
-        _audioObserver?.Apply(AudioSettings);
+        if (!_suppressSave)
+            _audioObserver?.Apply(AudioSettings);
         ScheduleDebouncedSave();
     }
 
     private void ScheduleDebouncedSave()
     {
+        if (_suppressSave)
+            return;
+
         if (_saveDebounce == TimeSpan.Zero)
         {
             SaveImmediately();
@@ -321,6 +263,9 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
 
     private void SaveImmediately()
     {
+        if (_suppressSave)
+            return;
+
         lock (_saveSync)
         {
             _debounceTimer?.Change(Timeout.Infinite, Timeout.Infinite);
@@ -350,5 +295,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         }
 
         FlushPendingSave();
+        GC.SuppressFinalize(this);
     }
 }

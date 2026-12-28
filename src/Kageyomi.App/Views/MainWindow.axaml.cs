@@ -20,6 +20,7 @@ namespace Kageyomi.App.Views;
 public partial class MainWindow : Window
 {
     private enum MenuFocusTarget { Local, Host, Join, HowToPlay, Settings, Exit }
+    private enum ConfirmReturnTarget { None, Pause, Settings }
 
     private static readonly DisplayMode[] DisplayModes = [DisplayMode.Fullscreen, DisplayMode.Maximized, DisplayMode.Windowed];
     private readonly Button[] _pauseMenuButtons;
@@ -30,8 +31,8 @@ public partial class MainWindow : Window
     private readonly WashiSheetAnimator _confirmAnimator;
     private readonly WashiSheetAnimator _settingsAnimator;
     private readonly UiMotion.TransitionTokenSource _loadingPulseTokens = new();
-    private CancellationTokenSource? _idlePrewarmCts;
-    private Task? _idlePrewarmTask;
+    private readonly CancellationTokenSource _prewarmCancellation = new();
+    private Task _settingsPrewarm = Task.CompletedTask;
     private AppScreen _lastRenderedScreen = AppScreen.MainMenu;
     private bool _hasRenderedScreen;
     private Action? _pendingNavigation;
@@ -44,8 +45,7 @@ public partial class MainWindow : Window
     private bool _overlayBackdropLoaded;
     private bool _pauseAssetsLoaded;
     private bool _confirmAssetsLoaded;
-    private bool _confirmReturnsToPause;
-    private bool _confirmReturnsToSettings;
+    private ConfirmReturnTarget _confirmReturnTarget;
     private MenuFocusTarget _contentMenuFocus = MenuFocusTarget.Local;
     private CancellationTokenSource? _preparation;
     private bool _isClosed;
@@ -93,7 +93,6 @@ public partial class MainWindow : Window
         _pauseHighlight = new ExclusiveHighlightGroup(PauseItems, _pauseMenuButtons);
         _confirmHighlight = new ExclusiveHighlightGroup(ConfirmNavigation, _confirmButtons);
 
-        // Общие аниматоры раскрытия и закрытия бумаги васи для паузы, подтверждений и настроек.
         _pauseAnimator = new WashiSheetAnimator(PauseItems, PauseScrim, WashiUnfurlDirection.Vertical, "Pause");
         _confirmAnimator = new WashiSheetAnimator(ConfirmNavigation, PauseScrim, WashiUnfurlDirection.Horizontal, "Confirm");
         _settingsAnimator = new WashiSheetAnimator(SettingsScreen, SettingsBackdropLayer, WashiUnfurlDirection.Horizontal, "Settings");
@@ -117,27 +116,14 @@ public partial class MainWindow : Window
             };
 
             Dispatcher.UIThread.Post(FocusCurrentScreen, DispatcherPriority.Loaded);
-            ScheduleIdlePrewarm();
+            if (!UiMotion.InstantMode && !App.SuppressIdlePrewarm)
+                _settingsPrewarm = PrewarmSettingsAsync(
+                    Bounds.Width >= SettingsLayout.TwoColumnMinWidth, _prewarmCancellation.Token);
         };
-        Closed += (_, _) =>
+        Closed += async (_, _) =>
         {
             _isClosed = true;
-            var prewarmCts = _idlePrewarmCts;
-            var prewarmTask = _idlePrewarmTask;
-            _idlePrewarmCts = null;
-            _idlePrewarmTask = null;
-            prewarmCts?.Cancel();
-            if (prewarmTask is not null)
-            {
-                try
-                {
-                    prewarmTask.Wait(TimeSpan.FromMilliseconds(500));
-                }
-                catch (AggregateException)
-                {
-                }
-            }
-            prewarmCts?.Dispose();
+            _prewarmCancellation.Cancel();
             _loadingPulseTokens.Dispose();
             ScreenTransition.Dispose();
             _pauseAnimator.Dispose();
@@ -161,6 +147,11 @@ public partial class MainWindow : Window
             InkMeter.DisposeImages();
             MatchSetupAssets.Dispose();
             ResultsAssets.Dispose();
+
+            // Прогрев касается только статических Lazy настроек. Он не использует
+            // освобождённые ресурсы окна и не требует возврата на UI-поток.
+            await _settingsPrewarm.ConfigureAwait(false);
+            _prewarmCancellation.Dispose();
         };
     }
 
@@ -168,37 +159,23 @@ public partial class MainWindow : Window
 
     private void PlayUi(AudioUiCue cue) => _model?.Audio?.PlayUi(cue);
 
-    private void ScheduleIdlePrewarm()
+    private static async Task PrewarmSettingsAsync(bool twoColumns, CancellationToken token)
     {
-        if (UiMotion.InstantMode ||
-            Diagnostics.SetupMemoryBenchmark.IsActive ||
-            Diagnostics.GameScreensCapture.IsActive ||
-            Diagnostics.SettingsCapture.IsActive ||
-            Diagnostics.SetupLiveDiagnostics.IsActive ||
-            Diagnostics.LanScreensCapture.IsActive)
-            return;
-
-        _idlePrewarmCts?.Cancel();
-        _idlePrewarmCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _idlePrewarmCts = cts;
-        var token = cts.Token;
-        _idlePrewarmTask = Task.Run(async () =>
+        try
         {
-            try
-            {
-                await Task.Delay(450, token).ConfigureAwait(false);
-                WashiUiAssets.Preload(token);
-                MatchSetupAssets.Preload(token);
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception error)
-            {
-                System.Diagnostics.Trace.TraceWarning($"Idle asset prewarm skipped: {error.Message}");
-            }
-        }, token);
+            await Task.Delay(450, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            _ = WashiUiAssets.SumieBackdrop;
+            token.ThrowIfCancellationRequested();
+            _ = WashiUiAssets.SheetForSettings(twoColumns);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Settings prewarm skipped: {error.Message}");
+        }
     }
 
     private void DetachModel()
@@ -315,25 +292,14 @@ public partial class MainWindow : Window
         var battle = _model?.Battle;
         if (!ReferenceEquals(_observedBattle, battle))
         {
-            if (_observedBattle is not null)
-            {
-                _observedBattle.PropertyChanged -= OnBattlePropertyChanged;
-                _observedBattle.Disconnected -= OnBattleDisconnected;
-                _observedBattle.NetworkStateChanged -= OnBattleNetworkStateChanged;
-            }
+            _observedBattle?.PropertyChanged -= OnBattlePropertyChanged;
             _observedBattle = battle;
-            if (_observedBattle is not null)
-            {
-                _observedBattle.PropertyChanged += OnBattlePropertyChanged;
-                _observedBattle.Disconnected += OnBattleDisconnected;
-                _observedBattle.NetworkStateChanged += OnBattleNetworkStateChanged;
-            }
+            _observedBattle?.PropertyChanged += OnBattlePropertyChanged;
         }
 
         if (battle is null)
         {
-            if (_battleView is not null)
-                _battleView.DataContext = null;
+            _battleView?.DataContext = null;
             BattleHost.Content = null;
             return;
         }
@@ -360,22 +326,6 @@ public partial class MainWindow : Window
     private void ShowResultsForFinishedMatch()
     {
         _model?.TryShowFinishedMatchResults();
-    }
-
-    private void OnBattleNetworkStateChanged() => SyncResultsNetworkState();
-
-    private void OnBattleDisconnected(string reason) => SyncResultsNetworkState();
-
-    private void SyncResultsNetworkState()
-    {
-        if (_model is { Results: { IsNetworked: true } results, Battle: { IsNetworked: true } battle })
-        {
-            results.UpdateNetworkRematchState(
-                battle.LocalRematchRequested,
-                battle.OpponentRematchRequested,
-                battle.IsDisconnected,
-                battle.NetworkDisconnectReason ?? battle.TurnError);
-        }
     }
 
     private void OnResultsReplay(object? sender, RoutedEventArgs e) => _model?.TryOpenReplay();
@@ -647,8 +597,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(_observedLanHost, setup))
                 return;
-            if (_observedLanHost is not null)
-                _observedLanHost.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanHost?.ConnectionSucceeded -= OnLanConnectionSucceeded;
             _observedLanHost = setup;
             _observedLanHost.ConnectionSucceeded += OnLanConnectionSucceeded;
         }
@@ -656,8 +605,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(_observedLanJoin, setup))
                 return;
-            if (_observedLanJoin is not null)
-                _observedLanJoin.ConnectionSucceeded -= OnLanConnectionSucceeded;
+            _observedLanJoin?.ConnectionSucceeded -= OnLanConnectionSucceeded;
             _observedLanJoin = setup;
             _observedLanJoin.ConnectionSucceeded += OnLanConnectionSucceeded;
         }
@@ -665,16 +613,10 @@ public partial class MainWindow : Window
 
     private void UnsubscribeLanSetup()
     {
-        if (_observedLanHost is not null)
-        {
-            _observedLanHost.ConnectionSucceeded -= OnLanConnectionSucceeded;
-            _observedLanHost = null;
-        }
-        if (_observedLanJoin is not null)
-        {
-            _observedLanJoin.ConnectionSucceeded -= OnLanConnectionSucceeded;
-            _observedLanJoin = null;
-        }
+        _observedLanHost?.ConnectionSucceeded -= OnLanConnectionSucceeded;
+        _observedLanHost = null;
+        _observedLanJoin?.ConnectionSucceeded -= OnLanConnectionSucceeded;
+        _observedLanJoin = null;
     }
 
     private async void OnLanConnectionSucceeded(object? sender, LanEndpointSettings settings)
@@ -695,8 +637,12 @@ public partial class MainWindow : Window
 
         if (battle.IsNetworked)
         {
-            await battle.RequestRematchAsync();
-            SyncResultsNetworkState();
+            try { await battle.RequestRematchAsync(); }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Rematch request failed: {error.Message}");
+            }
+            model.SyncResultsNetworkState();
             return;
         }
 
@@ -714,7 +660,10 @@ public partial class MainWindow : Window
         if (battle is { IsNetworked: true, IsDisconnected: false })
         {
             try { await battle.DeclineRematchAsync(); }
-            catch { }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Decline rematch failed: {error.Message}");
+            }
         }
 
         _contentMenuFocus = battle?.IsNetworked == true ? MenuFocusTarget.Host : MenuFocusTarget.Local;
@@ -785,7 +734,12 @@ public partial class MainWindow : Window
         try
         {
             var token = request.Token;
-            await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() => InkMeter.Preload(token), token));
+            await Task.WhenAll(SakuraArena.PrepareAsync(token), Task.Run(() =>
+            {
+                InkMeter.Preload(token);
+                token.ThrowIfCancellationRequested();
+                _ = WashiUiAssets.PauseSheet;
+            }, token));
             if (token.IsCancellationRequested)
                 return false;
 
@@ -817,16 +771,18 @@ public partial class MainWindow : Window
         {
             await session.DisconnectAsync("Отменено до начала боя.").ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
+            System.Diagnostics.Trace.TraceWarning($"Failed to send pre-battle LAN disconnect: {error.Message}");
         }
 
         try
         {
             await session.DisposeAsync().ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
+            System.Diagnostics.Trace.TraceWarning($"Failed to dispose cancelled LAN session: {error.Message}");
         }
     }
 
@@ -1040,8 +996,11 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel model) return;
         EnsureConfirmAssets();
         _pendingNavigation = action;
-        _confirmReturnsToPause = fromPause && model.IsPauseVisible;
-        _confirmReturnsToSettings = fromSettings && model.IsSettingsOpen;
+        _confirmReturnTarget = fromPause && model.IsPauseVisible
+            ? ConfirmReturnTarget.Pause
+            : fromSettings && model.IsSettingsOpen
+                ? ConfirmReturnTarget.Settings
+                : ConfirmReturnTarget.None;
         var animateScrim = !(fromPause && PauseOverlay.IsVisible);
         model.IsConfirmVisible = true;
         PauseOverlay.IsVisible = true;
@@ -1072,15 +1031,13 @@ public partial class MainWindow : Window
     {
         _pendingNavigation = null;
         _confirmHighlight.Reset();
-        var returnsToSettings = _confirmReturnsToSettings;
-        var returnsToPause = _confirmReturnsToPause;
-        _confirmReturnsToPause = false;
-        _confirmReturnsToSettings = false;
+        var returnTarget = _confirmReturnTarget;
+        _confirmReturnTarget = ConfirmReturnTarget.None;
 
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
 
-        if (returnsToSettings && DataContext is MainViewModel { IsSettingsOpen: true })
+        if (returnTarget == ConfirmReturnTarget.Settings && DataContext is MainViewModel { IsSettingsOpen: true })
         {
             PauseOverlay.IsHitTestVisible = false;
             _ = _confirmAnimator.PlayCloseAsync(animateScrim: true, onCompleted: () =>
@@ -1093,7 +1050,7 @@ public partial class MainWindow : Window
             });
             SettingsScreen.FocusInitial();
         }
-        else if (returnsToPause && DataContext is MainViewModel { IsPauseVisible: true })
+        else if (returnTarget == ConfirmReturnTarget.Pause && DataContext is MainViewModel { IsPauseVisible: true })
         {
             PauseOverlay.IsVisible = true;
             PauseOverlay.IsHitTestVisible = true;
@@ -1159,8 +1116,7 @@ public partial class MainWindow : Window
         ConfirmNavigation.IsVisible = false;
         _confirmHighlight.Reset();
         PauseItems.IsVisible = false;
-        _confirmReturnsToPause = false;
-        _confirmReturnsToSettings = false;
+        _confirmReturnTarget = ConfirmReturnTarget.None;
         if (DataContext is MainViewModel model)
             model.IsConfirmVisible = false;
         action?.Invoke();

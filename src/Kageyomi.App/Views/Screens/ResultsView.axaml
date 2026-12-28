@@ -39,7 +39,6 @@
             </Setter>
         </Style>
 
-        <!-- Исход: крупная рукописная каллиграфия Caveat. -->
         <Style Selector="TextBlock.result-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -74,7 +73,6 @@
             <Setter Property="TextWrapping" Value="NoWrap" />
         </Style>
 
-        <!-- Имена игроков: рукописный Caveat как в HUD и на подготовке боя. -->
         <Style Selector="TextBlock.result-player-name">
             <Setter Property="FontSize" Value="66" />
             <Setter Property="Padding" Value="6,0,10,0" />
@@ -138,112 +136,7 @@
             </Setter>
         </Style>
 
-        <!-- Кнопки «В главное меню» и «Реванш»: тот же визуальный язык и состояния,
-             что на утверждённой подготовке к бою. В покое — каллиграфическая подпись
-             туши; наведение и клавиатурный фокус раскрывают кистевой мазок и светлую
-             подпись; нажатие приглушает мазок. Собственный шаблон без прямоугольного
-             хрома и адорнера фокуса. -->
-        <Style Selector="Button.brush-button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Panel Background="Transparent">
-                        <ContentPresenter Name="PART_ContentPresenter"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalAlignment="Stretch"
-                                          VerticalAlignment="Stretch" />
-                    </Panel>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-
-        <!-- Покой: кистевой подложки нет, текст — чёрная тушь. -->
-        <Style Selector="Button.brush-button Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-
-        <!-- Fluent подкрашивает ContentPresenter в интерактивных состояниях;
-             кистевой кнопке прямоугольный фон не нужен. -->
-        <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-
-        <!-- Наведение и клавиатурный фокус: полноценный мазок + светлая подпись. -->
-        <Style Selector="Button.brush-button:pointerover Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-
-        <!-- Нажатие: мазок слегка приглушается, подпись темнеет до #DCC39A. -->
-        <Style Selector="Button.brush-button:pressed Image.brush-surface">
-            <Setter Property="Opacity" Value="0.90" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled">
-            <Setter Property="Cursor" Value="Arrow" />
-        </Style>
-
-        <Style Selector="TextBlock.brush-button-label">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="56" />
-            <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="Padding" Value="4,0,10,2" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#DCC39A" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#655A4F" />
-        </Style>
-
-        <!-- Мягкое светлое пятно под подписью: на живописи нижние углы могут
-             попадать на плотные тушёвые камни; пятно без контура и формы плашки
-             сохраняет читаемость чёрной каллиграфии и растворяется в бумаге. -->
+        <!-- Светлое пятно под подписью сохраняет читаемость чёрной каллиграфии на камнях. -->
         <Style Selector="Ellipse.button-paper-wash">
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -251,7 +144,6 @@
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
-        <!-- Полноэкранный светлый пейзаж. -->
         <Image x:Name="BackgroundImage"
                Source="{x:Static screens:ResultsAssets.Background}"
                Stretch="UniformToFill"
@@ -270,7 +162,6 @@
                 <!-- Бойцы: по три нормализованных состояния каждого. Выбор зависит от
                      фактического исхода матча; лазурный всегда слева, киноварный справа. -->
                 <Canvas Width="1920" Height="1080" IsHitTestVisible="False">
-                    <!-- Первый игрок (лазурь) -->
                     <Image x:Name="PlayerOneVictorySprite"
                            Source="{x:Static screens:ResultsAssets.AzureVictory}"
                            Canvas.Left="22" Canvas.Top="385" Width="424" Height="497"
@@ -290,7 +181,6 @@
                            IsVisible="{Binding IsDraw}"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                    <!-- Второй игрок (киноварь) -->
                     <Image x:Name="PlayerTwoVictorySprite"
                            Source="{x:Static screens:ResultsAssets.VermilionVictory}"
                            Canvas.Left="1473" Canvas.Top="378" Width="409" Height="518"
@@ -311,7 +201,6 @@
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                 </Canvas>
 
-                <!-- Содержимое экрана поверх бойцов: исход, здоровье, статистика, действия. -->
                 <Canvas Width="1920" Height="1080">
                     <!-- Верхняя центральная часть: заголовок, имя победителя (при победе)
                          и причина; при ничьей причина поднимается сразу под заголовок. -->
@@ -333,7 +222,6 @@
                                Canvas.Left="510" Canvas.Top="394" Width="900"
                                Text="{Binding ReasonCaption}" />
 
-                    <!-- Левый игрок: имя, здоровье, шкала. -->
                     <Grid x:Name="PlayerOneColumn"
                           Canvas.Left="425" Canvas.Top="470" Width="480"
                           RowDefinitions="76,52,56">
@@ -367,7 +255,6 @@
                                         AutomationProperties.Name="Здоровье игрока 1" />
                     </Grid>
 
-                    <!-- Правый игрок: зеркальная колонка. -->
                     <Grid x:Name="PlayerTwoColumn"
                           Canvas.Left="1015" Canvas.Top="470" Width="480"
                           RowDefinitions="76,52,56">
@@ -400,8 +287,6 @@
                                         AutomationProperties.Name="Здоровье игрока 2" />
                     </Grid>
 
-                    <!-- Статистика: три показателя в единой строке между тонкими
-                         кистевыми линиями, без плашки. -->
                     <Border Classes="result-stats-rule"
                             Canvas.Left="446" Canvas.Top="731" Width="1028" />
                     <Border Classes="result-stats-rule"
@@ -436,7 +321,6 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- Статус согласования реванша / отключения для сетевого матча. -->
                     <TextBlock x:Name="RematchStatusLabel"
                                Classes="result-reason"
                                Canvas.Left="360" Canvas.Top="884"
@@ -446,7 +330,6 @@
                                TextWrapping="Wrap"
                                AutomationProperties.Name="{Binding RematchStatusText}" />
 
-                    <!-- Действия в нижних углах: «В главное меню» слева, «Реванш» справа. -->
                     <Button x:Name="MainMenuButton"
                             Classes="brush-button"
                             Canvas.Left="40" Canvas.Top="942"
@@ -456,16 +339,8 @@
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                     Fill="{DynamicResource WashiButtonPaperWash}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -484,16 +359,8 @@
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                     Fill="{DynamicResource WashiButtonPaperWash}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -515,16 +382,8 @@
                             <Grid MinWidth="460" Height="100"
                                   HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Ellipse Classes="button-paper-wash"
-                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,4">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                             RadiusX="50%" RadiusY="50%">
-                                            <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                            <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                            <GradientStop Color="#00F3E8D6" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
+                                         Fill="{DynamicResource WashiButtonPaperWash}"
+                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,4" />
                                 <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                        Classes="brush-surface" Stretch="Fill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />

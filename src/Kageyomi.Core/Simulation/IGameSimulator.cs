@@ -1,6 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Simulation
 {
    public sealed record ValidationResult(
        bool IsValid,

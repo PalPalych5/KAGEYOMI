@@ -8,6 +8,8 @@ using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
 using Kageyomi.Core.Multiplayer;
 using ReactiveUI;
+using ReactiveUI.Binding;
+using ReactiveUI.Primitives;
 
 namespace Kageyomi.App.ViewModels;
 
@@ -30,7 +32,7 @@ public enum AppScreen
     Replay
 }
 
-public sealed class MainViewModel : ViewModelBase, IDisposable
+public class MainViewModel : ReactiveObject, IDisposable
 {
     private const string SettingsDirectoryName = "Kageyomi";
     private const string LegacySettingsDirectoryName = "YomiLite";
@@ -48,6 +50,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private readonly ILanMatchConnector _lanConnector;
     private LanSetupViewModel? _lanHostSetup;
     private LanSetupViewModel? _lanJoinSetup;
+    private readonly ObservableAsPropertyHelper<bool> _isMainMenuVisible;
+    private readonly ObservableAsPropertyHelper<bool> _isPauseVisible;
+    private readonly ObservableAsPropertyHelper<bool> _isPauseOverlayVisible;
 
     private readonly SettingsViewModel _settings;
     private IGameAudio? _audio;
@@ -102,10 +107,20 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             settingsPath,
             onActionNamesChanged: value =>
             {
-                if (Battle is not null) Battle.ShowActionNames = value;
+                Battle?.ShowActionNames = value;
             },
             saveDebounceMs: settingsSaveDebounceMs);
         _settings.PropertyChanged += OnSettingsPropertyChanged;
+
+        _isMainMenuVisible = this.WhenAnyValue(x => x.CurrentScreen, x => x.IsSettingsOpen,
+                (screen, settingsOpen) => screen == AppScreen.MainMenu && !settingsOpen)
+            .ToProperty(this, x => x.IsMainMenuVisible);
+        _isPauseVisible = this.WhenAnyValue(x => x.CurrentScreen, x => x.IsBattleMenuOpen, x => x.IsSettingsOpen,
+                (screen, menuOpen, settingsOpen) => screen == AppScreen.Battle && menuOpen && !settingsOpen)
+            .ToProperty(this, x => x.IsPauseVisible);
+        _isPauseOverlayVisible = this.WhenAnyValue(x => x.IsPauseVisible, x => x.IsConfirmVisible,
+                (pauseVisible, confirmVisible) => pauseVisible || confirmVisible)
+            .ToProperty(this, x => x.IsPauseOverlayVisible);
     }
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -152,9 +167,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             this.RaiseAndSetIfChanged(ref _isSettingsOpen, value);
             if (!value)
                 _settings.FlushPendingSave();
-            this.RaisePropertyChanged(nameof(IsMainMenuVisible));
-            this.RaisePropertyChanged(nameof(IsPauseVisible));
-            this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         }
     }
 
@@ -165,7 +177,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Точка подключения будущей звуковой подсистемы (Issue #45).
+    /// Подключает наблюдателя звуковой подсистемы.
     /// Наблюдатель сразу получает актуальные значения; секция «Звук» видна всегда.
     /// </summary>
     public void AttachAudioSettingsObserver(IAudioSettingsObserver observer) =>
@@ -196,18 +208,29 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     public void Dispose()
     {
+        _settings.PropertyChanged -= OnSettingsPropertyChanged;
+        _isMainMenuVisible.Dispose();
+        _isPauseVisible.Dispose();
+        _isPauseOverlayVisible.Dispose();
         _lanHostSetup?.CancelConnection();
         _lanJoinSetup?.CancelConnection();
         if (_lanConnector is LanMatchConnector connector)
             _ = connector.DiscardPendingSessionAsync();
         ClearReplay();
-        Battle?.Stop();
+        if (_battle is not null)
+        {
+            _battle.MatchReset -= OnBattleMatchReset;
+            _battle.NetworkStateChanged -= SyncResultsNetworkState;
+            _battle.Disconnected -= OnBattleDisconnected;
+            _battle.Stop();
+        }
         _audioCoordinator?.Dispose();
         _audioCoordinator = null;
         var audio = _audio;
         _audio = null;
         audio?.Dispose();
         _settings.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public BattleViewModel? Battle
@@ -222,17 +245,20 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             if (_battle is not null)
             {
                 _battle.MatchReset -= OnBattleMatchReset;
+                _battle.NetworkStateChanged -= SyncResultsNetworkState;
+                _battle.Disconnected -= OnBattleDisconnected;
                 _battle.Stop();
             }
             if (value is not null)
             {
                 value.MatchReset += OnBattleMatchReset;
+                value.NetworkStateChanged += SyncResultsNetworkState;
+                value.Disconnected += OnBattleDisconnected;
                 value.SetPlaybackPaused(IsBattleMenuOpen);
             }
             this.RaiseAndSetIfChanged(ref _battle, value);
             this.RaisePropertyChanged(nameof(HasBattle));
             this.RaisePropertyChanged(nameof(CanRestartCurrentMatch));
-            this.RaisePropertyChanged(nameof(IsMainMenuVisible));
             this.RaisePropertyChanged(nameof(IsBattleVisible));
             BattleChanged?.Invoke(value);
         }
@@ -246,7 +272,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public LanSetupViewModel LanHostSetup => _lanHostSetup ??= new LanSetupViewModel(LanSetupMode.Host, _lanConnector);
     public LanSetupViewModel LanJoinSetup => _lanJoinSetup ??= new LanSetupViewModel(LanSetupMode.Join, _lanConnector);
 
-    public bool IsMainMenuVisible => CurrentScreen == AppScreen.MainMenu && !IsSettingsOpen;
+    public bool IsMainMenuVisible => _isMainMenuVisible.Value;
 
     public bool HasBattle => Battle is not null;
 
@@ -266,14 +292,12 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             if (_isBattleMenuOpen == value) return;
             this.RaiseAndSetIfChanged(ref _isBattleMenuOpen, value);
             Battle?.SetPlaybackPaused(value);
-            this.RaisePropertyChanged(nameof(IsPauseVisible));
-            this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
             BattlePauseChanged?.Invoke(value);
         }
     }
 
-    public bool IsPauseVisible => CurrentScreen == AppScreen.Battle && IsBattleMenuOpen && !IsSettingsOpen;
-    public bool IsPauseOverlayVisible => IsPauseVisible || IsConfirmVisible;
+    public bool IsPauseVisible => _isPauseVisible.Value;
+    public bool IsPauseOverlayVisible => _isPauseOverlayVisible.Value;
 
     /// <summary>
     /// Общий диалог подтверждения. Может открываться как поверх паузы, так и поверх
@@ -286,11 +310,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         {
             if (_isConfirmVisible == value) return;
             this.RaiseAndSetIfChanged(ref _isConfirmVisible, value);
-            this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         }
     }
 
-    /// <summary>Открывает подготовку локального матча или тренировки из главного меню.</summary>
     public bool OpenMatchSetup(bool training)
     {
         if (Battle is not null || IsSettingsOpen)
@@ -301,7 +323,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    /// <summary>Открывает справочник «Как играть» из главного меню.</summary>
     public bool OpenHowToPlay()
     {
         if (Battle is not null || IsSettingsOpen)
@@ -311,7 +332,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    /// <summary>Открывает экран создания LAN-матча. Сетевой транспорт подключается отдельно (Issue #35).</summary>
     public bool OpenLanHost()
     {
         if (Battle is not null || IsSettingsOpen)
@@ -323,7 +343,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    /// <summary>Открывает экран подключения к LAN-матчу по IPv4-адресу.</summary>
     public bool OpenLanJoin()
     {
         if (Battle is not null || IsSettingsOpen)
@@ -357,7 +376,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         SetScreen(AppScreen.Results);
     }
 
-    /// <summary>Формирует результаты и сохраняет запись именно завершённого матча.</summary>
     internal bool TryShowFinishedMatchResults()
     {
         if (CurrentScreen != AppScreen.Battle || Results is not null ||
@@ -447,7 +465,20 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             DismissResults();
     }
 
-    /// <summary>Скрывает результаты и возвращает боевой экран (используется для реванша).</summary>
+    private void OnBattleDisconnected(string reason) => SyncResultsNetworkState();
+
+    internal void SyncResultsNetworkState()
+    {
+        if (Results is { IsNetworked: true } results && Battle is { IsNetworked: true } battle)
+        {
+            results.UpdateNetworkRematchState(
+                battle.LocalRematchRequested,
+                battle.OpponentRematchRequested,
+                battle.IsDisconnected,
+                battle.NetworkDisconnectReason ?? battle.TurnError);
+        }
+    }
+
     public void DismissResults()
     {
         if (_results is null)
@@ -460,7 +491,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             SetScreen(AppScreen.Battle);
     }
 
-    /// <summary>Возврат с экрана подготовки/справки без запуска матча.</summary>
     public void NavigateToMainMenu()
     {
         if (Battle is null)
@@ -547,11 +577,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         var previous = _currentScreen;
         _currentScreen = screen;
         this.RaisePropertyChanged(nameof(CurrentScreen));
-        this.RaisePropertyChanged(nameof(IsMainMenuVisible));
         this.RaisePropertyChanged(nameof(IsBattleVisible));
         this.RaisePropertyChanged(nameof(IsContentScreenVisible));
-        this.RaisePropertyChanged(nameof(IsPauseVisible));
-        this.RaisePropertyChanged(nameof(IsPauseOverlayVisible));
         ScreenChanged?.Invoke(previous, screen);
     }
 }

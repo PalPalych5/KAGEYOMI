@@ -18,7 +18,7 @@
                 <ResourceInclude Source="BattleActionIcons.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <views:BattleIconConverter x:Key="BattleIconConverter" />
-            <DataTemplate x:Key="ActionTooltipTemplate" x:DataType="vm:ActionOption">
+            <DataTemplate x:Key="ActionTooltipTemplate" x:DataType="models:ActionOption">
                 <StackPanel Spacing="4" MaxWidth="260">
                     <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Description}" FontWeight="Normal" TextWrapping="Wrap" />
@@ -37,19 +37,19 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <Style Selector="RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding DisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding MediumDisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.medium-catalog.narrow-medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.medium-catalog.narrow-medium-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding NarrowMediumDisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.compact-catalog RadioButton.battle-action TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding CompactDisplayName}" />
         </Style>
-        <Style Selector="views|BattleView.compact-catalog RadioButton.expand-label TextBlock.action-name" x:DataType="vm:ActionOption">
+        <Style Selector="views|BattleView.compact-catalog RadioButton.expand-label TextBlock.action-name" x:DataType="models:ActionOption">
             <Setter Property="Text" Value="{Binding DisplayName}" />
         </Style>
         <Style Selector="views|BattleView.wide PathIcon.action-glyph">
@@ -130,7 +130,6 @@
             <Setter Property="ColumnSpacing" Value="4" />
         </Style>
 
-        <!-- Центральный блок: внутри энсо только таймер; ход/кадр и активная лента тесно сгруппированы -->
         <Style Selector="StackPanel.hud-center">
             <Setter Property="Width" Value="248" />
         </Style>
@@ -301,7 +300,6 @@
             <Setter Property="FontSize" Value="12" />
         </Style>
 
-        <!-- Горизонтальные кнопки камеры и паузы в правом верхнем углу -->
         <Style Selector="StackPanel.hud-tools">
             <Setter Property="Orientation" Value="Horizontal" />
             <Setter Property="Spacing" Value="8" />
@@ -374,8 +372,7 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
-        <!-- Каллиграфический переключатель «Своё / Соперник» под кнопкой «Подтвердить»
-             с текстурированным подчёркиванием в цвете редактируемого бойца (как скорость в ReplayView). -->
+        <!-- Переключатель «Своё / Соперник» с подчёркиванием в цвете редактируемого бойца (как скорость в ReplayView). -->
         <Style Selector="RadioButton.deck-mode-tab">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#A8967B" />
@@ -440,7 +437,6 @@
             <Setter Property="Opacity" Value="0.38" />
             <Setter Property="Cursor" Value="Arrow" />
         </Style>
-        <!-- Умеренно компактный мазок «Подтвердить» для размещения переключателя прямо под ним -->
         <Style Selector="Button.player-confirm">
             <Setter Property="Width" Value="168" />
             <Setter Property="Height" Value="46" />
@@ -462,7 +458,6 @@
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource Battlefield}">
         <!-- Фон продолжается под наложенными панелями. Только строка 1 служит областью просмотра камеры. -->
         <Decorator x:Name="EnvironmentHost" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False" />
-        <!-- Область просмотра камеры не зависит от наложенного интерфейса. -->
         <Border Classes="viewport-inset" IsHitTestVisible="False" />
         <Grid x:Name="HudBar" Classes="hud-bar" Grid.RowSpan="2" VerticalAlignment="Top" ZIndex="1"
               RenderOptions.BitmapInterpolationMode="HighQuality">
@@ -521,8 +516,7 @@
                 </Button>
             </StackPanel>
         </Grid>
-        <!-- Интерактивный слой подсказки кадрового преимущества (без второго мазка —
-             компактное значение встроено прямо в существующую ленту активного игрока). -->
+        <!-- Слой подсказки кадрового преимущества поверх ленты активного игрока. -->
         <Canvas x:Name="FrameAdvantageOverlay" Grid.RowSpan="2" ZIndex="2" Background="{x:Null}">
             <Panel x:Name="FrameAdvantageSlot" Width="210" Height="36" IsVisible="{Binding PredictionPanel.HasNonZeroAdvantage}">
                 <Border Background="Transparent" ToolTip.Placement="Bottom">
@@ -760,7 +754,7 @@
                                                      ItemsSource="{Binding MovementPositions}"
                                                      SelectedItem="{Binding SelectedPosition, Mode=TwoWay}">
                                             <ListBox.Styles>
-                                                <Style Selector="ListBoxItem" x:DataType="vm:MovementPosition">
+                                                <Style Selector="ListBoxItem" x:DataType="models:MovementPosition">
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Placement" Value="Top" />
@@ -768,7 +762,7 @@
                                                 </Style>
                                             </ListBox.Styles>
                                             <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:MovementPosition">
+                                                <DataTemplate x:DataType="models:MovementPosition">
                                                     <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
                                                             OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
                                                             RenderTransformOrigin="50%,50%">
@@ -790,7 +784,7 @@
                                                  ItemsSource="{Binding DirectionPositions}"
                                                  SelectedItem="{Binding SelectedDirectionPosition, Mode=TwoWay}">
                                             <ListBox.Styles>
-                                                <Style Selector="ListBoxItem" x:DataType="vm:DirectionPosition">
+                                                <Style Selector="ListBoxItem" x:DataType="models:DirectionPosition">
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Tip" Value="{Binding Name}" />
                                                     <Setter Property="ToolTip.Placement" Value="Top" />
@@ -798,7 +792,7 @@
                                                 </Style>
                                             </ListBox.Styles>
                                             <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:DirectionPosition">
+                                                <DataTemplate x:DataType="models:DirectionPosition">
                                                     <Border Classes="distance-glyph" Classes.reverse="{Binding PointsLeft}" Width="24" Height="17"
                                                             OpacityMask="{Binding MarkerKey, Converter={StaticResource BattleIconConverter}, ConverterParameter={StaticResource DistanceIcons}}"
                                                             RenderTransformOrigin="50%,50%">
@@ -851,7 +845,6 @@
                             <views:BattleSpatialPicker x:Name="DiPicker" Grid.Row="1" IsRadial="True" HorizontalAlignment="Center"
                                                             ItemsSource="{Binding DiOptions}"
                                                             SelectedItem="{Binding DiSelection, Mode=OneWay}"
-                                                            ChoiceInvoked="OnDiChoice"
                                                             IsEnabled="{Binding IsDiAvailable}"
                                                             AutomationProperties.Name="Влияние на отбрасывание"
                                                             ToolTip.Tip="Влияние на отбрасывание: выберите направление. Правая кнопка — нейтраль. Esc — сбросить выбор." />
@@ -866,8 +859,7 @@
                                 <TextBlock Classes="deck-confirm-text" Text="{x:Static loc:BattleText.LockIn}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
-                            <!-- Компактный каллиграфический переключатель прямо под «Подтвердить»:
-                                 всегда виден в бою; при продолжении действия соперником вкладка недоступна с пояснением. -->
+                            <!-- Переключатель виден постоянно; при продолжении действия соперником вкладка «Соперник» недоступна с пояснением. -->
                             <StackPanel x:Name="DeckModeSwitch"
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Center"
@@ -921,7 +913,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ActionGroup">
+                                <DataTemplate x:DataType="models:ActionGroup">
                                     <Border Classes="catalog-group">
                                         <StackPanel Spacing="3"
                                                     Classes.attack="{Binding IsAttack}"
@@ -938,7 +930,7 @@
                                                     </ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:ActionOption">
+                                                    <DataTemplate x:DataType="models:ActionOption">
                                                         <RadioButton Theme="{StaticResource BattleActionTile}"
                                                                      Classes="battle-action"
                                                                      Classes.long-name="{Binding NeedsWideTile}"

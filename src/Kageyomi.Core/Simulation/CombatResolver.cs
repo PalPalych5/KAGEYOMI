@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Simulation
 {
    internal readonly record struct CombatResolutionSummary(
        bool Player1StruckThisFrame,
@@ -35,11 +35,11 @@ namespace Kageyomi.Core
 
          var p1Hitboxes = p1Action is not null && !p1.AttackHitRegistry.Contains(p2.Id)
              ? SnapshotMapper.GetWorldHitboxesWithKind(p1, p1Action)
-             : Array.Empty<(IntRect Box, HitboxKind Kind)>();
+             : [];
 
          var p2Hitboxes = p2Action is not null && !p2.AttackHitRegistry.Contains(p1.Id)
              ? SnapshotMapper.GetWorldHitboxesWithKind(p2, p2Action)
-             : Array.Empty<(IntRect Box, HitboxKind Kind)>();
+             : [];
 
          var p1Hurtboxes = SnapshotMapper.GetWorldHurtboxes(p1, p1Action);
          var p2Hurtboxes = SnapshotMapper.GetWorldHurtboxes(p2, p2Action);
@@ -438,14 +438,14 @@ namespace Kageyomi.Core
           IReadOnlyList<(IntRect Box, HitboxKind Kind)> p2Hitboxes,
           out IntVector2 contactCenter)
       {
-         foreach (var hb1 in p1Hitboxes)
+         foreach (var (Box, Kind) in p1Hitboxes)
          {
             foreach (var hb2 in p2Hitboxes)
             {
-               if (!AreCompatibleForClash(hb1.Kind, hb2.Kind))
+               if (!AreCompatibleForClash(Kind, hb2.Kind))
                   continue;
 
-               if (hb1.Box.TryGetIntersection(hb2.Box, out var overlap))
+               if (Box.TryGetIntersection(hb2.Box, out var overlap))
                {
                   contactCenter = overlap.Center;
                   return true;
@@ -465,11 +465,11 @@ namespace Kageyomi.Core
           IReadOnlyList<(IntRect Box, HitboxKind Kind)> hitboxes,
           IReadOnlyList<IntRect> hurtboxes)
       {
-         foreach (var hb in hitboxes)
+         foreach (var (Box, Kind) in hitboxes)
          {
             foreach (var hurt in hurtboxes)
             {
-               if (hb.Box.TryGetIntersection(hurt, out var overlap))
+               if (Box.TryGetIntersection(hurt, out var overlap))
                   return overlap.Center;
             }
          }
@@ -618,8 +618,6 @@ namespace Kageyomi.Core
 
          if (willBeAirborne && knockY != 0)
             defender.Grounded = false;
-         else if (attack.Knockback.Y > 0)
-            defender.Grounded = false;
 
          defender.Velocity = new IntVector2(knockX, knockY);
          defender.AppliedDIDuringCurrentStun = defender.DISelection;
@@ -685,19 +683,7 @@ namespace Kageyomi.Core
          }
       }
 
-      private static void InterruptActiveMove(FighterState fighter)
-      {
-         fighter.CurrentMoveId = null;
-         fighter.MoveFrame = 0;
-         fighter.MovePhase = MovePhase.None;
-         fighter.CurrentMoveDirection = MoveDirection.Neutral;
-         fighter.CurrentMoveIntensity = MoveIntensity.Medium;
-         fighter.IsFreeCancelArmed = false;
-         fighter.FreeCancelOfferedInCurrentWindow = false;
-         fighter.HasPendingHitCancel = false;
-         fighter.InvulnerabilityFrames = 0;
-         fighter.BlockStartedFrame = null;
-         fighter.AttackHitRegistry.Clear();
-      }
+      private static void InterruptActiveMove(FighterState fighter) =>
+         fighter.ClearActiveMove();
    }
 }

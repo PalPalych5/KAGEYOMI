@@ -65,7 +65,6 @@ internal static class MatchSetupLayout
     public const double ButtonMinMargin = 18.0;
     public const double ButtonBaseBottomMargin = 50.0;
     public const double ButtonEdgeGap = 20.0;
-    public const double ButtonFontSize = 56.0;
 
     public static MatchSetupMetrics Compute(Size viewport)
     {

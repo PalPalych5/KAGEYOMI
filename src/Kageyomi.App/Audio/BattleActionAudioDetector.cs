@@ -11,7 +11,7 @@ namespace Kageyomi.App.Audio;
 /// </summary>
 internal sealed class BattleActionAudioDetector
 {
-    private readonly Dictionary<PlayerId, ActionKey> _lastAttackKeys = new();
+    private readonly Dictionary<PlayerId, ActionKey> _lastAttackKeys = [];
 
     public IReadOnlyList<AudioCombatCue> Observe(FrameSnapshot snapshot)
     {

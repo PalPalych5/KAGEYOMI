@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using Kageyomi.App.Localization;
 using Kageyomi.Core;
 
@@ -26,7 +27,7 @@ internal sealed record BattleHudState(
 
     private static FighterHudDisplay MapFighter(FighterSnapshot fighter, string name)
     {
-        var status = BuildStatus(fighter);
+        var (Text, Tooltip) = BuildStatus(fighter);
         return new(
             name,
             fighter.Health,
@@ -35,8 +36,8 @@ internal sealed record BattleHudState(
             ToPercent(fighter.SuperMeter, SimulationConstants.MaxSuperMeter),
             fighter.AirOptionsRemaining,
             fighter.FreeCancelCharges,
-            status.Text,
-            status.Tooltip,
+            Text,
+            Tooltip,
             fighter.ComboHitCount,
             fighter.DISelection);
     }
@@ -135,4 +136,16 @@ internal sealed record BattleHudState(
             SimulationConstants.FramesPerSecond;
         return string.Create(CultureInfo.InvariantCulture, $"{seconds / 60:00}:{seconds % 60:00}");
     }
+}
+
+public sealed record FighterHudDisplay(
+    string Name, int Health, int MaxHealth, int BurstPercent, int SuperPercent, int AirOptions, int FreeCancels,
+    string StatusText = "", string StatusTooltip = "", int ComboHitCount = 0, DIDirection DiSelection = DIDirection.Neutral)
+{
+    private static readonly CompositeFormat HealthFormat = CompositeFormat.Parse(BattleText.Health);
+
+    // Длинное имя получает меньший кегль; полное остаётся в ToolTip и AutomationProperties.Name.
+    public bool HasLongName => Name.Length > 12;
+    public string HealthText => string.Format(CultureInfo.CurrentCulture, HealthFormat, Health, MaxHealth);
+    public string DiDirectionName => BattleParameters.GetDiDirectionName(DiSelection);
 }

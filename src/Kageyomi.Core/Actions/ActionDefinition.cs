@@ -1,7 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Actions
 {
    public sealed record TimedBox(
        int StartFrame,
@@ -12,28 +12,19 @@ namespace Kageyomi.Core
    public sealed record ActionResourceCost(
        int SuperCost = 0,
        int BurstCost = 0,
-       int FreeCancelCost = 0,
        int AirOptionCost = 0);
 
    public sealed record ActionCancelRules
    {
-      private readonly IReadOnlyList<string> _hitCancelTargetIds = ImmutableArray<string>.Empty;
-
       public bool AllowFreeCancel { get; init; }
       public int FreeCancelMinFrame { get; init; }
       public bool AllowHitCancel { get; init; }
-
-      public IReadOnlyList<string> HitCancelTargetIds
-      {
-         get => _hitCancelTargetIds;
-         init => _hitCancelTargetIds = ImmutableHelpers.Freeze(value);
-      }
    }
 
    public sealed record ActionParamSchema
    {
-      private readonly IReadOnlyList<MoveDirection> _allowedDirections = ImmutableArray<MoveDirection>.Empty;
-      private readonly IReadOnlyList<MoveIntensity> _allowedIntensities = ImmutableArray<MoveIntensity>.Empty;
+      private readonly IReadOnlyList<MoveDirection> _allowedDirections = [];
+      private readonly IReadOnlyList<MoveIntensity> _allowedIntensities = [];
 
       public IReadOnlyList<MoveDirection> AllowedDirections
       {
@@ -50,13 +41,10 @@ namespace Kageyomi.Core
       public bool SupportsFreeCancelArming { get; init; }
    }
 
-   /// <summary>
-   /// Неизменяемое описание игрового действия (атаки, перемещения, защиты).
-   /// </summary>
    public sealed record ActionDefinition
    {
-      private readonly IReadOnlyList<TimedBox> _hitboxTimeline = ImmutableArray<TimedBox>.Empty;
-      private readonly IReadOnlyList<TimedBox> _hurtboxTimeline = ImmutableArray<TimedBox>.Empty;
+      private readonly IReadOnlyList<TimedBox> _hitboxTimeline = [];
+      private readonly IReadOnlyList<TimedBox> _hurtboxTimeline = [];
 
       public required string Id { get; init; }
       public required string DisplayName { get; init; }

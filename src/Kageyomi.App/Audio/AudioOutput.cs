@@ -15,7 +15,6 @@ internal interface IAudioOutput : IDisposable
     bool TryStart(IAudioSampleSource source, AudioFormat format);
 }
 
-/// <summary>Заглушка вывода для платформ без аудиобэкенда, диагностики и тестов.</summary>
 internal sealed class NullAudioOutput : IAudioOutput
 {
     public bool IsRunning => false;
@@ -27,10 +26,7 @@ internal sealed class NullAudioOutput : IAudioOutput
 
 internal static class AudioOutputFactory
 {
-    /// <summary>
-    /// Windows получает waveOut-бэкенд (встроенный winmm, без сторонних зависимостей);
-    /// на остальных платформах приложение работает без звука, не аварийно.
-    /// </summary>
     public static IAudioOutput CreateDefault() =>
-        OperatingSystem.IsWindows() ? new WaveOutAudioOutput() : new NullAudioOutput();
+        OperatingSystem.IsWindows() ? new WaveOutAudioOutput() :
+        OperatingSystem.IsLinux() ? new PulseAudioOutput() : new NullAudioOutput();
 }

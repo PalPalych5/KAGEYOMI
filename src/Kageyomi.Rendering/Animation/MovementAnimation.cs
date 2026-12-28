@@ -228,10 +228,10 @@ internal static class MovementAnimation
         double frontArm, double frontForearm, double rearArm, double rearForearm,
         double frontFootX, double rearFootX, double hip)
     {
-        var front = Leg(frontFootX, hip);
+        var (Thigh, Shin) = Leg(frontFootX, hip);
         var rear = Leg(rearFootX, hip);
         return Absolute(spine, head, frontArm, frontForearm, rearArm, rearForearm,
-            front.Thigh, front.Shin, rear.Thigh, rear.Shin);
+            Thigh, Shin, rear.Thigh, rear.Shin);
     }
 
     internal static JointAngles Blend(JointAngles from, JointAngles to, double progress) =>
@@ -246,12 +246,12 @@ internal static class MovementAnimation
         var b = Create(to);
         double t = progress * progress * (3 - 2 * progress);
         double hip = a.Hip.Y + (b.Hip.Y - a.Hip.Y) * t;
-        var front = Leg(a.FrontFoot.X + (b.FrontFoot.X - a.FrontFoot.X) * t, hip);
+        var (Thigh, Shin) = Leg(a.FrontFoot.X + (b.FrontFoot.X - a.FrontFoot.X) * t, hip);
         var rear = Leg(a.RearFoot.X + (b.RearFoot.X - a.RearFoot.X) * t, hip);
         return angles with
         {
-            FrontThigh = front.Thigh - angles.Spine,
-            FrontShin = front.Shin - front.Thigh,
+            FrontThigh = Thigh - angles.Spine,
+            FrontShin = Shin - Thigh,
             RearThigh = rear.Thigh - angles.Spine,
             RearShin = rear.Shin - rear.Thigh
         };

@@ -26,16 +26,9 @@ internal readonly record struct SkeletonPose(
     Point RearFoot
 );
 
-/// <summary>
-/// Математическая модель двумерного скелета.
-///
-/// Использует прямую кинематику.
-/// Не содержит физической и боевой логики.
-/// </summary>
+/// <summary>Двумерный скелет на прямой кинематике; не содержит физики и боевой логики.</summary>
 internal static class FighterSkeleton
 {
-    // Постоянные анатомические пропорции.
-
     public const double SpineLength = 0.65;
     public const double NeckLength = 0.15;
     public const double HeadOffset = 0.20;
@@ -59,7 +52,6 @@ internal static class FighterSkeleton
         in JointAngles angles,
         Point hip)
     {
-        // Позвоночник.
         double spineAngle = angles.Spine;
 
         Point shoulder = EndPoint(
@@ -67,7 +59,6 @@ internal static class FighterSkeleton
             SpineLength,
             spineAngle);
 
-        // Шея и голова.
         double neckAngle =
             spineAngle + angles.Neck;
 
@@ -81,7 +72,6 @@ internal static class FighterSkeleton
             HeadOffset,
             neckAngle);
 
-        // Передняя рука.
         double frontUpperArmAngle =
             spineAngle + angles.FrontUpperArm;
 
@@ -98,7 +88,6 @@ internal static class FighterSkeleton
             ForearmLength,
             frontForearmAngle);
 
-        // Задняя рука.
         double rearUpperArmAngle =
             spineAngle + angles.RearUpperArm;
 
@@ -115,7 +104,6 @@ internal static class FighterSkeleton
             ForearmLength,
             rearForearmAngle);
 
-        // Передняя нога.
         double frontThighAngle =
             spineAngle + angles.FrontThigh;
 
@@ -132,7 +120,6 @@ internal static class FighterSkeleton
             ShinLength,
             frontShinAngle);
 
-        // Задняя нога.
         double rearThighAngle =
             spineAngle + angles.RearThigh;
 
@@ -169,10 +156,6 @@ internal static class FighterSkeleton
         );
     }
 
-    /// <summary>
-    /// Вычисляет конечную точку кости
-    /// по её началу, длине и абсолютному углу.
-    /// </summary>
     private static Point EndPoint(
         Point origin,
         double length,

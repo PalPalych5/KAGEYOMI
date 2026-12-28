@@ -1,16 +1,16 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Results
 {
    /// <summary>
    /// Результат расчёта симуляции от текущего окна выбора до следующего окна или конца матча.
    /// </summary>
    public sealed record SimulationResult
    {
-      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = ImmutableArray<FrameSnapshot>.Empty;
-      private readonly IReadOnlyList<CombatEvent> _combatEvents = ImmutableArray<CombatEvent>.Empty;
+      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = [];
+      private readonly IReadOnlyList<CombatEvent> _combatEvents = [];
 
       public required GameState State { get; init; }
 

@@ -25,7 +25,6 @@ internal sealed class PredictionLayer : Control
     private const int EndHoldTicks = 12;
     private const double ForecastEffectOpacity = 0.55;
     private readonly FighterRenderer _renderer = new();
-    private readonly FrameEffectsRenderer _effects = new();
     private readonly DispatcherTimer _timer = new()
     {
         Interval = TimeSpan.FromSeconds(2.0 / SimulationConstants.FramesPerSecond)
@@ -72,7 +71,7 @@ internal sealed class PredictionLayer : Control
             // переходы и ориентация совпадают с обычным воспроизведением.
             _timeline = RenderFrameTimeline.Build(snapshots, baseFrame);
         }
-        catch (ArgumentException)
+        catch (ArgumentException ex) when (ex is not ArgumentNullException)
         {
             // Запоздалый либо разорванный прогноз не отображаем.
             return;
@@ -157,7 +156,7 @@ internal sealed class PredictionLayer : Control
         // Те же мазки, снаряды и эффекты контакта, что и в бою.
         // Прозрачность отличает гипотезу от уже произошедших событий.
         using (context.PushOpacity(ForecastEffectOpacity))
-            _effects.Draw(context, in _camera, in frame, _baseFrame.FrameIndex);
+            FrameEffectsRenderer.Draw(context, in _camera, in frame, _baseFrame.FrameIndex);
     }
 
     private static void DrawTrajectory(DrawingContext context, Trace? trace, IPen pen, IBrush brush)

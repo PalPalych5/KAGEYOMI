@@ -23,7 +23,6 @@ public partial class HowToPlayView : UserControl
     private readonly SmoothScrollController _smoothScroll;
     private readonly UiMotion.TransitionTokenSource _sectionRevealTokens = new();
     private HowToPlayViewModel? _viewModel;
-    private bool _syncingScrollBar;
 
     public HowToPlayView()
     {
@@ -49,8 +48,6 @@ public partial class HowToPlayView : UserControl
         };
         DetachedFromVisualTree += (_, _) => DetachViewModel();
         SizeChanged += (_, args) => ApplyMetrics(args.NewSize.Width, args.NewSize.Height);
-        TopicScroll.ScrollChanged += (_, _) => SyncGuideScrollBar();
-        GuideScrollBar.ValueChanged += OnGuideScrollBarValueChanged;
 
         SectionList.LayoutUpdated += OnSectionListLayoutUpdated;
     }
@@ -236,9 +233,9 @@ public partial class HowToPlayView : UserControl
         Resources["GuideControlGroupMargin"] = new Thickness(0, 0, 0, Math.Round(m.BlockGap * 0.8, 1));
 
         GuideLayout.Margin = new Thickness(m.HorizontalMargin, m.TopMargin, m.HorizontalMargin, m.BottomMargin);
-        GuideLayout.ColumnDefinitions = new ColumnDefinitions(string.Create(
+        GuideLayout.ColumnDefinitions = [with(string.Create(
             CultureInfo.InvariantCulture,
-            $"{m.SidebarWidth:0.##},{m.GutterWidth:0.##},*"));
+            $"{m.SidebarWidth:0.##},{m.GutterWidth:0.##},*"))];
         GuideDivider.Margin = new Thickness(0, m.DividerTop, 0, m.DividerBottom);
 
         BackButton.Width = m.BackWidth;
@@ -251,45 +248,6 @@ public partial class HowToPlayView : UserControl
         // Caveat сильнее уходит вниз выносными элементами: слегка приподнимаем
         // подпись, чтобы буква «з» не касалась нижнего края мазка.
         BackLabel.RenderTransform = new TranslateTransform(0, -Math.Round(m.BackFont * 0.086, 1));
-
-        Dispatcher.UIThread.Post(SyncGuideScrollBar, DispatcherPriority.Loaded);
-    }
-
-    private void SyncGuideScrollBar()
-    {
-        if (GuideScrollBar is null || TopicScroll is null)
-            return;
-
-        double viewport = Math.Max(0, TopicScroll.Viewport.Height);
-        double maximum = Math.Max(0, TopicScroll.Extent.Height - viewport);
-
-        _syncingScrollBar = true;
-        try
-        {
-            GuideScrollBar.Minimum = 0;
-            GuideScrollBar.Maximum = maximum;
-            GuideScrollBar.ViewportSize = viewport;
-            GuideScrollBar.Value = Math.Clamp(TopicScroll.Offset.Y, 0, maximum);
-            GuideScrollBar.IsVisible = maximum > 0.5;
-        }
-        finally
-        {
-            _syncingScrollBar = false;
-        }
-    }
-
-    private void OnGuideScrollBarValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_syncingScrollBar || TopicScroll is null)
-            return;
-
-        double maximum = Math.Max(0, TopicScroll.Extent.Height - TopicScroll.Viewport.Height);
-        double target = Math.Clamp(e.NewValue, 0, maximum);
-        if (Math.Abs(TopicScroll.Offset.Y - target) > 0.01)
-        {
-            _smoothScroll.Cancel();
-            TopicScroll.Offset = new Vector(TopicScroll.Offset.X, target);
-        }
     }
 
     private void OnSectionListLayoutUpdated(object? sender, EventArgs e)
@@ -310,13 +268,11 @@ public partial class HowToPlayView : UserControl
 
     private void AttachViewModel()
     {
-        if (_viewModel is not null)
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
 
         _viewModel = DataContext as HowToPlayViewModel;
 
-        if (_viewModel is not null)
-            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel?.PropertyChanged += OnViewModelPropertyChanged;
 
         SyncSectionState();
         ResetTopicScroll();
@@ -333,8 +289,7 @@ public partial class HowToPlayView : UserControl
         _sectionRevealTokens.Cancel();
         if (SectionContentHost is not null)
             UiMotion.ResetVisualState(SectionContentHost, 1.0);
-        if (_viewModel is not null)
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel = null;
     }
 
@@ -358,13 +313,13 @@ public partial class HowToPlayView : UserControl
         SectionContentHost.Opacity = 0.18;
         translate.Y = 6.0;
 
-        _ = RunSectionRevealAsync(generation, token, translate);
+        _ = RunSectionRevealAsync(generation, translate, token);
     }
 
     private async System.Threading.Tasks.Task RunSectionRevealAsync(
         int generation,
-        System.Threading.CancellationToken token,
-        TranslateTransform translate)
+        TranslateTransform translate,
+        System.Threading.CancellationToken token)
     {
         try
         {
@@ -419,7 +374,7 @@ public partial class HowToPlayView : UserControl
     }
 
     private Button[] GetSectionButtons() =>
-        SectionList.GetVisualDescendants().OfType<Button>().ToArray();
+        [.. SectionList.GetVisualDescendants().OfType<Button>()];
 
     private bool FocusSectionButton(int index, NavigationMethod method = NavigationMethod.Tab)
     {
@@ -431,14 +386,12 @@ public partial class HowToPlayView : UserControl
     {
         _smoothScroll.Cancel();
         TopicScroll.Offset = default;
-        SyncGuideScrollBar();
 
         // Сброс после того, как привязка SelectedSection обновит содержимое ScrollViewer.
         Dispatcher.UIThread.Post(() =>
         {
             _smoothScroll.Cancel();
             TopicScroll.Offset = default;
-            SyncGuideScrollBar();
         }, DispatcherPriority.Loaded);
     }
 }

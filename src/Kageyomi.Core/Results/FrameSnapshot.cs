@@ -1,13 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Results
 {
    public sealed record FighterSnapshot
    {
-      private readonly IReadOnlyList<IntRect> _worldHurtboxes = ImmutableArray<IntRect>.Empty;
-      private readonly IReadOnlyList<IntRect> _worldHitboxes = ImmutableArray<IntRect>.Empty;
+      private readonly IReadOnlyList<IntRect> _worldHurtboxes = [];
+      private readonly IReadOnlyList<IntRect> _worldHitboxes = [];
 
       public PlayerId Id { get; init; }
 
@@ -78,12 +78,12 @@ namespace Kageyomi.Core
        IntRect WorldHitbox);
 
    /// <summary>
-   /// Полностью неизменяемый снимок одного кадра для Rendering, прогноза и повтора.
+   /// Неизменяемый снимок кадра для Rendering, прогноза и повтора.
    /// </summary>
    public sealed record FrameSnapshot
    {
-      private readonly IReadOnlyList<ProjectileSnapshot> _projectiles = ImmutableArray<ProjectileSnapshot>.Empty;
-      private readonly IReadOnlyList<CombatEvent> _events = ImmutableArray<CombatEvent>.Empty;
+      private readonly IReadOnlyList<ProjectileSnapshot> _projectiles = [];
+      private readonly IReadOnlyList<CombatEvent> _events = [];
 
       public int FrameIndex { get; init; }
       public int TurnIndex { get; init; }
@@ -136,7 +136,7 @@ namespace Kageyomi.Core
             Player1 = MapFighter(state.Player1, state.Outcome, catalog),
             Player2 = MapFighter(state.Player2, state.Outcome, catalog),
             Projectiles = projectileSnapshots,
-            Events = events ?? Array.Empty<CombatEvent>(),
+            Events = events ?? [],
             ActiveDecisionWindow = state.PendingDecisionWindow,
             Outcome = state.Outcome
          };
@@ -165,11 +165,6 @@ namespace Kageyomi.Core
 
          if (fighter.BlockstunFrames > 0)
             return FighterAnimationState.Blockstun;
-
-         if (outcome?.Winner is not null)
-            return outcome.Winner == fighter.Id
-                ? FighterAnimationState.Victory
-                : FighterAnimationState.Defeat;
 
          if (action is not null)
          {
@@ -215,7 +210,7 @@ namespace Kageyomi.Core
              action?.AllowedStates.HasFlag(AllowedFighterState.Knockdown) != true;
 
          if (isLyingKnockedDown)
-            return Array.Empty<IntRect>();
+            return [];
 
          var hurtboxes = new List<IntRect>();
          if (action is not null)
@@ -240,7 +235,7 @@ namespace Kageyomi.Core
          ArgumentNullException.ThrowIfNull(fighter);
 
          if (action is null || action.HitboxTimeline.Count == 0)
-            return Array.Empty<(IntRect, HitboxKind)>();
+            return [];
 
          var hitboxes = new List<(IntRect, HitboxKind)>();
          foreach (var box in action.HitboxTimeline)
@@ -261,8 +256,8 @@ namespace Kageyomi.Core
          var hurtboxes = GetWorldHurtboxes(f, action);
          var hitboxesWithKind = GetWorldHitboxesWithKind(f, action);
          var hitboxes = new List<IntRect>(hitboxesWithKind.Count);
-         foreach (var item in hitboxesWithKind)
-            hitboxes.Add(item.Box);
+         foreach (var (Box, _) in hitboxesWithKind)
+            hitboxes.Add(Box);
 
          return new FighterSnapshot
          {

@@ -63,7 +63,6 @@ public sealed class ReplayController
         _frameCredit = 0;
     }
 
-    /// <summary>Возвращает к первому кадру и оставляет повтор на паузе.</summary>
     public void Restart() => Seek(0);
 
     public void SetSpeed(double speed)
@@ -81,11 +80,10 @@ public sealed class ReplayController
     /// </summary>
     public IReadOnlyList<FrameSnapshot> Advance(TimeSpan elapsed)
     {
-        if (elapsed < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(elapsed));
+        ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
 
         if (!IsPlaying || elapsed == TimeSpan.Zero)
-            return Array.Empty<FrameSnapshot>();
+            return [];
 
         _frameCredit += (decimal)elapsed.Ticks * FramesPerSecond * _speed
             / TimeSpan.TicksPerSecond;
@@ -93,7 +91,7 @@ public sealed class ReplayController
         int steps = (int)Math.Min(decimal.Floor(_frameCredit), FrameCount - 1 - Position);
 
         if (steps == 0)
-            return Array.Empty<FrameSnapshot>();
+            return [];
 
         var advanced = new FrameSnapshot[steps];
         for (int i = 0; i < steps; i++)

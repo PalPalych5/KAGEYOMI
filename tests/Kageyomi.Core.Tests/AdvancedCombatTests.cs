@@ -1,33 +1,28 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Xunit;
 using Kageyomi.Core;
+using Xunit;
 
 namespace Kageyomi.Core.Tests
 {
    public class AdvancedCombatTests
    {
       private readonly DefaultActionCatalog _catalog = new();
-      private readonly IGameSimulator _simulator;
+      private readonly SimulationEngine _simulator;
+        private static readonly int[] expected = [6, 5, 4, 3, 2];
 
-      public AdvancedCombatTests()
+        public AdvancedCombatTests()
       {
          _simulator = new SimulationEngine(_catalog);
       }
 
-      private sealed class CustomBurstCatalog : IActionCatalog
+      private sealed class CustomBurstCatalog(IActionCatalog inner, ActionDefinition customBurst) : IActionCatalog
       {
-         private readonly IActionCatalog _inner;
-         private readonly ActionDefinition _customBurst;
+         private readonly IActionCatalog _inner = inner;
+         private readonly ActionDefinition _customBurst = customBurst;
 
-         public CustomBurstCatalog(IActionCatalog inner, ActionDefinition customBurst)
-         {
-            _inner = inner;
-            _customBurst = customBurst;
-         }
-
-         public ActionDefinition? GetById(string actionId) =>
+            public ActionDefinition? GetById(string actionId) =>
              string.Equals(actionId, "burst", StringComparison.Ordinal)
                  ? _customBurst
                  : _inner.GetById(actionId);
@@ -47,14 +42,14 @@ namespace Kageyomi.Core.Tests
       {
          var prompts = new List<PlayerDecisionPrompt>(2);
          if (state.Player1.IsReadyForNewMove)
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Ready }, _simulator.GetAvailableChoices(state, PlayerId.Player1)));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Ready], _simulator.GetAvailableChoices(state, PlayerId.Player1)));
          else if (state.Player1.IsReadyForWakeup)
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Wakeup }, _simulator.GetAvailableChoices(state, PlayerId.Player1)));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Wakeup], _simulator.GetAvailableChoices(state, PlayerId.Player1)));
 
          if (state.Player2.IsReadyForNewMove)
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Ready }, _simulator.GetAvailableChoices(state, PlayerId.Player2)));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.Ready], _simulator.GetAvailableChoices(state, PlayerId.Player2)));
          else if (state.Player2.IsReadyForWakeup)
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Wakeup }, _simulator.GetAvailableChoices(state, PlayerId.Player2)));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.Wakeup], _simulator.GetAvailableChoices(state, PlayerId.Player2)));
 
          state.PendingDecisionWindow = prompts.Count > 0
              ? new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts)
@@ -70,20 +65,20 @@ namespace Kageyomi.Core.Tests
             s.Player1.Position = new IntVector2(-450, 0);
             s.Player2.Position = new IntVector2(450, 0);
 
-            var hitTurn = sim.ApplyChoicesAndSimulate(s, new[]
-            {
+            var hitTurn = sim.ApplyChoicesAndSimulate(s,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("uppercut")),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            });
-            var reactionTurn = sim.ApplyChoicesAndSimulate(hitTurn.State, new[]
-            {
+            ]);
+            var reactionTurn = sim.ApplyChoicesAndSimulate(hitTurn.State,
+            [
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            });
+            ]);
 
-            return sim.ApplyChoicesAndSimulate(reactionTurn.State, new[]
-            {
+            return sim.ApplyChoicesAndSimulate(reactionTurn.State,
+            [
                new PlayerChoice(PlayerId.Player2, DecisionChoice.ReactWithDI(di))
-            });
+            ]);
          }
 
          var upRes = RunUppercutWithDI(_simulator, DIDirection.Up);
@@ -101,17 +96,17 @@ namespace Kageyomi.Core.Tests
             s.Player1.Position = new IntVector2(-450, 0);
             s.Player2.Position = new IntVector2(450, 0);
 
-            var hitTurn = sim.ApplyChoicesAndSimulate(s, new[]
-            {
+            var hitTurn = sim.ApplyChoicesAndSimulate(s,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            });
+            ]);
 
-            return sim.ApplyChoicesAndSimulate(hitTurn.State, new[]
-            {
+            return sim.ApplyChoicesAndSimulate(hitTurn.State,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.ReactWithDI(di))
-            });
+            ]);
          }
 
          var rightRes = RunQuickStrikeWithDI(_simulator, DIDirection.Right);
@@ -132,10 +127,10 @@ namespace Kageyomi.Core.Tests
          var cur = capState;
          for (int i = 0; i < 6 && cur.Player2.HitstunFrames > 0; i++)
          {
-            var res = _simulator.ApplyChoicesAndSimulate(cur, new[]
-            {
+            var res = _simulator.ApplyChoicesAndSimulate(cur,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
-            });
+            ]);
             Assert.InRange(
                 res.State.Player2.CumulativeDIHorizontalApplied,
                 -SimulationConstants.DIMaxHorizontalCumulative,
@@ -149,19 +144,19 @@ namespace Kageyomi.Core.Tests
       public void Burst_BreaksCombo_ConsumesAndRegeneratesMeter_AndAllowsCounterplay()
       {
          var state = CreateCloseRangeState();
-         var hitTurn = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var hitTurn = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Contains(DecisionReason.BurstOpportunity, hitTurn.NextDecisionWindow!.GetPrompt(PlayerId.Player2)!.Reasons);
 
-         var burstTurn = _simulator.ApplyChoicesAndSimulate(hitTurn.State, new[]
-         {
+         var burstTurn = _simulator.ApplyChoicesAndSimulate(hitTurn.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Burst())
-         });
+         ]);
 
          Assert.Equal(0, burstTurn.State.Player2.BurstMeter);
          Assert.Equal(0, burstTurn.State.Player1.Combo.HitCount);
@@ -175,26 +170,25 @@ namespace Kageyomi.Core.Tests
          counterState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
-                new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Ready }, _simulator.GetAvailableChoices(counterState, PlayerId.Player1)),
-                new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.HitReaction, DecisionReason.BurstOpportunity }, _simulator.GetAvailableChoices(counterState, PlayerId.Player2))
-             });
+             [
+                new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Ready], _simulator.GetAvailableChoices(counterState, PlayerId.Player1)),
+                new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.HitReaction, DecisionReason.BurstOpportunity], _simulator.GetAvailableChoices(counterState, PlayerId.Player2))
+             ]);
 
-         var blockedBurst = _simulator.ApplyChoicesAndSimulate(counterState, new[]
-         {
+         var blockedBurst = _simulator.ApplyChoicesAndSimulate(counterState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("high_block")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Burst())
-         });
+         ]);
 
          Assert.Contains(blockedBurst.CombatEvents, e => e.Type == CombatEventType.Block && e.ActorId == PlayerId.Player1);
          Assert.True(blockedBurst.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
          Assert.False(blockedBurst.NextDecisionWindow.RequiresPlayer(PlayerId.Player2));
 
-         var punish = _simulator.ApplyChoicesAndSimulate(blockedBurst.State, new[]
-         {
+         var punish = _simulator.ApplyChoicesAndSimulate(blockedBurst.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike"))
-         });
+         ]);
          Assert.Equal(94, punish.State.Player2.Health);
 
          var regenState = _simulator.CreateInitialState();
@@ -203,22 +197,22 @@ namespace Kageyomi.Core.Tests
          var current = regenState;
          for (int i = 0; i < 5; i++)
          {
-            current = _simulator.ApplyChoicesAndSimulate(current, new[]
-            {
+            current = _simulator.ApplyChoicesAndSimulate(current,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            }).State;
+            ]).State;
          }
          Assert.Equal(2, current.Player1.BurstMeter);
          Assert.Equal(100, current.Player2.BurstMeter);
 
          var hitGainState = CreateCloseRangeState();
          hitGainState.Player2.BurstMeter = 40;
-         var afterHitGain = _simulator.ApplyChoicesAndSimulate(hitGainState, new[]
-         {
+         var afterHitGain = _simulator.ApplyChoicesAndSimulate(hitGainState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.Equal(40 + SimulationConstants.BurstGainOnHitTaken, afterHitGain.State.Player2.BurstMeter);
       }
 
@@ -230,7 +224,7 @@ namespace Kageyomi.Core.Tests
             StartupFrames = 2,
             ActiveFrames = 2,
             RecoveryFrames = 5,
-            HitboxTimeline = new[] { new TimedBox(2, 3, new IntRect(-900, 0, 1800, 1800), HitboxKind.Burst) }
+            HitboxTimeline = [new TimedBox(2, 3, new IntRect(-900, 0, 1800, 1800), HitboxKind.Burst)]
          };
          var customSim = new SimulationEngine(new CustomBurstCatalog(_catalog, customBurst));
 
@@ -242,17 +236,16 @@ namespace Kageyomi.Core.Tests
          state.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[]
-             {
-                new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Ready }, customSim.GetAvailableChoices(state, PlayerId.Player1)),
-                new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.HitReaction, DecisionReason.BurstOpportunity }, customSim.GetAvailableChoices(state, PlayerId.Player2))
-             });
+             [
+                new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Ready], customSim.GetAvailableChoices(state, PlayerId.Player1)),
+                new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.HitReaction, DecisionReason.BurstOpportunity], customSim.GetAvailableChoices(state, PlayerId.Player2))
+             ]);
 
-         var res = customSim.ApplyChoicesAndSimulate(state, new[]
-         {
+         var res = customSim.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Burst())
-         });
+         ]);
 
          Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActorId == PlayerId.Player2 && e.FrameIndex == 3);
       }
@@ -263,18 +256,18 @@ namespace Kageyomi.Core.Tests
          var state = _simulator.CreateInitialState();
 
          // Heavy Strike: FreeCancelMinFrame = 12, TotalFrames = 25
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike", armFreeCancel: true)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.Equal(2, turn1.State.Player1.FreeCancelCharges);
          Assert.False(turn1.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1)); // Кадр 6 < 12
 
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          // На кадре 12 (>= FreeCancelMinFrame = 12) открывается FreeCancelOpportunity для P1
          Assert.True(turn2.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
          Assert.Contains(DecisionReason.FreeCancelOpportunity, turn2.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.Reasons);
@@ -285,32 +278,32 @@ namespace Kageyomi.Core.Tests
              windowChoices.Where(c => c.IsAvailable).Select(c => (c.Kind, c.Action?.Id)).ToArray(),
              queriedChoices.Where(c => c.IsAvailable).Select(c => (c.Kind, c.Action?.Id)).ToArray());
 
-         var holdTurn = _simulator.ApplyChoicesAndSimulate(turn2.State, new[]
-         {
+         var holdTurn = _simulator.ApplyChoicesAndSimulate(turn2.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.Equal(2, holdTurn.State.Player1.FreeCancelCharges);
          Assert.Equal(18, holdTurn.State.FrameIndex);
          Assert.Equal("heavy_strike", holdTurn.State.Player1.CurrentMoveId);
          Assert.True(holdTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
 
-         var cancelTurn = _simulator.ApplyChoicesAndSimulate(holdTurn.State, new[]
-         {
+         var cancelTurn = _simulator.ApplyChoicesAndSimulate(holdTurn.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.FreeCancel("step", MoveDirection.Forward, MoveIntensity.Medium)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.Equal(1, cancelTurn.State.Player1.FreeCancelCharges);
          Assert.Contains(cancelTurn.CombatEvents, e => e.Type == CombatEventType.FreeCancel && e.ActorId == PlayerId.Player1);
 
          // Успешное попадание восстанавливает ровно 1 заряд Free Cancel (а не оба)
          var restoreState = CreateCloseRangeState();
          restoreState.Player1.FreeCancelCharges = 0;
-         var afterHit = _simulator.ApplyChoicesAndSimulate(restoreState, new[]
-         {
+         var afterHit = _simulator.ApplyChoicesAndSimulate(restoreState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.Equal(1, afterHit.State.Player1.FreeCancelCharges);
       }
 
@@ -318,11 +311,11 @@ namespace Kageyomi.Core.Tests
       public void HitCancel_OpensOnlyOnConfirmedHit_MatchesGetAvailableChoices_AndExtendsCombo()
       {
          var hitState = CreateCloseRangeState();
-         var hitTurn = _simulator.ApplyChoicesAndSimulate(hitState, new[]
-         {
+         var hitTurn = _simulator.ApplyChoicesAndSimulate(hitState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.True(hitTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
          Assert.Contains(DecisionReason.HitCancelOpportunity, hitTurn.NextDecisionWindow.GetPrompt(PlayerId.Player1)!.Reasons);
@@ -333,11 +326,11 @@ namespace Kageyomi.Core.Tests
              windowChoices.Where(c => c.IsAvailable).Select(c => (c.Kind, c.Action?.Id)).ToArray(),
              queriedChoices.Where(c => c.IsAvailable).Select(c => (c.Kind, c.Action?.Id)).ToArray());
 
-         var cancelTurn = _simulator.ApplyChoicesAndSimulate(hitTurn.State, new[]
-         {
+         var cancelTurn = _simulator.ApplyChoicesAndSimulate(hitTurn.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("sweep")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
-         });
+         ]);
 
          Assert.Equal(2, cancelTurn.State.Player1.FreeCancelCharges);
          Assert.Contains(cancelTurn.CombatEvents, e => e.Type == CombatEventType.HitCancel && e.ActionId == "sweep");
@@ -345,15 +338,15 @@ namespace Kageyomi.Core.Tests
          Assert.Equal(2, cancelTurn.State.Player1.Combo.HitCount);
 
          var whiffState = _simulator.CreateInitialState();
-         var whiffTurn = _simulator.ApplyChoicesAndSimulate(whiffState, new[]
-         {
+         var whiffTurn = _simulator.ApplyChoicesAndSimulate(whiffState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var whiffTurn2 = _simulator.ApplyChoicesAndSimulate(whiffTurn.State, new[]
-         {
+         ]);
+         var whiffTurn2 = _simulator.ApplyChoicesAndSimulate(whiffTurn.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.DoesNotContain(whiffTurn2.CombatEvents, e => e.Type == CombatEventType.HitCancel);
 
          var blockState = CreateCloseRangeState();
@@ -361,15 +354,15 @@ namespace Kageyomi.Core.Tests
          blockState.PendingDecisionWindow = new DecisionWindow(
              1,
              0,
-             new[] { new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Ready }, _simulator.GetAvailableChoices(blockState, PlayerId.Player1)) });
-         var blockSetup = _simulator.ApplyChoicesAndSimulate(blockState, new[]
-         {
+             [new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Ready], _simulator.GetAvailableChoices(blockState, PlayerId.Player1))]);
+         var blockSetup = _simulator.ApplyChoicesAndSimulate(blockState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike"))
-         });
-         var blockedTurn = _simulator.ApplyChoicesAndSimulate(blockSetup.State, new[]
-         {
+         ]);
+         var blockedTurn = _simulator.ApplyChoicesAndSimulate(blockSetup.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("high_block"))
-         });
+         ]);
          Assert.Contains(blockedTurn.CombatEvents, e => e.Type == CombatEventType.Block);
          Assert.False(blockedTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
       }
@@ -404,13 +397,13 @@ namespace Kageyomi.Core.Tests
             Assert.Equal(hit + 1, current.Player1.Combo.HitCount);
          }
 
-         Assert.Equal(new[] { 6, 5, 4, 3, 2 }, damages);
+         Assert.Equal(expected, damages);
 
-         var dropTurn = _simulator.ApplyChoicesAndSimulate(current, new[]
-         {
+         var dropTurn = _simulator.ApplyChoicesAndSimulate(current,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
-         });
+         ]);
          Assert.Equal(0, dropTurn.State.Player1.Combo.HitCount);
          Assert.Equal(1000, dropTurn.State.Player1.Combo.DamageScalingMilli);
          Assert.True(dropTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player2));
@@ -424,18 +417,18 @@ namespace Kageyomi.Core.Tests
 
          Assert.False(_simulator.ValidateChoice(state, PlayerId.Player1, DecisionChoice.StartMove("energy_wave")).IsValid);
 
-         var hitRes = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var hitRes = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
          Assert.Equal(100, hitRes.State.Player1.SuperMeter);
 
-         var resumeTurn = _simulator.ApplyChoicesAndSimulate(hitRes.State, new[]
-         {
+         var resumeTurn = _simulator.ApplyChoicesAndSimulate(hitRes.State,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.Continue()),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.Continue())
-         });
+         ]);
 
          Assert.Equal(14, resumeTurn.State.FrameIndex);
          Assert.True(resumeTurn.NextDecisionWindow!.RequiresPlayer(PlayerId.Player1));
@@ -500,23 +493,23 @@ namespace Kageyomi.Core.Tests
          parryState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
          RefreshPrompts(parryState);
 
-         var pt1 = _simulator.ApplyChoicesAndSimulate(parryState, new[]
-         {
+         var pt1 = _simulator.ApplyChoicesAndSimulate(parryState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("energy_wave")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var pt2 = _simulator.ApplyChoicesAndSimulate(pt1.State, new[]
-         {
+         ]);
+         var pt2 = _simulator.ApplyChoicesAndSimulate(pt1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var pt3 = _simulator.ApplyChoicesAndSimulate(pt2.State, new[]
-         {
+         ]);
+         var pt3 = _simulator.ApplyChoicesAndSimulate(pt2.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var parryRes = _simulator.ApplyChoicesAndSimulate(pt3.State, new[]
-         {
+         ]);
+         var parryRes = _simulator.ApplyChoicesAndSimulate(pt3.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("high_block"))
-         });
+         ]);
          Assert.Equal(100, parryRes.State.Player2.Health);
          Assert.Contains(parryRes.CombatEvents, e => e.Type == CombatEventType.Parry && e.ActionId == "energy_wave");
          Assert.Empty(parryRes.State.Projectiles);
@@ -526,19 +519,19 @@ namespace Kageyomi.Core.Tests
          jumpState.Player1.SuperMeter = SimulationConstants.MaxSuperMeter;
          RefreshPrompts(jumpState);
 
-         var jt1 = _simulator.ApplyChoicesAndSimulate(jumpState, new[]
-         {
+         var jt1 = _simulator.ApplyChoicesAndSimulate(jumpState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("energy_wave")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var jt2 = _simulator.ApplyChoicesAndSimulate(jt1.State, new[]
-         {
+         ]);
+         var jt2 = _simulator.ApplyChoicesAndSimulate(jt1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var jumpRes = _simulator.ApplyChoicesAndSimulate(jt2.State, new[]
-         {
+         ]);
+         var jumpRes = _simulator.ApplyChoicesAndSimulate(jt2.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("jump", MoveDirection.Neutral, MoveIntensity.High))
-         });
+         ]);
          Assert.Equal(100, jumpRes.State.Player2.Health);
          Assert.Single(jumpRes.State.Projectiles);
 
@@ -548,11 +541,11 @@ namespace Kageyomi.Core.Tests
          clashState.Player2.SuperMeter = SimulationConstants.MaxSuperMeter;
          RefreshPrompts(clashState);
 
-         var ct1 = _simulator.ApplyChoicesAndSimulate(clashState, new[]
-         {
+         var ct1 = _simulator.ApplyChoicesAndSimulate(clashState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("energy_wave")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("energy_wave"))
-         });
+         ]);
          Assert.Equal(100, ct1.State.Player1.Health);
          Assert.Equal(100, ct1.State.Player2.Health);
          Assert.Contains(ct1.CombatEvents, e => e.Type == CombatEventType.Clash && e.ActionId == "energy_wave");
@@ -577,11 +570,11 @@ namespace Kageyomi.Core.Tests
             RemainingLifetimeFrames = 1
          });
 
-         var res = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var res = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Equal(86, res.State.Player2.Health);
          Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActionId == "energy_wave");
@@ -629,15 +622,15 @@ namespace Kageyomi.Core.Tests
             RemainingLifetimeFrames = 20
          });
 
-         var res = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var res = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
+         ]);
 
          Assert.Single(res.CombatEvents, e => e.Type == CombatEventType.Clash && e.ActionId == "energy_wave");
-         Assert.Single(res.FrameSnapshots[0].Projectiles);
-         Assert.Equal(PlayerId.Player2, res.FrameSnapshots[0].Projectiles[0].OwnerId);
+         var item = Assert.Single(res.FrameSnapshots[0].Projectiles);
+            Assert.Equal(PlayerId.Player2, item.OwnerId);
          Assert.Contains(res.CombatEvents, e => e.Type == CombatEventType.Hit && e.ActorId == PlayerId.Player2 && e.ActionId == "energy_wave");
       }
 
@@ -648,10 +641,10 @@ namespace Kageyomi.Core.Tests
          state.Player2.HitstunFrames = 5;
          RefreshPrompts(state);
 
-         var turn1 = _simulator.ApplyChoicesAndSimulate(state, new[]
-         {
+         var turn1 = _simulator.ApplyChoicesAndSimulate(state,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("grab"))
-         });
+         ]);
 
          turn1.State.Projectiles.Add(new ProjectileState
          {
@@ -667,10 +660,10 @@ namespace Kageyomi.Core.Tests
             RemainingLifetimeFrames = 20
          });
 
-         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State, new[]
-         {
+         var turn2 = _simulator.ApplyChoicesAndSimulate(turn1.State,
+         [
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("high_block"))
-         });
+         ]);
 
          Assert.DoesNotContain(turn2.CombatEvents, e => e.Type is CombatEventType.Parry or CombatEventType.Block);
          Assert.True(turn2.State.Player2.IsKnockedDown);
@@ -726,11 +719,11 @@ namespace Kageyomi.Core.Tests
             s.Player1.Position = new IntVector2(-450, 0);
             s.Player2.Position = new IntVector2(450, 0);
 
-            var hitTurn = sim.ApplyChoicesAndSimulate(s, new[]
-            {
+            var hitTurn = sim.ApplyChoicesAndSimulate(s,
+            [
                new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("grab")),
                new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-            });
+            ]);
 
             var diChoice = new[] { new PlayerChoice(PlayerId.Player2, DecisionChoice.ReactWithDI(di)) };
             var pred = sim.Predict(new PredictionRequest { BaseState = hitTurn.State, HypotheticalChoices = diChoice });
@@ -739,21 +732,21 @@ namespace Kageyomi.Core.Tests
             var current = atRecovery;
             while (!current.PendingDecisionWindow!.RequiresPlayer(PlayerId.Player2))
             {
-               current = sim.ApplyChoicesAndSimulate(current, new[]
-               {
+               current = sim.ApplyChoicesAndSimulate(current,
+               [
                   new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("wait"))
-               }).State;
+               ]).State;
             }
 
             return (pred.FrameAdvantageP1, current.FrameIndex - atRecovery.FrameIndex);
          }
 
-         var down = MeasureAdvantage(_simulator, DIDirection.Down);
+         var (Predicted, Actual) = MeasureAdvantage(_simulator, DIDirection.Down);
          var up = MeasureAdvantage(_simulator, DIDirection.Up);
 
-         Assert.Equal(down.Actual, down.Predicted);
+         Assert.Equal(Actual, Predicted);
          Assert.Equal(up.Actual, up.Predicted);
-         Assert.True(up.Actual > down.Actual);
+         Assert.True(up.Actual > Actual);
       }
 
       [Fact]
@@ -788,11 +781,10 @@ namespace Kageyomi.Core.Tests
             cur = res.State;
             if (actualSnaps.Count >= 20) break;
 
-            nextChoices = cur.PendingDecisionWindow!.Prompts.Select(p =>
+            nextChoices = [.. cur.PendingDecisionWindow!.Prompts.Select(p =>
                 p.Reasons.Contains(DecisionReason.Ready)
                     ? new PlayerChoice(p.PlayerId, DecisionChoice.StartMove("wait"))
-                    : new PlayerChoice(p.PlayerId, DecisionChoice.Continue()))
-                .ToArray();
+                    : new PlayerChoice(p.PlayerId, DecisionChoice.Continue()))];
          }
 
          Assert.False(pred.Truncated);
@@ -816,11 +808,11 @@ namespace Kageyomi.Core.Tests
       public void Predict_MatchesRealSimulation_ForBurstFreeCancelHitCancelAndDI()
       {
          var hitState = CreateCloseRangeState();
-         var afterQuickHit = _simulator.ApplyChoicesAndSimulate(hitState, new[]
-         {
+         var afterQuickHit = _simulator.ApplyChoicesAndSimulate(hitState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("quick_strike")),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         }).State;
+         ]).State;
 
          var burstChoices = new[]
          {
@@ -847,12 +839,12 @@ namespace Kageyomi.Core.Tests
          Assert.Contains(hcDiPred.CombatEvents, e => e.Type == CombatEventType.HitCancel);
 
          var fcState = _simulator.CreateInitialState();
-         var t1 = _simulator.ApplyChoicesAndSimulate(fcState, new[]
-         {
+         var t1 = _simulator.ApplyChoicesAndSimulate(fcState,
+         [
             new PlayerChoice(PlayerId.Player1, DecisionChoice.StartMove("heavy_strike", armFreeCancel: true)),
             new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))
-         });
-         var t2 = _simulator.ApplyChoicesAndSimulate(t1.State, new[] { new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait")) });
+         ]);
+         var t2 = _simulator.ApplyChoicesAndSimulate(t1.State, [new PlayerChoice(PlayerId.Player2, DecisionChoice.StartMove("wait"))]);
 
          var fcChoices = new[]
          {

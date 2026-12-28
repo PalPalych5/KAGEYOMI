@@ -48,14 +48,11 @@ internal static class BattleActionCatalog
     ];
 
     internal static IReadOnlyList<ActionGroup> CreateLocalGroups(PlayerDecisionPrompt? prompt) =>
-        Groups
+        [.. Groups
             .Select(group => new ActionGroup(
                 group.Name,
-                group.Entries
-                    .Select(entry => CreateLocalOption(prompt, entry.Key, entry.Name, entry.Description))
-                    .ToArray(),
-                group.Role))
-            .ToArray();
+                [.. group.Entries.Select(entry => CreateLocalOption(prompt, entry.Key, entry.Name, entry.Description))],
+                group.Role))];
 
     internal static IReadOnlyList<ActionOption> CreateContextActions(PlayerDecisionPrompt? prompt)
     {
@@ -76,8 +73,8 @@ internal static class BattleActionCatalog
                     ? ("Продолжить", "Продолжить расчёт оставшихся кадров.")
                     : ("Продолжить", "Сохранить текущее состояние.");
 
-        return new[]
-        {
+        return
+        [
             CreateContextOption(
                 prompt, Di, "Отбрасывание", "Повлиять на направление отбрасывания после попадания.", null, wakeup),
             CreateContextOption(
@@ -89,7 +86,7 @@ internal static class BattleActionCatalog
                 prompt, Getup, "Подъём", "Встать на месте после падения.", null, wakeup),
             CreateContextOption(
                 prompt, TechRoll, "Перекат", "Встать со смещением в выбранную сторону.", null, wakeup)
-        };
+        ];
     }
 
     internal static string GetActionDisplayName(string? actionId)
@@ -98,9 +95,9 @@ internal static class BattleActionCatalog
             return string.Empty;
 
         string key = actionId.Replace('_', '-');
-        foreach (var group in Groups)
+        foreach (var (Name, Role, Entries) in Groups)
         {
-            foreach (var entry in group.Entries)
+            foreach (var entry in Entries)
             {
                 if (string.Equals(entry.Key, key, StringComparison.Ordinal))
                     return entry.Name;
@@ -125,7 +122,7 @@ internal static class BattleActionCatalog
         string description)
     {
         var choice = BattleDecisionAdapter.FindChoice(prompt, key);
-        bool implemented = choice is not null && choice.UnavailableReason != UnavailableReason.NotImplemented;
+        bool implemented = choice is not null;
         string? unavailable = DescribeActionUnavailable(choice, choice?.Action);
         string? frameDetails = choice?.Action is { } action
             ? $"Длительность: {action.TotalFrames} кадров ({action.StartupFrames}/{action.ActiveFrames}/{action.RecoveryFrames})"
@@ -154,7 +151,7 @@ internal static class BattleActionCatalog
         bool wakeup)
     {
         var choice = BattleDecisionAdapter.FindChoice(prompt, key);
-        bool implemented = choice?.UnavailableReason != UnavailableReason.NotImplemented;
+        bool implemented = true;
         string? unavailable = choice is { IsAvailable: true }
             ? null
             : DescribeContextUnavailable(key, choice, wakeup);
@@ -204,7 +201,6 @@ internal static class BattleActionCatalog
 
         return choice.UnavailableReason switch
         {
-            UnavailableReason.NotImplemented => "Действие пока не реализовано.",
             UnavailableReason.MoveInProgress => "Сейчас выполняется другое действие.",
             UnavailableReason.InHitstun => "Недоступно при оглушении.",
             UnavailableReason.InBlockstun => "Недоступно при блоке.",
@@ -271,8 +267,6 @@ internal static class BattleActionCatalog
                 parts.Add($"Супер {cost.SuperCost}");
             if (cost.BurstCost > 0)
                 parts.Add($"Всплеск {cost.BurstCost}");
-            if (cost.FreeCancelCost > 0)
-                parts.Add($"Отмена {cost.FreeCancelCost}");
             if (cost.AirOptionCost > 0)
                 parts.Add(cost.AirOptionCost == 1
                     ? "1 воздушная возможность"

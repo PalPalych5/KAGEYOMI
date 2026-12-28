@@ -23,9 +23,6 @@ public enum ScreenTransitionKind
     InkToWashi
 }
 
-/// <summary>
-/// Направление раскрытия листа бумаги васи.
-/// </summary>
 public enum WashiUnfurlDirection
 {
     Vertical,
@@ -72,9 +69,7 @@ public static class UiMotion
     public static readonly Easing ScreenEase = new CubicEaseInOut();
 
     /// <summary>
-    /// Принудительно завершает переходы за один шаг. Включается только статическими
-    /// диагностиками скриншотов (GameScreensCapture / SettingsCapture), чтобы снимки
-    /// экранов не попадали в середину плавного проявления.
+    /// Принудительно завершает переходы за один шаг (например, для детерминированных прогонов).
     /// </summary>
     internal static bool InstantMode { get; set; }
 
@@ -101,9 +96,6 @@ public static class UiMotion
         return ScreenTransitionKind.WashiVeil;
     }
 
-    /// <summary>
-    /// Создаёт и гарантирует TransformGroup (ScaleTransform + TranslateTransform) на элементе.
-    /// </summary>
     internal static (ScaleTransform Scale, TranslateTransform Translate) EnsureMotionTransform(
         Control target,
         RelativePoint origin)
@@ -127,9 +119,6 @@ public static class UiMotion
         return (scale, translate);
     }
 
-    /// <summary>
-    /// Безопасно сбрасывает прозрачность и трансформации элемента.
-    /// </summary>
     internal static void ResetVisualState(Control target, double opacity = 1.0)
     {
         target.Opacity = opacity;
@@ -172,24 +161,24 @@ public static class UiMotion
             duration,
             easing,
             onProgress,
-            cancellationToken,
             perfLabel,
-            callback => topLevel.RequestAnimationFrame(callback));
+            callback => topLevel.RequestAnimationFrame(callback),
+            cancellationToken);
     }
 
     internal static Task RunTimelineCoreAsync(
         TimeSpan duration,
         Easing easing,
         Action<double> onProgress,
-        CancellationToken cancellationToken,
         string? perfLabel,
-        Action<Action<TimeSpan>> requestFrame)
+        Action<Action<TimeSpan>> requestFrame,
+        CancellationToken cancellationToken)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var durationMs = duration.TotalMilliseconds;
         var startRequestTimestamp = Stopwatch.GetTimestamp();
         var recordPerf = perfLabel is not null && PerfSampleRecorded is not null;
-        List<double>? deltas = recordPerf ? new List<double>(32) : null;
+        List<double>? deltas = recordPerf ? [with(32)] : null;
         long firstFrameTimestamp = 0;
         long lastFrameTimestamp = 0;
         double elapsedMs = 0.0;
@@ -248,6 +237,7 @@ public static class UiMotion
         {
             var canceled = false;
             var finished = false;
+            double? progressValue = null;
             lock (gate)
             {
                 if (completed)
@@ -277,7 +267,7 @@ public static class UiMotion
 
                     frameCount++;
                     var t = Math.Clamp(elapsedMs / durationMs, 0.0, 1.0);
-                    onProgress(easing.Ease(t));
+                    progressValue = easing.Ease(t);
 
                     if (t >= 1.0)
                         finished = true;
@@ -289,6 +279,9 @@ public static class UiMotion
                 Complete(canceled: true);
                 return;
             }
+
+            if (progressValue is double p)
+                onProgress(p);
 
             if (finished)
             {
@@ -343,8 +336,8 @@ public static class UiMotion
             minOpacity,
             maxOpacity,
             period,
-            cancellationToken,
-            callback => topLevel.RequestAnimationFrame(callback));
+            callback => topLevel.RequestAnimationFrame(callback),
+            cancellationToken);
     }
 
     internal static Task RunPulseCoreAsync(
@@ -352,8 +345,8 @@ public static class UiMotion
         double minOpacity,
         double maxOpacity,
         TimeSpan period,
-        CancellationToken cancellationToken,
-        Action<Action<TimeSpan>> requestFrame)
+        Action<Action<TimeSpan>> requestFrame,
+        CancellationToken cancellationToken)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var periodMs = period.TotalMilliseconds;
@@ -397,6 +390,7 @@ public static class UiMotion
         void OnFrame(TimeSpan _)
         {
             var canceled = false;
+            double? nextOpacity = null;
             lock (gate)
             {
                 if (completed)
@@ -421,7 +415,7 @@ public static class UiMotion
                     }
 
                     var wave = 0.5 + 0.5 * Math.Cos(2.0 * Math.PI * phaseMs / periodMs);
-                    target.Opacity = minOpacity + (maxOpacity - minOpacity) * wave;
+                    nextOpacity = minOpacity + (maxOpacity - minOpacity) * wave;
                 }
             }
 
@@ -430,6 +424,9 @@ public static class UiMotion
                 Complete();
                 return;
             }
+
+            if (nextOpacity is double opacity)
+                target.Opacity = opacity;
 
             if (IsCompleted())
                 return;

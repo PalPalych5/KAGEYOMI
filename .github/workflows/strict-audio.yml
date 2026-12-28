@@ -23,7 +23,7 @@ jobs:
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Restore (locked mode)
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
@@ -54,10 +54,19 @@ jobs:
       - name: Build (strict restricted audio)
         run: dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
 
+      - name: Install Linux audio test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+
       - name: Test (strict restricted audio)
         env:
           KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
-        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then source .github/scripts/ci-pulse.sh; fi
+          dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
 
       - name: Upload strict-audio test reports (never WAV files)
         if: always()

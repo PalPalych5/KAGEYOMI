@@ -16,7 +16,7 @@ internal sealed class ReplayAudioAdapter : IDisposable
 {
     private readonly BattleAudioFeed _feed;
     private readonly ReplayViewModel _replay;
-    private readonly HashSet<EventKey> _deliveredEvents = new();
+    private readonly HashSet<EventKey> _deliveredEvents = [];
     private bool _disposed;
 
     public ReplayAudioAdapter(IGameAudio audio, ReplayViewModel replay)
@@ -45,7 +45,7 @@ internal sealed class ReplayAudioAdapter : IDisposable
             var key = new EventKey(frame.Snapshot.FrameIndex, i, combatEvent);
             if (_deliveredEvents.Add(key))
             {
-                freshEvents ??= new List<CombatEvent>();
+                freshEvents ??= [];
                 freshEvents.Add(combatEvent);
             }
         }

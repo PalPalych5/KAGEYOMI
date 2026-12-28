@@ -4,17 +4,24 @@ namespace Kageyomi.AudioTool.Tests;
 
 public sealed class AudioProcessorTests : IDisposable
 {
-    private readonly string _tempDir;
+    private string? _tempDir;
 
-    public AudioProcessorTests()
+    private string TempDir
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), $"kageyomi-audioproc-tests-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_tempDir);
+        get
+        {
+            if (_tempDir is null)
+            {
+                _tempDir = Path.Combine(Path.GetTempPath(), $"kageyomi-audioproc-tests-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(_tempDir);
+            }
+            return _tempDir;
+        }
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_tempDir))
+        if (_tempDir is not null && Directory.Exists(_tempDir))
             Directory.Delete(_tempDir, recursive: true);
     }
 
@@ -59,7 +66,7 @@ public sealed class AudioProcessorTests : IDisposable
     public void TrimSilenceAndEdgeFades_RemoveLeadingAndTrailingSilence()
     {
         var samples = new double[44100];
-        // Put a loud pulse in the middle (0.2s .. 0.3s)
+        // Импульс в середине записи (0,2–0,3 с).
         for (var i = 8820; i < 13230; i++)
             samples[i] = 0.5 * Math.Sin(2.0 * Math.PI * 440.0 * i / 44100.0);
 
@@ -69,6 +76,30 @@ public sealed class AudioProcessorTests : IDisposable
         var faded = AudioProcessor.ApplyEdgeFades(trimmed);
         Assert.Equal(0.0, faded.Samples[0], precision: 12);
         Assert.True(Math.Abs(faded.Samples[^1]) < 0.05);
+    }
+
+    [Fact]
+    public void ApplyEdgeFades_AttenuatesNonZeroStereoEdgesAndPreservesInterior()
+    {
+        const int sampleRate = 10000;
+        const int frames = 1000;
+        var samples = new double[frames * 2];
+        for (int i = 0; i < frames; i++)
+        {
+            samples[i * 2] = 0.8;
+            samples[i * 2 + 1] = -0.6;
+        }
+
+        var faded = AudioProcessor.ApplyEdgeFades(new AudioBuffer(samples, sampleRate, 2));
+        // Оба края должны плавно затухать на обоих каналах.
+        Assert.Equal(0.0, faded.Samples[0], precision: 12);
+        Assert.Equal(0.0, faded.Samples[1], precision: 12);
+        Assert.True(Math.Abs(faded.Samples[^2]) < 0.01);
+        Assert.True(Math.Abs(faded.Samples[^1]) < 0.01);
+        // Середина буфера не тронута, каналы независимы.
+        int mid = (frames / 2) * 2;
+        Assert.Equal(0.8, faded.Samples[mid], precision: 12);
+        Assert.Equal(-0.6, faded.Samples[mid + 1], precision: 12);
     }
 
     [Fact]
@@ -86,8 +117,8 @@ public sealed class AudioProcessorTests : IDisposable
     public void WriteWavPcm16Atomic_IsDeterministicAndRoundTripsMetrics()
     {
         var buffer = Sine(22050, 440.0, durationSeconds: 0.25, amplitude: 0.5);
-        var path1 = Path.Combine(_tempDir, "out1.wav");
-        var path2 = Path.Combine(_tempDir, "out2.wav");
+        var path1 = Path.Combine(TempDir, "out1.wav");
+        var path2 = Path.Combine(TempDir, "out2.wav");
 
         AudioProcessor.WriteWavPcm16Atomic(path1, buffer);
         AudioProcessor.WriteWavPcm16Atomic(path2, buffer);
@@ -119,7 +150,7 @@ public sealed class AudioProcessorTests : IDisposable
     [Fact]
     public void Resample_PreservesDcLevelInInterior()
     {
-        var dc = new AudioBuffer(Enumerable.Repeat(1.0, 2000).ToArray(), 48000, 1);
+        var dc = new AudioBuffer([.. Enumerable.Repeat(1.0, 2000)], 48000, 1);
         var resampled = AudioProcessor.Resample(dc, 44100);
         for (var i = 32; i < resampled.Samples.Length - 32; i++)
             Assert.InRange(resampled.Samples[i], 0.999, 1.001);
@@ -128,7 +159,7 @@ public sealed class AudioProcessorTests : IDisposable
     [Fact]
     public void DecodeMp3AndOgg_RejectCorruptData()
     {
-        var badMp3 = Path.Combine(_tempDir, "bad.mp3");
+        var badMp3 = Path.Combine(TempDir, "bad.mp3");
         File.WriteAllBytes(badMp3, "<!DOCTYPE html><html>not mp3</html>"u8.ToArray());
         Assert.ThrowsAny<Exception>(() => AudioProcessor.DecodeMp3(badMp3));
 
@@ -143,5 +174,46 @@ public sealed class AudioProcessorTests : IDisposable
         for (var i = 0; i < frames; i++)
             samples[i] = amplitude * Math.Sin(2.0 * Math.PI * freq * i / sampleRate);
         return new AudioBuffer(samples, sampleRate, 1);
+    }
+
+    [Fact]
+    public void MeasureWav_RejectsTruncatedAndMalformedFiles()
+    {
+        var tiny = Path.Combine(TempDir, "tiny.wav");
+        File.WriteAllBytes(tiny, [1, 2, 3]);
+        Assert.Throws<InvalidDataException>(() => AudioProcessor.MeasureWav(tiny));
+
+        var badRate = Path.Combine(TempDir, "bad_rate.wav");
+        var bytes = new byte[44];
+        System.Text.Encoding.ASCII.GetBytes("RIFF").CopyTo(bytes, 0);
+        BitConverter.GetBytes(36).CopyTo(bytes, 4);
+        System.Text.Encoding.ASCII.GetBytes("WAVE").CopyTo(bytes, 8);
+        System.Text.Encoding.ASCII.GetBytes("fmt ").CopyTo(bytes, 12);
+        BitConverter.GetBytes(16).CopyTo(bytes, 16);
+        BitConverter.GetBytes((short)1).CopyTo(bytes, 20);
+        BitConverter.GetBytes((short)2).CopyTo(bytes, 22);
+        BitConverter.GetBytes(0).CopyTo(bytes, 24); // некорректная частота sampleRate = 0
+        BitConverter.GetBytes((short)16).CopyTo(bytes, 34);
+        System.Text.Encoding.ASCII.GetBytes("data").CopyTo(bytes, 36);
+        BitConverter.GetBytes(0).CopyTo(bytes, 40);
+        File.WriteAllBytes(badRate, bytes);
+        Assert.Throws<InvalidDataException>(() => AudioProcessor.MeasureWav(badRate));
+    }
+
+    [Fact]
+    public void Normalize_HandlesSilenceWithoutNaNOrClipping()
+    {
+        var silence = new AudioBuffer(new double[1000], 44100, 1);
+        var normalized = AudioProcessor.Normalize(silence, targetRmsDb: -16.0, peakTargetDb: null, maxPeakDb: -1.0);
+        Assert.All(normalized.Samples, s => Assert.Equal(0.0, s));
+    }
+
+    [Fact]
+    public void Normalize_RespectsMaxPeakCeiling()
+    {
+        var quiet = Sine(44100, 440.0, durationSeconds: 0.1, amplitude: 0.05);
+        var normalized = AudioProcessor.Normalize(quiet, targetRmsDb: 0.0, peakTargetDb: null, maxPeakDb: -3.0);
+        var maxPeakDb = AudioProcessor.ComputePeakDb(normalized.Samples);
+        Assert.InRange(maxPeakDb, -3.1, -2.9);
     }
 }

@@ -47,7 +47,7 @@ public static class BattleParameters
             var option = new DirectionOption(name);
             var ordered = highToLow
                 ? new[] { Intensities[2], Intensities[1], Intensities[0] }
-                : new[] { Intensities[0], Intensities[1], Intensities[2] };
+                : [Intensities[0], Intensities[1], Intensities[2]];
 
             foreach (var intensity in ordered)
             {
@@ -105,48 +105,67 @@ public static class BattleParameters
         return options.Length == 0 ? Array.Empty<SpatialOption>() : Array.AsReadOnly(options);
     }
 
-    public static MoveDirection GetJumpDirection(SpatialOption option) => option.X switch
+    public static bool TryGetJumpDirection(SpatialOption option, out MoveDirection direction)
     {
-        0 => MoveDirection.Backward,
-        1 => MoveDirection.Neutral,
-        2 => MoveDirection.Forward,
-        _ => throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимая горизонталь прыжка.")
-    };
+        switch (option.X)
+        {
+            case 0: direction = MoveDirection.Backward; return true;
+            case 1: direction = MoveDirection.Neutral; return true;
+            case 2: direction = MoveDirection.Forward; return true;
+            default: direction = default; return false;
+        }
+    }
 
-    public static MoveIntensity GetJumpIntensity(SpatialOption option) => option.Y switch
+    public static MoveDirection GetJumpDirection(SpatialOption option) =>
+        TryGetJumpDirection(option, out var direction)
+            ? direction
+            : throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимая горизонталь прыжка.");
+
+    public static bool TryGetJumpIntensity(SpatialOption option, out MoveIntensity intensity)
     {
-        0 => MoveIntensity.High,
-        1 => MoveIntensity.Low,
-        _ => throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимая высота прыжка.")
-    };
+        switch (option.Y)
+        {
+            case 0: intensity = MoveIntensity.High; return true;
+            case 1: intensity = MoveIntensity.Low; return true;
+            default: intensity = default; return false;
+        }
+    }
+
+    public static MoveIntensity GetJumpIntensity(SpatialOption option) =>
+        TryGetJumpIntensity(option, out var intensity)
+            ? intensity
+            : throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимая высота прыжка.");
+
+    public static bool TryGetDiDirection(SpatialOption option, out DIDirection direction)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+        switch ((option.X, option.Y))
+        {
+            case (0, 0): direction = DIDirection.UpLeft; return true;
+            case (1, 0): direction = DIDirection.Up; return true;
+            case (2, 0): direction = DIDirection.UpRight; return true;
+            case (0, 1): direction = DIDirection.Left; return true;
+            case (1, 1): direction = DIDirection.Neutral; return true;
+            case (2, 1): direction = DIDirection.Right; return true;
+            case (0, 2): direction = DIDirection.DownLeft; return true;
+            case (1, 2): direction = DIDirection.Down; return true;
+            case (2, 2): direction = DIDirection.DownRight; return true;
+            default: direction = default; return false;
+        }
+    }
 
     /// <summary>
     /// Переводит выбранную в радиальной схеме точку DI в направление Core.
     /// Направления DI задаются в мировых координатах и не зависят от разворота бойца.
     /// </summary>
-    public static DIDirection GetDiDirection(SpatialOption option)
-    {
-        ArgumentNullException.ThrowIfNull(option);
+    public static DIDirection GetDiDirection(SpatialOption option) =>
+        TryGetDiDirection(option, out var direction)
+            ? direction
+            : throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимое направление DI.");
 
-        return (option.X, option.Y) switch
-        {
-            (0, 0) => DIDirection.UpLeft,
-            (1, 0) => DIDirection.Up,
-            (2, 0) => DIDirection.UpRight,
-            (0, 1) => DIDirection.Left,
-            (1, 1) => DIDirection.Neutral,
-            (2, 1) => DIDirection.Right,
-            (0, 2) => DIDirection.DownLeft,
-            (1, 2) => DIDirection.Down,
-            (2, 2) => DIDirection.DownRight,
-            _ => throw new ArgumentOutOfRangeException(nameof(option), option, "Недопустимое направление DI.")
-        };
-    }
-
-    /// <summary>Возвращает точку радиальной схемы для направления DI из Core.</summary>
     public static SpatialOption GetDiOption(DIDirection direction)
     {
-        (int X, int Y) point = direction switch
+        (int X, int Y) = direction switch
         {
             DIDirection.UpLeft => (0, 0),
             DIDirection.Up => (1, 0),
@@ -160,19 +179,26 @@ public static class BattleParameters
             _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Неизвестное направление DI.")
         };
 
-        return Di.First(option => option.X == point.X && option.Y == point.Y);
+        return Di.First(option => option.X == X && option.Y == Y);
     }
 
-    /// <summary>Текстовая подпись направления DI для HUD и подсказок.</summary>
     public static string GetDiDirectionName(DIDirection direction) => GetDiOption(direction).Name;
 
-    public static MoveIntensity FromIntensityLevel(int level) => level switch
+    public static bool TryFromIntensityLevel(int level, out MoveIntensity intensity)
     {
-        1 => MoveIntensity.Low,
-        2 => MoveIntensity.Medium,
-        3 => MoveIntensity.High,
-        _ => throw new ArgumentOutOfRangeException(nameof(level), level, "Недопустимый уровень интенсивности.")
-    };
+        switch (level)
+        {
+            case 1: intensity = MoveIntensity.Low; return true;
+            case 2: intensity = MoveIntensity.Medium; return true;
+            case 3: intensity = MoveIntensity.High; return true;
+            default: intensity = default; return false;
+        }
+    }
+
+    public static MoveIntensity FromIntensityLevel(int level) =>
+        TryFromIntensityLevel(level, out var intensity)
+            ? intensity
+            : throw new ArgumentOutOfRangeException(nameof(level), level, "Недопустимый уровень интенсивности.");
 
     private static bool IsAllowed(int level, IReadOnlyList<MoveIntensity>? allowedIntensities)
     {

@@ -73,7 +73,7 @@ internal static class AttackAnimation
         Stance(76, 82, 34, -13, -38, 27, .66),
         Stance(76, 82, 34, -13, -38, 27, .66));
 
-    // Только жест запуска снаряда; сам снаряд и эффект будут подключены в #39.
+    // Только жест запуска; снаряд и его эффект отрисовываются отдельно.
     private static readonly AttackClip EnergyWave = new(
         Stance(103, 91, -141, -25, -146, -11, .59),
         Stance(62, 87, 0, 2, -12, 6, .64),
@@ -120,7 +120,7 @@ internal static class AttackAnimation
         JointAngles Mix(JointAngles a, JointAngles b, double t) =>
             sweep ? SweepBlend(a, b, t) : planted ? GroundBlend(a, b, t) : Blend(a, b, t);
 
-        // На первом ВЫПОЛНЕННОМ активном кадре уже показываем контактную
+        // На первом выполненном активном кадре уже показываем контактную
         // позу. Это существенно для grab и energy_wave (один активный кадр).
         // В конце активной фазы оставляем ту же позу, с которой начнётся recovery.
         var endActive = time.Definition.ActiveFrames <= 1 ? clip.Contact : clip.FollowThrough;
@@ -170,12 +170,12 @@ internal static class AttackAnimation
         double Lerp(double x, double y) => x + (y - x) * t;
         Point Foot(Point x, Point y) => new(Lerp(x.X, y.X), Lerp(x.Y, y.Y));
         double hip = Lerp(a.Hip.Y, b.Hip.Y);
-        var front = SolveLeg(Foot(a.FrontFoot, b.FrontFoot), hip);
+        var (Thigh, Shin) = SolveLeg(Foot(a.FrontFoot, b.FrontFoot), hip);
         var rear = SolveLeg(Foot(a.RearFoot, b.RearFoot), hip);
         return angles with
         {
-            FrontThigh = front.Thigh - angles.Spine,
-            FrontShin = front.Shin - front.Thigh,
+            FrontThigh = Thigh - angles.Spine,
+            FrontShin = Shin - Thigh,
             RearThigh = rear.Thigh - angles.Spine,
             RearShin = rear.Shin - rear.Thigh
         };

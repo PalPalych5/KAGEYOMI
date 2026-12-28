@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -44,11 +45,12 @@ internal static class WavPcmDecoder
         ushort bitsPerSample = 0;
         bool hasFormat = false;
         short[]? samples = null;
+        bool canSeek = stream.CanSeek;
         Span<byte> chunkHeader = stackalloc byte[8];
 
         while (true)
         {
-            int read = stream.Read(chunkHeader);
+            int read = ReadChunkHeader(stream, chunkHeader);
             if (read == 0)
                 break;
             if (read < chunkHeader.Length)
@@ -61,12 +63,16 @@ internal static class WavPcmDecoder
 
             uint chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..]);
             var chunkId = chunkHeader[..4];
-            long chunkStart = stream.Position;
+            long chunkStart = canSeek ? stream.Position : 0;
 
             if (chunkId.SequenceEqual("fmt "u8))
             {
+                if (hasFormat)
+                    throw new InvalidDataException("Duplicate WAV fmt chunk.");
                 if (chunkSize < 16 || chunkSize > 1024)
                     throw new InvalidDataException("Invalid WAV fmt chunk size.");
+                if (canSeek && chunkSize > stream.Length - chunkStart)
+                    throw new InvalidDataException("WAV fmt chunk exceeds stream length.");
                 byte[] fmt = new byte[chunkSize];
                 stream.ReadExactly(fmt);
                 formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(0, 2));
@@ -78,6 +84,8 @@ internal static class WavPcmDecoder
             }
             else if (chunkId.SequenceEqual("data"u8))
             {
+                if (samples is not null)
+                    throw new InvalidDataException("Duplicate WAV data chunk.");
                 if (!hasFormat)
                     throw new InvalidDataException("WAV data chunk precedes fmt chunk.");
                 if (formatTag != FormatPcm)
@@ -92,10 +100,24 @@ internal static class WavPcmDecoder
                     throw new InvalidDataException("Unexpected WAV block alignment.");
                 if (chunkSize == 0 || chunkSize % blockAlign != 0 || chunkSize > 512 * 1024 * 1024)
                     throw new InvalidDataException("Invalid WAV data chunk size.");
+                if (canSeek && chunkSize > stream.Length - chunkStart)
+                    throw new InvalidDataException("WAV data chunk exceeds stream length.");
 
                 int sampleCount = checked((int)(chunkSize / sizeof(short)));
-                short[] decoded = new short[sampleCount];
-                stream.ReadExactly(MemoryMarshal.AsBytes(decoded.AsSpan()));
+                short[] decoded;
+                if (canSeek)
+                {
+                    decoded = new short[sampleCount];
+                    // Read(byte[]) вместо ReadExactly(Span<byte>): SlicedStream иначе арендует 32 МиБ в LOH.
+                    ReadSeekablePcm16(stream, MemoryMarshal.AsBytes(decoded.AsSpan()));
+                }
+                else
+                {
+                    // Для non-seekable потока не выделяем сразу до 512 МиБ по заявленному заголовку:
+                    // читаем порциями до 64 КиБ, чтобы усечённый/повреждённый поток упал до большой аллокации.
+                    decoded = ReadNonSeekablePcm16(stream, (int)chunkSize, sampleCount);
+                }
+
                 if (!BitConverter.IsLittleEndian)
                 {
                     for (int i = 0; i < decoded.Length; i++)
@@ -107,29 +129,95 @@ internal static class WavPcmDecoder
             else
             {
                 // Пропускаем неизвестные чанки (LIST, fact, cue и т.п.).
-                long next = chunkStart + chunkSize + (chunkSize & 1);
-                if (next > stream.Length && stream.CanSeek)
-                    throw new InvalidDataException("WAV chunk exceeds stream length.");
-                if (stream.CanSeek)
-                    stream.Position = next;
+                long skip = chunkSize + (chunkSize & 1);
+                if (canSeek)
+                {
+                    if (skip > stream.Length - chunkStart)
+                        throw new InvalidDataException("WAV chunk exceeds stream length.");
+                    stream.Position = chunkStart + skip;
+                }
                 else
-                    SkipBytes(stream, chunkSize + (chunkSize & 1));
+                {
+                    SkipBytes(stream, skip);
+                }
                 continue;
             }
 
-            long alignedEnd = chunkStart + chunkSize + (chunkSize & 1);
-            if (alignedEnd > stream.Length && stream.CanSeek)
-                throw new InvalidDataException("WAV chunk exceeds stream length.");
-            if (stream.CanSeek)
-                stream.Position = alignedEnd;
+            long alignedSkip = chunkSize + (chunkSize & 1);
+            if (canSeek)
+            {
+                if (alignedSkip > stream.Length - chunkStart)
+                    throw new InvalidDataException("WAV chunk exceeds stream length.");
+                stream.Position = chunkStart + alignedSkip;
+            }
             else
+            {
                 SkipBytes(stream, chunkSize & 1);
+            }
         }
 
         if (!hasFormat || samples is null)
             throw new InvalidDataException("WAV file does not contain PCM data.");
 
         return new PcmClip(id, samples, (int)sampleRate, channels);
+    }
+
+    private static int ReadChunkHeader(Stream stream, Span<byte> destination)
+    {
+        int total = 0;
+        while (total < destination.Length)
+        {
+            int read = stream.Read(destination[total..]);
+            if (read == 0)
+                break;
+            total += read;
+        }
+        return total;
+    }
+
+    private static void ReadSeekablePcm16(Stream stream, Span<byte> destination)
+    {
+        const int maxChunkBytes = 64 * 1024;
+        int chunkLength = Math.Min(destination.Length, maxChunkBytes);
+        byte[] scratch = ArrayPool<byte>.Shared.Rent(chunkLength);
+        try
+        {
+            int offset = 0;
+            while (offset < destination.Length)
+            {
+                int toRead = Math.Min(destination.Length - offset, chunkLength);
+                int read = stream.Read(scratch, 0, toRead);
+                if (read == 0)
+                    throw new InvalidDataException("Truncated WAV file.");
+                scratch.AsSpan(0, read).CopyTo(destination.Slice(offset, read));
+                offset += read;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
+    }
+
+    private static short[] ReadNonSeekablePcm16(Stream stream, int expectedBytes, int sampleCount)
+    {
+        const int maxChunkBytes = 64 * 1024;
+        var scratch = new byte[Math.Min(expectedBytes, maxChunkBytes)];
+        using var buffer = new MemoryStream(Math.Min(expectedBytes, maxChunkBytes));
+        int remaining = expectedBytes;
+        while (remaining > 0)
+        {
+            int toRead = Math.Min(remaining, scratch.Length);
+            int read = stream.Read(scratch, 0, toRead);
+            if (read == 0)
+                throw new InvalidDataException("Truncated WAV file.");
+            buffer.Write(scratch, 0, read);
+            remaining -= read;
+        }
+
+        short[] decoded = new short[sampleCount];
+        buffer.GetBuffer().AsSpan(0, expectedBytes).CopyTo(MemoryMarshal.AsBytes(decoded.AsSpan()));
+        return decoded;
     }
 
     private static void SkipBytes(Stream stream, long count)

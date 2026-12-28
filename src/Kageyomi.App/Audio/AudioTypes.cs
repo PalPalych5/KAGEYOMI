@@ -2,7 +2,6 @@ using System;
 
 namespace Kageyomi.App.Audio;
 
-/// <summary>Логические шины громкости звуковой подсистемы.</summary>
 internal enum AudioBus
 {
     Music,
@@ -11,7 +10,6 @@ internal enum AudioBus
     UiSfx
 }
 
-/// <summary>Семантические звуки взаимодействия с интерфейсом.</summary>
 public enum AudioUiCue
 {
     Click,
@@ -21,7 +19,6 @@ public enum AudioUiCue
     Adjust
 }
 
-/// <summary>Семантические боевые звуки и стингеры матча.</summary>
 public enum AudioCombatCue
 {
     AttackLight,
@@ -41,7 +38,6 @@ public enum AudioCombatCue
     MatchDraw
 }
 
-/// <summary>Фоновая музыкальная тема.</summary>
 public enum AudioMusicTrack
 {
     None,
@@ -49,7 +45,6 @@ public enum AudioMusicTrack
     Battle
 }
 
-/// <summary>Атмосферный цикл игрового окружения.</summary>
 public enum AudioAmbienceTrack
 {
     None,
@@ -74,8 +69,7 @@ internal sealed class PcmClip
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Clip id is required.", nameof(id));
         ArgumentNullException.ThrowIfNull(samples);
-        if (sampleRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         if (channels is not (1 or 2))
             throw new ArgumentOutOfRangeException(nameof(channels), "Only mono and stereo PCM clips are supported.");
         if (samples.Length % channels != 0)
@@ -94,7 +88,6 @@ internal sealed class PcmClip
     public int FrameCount => Samples.Length / Channels;
 }
 
-/// <summary>Фаза жизненного цикла матча с точки зрения актуальности звуковых сигналов.</summary>
 internal enum AudioMatchPhase
 {
     None,
@@ -121,7 +114,6 @@ internal readonly record struct AudioPlaybackContext(
         new(0, 0, IsBattleScreen: true, AudioMatchPhase.InProgress);
 }
 
-/// <summary>Категория одноразового сигнала с точки зрения времени жизни.</summary>
 internal enum AudioCueCategory
 {
     Ui,
@@ -144,7 +136,6 @@ internal readonly record struct AudioCueContext(
     long PauseGeneration,
     bool Paused);
 
-/// <summary>Владелец одноразового голоса: категория и контекст его запуска.</summary>
 internal readonly record struct AudioCueOwnership(
     AudioCueCategory Category,
     AudioCueContext Context);
@@ -198,7 +189,6 @@ internal static class AudioCuePolicy
         };
 }
 
-/// <summary>Описание ресурса и правил его воспроизведения.</summary>
 internal sealed record AudioCueSpec(
     string RelativePath,
     AudioBus Bus,

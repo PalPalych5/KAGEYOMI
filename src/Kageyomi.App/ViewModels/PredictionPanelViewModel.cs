@@ -1,24 +1,24 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ReactiveUI;
 using Kageyomi.App.Models;
 using Kageyomi.Core;
+using ReactiveUI;
 
 namespace Kageyomi.App.ViewModels;
 
 /// <summary>
 /// Состояние панели прогноза для привязки данных. Панель показывает только то, что передал
 /// внешний контроллер: готовый PredictionResult, базовый снимок и выбранную гипотезу.
-/// Расчёт прогноза, набор доступных гипотез и подписи действий остаются за контроллером (Issue #40).
+/// Расчёт прогноза, набор доступных гипотез и подписи действий остаются за контроллером.
 /// </summary>
-public sealed class PredictionPanelViewModel : ViewModelBase
+public class PredictionPanelViewModel(bool usesExternalHypothesisPicker = false) : ReactiveObject
 {
     public const string DefaultEmptyStateText = "Прогноз ещё не рассчитан.";
     public const string StaleMessage = "Условия изменились — прогноз устарел. Выполните расчёт заново.";
     public const string NoOpponentOptionsMessage = "Нет доступных гипотез.";
 
-    private IReadOnlyList<PredictionHypothesis> _opponentOptions = Array.Empty<PredictionHypothesis>();
+    private PredictionHypothesis[] _opponentOptions = [];
     private PredictionHypothesis? _selectedOpponent;
     private PredictionPresentation _forecast = PredictionPresentation.None;
     private PlayerId _activePlayerId = PlayerId.Player1;
@@ -48,7 +48,6 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         set => ChangeActivePlayerId(value, rebuildForecast: true);
     }
 
-    /// <summary>Имя активного игрока; по умолчанию «Игрок 1» или «Игрок 2» по идентификатору.</summary>
     public string PlayerName
     {
         get => _playerName ?? DefaultPlayerNameFor(_activePlayerId);
@@ -68,7 +67,6 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Имя соперника; по умолчанию имя второго участника относительно активного игрока.</summary>
     public string OpponentName
     {
         get => _opponentName ?? DefaultOpponentNameFor(_activePlayerId);
@@ -88,10 +86,9 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Гипотезы о действии соперника, переданные контроллером. Порядок сохраняется.</summary>
     public IReadOnlyList<PredictionHypothesis> OpponentOptions => _opponentOptions;
 
-    public bool HasOpponentOptions => _opponentOptions.Count > 0;
+    public bool HasOpponentOptions => _opponentOptions.Length > 0;
     public bool ShowPicker => HasOpponentOptions && OpponentRequiresChoice;
     public bool HasNonZeroAdvantage => HasForecast && Forecast.FrameAdvantage is int value && value != 0;
 
@@ -107,14 +104,13 @@ public sealed class PredictionPanelViewModel : ViewModelBase
 
     public bool HasSelectedOpponent => _selectedOpponent is not null;
 
-    /// <summary>Текущее отображаемое состояние. Без прогноза — <see cref="PredictionPresentation.None"/>.</summary>
     public PredictionPresentation Forecast => _forecast;
 
     public bool HasForecast => _forecast.HasForecast;
 
     /// <summary>Только рассчитанные снимки; источник теней на арене.</summary>
     public IReadOnlyList<FrameSnapshot> ForecastFrames =>
-        HasForecast && _forecastResult is { } result ? result.FrameSnapshots : Array.Empty<FrameSnapshot>();
+        HasForecast && _forecastResult is { } result ? result.FrameSnapshots : [];
 
     private BattleHudState? ForecastHud => ForecastFrames.Count == 0 ? null : BattleHudState.FromSnapshot(ForecastFrames[^1]);
     public FighterHudDisplay? BlueForecastHud => ForecastHud?.BlueFighter;
@@ -143,16 +139,25 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         string sign = value > 0 ? "+" : value < 0 ? "−" : "";
         return $"{sign}{abs} {word}";
     }
-    public Avalonia.Media.IBrush AdvantageBrush => new Avalonia.Media.SolidColorBrush(
-        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
-        {
-            > 0 => "#1D5677", < 0 => "#962B1D", _ => "#3A2C22"
-        }));
-    public Avalonia.Media.IBrush AdvantageBorderBrush => new Avalonia.Media.SolidColorBrush(
-        Avalonia.Media.Color.Parse(Forecast.FrameAdvantageP1 switch
-        {
-            > 0 => "#66539EC9", < 0 => "#66CD4634", _ => "#55C5A16D"
-        }));
+    private static readonly Avalonia.Media.IBrush AdvantageBlueBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1D5677")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageRedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#962B1D")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageNeutralBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3A2C22")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageBlueBorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#66539EC9")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageRedBorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#66CD4634")).ToImmutable();
+    private static readonly Avalonia.Media.IBrush AdvantageNeutralBorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#55C5A16D")).ToImmutable();
+
+    public Avalonia.Media.IBrush AdvantageBrush => Forecast.FrameAdvantageP1 switch
+    {
+        > 0 => AdvantageBlueBrush,
+        < 0 => AdvantageRedBrush,
+        _ => AdvantageNeutralBrush
+    };
+    public Avalonia.Media.IBrush AdvantageBorderBrush => Forecast.FrameAdvantageP1 switch
+    {
+        > 0 => AdvantageBlueBorderBrush,
+        < 0 => AdvantageRedBorderBrush,
+        _ => AdvantageNeutralBorderBrush
+    };
 
     private void NotifyHudForecast()
     {
@@ -168,10 +173,9 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     }
 
     /// <summary>Боевой экран размещает компактный выбор гипотезы рядом с ареной.</summary>
-    public bool UsesExternalHypothesisPicker { get; init; }
+    public bool UsesExternalHypothesisPicker { get; } = usesExternalHypothesisPicker;
 
 
-    /// <summary>Текст пустого состояния; можно переопределить из хоста.</summary>
     public string EmptyStateText
     {
         get => _emptyStateText;
@@ -189,10 +193,8 @@ public sealed class PredictionPanelViewModel : ViewModelBase
     /// </summary>
     public bool IsStale => _isStale;
 
-    /// <summary>Подпись для состояния IsStale.</summary>
-    public string StaleText => StaleMessage;
+    public string StaleText { get; } = StaleMessage;
 
-    /// <summary>Подпись на случай пустого списка гипотез.</summary>
     public string NoOpponentOptionsText => OpponentRequiresChoice
         ? NoOpponentOptionsMessage
         : "Соперник продолжает текущее действие; гипотеза не требуется.";
@@ -231,7 +233,7 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         }
 
         var nextOptions = options?.Where(option => option is not null).ToArray()
-            ?? Array.Empty<PredictionHypothesis>();
+            ?? [];
         bool optionsChanged = !_opponentOptions.SequenceEqual(nextOptions);
         _opponentOptions = nextOptions;
         this.RaisePropertyChanged(nameof(OpponentOptions));
@@ -271,10 +273,6 @@ public sealed class PredictionPanelViewModel : ViewModelBase
             OpponentChanged?.Invoke(this, null);
     }
 
-    /// <summary>
-    /// Выбирает гипотезу соперника (null снимает выбор). Смена выбора снимает показанный прогноз
-    /// и помечает его устаревшим, затем поднимается <see cref="OpponentChanged"/>.
-    /// </summary>
     public void SelectOpponent(PredictionHypothesis? hypothesis)
     {
         if (Equals(_selectedOpponent, hypothesis))
@@ -413,6 +411,7 @@ public sealed class PredictionPanelViewModel : ViewModelBase
         _forecast = BuildForecast();
         this.RaisePropertyChanged(nameof(Forecast));
         this.RaisePropertyChanged(nameof(HasForecast));
+        NotifyHudForecast();
     }
 
     private static string DefaultPlayerNameFor(PlayerId activePlayerId) =>

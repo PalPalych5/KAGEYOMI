@@ -13,10 +13,9 @@ internal static class ForecastPulse
     private const double CycleSeconds = 2.6;
     private static readonly DispatcherTimer Timer = new(DispatcherPriority.Render)
     {
-        Interval = TimeSpan.FromMilliseconds(33) // ~30 fps — плавно и легковесно
+        Interval = TimeSpan.FromMilliseconds(33) // ~30 fps
     };
     private static long _startTimestamp;
-    private static int _subscribers;
     private static double _phase;
 
     /// <summary>Текущая фаза анимации: 0 = факт, 1 = прогноз (плавный переход).</summary>
@@ -37,8 +36,10 @@ internal static class ForecastPulse
 
     internal static void Subscribe(Action<double> handler)
     {
+        bool wasEmpty = PhaseChanged is null;
+        PhaseChanged -= handler;
         PhaseChanged += handler;
-        if (_subscribers++ == 0)
+        if (wasEmpty)
         {
             _startTimestamp = Stopwatch.GetTimestamp();
             _phase = FrozenPhaseOverride ?? 0.0;
@@ -50,9 +51,8 @@ internal static class ForecastPulse
     internal static void Unsubscribe(Action<double> handler)
     {
         PhaseChanged -= handler;
-        if (--_subscribers <= 0)
+        if (PhaseChanged is null)
         {
-            _subscribers = 0;
             Timer.Stop();
             _phase = 0.0;
         }
@@ -67,7 +67,7 @@ internal static class ForecastPulse
             _phase = Math.Clamp(p, 0.0, 1.0);
             PhaseChanged?.Invoke(_phase);
         }
-        else if (_subscribers > 0)
+        else if (PhaseChanged is not null)
         {
             _startTimestamp = Stopwatch.GetTimestamp();
             Timer.Start();

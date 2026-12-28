@@ -1,23 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Simulation
 {
-   public sealed class SimulationEngine : IGameSimulator
+   public class SimulationEngine : IGameSimulator
    {
-      private const bool FreeCancelEnabled = true;
-
-      private static readonly HashSet<string> ImplementedActionIds =
-          new(StringComparer.Ordinal)
-          {
-             "step", "wait", "dash", "jump", "air_dash",
-             "dodge", "getup", "tech_roll",
-             "quick_strike", "heavy_strike", "sweep", "uppercut", "air_strike", "grab",
-             "energy_wave",
-             "high_block", "low_block", "air_block"
-          };
-
       private static readonly IReadOnlyList<DIDirection> AllDIDirections =
           Enum.GetValues<DIDirection>();
 
@@ -66,17 +54,16 @@ namespace Kageyomi.Core
          state.PendingDecisionWindow = new DecisionWindow(
              state.TurnIndex,
              state.FrameIndex,
-             new[]
-             {
+             [
                     new PlayerDecisionPrompt(
                         PlayerId.Player1,
-                        new[] { DecisionReason.Ready },
+                        [DecisionReason.Ready],
                         GetAvailableChoices(state, PlayerId.Player1)),
                     new PlayerDecisionPrompt(
                         PlayerId.Player2,
-                        new[] { DecisionReason.Ready },
+                        [DecisionReason.Ready],
                         GetAvailableChoices(state, PlayerId.Player2))
-             });
+             ]);
 
          return state;
       }
@@ -89,7 +76,7 @@ namespace Kageyomi.Core
          ArgumentNullException.ThrowIfNull(state);
 
          if (state.MatchStatus == MatchStatus.Finished)
-            return Array.Empty<AvailableChoice>();
+            return [];
 
          var fighter = state.GetFighter(playerId);
          var choices = new List<AvailableChoice>();
@@ -115,7 +102,7 @@ namespace Kageyomi.Core
 
             if (isHitCancelWindow && currentAction is not null)
             {
-               AddHitCancelChoices(fighter, currentAction, choices);
+               AddHitCancelChoices(fighter, choices);
             }
             else if (currentAction is not null && currentAction.CancelRules.AllowFreeCancel)
             {
@@ -364,7 +351,7 @@ namespace Kageyomi.Core
 
       private void ApplyChoicesSimultaneously(
           GameState state,
-          IReadOnlyDictionary<PlayerId, DecisionChoice> choicesByPlayer,
+          Dictionary<PlayerId, DecisionChoice> choicesByPlayer,
           List<CombatEvent> initialEvents)
       {
          if (choicesByPlayer.TryGetValue(PlayerId.Player1, out var p1Choice))
@@ -434,38 +421,29 @@ namespace Kageyomi.Core
             }
 
             // 6. Проверка нокаута / двойного нокаута (приоритет над таймаутом)
-            if (TryResolveKnockoutOrDraw(state, frameEvents))
+            SimulationResult FinishStep(SimulationStopReason reason, DecisionWindow? nextWindow = null)
             {
                allEvents.AddRange(frameEvents);
                snapshots.Add(CreateSnapshot(state, frameEvents));
-
                return new SimulationResult
                {
                   State = state,
                   FrameSnapshots = snapshots,
                   CombatEvents = allEvents,
-                  NextDecisionWindow = null,
-                  StopReason = SimulationStopReason.MatchFinished,
+                  NextDecisionWindow = nextWindow,
+                  StopReason = reason,
                   Outcome = state.Outcome
                };
             }
+
+            if (TryResolveKnockoutOrDraw(state, frameEvents))
+               return FinishStep(SimulationStopReason.MatchFinished);
 
             // 7. Проверка завершения матча по времени
             if (state.RemainingMatchFrames <= 0)
             {
                ResolveTimeout(state, frameEvents);
-               allEvents.AddRange(frameEvents);
-               snapshots.Add(CreateSnapshot(state, frameEvents));
-
-               return new SimulationResult
-               {
-                  State = state,
-                  FrameSnapshots = snapshots,
-                  CombatEvents = allEvents,
-                  NextDecisionWindow = null,
-                  StopReason = SimulationStopReason.MatchFinished,
-                  Outcome = state.Outcome
-               };
+               return FinishStep(SimulationStopReason.MatchFinished);
             }
 
             // 8. Проверка открытия нового окна решений
@@ -478,19 +456,7 @@ namespace Kageyomi.Core
                   nextWindow = nextWindow with { TurnIndex = state.TurnIndex };
                   state.PendingDecisionWindow = nextWindow;
                   state.MatchStatus = MatchStatus.Planning;
-
-                  allEvents.AddRange(frameEvents);
-                  snapshots.Add(CreateSnapshot(state, frameEvents));
-
-                  return new SimulationResult
-                  {
-                     State = state,
-                     FrameSnapshots = snapshots,
-                     CombatEvents = allEvents,
-                     NextDecisionWindow = nextWindow,
-                     StopReason = SimulationStopReason.NextDecisionWindow,
-                     Outcome = state.Outcome
-                  };
+                  return FinishStep(SimulationStopReason.NextDecisionWindow, nextWindow);
                }
             }
 
@@ -504,19 +470,7 @@ namespace Kageyomi.Core
                   var continuationWindow = BuildContinuationDecisionWindow(state);
                   state.PendingDecisionWindow = continuationWindow;
                   state.MatchStatus = MatchStatus.Planning;
-
-                  allEvents.AddRange(frameEvents);
-                  snapshots.Add(CreateSnapshot(state, frameEvents));
-
-                  return new SimulationResult
-                  {
-                     State = state,
-                     FrameSnapshots = snapshots,
-                     CombatEvents = allEvents,
-                     NextDecisionWindow = continuationWindow,
-                     StopReason = SimulationStopReason.FrameLimitReached,
-                     Outcome = state.Outcome
-                  };
+                  return FinishStep(SimulationStopReason.FrameLimitReached, continuationWindow);
                }
 
                if (!stopAtNextDecision)
@@ -535,18 +489,7 @@ namespace Kageyomi.Core
                      state.MatchStatus = MatchStatus.Simulating;
                   }
 
-                  allEvents.AddRange(frameEvents);
-                  snapshots.Add(CreateSnapshot(state, frameEvents));
-
-                  return new SimulationResult
-                  {
-                     State = state,
-                     FrameSnapshots = snapshots,
-                     CombatEvents = allEvents,
-                     NextDecisionWindow = endWindow,
-                     StopReason = SimulationStopReason.FrameLimitReached,
-                     Outcome = state.Outcome
-                  };
+                  return FinishStep(SimulationStopReason.FrameLimitReached, endWindow);
                }
             }
 
@@ -740,7 +683,7 @@ namespace Kageyomi.Core
              : null;
          fighter.CurrentMoveDirection = direction;
          fighter.CurrentMoveIntensity = intensity;
-         fighter.IsFreeCancelArmed = FreeCancelEnabled && armFreeCancel;
+         fighter.IsFreeCancelArmed = armFreeCancel;
          fighter.FreeCancelOfferedInCurrentWindow = false;
          fighter.HasPendingHitReaction = false;
          fighter.HasPendingHitCancel = false;
@@ -1112,21 +1055,11 @@ namespace Kageyomi.Core
             fighter.KnockdownFrames = 0;
          }
 
-         fighter.CurrentMoveId = null;
-         fighter.MoveFrame = 0;
-         fighter.MovePhase = MovePhase.None;
-         fighter.CurrentMoveDirection = MoveDirection.Neutral;
-         fighter.CurrentMoveIntensity = MoveIntensity.Medium;
-         fighter.IsFreeCancelArmed = false;
-         fighter.FreeCancelOfferedInCurrentWindow = false;
-         fighter.HasPendingHitCancel = false;
-         fighter.InvulnerabilityFrames = 0;
-         fighter.BlockStartedFrame = null;
+         fighter.ClearActiveMove();
          fighter.AppliedDIDuringCurrentStun = DIDirection.Neutral;
          fighter.CumulativeDIHorizontalApplied = 0;
          if (fighter.Grounded)
             fighter.Velocity = IntVector2.Zero;
-         fighter.AttackHitRegistry.Clear();
          fighter.StateFrame = 0;
       }
 
@@ -1138,8 +1071,8 @@ namespace Kageyomi.Core
          if (p1Primary is null && p2Primary is null)
             return null;
 
-         var p1Prompt = p1Primary ?? TryCreateFreeCancelPrompt(state, state.Player1);
-         var p2Prompt = p2Primary ?? TryCreateFreeCancelPrompt(state, state.Player2);
+         var p1Prompt = p1Primary ?? TryCreateFreeCancelPrompt(state.Player1);
+         var p2Prompt = p2Primary ?? TryCreateFreeCancelPrompt(state.Player2);
 
          var prompts = new List<PlayerDecisionPrompt>(2);
          if (p1Prompt is not null) prompts.Add(p1Prompt);
@@ -1156,7 +1089,7 @@ namespace Kageyomi.Core
             fighter.HasPendingHitCancel = false;
             return new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.Ready },
+                [DecisionReason.Ready],
                 GetAvailableChoices(state, fighter.Id));
          }
 
@@ -1166,7 +1099,7 @@ namespace Kageyomi.Core
             fighter.HasPendingHitCancel = false;
             return new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.Wakeup },
+                [DecisionReason.Wakeup],
                 GetAvailableChoices(state, fighter.Id));
          }
 
@@ -1176,7 +1109,7 @@ namespace Kageyomi.Core
             fighter.HasPendingHitCancel = false;
             return new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.HitCancelOpportunity },
+                [DecisionReason.HitCancelOpportunity],
                 choices);
          }
 
@@ -1196,7 +1129,7 @@ namespace Kageyomi.Core
          return null;
       }
 
-      private PlayerDecisionPrompt? TryCreateFreeCancelPrompt(GameState state, FighterState fighter)
+      private PlayerDecisionPrompt? TryCreateFreeCancelPrompt(FighterState fighter)
       {
          if (fighter.CurrentMoveId is null)
             return null;
@@ -1220,7 +1153,7 @@ namespace Kageyomi.Core
          fighter.FreeCancelOfferedInCurrentWindow = true;
          return new PlayerDecisionPrompt(
              fighter.Id,
-             new[] { DecisionReason.FreeCancelOpportunity },
+             [DecisionReason.FreeCancelOpportunity],
              ImmutableHelpers.Freeze(choices));
       }
 
@@ -1233,8 +1166,8 @@ namespace Kageyomi.Core
 
          if (prompts.Count == 0)
          {
-            var continuationOnly = ImmutableHelpers.Freeze(new[]
-            {
+            var continuationOnly = ImmutableHelpers.Freeze(
+            [
                new AvailableChoice
                {
                   Kind = ChoiceKind.Continue,
@@ -1242,10 +1175,10 @@ namespace Kageyomi.Core
                   Description = "Продолжить расчёт оставшихся кадров вынужденного состояния.",
                   IsAvailable = true
                }
-            });
+            ]);
 
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, new[] { DecisionReason.Continuation }, continuationOnly));
-            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, new[] { DecisionReason.Continuation }, continuationOnly));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player1, [DecisionReason.Continuation], continuationOnly));
+            prompts.Add(new PlayerDecisionPrompt(PlayerId.Player2, [DecisionReason.Continuation], continuationOnly));
          }
 
          return new DecisionWindow(state.TurnIndex, state.FrameIndex, prompts);
@@ -1267,7 +1200,7 @@ namespace Kageyomi.Core
          {
             prompts.Add(new PlayerDecisionPrompt(
                 fighter.Id,
-                new[] { DecisionReason.Continuation },
+                [DecisionReason.Continuation],
                 GetAvailableChoices(state, fighter.Id)));
          }
       }
@@ -1325,20 +1258,8 @@ namespace Kageyomi.Core
                       vy + diY * SimulationConstants.DIPerFrameVertical);
                }
 
-               int nextY = y + vy;
-               if (nextY <= arena.FloorY)
-               {
-                  y = arena.FloorY;
-                  vy = 0;
+               if (ArenaPhysics.StepVertical(ref y, ref vy, arena.FloorY, applyGravity: true))
                   grounded = true;
-               }
-               else
-               {
-                  y = nextY;
-                  vy = Math.Max(
-                      SimulationConstants.MaxFallSpeedPerFrame,
-                      vy - SimulationConstants.GravityPerFrame);
-               }
             }
 
             if (grounded && remainingKnockdown > 0)
@@ -1374,14 +1295,9 @@ namespace Kageyomi.Core
                 ResolveMovePhase(action, moveFrame) is MovePhase.Startup or MovePhase.Active;
 
             int stepVy = isAirDashHover ? 0 : vy;
-            int nextY = y + stepVy;
-            if (nextY <= arena.FloorY)
+            if (ArenaPhysics.StepVertical(ref y, ref stepVy, arena.FloorY, applyGravity: !isAirDashHover))
                return elapsed;
-
-            y = nextY;
-            vy = isAirDashHover
-                ? 0
-                : Math.Max(SimulationConstants.MaxFallSpeedPerFrame, stepVy - SimulationConstants.GravityPerFrame);
+            vy = stepVy;
 
             moveFrame++;
          }
@@ -1508,7 +1424,6 @@ namespace Kageyomi.Core
       }
 
       private static bool CanOfferFreeCancel(FighterState fighter, ActionDefinition currentAction) =>
-          FreeCancelEnabled &&
           fighter.CurrentMoveId is not null &&
           fighter.IsFreeCancelArmed &&
           fighter.FreeCancelCharges > 0 &&
@@ -1516,7 +1431,7 @@ namespace Kageyomi.Core
           currentAction.CancelRules.AllowFreeCancel &&
           fighter.MoveFrame >= currentAction.CancelRules.FreeCancelMinFrame;
 
-      private bool CanOfferFreeCancelInWindow(GameState state, FighterState fighter, ActionDefinition currentAction)
+      private static bool CanOfferFreeCancelInWindow(GameState state, FighterState fighter, ActionDefinition currentAction)
       {
          if (!CanOfferFreeCancel(fighter, currentAction))
             return false;
@@ -1528,21 +1443,14 @@ namespace Kageyomi.Core
                 opponent.HasPendingHitCancel;
       }
 
-      private void AddHitCancelChoices(FighterState fighter, ActionDefinition currentAction, List<AvailableChoice> choices)
+      private void AddHitCancelChoices(FighterState fighter, List<AvailableChoice> choices)
       {
-         var targetIds = currentAction.CancelRules.HitCancelTargetIds;
-
          foreach (var action in _catalog.GetAll())
          {
             if (action.AllowedStates.HasFlag(AllowedFighterState.Knockdown))
                continue;
 
-            if (targetIds.Count > 0)
-            {
-               if (!targetIds.Contains(action.Id, StringComparer.Ordinal))
-                  continue;
-            }
-            else if (action.Category is not (ActionCategory.Attack or ActionCategory.Super or ActionCategory.Movement))
+            if (action.Category is not (ActionCategory.Attack or ActionCategory.Super or ActionCategory.Movement))
             {
                continue;
             }
@@ -1564,11 +1472,9 @@ namespace Kageyomi.Core
                continue;
             }
 
-            var (reason, message) = !ImplementedActionIds.Contains(action.Id)
-                ? (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.")
-                : fighter.FreeCancelCharges <= 0
-                    ? (UnavailableReason.NoFreeCancelCharges, "Недостаточно зарядов Free Cancel.")
-                    : (UnavailableReason.MoveNotCancelable, "Окно Free Cancel сейчас недоступно.");
+            var (reason, message) = fighter.FreeCancelCharges <= 0
+                ? (UnavailableReason.NoFreeCancelCharges, "Недостаточно зарядов Free Cancel.")
+                : (UnavailableReason.MoveNotCancelable, "Окно Free Cancel сейчас недоступно.");
 
             choices.Add(new AvailableChoice
             {
@@ -1586,53 +1492,44 @@ namespace Kageyomi.Core
          }
       }
 
+      private static AvailableChoice BuildChoice(
+          ChoiceKind kind,
+          ActionDefinition action,
+          UnavailableReason reason,
+          string? message,
+          int remainingFreeCancelCharges) => new()
+          {
+             Kind = kind,
+             Action = action,
+             DisplayName = action.DisplayName,
+             Description = action.Description,
+             IsAvailable = reason == UnavailableReason.None,
+             UnavailableReason = reason,
+             UnavailableMessage = message,
+             AllowedDirections = action.ParamSchema.AllowedDirections,
+             AllowedIntensities = action.ParamSchema.AllowedIntensities,
+             CanArmFreeCancel = action.ParamSchema.SupportsFreeCancelArming && remainingFreeCancelCharges > 0
+          };
+
       private static AvailableChoice BuildActionChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
       {
          var (reason, message) = CheckActionAvailability(fighter, action);
-         return new AvailableChoice
-         {
-            Kind = kind,
-            Action = action,
-            DisplayName = action.DisplayName,
-            Description = action.Description,
-            IsAvailable = reason == UnavailableReason.None,
-            UnavailableReason = reason,
-            UnavailableMessage = message,
-            AllowedDirections = action.ParamSchema.AllowedDirections,
-            AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && fighter.FreeCancelCharges > 0
-         };
+         return BuildChoice(kind, action, reason, message, fighter.FreeCancelCharges);
       }
 
       private static AvailableChoice BuildCancelMoveChoice(ChoiceKind kind, FighterState fighter, ActionDefinition action)
       {
-         var (reason, message) = CheckCancelTargetAvailability(fighter, action);
+         var (reason, message) = CheckGroundAndResources(fighter, action, allowKnockdown: false);
          int remainingChargesAfterCancel = kind == ChoiceKind.FreeCancel
              ? fighter.FreeCancelCharges - 1
              : fighter.FreeCancelCharges;
-
-         return new AvailableChoice
-         {
-            Kind = kind,
-            Action = action,
-            DisplayName = action.DisplayName,
-            Description = action.Description,
-            IsAvailable = reason == UnavailableReason.None,
-            UnavailableReason = reason,
-            UnavailableMessage = message,
-            AllowedDirections = action.ParamSchema.AllowedDirections,
-            AllowedIntensities = action.ParamSchema.AllowedIntensities,
-            CanArmFreeCancel = FreeCancelEnabled && action.ParamSchema.SupportsFreeCancelArming && remainingChargesAfterCancel > 0
-         };
+         return BuildChoice(kind, action, reason, message, remainingChargesAfterCancel);
       }
 
       private static (UnavailableReason Reason, string? Message) CheckActionAvailability(
           FighterState fighter,
           ActionDefinition action)
       {
-         if (!ImplementedActionIds.Contains(action.Id))
-            return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
-
          if (fighter.CurrentMoveId is not null)
             return (UnavailableReason.MoveInProgress, "Персонаж уже выполняет действие.");
 
@@ -1654,37 +1551,19 @@ namespace Kageyomi.Core
          if (!fighter.IsKnockedDown && action.AllowedStates == AllowedFighterState.Knockdown)
             return (UnavailableReason.WrongGroundState, "Доступно только после падения.");
 
-         bool groundOk = fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Ground);
-         bool airOk = !fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Air);
-         bool kdOk = fighter.IsKnockedDown && action.AllowedStates.HasFlag(AllowedFighterState.Knockdown);
-
-         if (!groundOk && !airOk && !kdOk)
-         {
-            return fighter.Grounded
-                ? (UnavailableReason.WrongGroundState, "Приём можно выполнить только в воздухе.")
-                : (UnavailableReason.WrongGroundState, "Приём можно выполнить только на земле.");
-         }
-
-         if (fighter.SuperMeter < action.ResourceCost.SuperCost)
-            return (UnavailableReason.InsufficientSuper, $"Требуется шкала Super ({action.ResourceCost.SuperCost}).");
-
-         if (fighter.AirOptionsRemaining < action.ResourceCost.AirOptionCost)
-            return (UnavailableReason.NoAirOptions, "Воздушный рывок уже использован до приземления.");
-
-         return (UnavailableReason.None, null);
+         return CheckGroundAndResources(fighter, action, allowKnockdown: true);
       }
 
-      private static (UnavailableReason Reason, string? Message) CheckCancelTargetAvailability(
+      private static (UnavailableReason Reason, string? Message) CheckGroundAndResources(
           FighterState fighter,
-          ActionDefinition action)
+          ActionDefinition action,
+          bool allowKnockdown)
       {
-         if (!ImplementedActionIds.Contains(action.Id))
-            return (UnavailableReason.NotImplemented, $"Действие '{action.DisplayName}' пока не реализовано.");
-
          bool groundOk = fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Ground);
          bool airOk = !fighter.Grounded && action.AllowedStates.HasFlag(AllowedFighterState.Air);
+         bool kdOk = allowKnockdown && fighter.IsKnockedDown && action.AllowedStates.HasFlag(AllowedFighterState.Knockdown);
 
-         if (!groundOk && !airOk)
+         if (!groundOk && !airOk && !kdOk)
          {
             return fighter.Grounded
                 ? (UnavailableReason.WrongGroundState, "Приём можно выполнить только в воздухе.")

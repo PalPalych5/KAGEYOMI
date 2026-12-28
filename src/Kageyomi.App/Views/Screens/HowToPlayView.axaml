@@ -100,7 +100,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:GuideCycleStep">
-                                <StackPanel Margin="5,0" Spacing="5" HorizontalAlignment="Stretch">
+                                <StackPanel Margin="3,0" Spacing="5" HorizontalAlignment="Stretch">
                                     <Border Width="36" Height="36" CornerRadius="18"
                                             HorizontalAlignment="Center"
                                             Background="{DynamicResource GuidePaper}"
@@ -360,107 +360,11 @@
             <Setter Property="ClipToBounds" Value="False" />
         </Style>
 
-        <!-- Кнопка «Назад» точно в языке навигационных кнопок результатов. -->
-        <Style Selector="Button.brush-button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Panel Background="Transparent">
-                        <ContentPresenter Name="PART_ContentPresenter"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Background="Transparent"
-                                          BorderBrush="Transparent"
-                                          BorderThickness="0"
-                                          HorizontalAlignment="Stretch"
-                                          VerticalAlignment="Stretch" />
-                    </Panel>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <!-- Та же защита от прямоугольной подкраски Fluent, что и у кнопок результатов. -->
-        <Style Selector="Button.brush-button /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style Selector="Button.brush-button:focus /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:pointerover Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed Image.brush-surface">
-            <Setter Property="Opacity" Value="0.90" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled">
-            <Setter Property="Cursor" Value="Arrow" />
-        </Style>
+        <!-- Кнопка «Назад» наследует базовые стили из WashiUiStyles.axaml. -->
         <Style Selector="TextBlock.brush-button-label">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="46" />
-            <Setter Property="Foreground" Value="#18110D" />
             <Setter Property="Padding" Value="8,2,12,4" />
             <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#DCC39A" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#655A4F" />
         </Style>
         <Style Selector="Ellipse.button-paper-wash">
             <Setter Property="Opacity" Value="1" />
@@ -578,7 +482,7 @@
             <Setter Property="FontSize" Value="{DynamicResource GuideCycleTitleFont}" />
             <Setter Property="Foreground" Value="{DynamicResource WashiInk}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Padding" Value="6,2,10,4" />
+            <Setter Property="Padding" Value="2,2,6,4" />
             <Setter Property="ClipToBounds" Value="False" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
@@ -723,49 +627,6 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Тонкая нейтральная полоса прокрутки области чтения, без трека и стрелок. -->
-        <Style Selector="ScrollBar.guide-thin">
-            <Setter Property="Width" Value="8" />
-            <Setter Property="MinWidth" Value="8" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="Transparent" Width="8">
-                        <Track Name="PART_Track"
-                               Orientation="{TemplateBinding Orientation}"
-                               Minimum="{TemplateBinding Minimum}"
-                               Maximum="{TemplateBinding Maximum}"
-                               Value="{TemplateBinding Value}"
-                               ViewportSize="{TemplateBinding ViewportSize}"
-                               IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb Name="PART_Thumb" MinHeight="32" Width="6">
-                                    <Thumb.Template>
-                                        <ControlTemplate>
-                                            <Border Classes="guide-thumb" Background="#734F4237" CornerRadius="3" Margin="1,0">
-                                                <Border.Transitions>
-                                                    <Transitions>
-                                                        <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                                                    </Transitions>
-                                                </Border.Transitions>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="ScrollBar.guide-thin Thumb:pointerover /template/ Border.guide-thumb">
-            <Setter Property="Background" Value="#A83A2C22" />
-        </Style>
-        <Style Selector="ScrollBar.guide-thin Thumb:pressed /template/ Border.guide-thumb">
-            <Setter Property="Background" Value="#CC18110D" />
-        </Style>
-
-        <!-- Тонкая нейтральная полоса прокрутки только у области чтения. -->
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#F2EADA">
@@ -793,7 +654,6 @@
         <Grid x:Name="GuideLayout"
               Margin="86,81,86,41"
               ColumnDefinitions="430,54,*">
-            <!-- Левая колонка: заголовок, постоянное оглавление, «Назад». -->
             <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto">
                 <TextBlock x:Name="GuideTitle"
                            Grid.Row="0"
@@ -838,16 +698,8 @@
                           ClipToBounds="False"
                           HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Ellipse x:Name="BackWash" Classes="button-paper-wash" Width="190" Height="62"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                     RadiusX="50%" RadiusY="50%">
-                                    <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                    <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                    <GradientStop Color="#00F3E8D6" Offset="1" />
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
+                                 Fill="{DynamicResource WashiButtonPaperWash}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                Classes="brush-surface" Stretch="Fill"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -865,11 +717,11 @@
                     Background="{DynamicResource GuideRule}"
                     Opacity="0.78" />
 
-            <!-- Правая колонка: только один заголовок открытого раздела и прокрутка. -->
             <Grid Grid.Column="2">
                 <ScrollViewer x:Name="TopicScroll"
+                              Classes="washi-thin-scroll"
                               HorizontalScrollBarVisibility="Disabled"
-                              VerticalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Auto"
                               Focusable="False"
                               Background="Transparent">
                     <ContentControl x:Name="SectionContentHost" Content="{Binding SelectedSection}">
@@ -885,14 +737,6 @@
                         </ContentControl.ContentTemplate>
                     </ContentControl>
                 </ScrollViewer>
-                <ScrollBar x:Name="GuideScrollBar"
-                           Classes="guide-thin"
-                           Orientation="Vertical"
-                           HorizontalAlignment="Right"
-                           VerticalAlignment="Stretch"
-                           Margin="0,0,1,0"
-                           IsVisible="False"
-                           AutomationProperties.Name="Прокрутка раздела" />
             </Grid>
         </Grid>
     </Grid>

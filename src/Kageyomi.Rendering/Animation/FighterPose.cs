@@ -6,8 +6,6 @@ namespace Kageyomi.Rendering.Animation;
 
 internal static class FighterPoses
 {
-    // Исходные угловые позы.
-
     private static readonly JointAngles IdleAngles =
         JointAngles.Idle;
 
@@ -56,43 +54,6 @@ internal static class FighterPoses
             RearShin = -45
         };
 
-    private static readonly JointAngles PunchWindupAngles =
-        JointAngles.Idle with
-        {
-            Spine = 105,
-            Neck = -10,
-
-            FrontUpperArm = 115,
-            FrontForearm = 120,
-
-            RearUpperArm = -120,
-            RearForearm = 100,
-
-            FrontThigh = -155,
-            FrontShin = -40,
-
-            RearThigh = 165,
-            RearShin = -40
-        };
-
-    private static readonly PoseClip PunchClip = new(
-        new PoseKeyframe(0.0, IdleAngles),
-
-        new PoseKeyframe(
-            6.0 / 36.0,
-            PunchWindupAngles),
-
-        new PoseKeyframe(
-            12.0 / 36.0,
-            AttackAngles),
-
-        new PoseKeyframe(
-            18.0 / 36.0,
-            AttackAngles),
-
-        new PoseKeyframe(1.0, IdleAngles)
-    );
-
     private static readonly JointAngles BlockAngles =
         JointAngles.Idle with
         {
@@ -122,26 +83,6 @@ internal static class FighterPoses
             RearThigh = 155,
             RearShin = -40
         };
-
-    private static readonly PoseClip HitstunClip = new(
-        new PoseKeyframe(
-            0.0,
-            IdleAngles),
-
-        new PoseKeyframe(
-            3.0 / 24.0,
-            HitstunAngles),
-
-        new PoseKeyframe(
-            10.0 / 24.0,
-            HitstunAngles),
-
-        new PoseKeyframe(
-            1.0,
-            IdleAngles)
-    );
-
-    // Кэш рассчитанных статических поз.
 
     private static readonly SkeletonPose Idle =
         Create(IdleAngles);
@@ -188,54 +129,25 @@ internal static class FighterPoses
         };
     }
 
-    /// <summary>
-    /// Возвращает промежуточную позу.
-    /// Степень завершённости перехода: от 0 до 1.
-    /// </summary>
     public static SkeletonPose Get(
         FighterPoseKind from,
         FighterPoseKind to,
-        double progress,
-        int walkFrame = -1,
-        double animationProgress = -1.0)
+        double progress)
     {
-        // Выбор анимационного клипа.
-        PoseClip? clip = to switch
-        {
-            FighterPoseKind.Attack => PunchClip,
-            FighterPoseKind.Hitstun => HitstunClip,
-            _ => null
-        };
-
-        // Покадровая анимация.
-        if (clip is not null &&
-            double.IsFinite(animationProgress) &&
-            animationProgress >= 0.0)
-        {
-            JointAngles animatedAngles =
-                clip.Sample(animationProgress);
-
-            return Create(animatedAngles);
-        }
-
-        // Обычные переходы между позами.
         if (from == to ||
             !double.IsFinite(progress) ||
             progress >= 1.0)
         {
-            return GetAnimatedPose(to, walkFrame);
+            return Get(to);
         }
 
         if (progress <= 0.0)
         {
-            return GetAnimatedPose(from, walkFrame);
+            return Get(from);
         }
 
-        JointAngles fromAngles =
-            GetAnimatedAngles(from, walkFrame);
-
-        JointAngles toAngles =
-            GetAnimatedAngles(to, walkFrame);
+        JointAngles fromAngles = GetAngles(from);
+        JointAngles toAngles = GetAngles(to);
 
         JointAngles angles = JointAngles.Interpolate(
             in fromAngles,
@@ -258,39 +170,6 @@ internal static class FighterPoses
         return FighterSkeleton.Calculate(
             in angles,
             new Point(0, -lowestFoot));
-    }
-
-    private static JointAngles GetAnimatedAngles(
-        FighterPoseKind kind,
-        int walkFrame)
-    {
-        JointAngles angles = GetAngles(kind);
-
-        if (kind == FighterPoseKind.Move &&
-            walkFrame >= 0)
-        {
-            return WalkCycle.Calculate(
-                in angles,
-                walkFrame);
-        }
-
-        return angles;
-    }
-
-    private static SkeletonPose GetAnimatedPose(
-        FighterPoseKind kind,
-        int walkFrame)
-    {
-        if (kind == FighterPoseKind.Move &&
-            walkFrame >= 0)
-        {
-            JointAngles angles =
-                GetAnimatedAngles(kind, walkFrame);
-
-            return Create(angles);
-        }
-
-        return Get(kind);
     }
 
 }

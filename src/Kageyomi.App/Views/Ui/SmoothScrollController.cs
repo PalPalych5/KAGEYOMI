@@ -283,7 +283,7 @@ public sealed class SmoothScrollController : IDisposable
             _animStartTimestamp = Stopwatch.GetTimestamp();
             _animFirstFrameTimestamp = 0;
             _animFrameCount = 0;
-            _animDeltas = new List<double>(32);
+            _animDeltas = [with(32)];
         }
         else
         {

@@ -1,36 +1,42 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using ReactiveUI;
-using ReactiveUI.Binding;
-using ReactiveUI.Primitives;
 using Kageyomi.App.Localization;
 using Kageyomi.App.Models;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
+using ReactiveUI;
+using ReactiveUI.Binding;
+using ReactiveUI.Primitives;
 
 namespace Kageyomi.App.ViewModels;
 
-public sealed class BattleViewModel : ViewModelBase
+public class BattleViewModel : ReactiveObject, IDisposable
 {
     private readonly Func<IBattleSession> _createSession;
     private readonly Func<FramePlaybackController> _createPlayback;
     private IBattleSession _session;
     private FramePlaybackController _playback;
     private CancellationTokenSource? _turnCancellation;
-    private readonly Queue<ResolvedMatchTurn> _pendingNetworkTurns = new();
-    private ResolvedMatchTurn? _activeNetworkTurn;
+    private readonly Queue<ResolvedTurn> _pendingNetworkTurns = new();
+    private ResolvedTurn? _activeNetworkTurn;
     private bool _isPlayingNetworkTurns;
     private bool _isSubmitting;
     private bool _isPaused;
+    private readonly Lock _sessionDisposeGate = new();
+    private Task? _sessionDisposeTask;
     private bool _stopped;
     private int _choiceRejectionVersion;
     private string? _turnError;
     private bool _turnErrorFromDisconnect;
+    private bool _isDisconnected;
     private string? _networkDisconnectReason;
     private string? _networkDisconnectTitle;
     private string? _networkDisconnectDetail;
@@ -39,34 +45,25 @@ public sealed class BattleViewModel : ViewModelBase
     private ActionOption? _inspectedAction;
     private MovementPosition? _selectedPosition;
     private DirectionPosition? _selectedDirectionPosition;
-    private IReadOnlyList<ActionGroup> _actionGroups = Array.Empty<ActionGroup>();
-    private IReadOnlyList<ActionOption> _contextActions = Array.Empty<ActionOption>();
+    private IReadOnlyList<ActionGroup> _actionGroups = [];
+    private IReadOnlyList<ActionOption> _contextActions = [];
     private IReadOnlyList<MovementPosition> _movementPositions;
     private IReadOnlyList<SpatialOption> _jumpOptions;
     private IReadOnlyList<DirectionPosition> _directionPositions;
     private string? _submissionError;
-    private readonly List<CombatEvent> _historyEvents = new();
-    private readonly HashSet<CombatEvent> _recordedCombatEvents = new();
-    private IReadOnlyList<BattleHistoryEntry> _battleHistory = Array.Empty<BattleHistoryEntry>();
-    private IReadOnlyList<BattleHistoryEntry> _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
+    private readonly List<CombatEvent> _historyEvents = [];
+    private readonly HashSet<CombatEvent> _recordedCombatEvents = [];
+    private IReadOnlyList<BattleHistoryEntry> _battleHistory = [];
+    private IReadOnlyList<BattleHistoryEntry> _battleHistoryRecent = [];
 
     private SpatialOption? _spatialSelection;
     private bool _armCancel;
     private bool _isEditingOpponentHypothesis;
+    private BattleDeckSelection.Snapshot? _savedOwnSelection;
+    private BattleDeckSelection.Snapshot? _savedOpponentSelection;
     private bool _suppressDeckForecastUpdate;
-    private DeckSelectionSnapshot? _savedOwnSelection;
-    private DeckSelectionSnapshot? _savedOpponentSelection;
-
-    private sealed record DeckSelectionSnapshot(
-        string? ActionKey,
-        MovementPosition? Position,
-        SpatialOption? Spatial,
-        DirectionPosition? DirectionPosition,
-        bool ArmCancel,
-        DecisionChoice? BuiltDecision);
     private bool _showActionNames = true;
     private bool _matchFinishedSignaled;
-    private bool _isPredictionOpen;
     private bool _refreshingPrediction;
     private (IBattleSession Session, PlayerId Player, int Turn, int Frame)? _predictionContext;
     private DecisionChoice? _lastPredictedChoice;
@@ -77,20 +74,6 @@ public sealed class BattleViewModel : ViewModelBase
 
     public BattleViewModel() : this(() => new LocalMatchSession(),
         () => new FramePlaybackController(), BattleText.PlayerOne, BattleText.PlayerTwo) { }
-
-    internal BattleViewModel(Func<LocalMatchSession> createSession,
-        Func<FramePlaybackController> createPlayback,
-        string? playerOneName = null,
-        string? playerTwoName = null,
-        bool isTraining = false)
-        : this(
-            () => new LocalBattleSessionAdapter(createSession()),
-            createPlayback,
-            playerOneName,
-            playerTwoName,
-            isTraining)
-    {
-    }
 
     internal BattleViewModel(IBattleSession session,
         Func<FramePlaybackController> createPlayback,
@@ -138,16 +121,20 @@ public sealed class BattleViewModel : ViewModelBase
             AcceptHandoff,
             this.WhenAnyValue(vm => vm.CanAcceptHandoff));
         RestartMatchCommand = ReactiveCommand.Create(RestartMatch);
-        PredictionPanel.OpponentChanged += (_, _) => RefreshPrediction();
-        PredictionPanel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(PredictionPanelViewModel.AdvantageCompactText)
-                or nameof(PredictionPanelViewModel.HasNonZeroAdvantage))
-            {
-                this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
-            }
-        };
+        PredictionPanel.OpponentChanged += OnPredictionOpponentChanged;
+        PredictionPanel.PropertyChanged += OnPredictionPanelPropertyChanged;
         RefreshPrediction();
+    }
+
+    private void OnPredictionOpponentChanged(object? sender, PredictionHypothesis? _) => RefreshPrediction();
+
+    private void OnPredictionPanelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PredictionPanelViewModel.AdvantageCompactText)
+            or nameof(PredictionPanelViewModel.HasNonZeroAdvantage))
+        {
+            this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
+        }
     }
 
     public event Action? MatchReset;
@@ -172,7 +159,7 @@ public sealed class BattleViewModel : ViewModelBase
     public bool IsOpponentReady => !_stopped && _session.IsOpponentReady;
     public bool LocalRematchRequested => _session.LocalRematchRequested;
     public bool OpponentRematchRequested => _session.OpponentRematchRequested;
-    public bool IsDisconnected => _session.IsDisconnected;
+    public bool IsDisconnected => Volatile.Read(ref _isDisconnected);
     public string? NetworkDisconnectReason => _networkDisconnectReason;
     public bool CanReturnToMenuFromTerminal => IsNetworked && IsDisconnected && ShowTerminalStatus;
 
@@ -275,43 +262,30 @@ public sealed class BattleViewModel : ViewModelBase
     public string PlayerOneName
     {
         get => _playerOneName;
-        set
-        {
-            var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerOne);
-            if (_playerOneName == normalized) return;
-            this.RaiseAndSetIfChanged(ref _playerOneName, normalized);
-            PublishSnapshot(_snapshot, emitAudio: false);
-            RebuildBattleHistory();
-            RefreshPrediction();
-            this.RaisePropertyChanged(nameof(CurrentPlayer));
-            this.RaisePropertyChanged(nameof(ActivePlayerLabel));
-            this.RaisePropertyChanged(nameof(ActiveRibbonText));
-        this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
-            this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
-            this.RaisePropertyChanged(nameof(HandoffMessage));
-            this.RaisePropertyChanged(nameof(TerminalStatus));
-        }
+        set => SetPlayerName(ref _playerOneName, value, BattleText.PlayerOne, nameof(PlayerOneName));
     }
 
     public string PlayerTwoName
     {
         get => _playerTwoName;
-        set
-        {
-            var normalized = MatchConfiguration.NormalizeName(value, BattleText.PlayerTwo);
-            if (_playerTwoName == normalized) return;
-            this.RaiseAndSetIfChanged(ref _playerTwoName, normalized);
-            PublishSnapshot(_snapshot, emitAudio: false);
-            RebuildBattleHistory();
-            RefreshPrediction();
-            this.RaisePropertyChanged(nameof(CurrentPlayer));
-            this.RaisePropertyChanged(nameof(ActivePlayerLabel));
-            this.RaisePropertyChanged(nameof(ActiveRibbonText));
+        set => SetPlayerName(ref _playerTwoName, value, BattleText.PlayerTwo, nameof(PlayerTwoName));
+    }
+
+    private void SetPlayerName(ref string field, string? value, string fallback, string propertyName)
+    {
+        var normalized = MatchConfiguration.NormalizeName(value, fallback);
+        if (field == normalized) return;
+        this.RaiseAndSetIfChanged(ref field, normalized, propertyName);
+        PublishSnapshot(_snapshot, emitAudio: false);
+        RebuildBattleHistory();
+        RefreshPrediction();
+        this.RaisePropertyChanged(nameof(CurrentPlayer));
+        this.RaisePropertyChanged(nameof(ActivePlayerLabel));
+        this.RaisePropertyChanged(nameof(ActiveRibbonText));
         this.RaisePropertyChanged(nameof(ActiveRibbonDisplayText));
-            this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
-            this.RaisePropertyChanged(nameof(HandoffMessage));
-            this.RaisePropertyChanged(nameof(TerminalStatus));
-        }
+        this.RaisePropertyChanged(nameof(HasLongActivePlayerName));
+        this.RaisePropertyChanged(nameof(HandoffMessage));
+        this.RaisePropertyChanged(nameof(TerminalStatus));
     }
 
     /// <summary>
@@ -372,7 +346,7 @@ public sealed class BattleViewModel : ViewModelBase
             _historyEvents.Add(combatEvent);
             if (emitFeedback)
             {
-                addedEvents ??= new List<CombatEvent>();
+                addedEvents ??= [];
                 addedEvents.Add(combatEvent);
             }
             added = true;
@@ -407,8 +381,8 @@ public sealed class BattleViewModel : ViewModelBase
 
         _historyEvents.Clear();
         _recordedCombatEvents.Clear();
-        _battleHistory = Array.Empty<BattleHistoryEntry>();
-        _battleHistoryRecent = Array.Empty<BattleHistoryEntry>();
+        _battleHistory = [];
+        _battleHistoryRecent = [];
         this.RaisePropertyChanged(nameof(BattleHistory));
         this.RaisePropertyChanged(nameof(BattleHistoryRecent));
         this.RaisePropertyChanged(nameof(HasBattleHistory));
@@ -450,15 +424,14 @@ public sealed class BattleViewModel : ViewModelBase
             ? GetPlayerName(player)
             : string.Empty;
 
-    /// <summary>
-    /// Подпись активного выбора в верхней ленте. В тренировке явно показывает режим,
-    /// чтобы один человек понимал, что скрытой передачи управления нет.
-    /// </summary>
+    private static readonly CompositeFormat ActiveFighterFormat = CompositeFormat.Parse(BattleText.ActiveFighter);
+    private static readonly CompositeFormat HandoffToFormat = CompositeFormat.Parse(BattleText.HandoffTo);
+
     public string ActivePlayerLabel =>
         CanEdit && _session.ActivePlayer is { } player
             ? IsTraining
                 ? $"Тренировка · {GetPlayerName(player)}"
-                : string.Format(BattleText.ActiveFighter, GetPlayerName(player))
+                : string.Format(CultureInfo.CurrentCulture, ActiveFighterFormat, GetPlayerName(player))
             : string.Empty;
 
     /// <summary>
@@ -490,7 +463,7 @@ public sealed class BattleViewModel : ViewModelBase
     public bool HandoffToSecondPlayer => IsHandoff && _session.NextPlayer == PlayerId.Player2;
     public string? HandoffMessage =>
         IsHandoff && _session.NextPlayer is { } player
-            ? string.Format(BattleText.HandoffTo, GetPlayerName(player))
+            ? string.Format(CultureInfo.CurrentCulture, HandoffToFormat, GetPlayerName(player))
             : null;
 
     public IReadOnlyList<ActionGroup> ActionGroups => _actionGroups;
@@ -516,7 +489,9 @@ public sealed class BattleViewModel : ViewModelBase
     public ActionOption Getup => FindContextAction(BattleActionCatalog.Getup);
     public ActionOption TechRoll => FindContextAction(BattleActionCatalog.TechRoll);
 
-    private ActionOption FindContextAction(string key) => ContextActions.Single(action => action.Key == key);
+    private ActionOption FindContextAction(string key) =>
+        ContextActions.FirstOrDefault(action => action.Key == key)
+        ?? throw new InvalidOperationException($"Контекстное действие '{key}' не найдено.");
 
     public DirectionOption? SelectedDirection => SelectedPosition?.Direction;
     public IntensityOption? SelectedIntensity => SelectedPosition?.Intensity;
@@ -572,7 +547,7 @@ public sealed class BattleViewModel : ViewModelBase
     /// </summary>
     public bool ShowParameterDescription => HasParameters && !ShowJump;
     public IReadOnlyList<SpatialOption> JumpOptions => _jumpOptions;
-    public IReadOnlyList<SpatialOption> DiOptions => BattleParameters.Di;
+    public IReadOnlyList<SpatialOption> DiOptions { get; } = BattleParameters.Di;
     public SpatialOption DiSelection
     {
         get => ShowDi && SpatialSelection is { } option ? option : BattleParameters.Di[4];
@@ -747,7 +722,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CancelMarkHelp));
     }
 
-    private DeckSelectionSnapshot CaptureDeckSelection() => new(
+    private BattleDeckSelection.Snapshot CaptureDeckSelection() => new(
         InspectedAction?.Key,
         SelectedPosition,
         SpatialSelection,
@@ -755,62 +730,17 @@ public sealed class BattleViewModel : ViewModelBase
         ArmCancel,
         BuildDecision());
 
-    private void RestoreDeckSelection(DeckSelectionSnapshot saved)
+    private void RestoreDeckSelection(BattleDeckSelection.Snapshot saved)
     {
-        var option = saved.ActionKey is null
-            ? null
-            : ActionGroups.SelectMany(g => g.Options)
-                .Concat(ContextActions)
-                .FirstOrDefault(o => o.Key == saved.ActionKey && o.IsAvailable);
-
-        if (InspectedAction is not null)
-            InspectedAction.IsSelected = false;
-
-        _inspectedAction = option;
-        if (option is not null)
-            option.IsSelected = true;
-
-        this.RaisePropertyChanged(nameof(InspectedAction));
-        this.RaisePropertyChanged(nameof(SelectedAction));
-
-        _movementPositions = GetMovementPositions();
-        _jumpOptions = GetJumpOptions();
-        _directionPositions = GetDirectionPositions();
-        this.RaisePropertyChanged(nameof(MovementPositions));
-        this.RaisePropertyChanged(nameof(JumpOptions));
-        this.RaisePropertyChanged(nameof(DirectionPositions));
-
-        _selectedPosition = saved.Position is { } pos && _movementPositions.Contains(pos) ? pos : null;
-        _spatialSelection = saved.Spatial is { } sp &&
-            (option?.Picker == PickerKind.Di
-                ? DiOptions.Contains(sp)
-                : option?.Picker == PickerKind.Jump && _jumpOptions.Contains(sp))
-            ? sp
-            : null;
-        _selectedDirectionPosition = saved.DirectionPosition is { } dp && _directionPositions.Contains(dp) ? dp : null;
-        _armCancel = saved.ArmCancel && option?.CanArmCancel == true;
-
-        this.RaisePropertyChanged(nameof(SelectedPosition));
-        this.RaisePropertyChanged(nameof(SelectedDirection));
-        this.RaisePropertyChanged(nameof(SelectedIntensity));
-        this.RaisePropertyChanged(nameof(SpatialSelection));
-        this.RaisePropertyChanged(nameof(DiSelection));
-        this.RaisePropertyChanged(nameof(SelectedDirectionPosition));
-        this.RaisePropertyChanged(nameof(ArmCancel));
-        this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ShowJump));
-        this.RaisePropertyChanged(nameof(ShowDirection));
-        this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(CanArmCancel));
-        this.RaisePropertyChanged(nameof(HasParameters));
-        this.RaisePropertyChanged(nameof(ShowParameterDescription));
-        this.RaisePropertyChanged(nameof(DecisionCardTitle));
-        this.RaisePropertyChanged(nameof(DecisionCardExplanation));
-        this.RaisePropertyChanged(nameof(DecisionCardCost));
-        this.RaisePropertyChanged(nameof(HasDecisionCardExplanation));
-        this.RaisePropertyChanged(nameof(HasDecisionCardCost));
-        this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
-        this.RaisePropertyChanged(nameof(IsDiAvailable));
+        var option = BattleDeckSelection.FindAvailableOption(ActionGroups, ContextActions, saved.ActionKey);
+        SetInspectedOptionAndReloadPickers(option);
+        ApplyResolvedDeckSelection(BattleDeckSelection.ResolveFromSnapshot(
+            saved,
+            option,
+            _movementPositions,
+            DiOptions,
+            _jumpOptions,
+            _directionPositions));
     }
 
     private void RestoreDeckFromHypothesis(PredictionHypothesis? hypothesis)
@@ -821,33 +751,32 @@ public sealed class BattleViewModel : ViewModelBase
             return;
         }
 
-        string? actionKey = choice switch
-        {
-            DecisionChoice.StartMoveChoice m => m.ActionId.Replace('_', '-'),
-            DecisionChoice.FreeCancelChoice c => c.NextActionId.Replace('_', '-'),
-            DecisionChoice.BurstChoice => BattleActionCatalog.Burst,
-            DecisionChoice.ContinueChoice => BattleActionCatalog.Hold,
-            DecisionChoice.ReactWithDIChoice => BattleActionCatalog.Di,
-            _ => null
-        };
-
-        var option = actionKey is null
-            ? null
-            : ActionGroups.SelectMany(g => g.Options)
-                .Concat(ContextActions)
-                .FirstOrDefault(o => o.Key == actionKey && o.IsAvailable);
-
+        var actionKey = BattleDeckSelection.ActionKeyFromChoice(choice);
+        var option = BattleDeckSelection.FindAvailableOption(ActionGroups, ContextActions, actionKey);
         if (option is null)
         {
             SelectAction(null);
             return;
         }
 
-        if (InspectedAction is not null)
-            InspectedAction.IsSelected = false;
+        SetInspectedOptionAndReloadPickers(option);
+        ApplyResolvedDeckSelection(BattleDeckSelection.ResolveFromChoice(
+            option,
+            choice,
+            ActiveFighter.Facing,
+            _movementPositions,
+            DiOptions,
+            _jumpOptions,
+            _directionPositions));
+    }
+
+    private void SetInspectedOptionAndReloadPickers(ActionOption? option)
+    {
+        InspectedAction?.IsSelected = false;
 
         _inspectedAction = option;
-        option.IsSelected = true;
+        option?.IsSelected = true;
+
         this.RaisePropertyChanged(nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
 
@@ -857,27 +786,14 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(MovementPositions));
         this.RaisePropertyChanged(nameof(JumpOptions));
         this.RaisePropertyChanged(nameof(DirectionPositions));
+    }
 
-        _selectedPosition = null;
-        _spatialSelection = null;
-        _selectedDirectionPosition = null;
-        _armCancel = false;
-
-        if (choice is DecisionChoice.ReactWithDIChoice diChoice)
-        {
-            _spatialSelection = DiOptions.FirstOrDefault(o =>
-                BattleDecisionAdapter.CreateDecision(option, null, ActiveFighter.Facing, false, diOption: o) == diChoice);
-        }
-        else if (choice is DecisionChoice.StartMoveChoice sm)
-        {
-            _armCancel = sm.ArmFreeCancel && option.CanArmCancel;
-            ApplyMoveChoiceParameters(option, sm.Direction, sm.Intensity);
-        }
-        else if (choice is DecisionChoice.FreeCancelChoice fc)
-        {
-            _armCancel = fc.ArmFreeCancel && option.CanArmCancel;
-            ApplyMoveChoiceParameters(option, fc.Direction, fc.Intensity);
-        }
+    private void ApplyResolvedDeckSelection(BattleDeckSelection.ResolvedSelection resolved)
+    {
+        _selectedPosition = resolved.Position;
+        _spatialSelection = resolved.Spatial;
+        _selectedDirectionPosition = resolved.DirectionPosition;
+        _armCancel = resolved.ArmCancel;
 
         this.RaisePropertyChanged(nameof(SelectedPosition));
         this.RaisePropertyChanged(nameof(SelectedDirection));
@@ -886,13 +802,7 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(DiSelection));
         this.RaisePropertyChanged(nameof(SelectedDirectionPosition));
         this.RaisePropertyChanged(nameof(ArmCancel));
-        this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ShowJump));
-        this.RaisePropertyChanged(nameof(ShowDirection));
-        this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(CanArmCancel));
-        this.RaisePropertyChanged(nameof(HasParameters));
-        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+        RaiseParameterVisibilityChanged();
         this.RaisePropertyChanged(nameof(DecisionCardTitle));
         this.RaisePropertyChanged(nameof(DecisionCardExplanation));
         this.RaisePropertyChanged(nameof(DecisionCardCost));
@@ -901,42 +811,6 @@ public sealed class BattleViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ShowParameterResourceCost));
         this.RaisePropertyChanged(nameof(IsDiAvailable));
     }
-
-    private void ApplyMoveChoiceParameters(ActionOption option, MoveDirection direction, MoveIntensity intensity)
-    {
-        bool wantLeft = direction == MoveDirection.Forward
-            ? ActiveFighter.Facing == FacingDirection.Left
-            : direction == MoveDirection.Backward && ActiveFighter.Facing != FacingDirection.Left;
-
-        if (option.UsesMovementParameters && _movementPositions.Count > 0)
-        {
-            _selectedPosition = _movementPositions.FirstOrDefault(p =>
-                (direction == MoveDirection.Neutral && p.IsNeutral)
-                || (!p.IsNeutral && p.PointsLeft == wantLeft && p.Intensity?.Level == IntensityLevel(intensity)))
-                ?? _movementPositions.FirstOrDefault();
-        }
-        else if (option.Picker == PickerKind.Jump && _jumpOptions.Count > 0)
-        {
-            _spatialSelection = _jumpOptions.FirstOrDefault(j =>
-                BattleDecisionAdapter.CreateDecision(option, null, ActiveFighter.Facing, _armCancel, jump: j)
-                is DecisionChoice.StartMoveChoice jc && jc.Direction == direction && jc.Intensity == intensity)
-                ?? _jumpOptions.FirstOrDefault();
-        }
-        else if (option.Picker == PickerKind.Direction && _directionPositions.Count > 0)
-        {
-            _selectedDirectionPosition = _directionPositions.FirstOrDefault(d =>
-                (direction == MoveDirection.Neutral && d.PointsLeft == false)
-                || (direction != MoveDirection.Neutral && d.PointsLeft == wantLeft))
-                ?? _directionPositions.FirstOrDefault();
-        }
-    }
-
-    private static int IntensityLevel(MoveIntensity intensity) => intensity switch
-    {
-        MoveIntensity.Low => 1,
-        MoveIntensity.High => 3,
-        _ => 2
-    };
 
     private DecisionChoice? BuildOwnDecision() =>
         _isEditingOpponentHypothesis ? _savedOwnSelection?.BuiltDecision : BuildDecision();
@@ -958,20 +832,7 @@ public sealed class BattleViewModel : ViewModelBase
             _session, Snapshot, choice, opponentHypothesis, out result, out error);
     }
 
-    public PredictionPanelViewModel PredictionPanel { get; } = new() { UsesExternalHypothesisPicker = true };
-
-    public bool IsPredictionOpen
-    {
-        get => _isPredictionOpen;
-        set
-        {
-            if (_isPredictionOpen == value || (value && !CanEdit))
-                return;
-
-            this.RaiseAndSetIfChanged(ref _isPredictionOpen, value);
-            RefreshPrediction();
-        }
-    }
+    public PredictionPanelViewModel PredictionPanel { get; } = new(usesExternalHypothesisPicker: true);
 
     private void ResetPrediction()
     {
@@ -1003,8 +864,6 @@ public sealed class BattleViewModel : ViewModelBase
     private void ResetPredictionAndClose()
     {
         ResetPrediction();
-        if (_isPredictionOpen)
-            this.RaiseAndSetIfChanged(ref _isPredictionOpen, false, nameof(IsPredictionOpen));
     }
 
     private void RefreshPrediction()
@@ -1051,7 +910,7 @@ public sealed class BattleViewModel : ViewModelBase
                 PredictionPanel.SelectedOpponent = PredictionPanel.OpponentOptions.FirstOrDefault(option =>
                     option.DecisionChoice == DecisionChoice.StartMove("wait"))
                     ?? PredictionPanel.OpponentOptions.FirstOrDefault(option => option.DecisionChoice is DecisionChoice.ContinueChoice)
-                    ?? PredictionPanel.OpponentOptions.FirstOrDefault();
+                    ?? (PredictionPanel.OpponentOptions.Count > 0 ? PredictionPanel.OpponentOptions[0] : null);
             }
 
             PredictionPanel.PlayerName = GetPlayerName(player);
@@ -1317,33 +1176,18 @@ public sealed class BattleViewModel : ViewModelBase
              (!ActionGroups.Any(group => group.Options.Contains(action)) && !ContextActions.Contains(action)))))
             return;
 
-        if (InspectedAction is not null)
-            InspectedAction.IsSelected = false;
+        InspectedAction?.IsSelected = false;
 
         this.RaiseAndSetIfChanged(ref _inspectedAction, action, nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
-        this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
-        this.RaisePropertyChanged(nameof(SelectedDirection));
-        this.RaisePropertyChanged(nameof(SelectedIntensity));
-        this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
-        this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
-        this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
+        ResetDeckSelectionParameters();
         this.RaiseAndSetIfChanged(ref _movementPositions, GetMovementPositions(), nameof(MovementPositions));
         this.RaiseAndSetIfChanged(ref _jumpOptions, GetJumpOptions(), nameof(JumpOptions));
         this.RaiseAndSetIfChanged(ref _directionPositions, GetDirectionPositions(), nameof(DirectionPositions));
 
-        if (action is not null)
-        {
-            action.IsSelected = true;
-        }
+        action?.IsSelected = true;
 
-        this.RaisePropertyChanged(nameof(ShowParameters));
-        this.RaisePropertyChanged(nameof(ShowJump));
-        this.RaisePropertyChanged(nameof(ShowDirection));
-        this.RaisePropertyChanged(nameof(ShowDi));
-        this.RaisePropertyChanged(nameof(CanArmCancel));
-        this.RaisePropertyChanged(nameof(HasParameters));
-        this.RaisePropertyChanged(nameof(ShowParameterDescription));
+        RaiseParameterVisibilityChanged();
         RefreshDecisionPreview();
     }
 
@@ -1397,7 +1241,6 @@ public sealed class BattleViewModel : ViewModelBase
         _isSubmitting = true;
         try
         {
-            // Новый осмысленный запуск отправки снимает прошлую ошибку.
             _submissionError = null;
             RefreshWindow();
             var result = await session.SubmitChoiceAsync(
@@ -1464,10 +1307,10 @@ public sealed class BattleViewModel : ViewModelBase
         var session = _session;
         var playback = _playback;
         var cancellation = new CancellationTokenSource();
-        _turnCancellation = cancellation;
+        ReplaceTurnCancellation(cancellation);
         var token = cancellation.Token;
 
-        Task<ResolvedMatchTurn>? resolution = null;
+        Task<ResolvedTurn>? resolution = null;
         try
         {
             _submissionError = null;
@@ -1481,14 +1324,14 @@ public sealed class BattleViewModel : ViewModelBase
             await playback.PlayAsync(turn.FrameSnapshots,
                 frame =>
                 {
-                    if (ReferenceEquals(_turnCancellation, cancellation) &&
+                    if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) &&
                         !token.IsCancellationRequested)
                     {
                         PublishSnapshot(frame);
                     }
                 }, token);
 
-            if (!ReferenceEquals(_turnCancellation, cancellation) || token.IsCancellationRequested)
+            if (!ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) || token.IsCancellationRequested)
                 return;
 
             RecordCombatEvents(turn.CombatEvents, emitFeedback: false);
@@ -1504,7 +1347,7 @@ public sealed class BattleViewModel : ViewModelBase
         catch (Exception error)
         {
             Trace.TraceError("Ошибка расчёта/воспроизведения хода: {0}", error);
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation))
             {
                 // Не позволяем играть из состояния, которое могло разойтись
                 // с последним показанным кадром. Требуется перезапуск матча.
@@ -1514,14 +1357,28 @@ public sealed class BattleViewModel : ViewModelBase
         }
         finally
         {
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _turnCancellation, null, cancellation), cancellation))
             {
-                _turnCancellation = null;
                 LoadPlayerOptions();
                 RefreshWindow();
             }
 
             cancellation.Dispose();
+        }
+    }
+
+    private void ReplaceTurnCancellation(CancellationTokenSource next)
+    {
+        var previous = Interlocked.Exchange(ref _turnCancellation, next);
+        if (previous is null || ReferenceEquals(previous, next))
+            return;
+
+        try
+        {
+            previous.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 
@@ -1545,16 +1402,32 @@ public sealed class BattleViewModel : ViewModelBase
 
     private void CancelTurn()
     {
-        // CTS освобождается только владельцем незавершённой операции.
-        var cancellation = _turnCancellation;
-        _turnCancellation = null;
-        cancellation?.Cancel();
+        // CTS освобождается только владельцем операции в блоке finally.
+        var cancellation = Interlocked.Exchange(ref _turnCancellation, null);
+        if (cancellation is null)
+            return;
+
+        try
+        {
+            cancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        GC.SuppressFinalize(this);
     }
 
     internal void Stop()
     {
         if (_stopped) return;
         _stopped = true;
+        PredictionPanel.OpponentChanged -= OnPredictionOpponentChanged;
+        PredictionPanel.PropertyChanged -= OnPredictionPanelPropertyChanged;
         _pendingNetworkTurns.Clear();
         _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
@@ -1562,7 +1435,7 @@ public sealed class BattleViewModel : ViewModelBase
         CancelTurn();
         SelectAction(null);
         if (_session.IsNetworked)
-            _ = ObserveAbandonedResolutionAsync(_session.DisposeAsync().AsTask());
+            _ = ObserveAbandonedResolutionAsync(StartSessionDisposeOnce());
         LoadPlayerOptions();
         RefreshWindow();
     }
@@ -1570,7 +1443,13 @@ public sealed class BattleViewModel : ViewModelBase
     internal async Task DisposeSessionAsync()
     {
         Stop();
-        await _session.DisposeAsync().ConfigureAwait(false);
+        await StartSessionDisposeOnce().ConfigureAwait(false);
+    }
+
+    private Task StartSessionDisposeOnce()
+    {
+        lock (_sessionDisposeGate)
+            return _sessionDisposeTask ??= _session.DisposeAsync().AsTask();
     }
 
     internal void AcceptHandoff()
@@ -1587,7 +1466,6 @@ public sealed class BattleViewModel : ViewModelBase
     {
         if (_stopped || !_session.CanRestartInMatch) return;
 
-        IsPredictionOpen = false;
         _predictionContext = null;
         CancelTurn();
         SelectAction(null);
@@ -1644,7 +1522,7 @@ public sealed class BattleViewModel : ViewModelBase
         NetworkStateChanged?.Invoke();
     }
 
-    private void OnSessionTurnResolved(ResolvedMatchTurn turn)
+    private void OnSessionTurnResolved(ResolvedTurn turn)
     {
         if (_stopped)
             return;
@@ -1666,7 +1544,7 @@ public sealed class BattleViewModel : ViewModelBase
         var session = _session;
         var playback = _playback;
         var cancellation = new CancellationTokenSource();
-        _turnCancellation = cancellation;
+        ReplaceTurnCancellation(cancellation);
         var token = cancellation.Token;
 
         try
@@ -1675,7 +1553,7 @@ public sealed class BattleViewModel : ViewModelBase
             RefreshWindow();
             while (!_stopped &&
                    ReferenceEquals(_session, session) &&
-                   ReferenceEquals(_turnCancellation, cancellation) &&
+                   ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) &&
                    _pendingNetworkTurns.TryDequeue(out var turn))
             {
                 _activeNetworkTurn = turn;
@@ -1683,7 +1561,7 @@ public sealed class BattleViewModel : ViewModelBase
                     turn.FrameSnapshots,
                     frame =>
                     {
-                        if (ReferenceEquals(_turnCancellation, cancellation) &&
+                        if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) &&
                             !token.IsCancellationRequested)
                         {
                             PublishSnapshot(frame);
@@ -1693,7 +1571,7 @@ public sealed class BattleViewModel : ViewModelBase
 
                 if (_stopped ||
                     !ReferenceEquals(_session, session) ||
-                    !ReferenceEquals(_turnCancellation, cancellation) ||
+                    !ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation) ||
                     token.IsCancellationRequested)
                 {
                     break;
@@ -1712,7 +1590,7 @@ public sealed class BattleViewModel : ViewModelBase
         catch (Exception error)
         {
             Trace.TraceError("Ошибка воспроизведения сетевого хода: {0}", error);
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Volatile.Read(ref _turnCancellation), cancellation))
             {
                 _turnError = "Ошибка воспроизведения хода.";
                 _turnErrorFromDisconnect = false;
@@ -1720,11 +1598,10 @@ public sealed class BattleViewModel : ViewModelBase
         }
         finally
         {
-            if (ReferenceEquals(_turnCancellation, cancellation))
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _turnCancellation, null, cancellation), cancellation))
             {
                 _activeNetworkTurn = null;
                 _isPlayingNetworkTurns = false;
-                _turnCancellation = null;
                 LoadPlayerOptions();
                 RefreshWindow();
             }
@@ -1754,7 +1631,6 @@ public sealed class BattleViewModel : ViewModelBase
         _activeNetworkTurn = null;
         _isPlayingNetworkTurns = false;
         CancelTurn();
-        IsPredictionOpen = false;
         _predictionContext = null;
         SelectAction(null);
         _playback = _createPlayback();
@@ -1764,6 +1640,7 @@ public sealed class BattleViewModel : ViewModelBase
         _networkDisconnectReason = null;
         _networkDisconnectTitle = null;
         _networkDisconnectDetail = null;
+        Volatile.Write(ref _isDisconnected, false);
         _submissionError = null;
         _matchFinishedSignaled = false;
         ClearBattleHistory();
@@ -1822,12 +1699,14 @@ public sealed class BattleViewModel : ViewModelBase
         if (_session.Snapshot.MatchStatus == MatchStatus.Finished)
             return _session.Snapshot;
 
-        for (var i = _pendingNetworkTurns.Count - 1; i >= 0; i--)
+        FrameSnapshot? lastFinished = null;
+        foreach (var pending in _pendingNetworkTurns)
         {
-            var candidate = _pendingNetworkTurns.ElementAt(i).FinalSnapshot;
-            if (candidate.MatchStatus == MatchStatus.Finished)
-                return candidate;
+            if (pending.FinalSnapshot.MatchStatus == MatchStatus.Finished)
+                lastFinished = pending.FinalSnapshot;
         }
+        if (lastFinished is not null)
+            return lastFinished;
 
         if (_activeNetworkTurn?.FinalSnapshot is { MatchStatus: MatchStatus.Finished } activeFinal)
             return activeFinal;
@@ -1837,7 +1716,7 @@ public sealed class BattleViewModel : ViewModelBase
 
     private void ApplyDisconnectStatus(string? rawReason, bool setTurnError)
     {
-        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(rawReason);
+        var (title, detail) = NetworkBattleSessionAdapter.FormatDisconnectStatus(_session.DisconnectKind, rawReason);
         _networkDisconnectTitle = title;
         _networkDisconnectDetail = detail;
         _networkDisconnectReason = string.IsNullOrWhiteSpace(detail) ? title : $"{title}. {detail}";
@@ -1851,6 +1730,7 @@ public sealed class BattleViewModel : ViewModelBase
             _turnError = null;
             _turnErrorFromDisconnect = false;
         }
+        Volatile.Write(ref _isDisconnected, true);
     }
 
     private bool ClearStaleDisconnectTurnError()
@@ -1885,7 +1765,7 @@ public sealed class BattleViewModel : ViewModelBase
             ? BattleParameters.DirectionPositions(
                 ActiveFighter.Facing == FacingDirection.Right,
                 InspectedAction.AllowedDirections)
-            : Array.Empty<DirectionPosition>();
+            : [];
 
     private void LoadPlayerOptions()
     {
@@ -1952,14 +1832,24 @@ public sealed class BattleViewModel : ViewModelBase
         previous.IsSelected = false;
         this.RaiseAndSetIfChanged(ref _inspectedAction, null, nameof(InspectedAction));
         this.RaisePropertyChanged(nameof(SelectedAction));
+        ResetDeckSelectionParameters();
+        this.RaisePropertyChanged(nameof(HasSelectedAction));
+        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+        RaiseParameterVisibilityChanged();
+    }
+
+    private void ResetDeckSelectionParameters()
+    {
         this.RaiseAndSetIfChanged(ref _selectedPosition, null, nameof(SelectedPosition));
         this.RaisePropertyChanged(nameof(SelectedDirection));
         this.RaisePropertyChanged(nameof(SelectedIntensity));
         this.RaiseAndSetIfChanged(ref _spatialSelection, null, nameof(SpatialSelection));
         this.RaiseAndSetIfChanged(ref _selectedDirectionPosition, null, nameof(SelectedDirectionPosition));
         this.RaiseAndSetIfChanged(ref _armCancel, false, nameof(ArmCancel));
-        this.RaisePropertyChanged(nameof(HasSelectedAction));
-        this.RaisePropertyChanged(nameof(CurrentActionLabel));
+    }
+
+    private void RaiseParameterVisibilityChanged()
+    {
         this.RaisePropertyChanged(nameof(ShowParameters));
         this.RaisePropertyChanged(nameof(ShowJump));
         this.RaisePropertyChanged(nameof(ShowDirection));
@@ -2055,143 +1945,5 @@ public sealed class BattleViewModel : ViewModelBase
             else if (parameter is null)
                 execute(null);
         }
-    }
-}
-
-public enum ActionGroupRole { Movement, Attack, Defense, Special }
-
-public sealed record ActionGroup(string Name, IReadOnlyList<ActionOption> Options, ActionGroupRole Role = ActionGroupRole.Movement)
-{
-    public bool IsAttack => Role == ActionGroupRole.Attack;
-    public bool IsDefense => Role == ActionGroupRole.Defense;
-    public bool IsSpecial => Role == ActionGroupRole.Special;
-}
-
-public sealed record MovementPosition(DirectionOption? Direction, IntensityOption? Intensity, bool PointsLeft = false)
-{
-    public string Name => Direction is null
-        ? BattleText.ClearStep
-        : $"{Direction.Name} · {Intensity!.Name}";
-
-    public bool IsNeutral => Direction is null;
-
-    public string MarkerKey => IsNeutral ? "neutral" : $"distance-{Intensity!.Level}";
-
-    public override string ToString() => Name;
-}
-
-public sealed record DirectionOption(string Name)
-{
-    public override string ToString() => Name;
-}
-
-public sealed record IntensityOption(string Name, int Level)
-{
-    public override string ToString() => Name;
-}
-
-public sealed record DirectionPosition(string Name, MoveDirection Direction, bool PointsLeft)
-{
-    public string MarkerKey => "distance-1";
-
-    public override string ToString() => Name;
-}
-
-public enum PickerKind { None, Distance, Jump, Direction, Di }
-
-public sealed class ActionOption(string key, string name, string? iconKey,
-    string description, string? unavailableReason = null,
-    string? frameDetails = null, string? resourceCost = null, PickerKind picker = PickerKind.None,
-    bool canArmCancel = false, bool implemented = true) : ReactiveObject
-{
-    private bool _isSelected;
-
-    internal AvailableChoice? CoreChoice { get; init; }
-
-    public IReadOnlyList<MoveDirection> AllowedDirections =>
-        CoreChoice?.AllowedDirections ?? Array.Empty<MoveDirection>();
-    public IReadOnlyList<MoveIntensity> AllowedIntensities =>
-        CoreChoice?.AllowedIntensities ?? Array.Empty<MoveIntensity>();
-
-    public string Key { get; } = key;
-    public string Name { get; } = name;
-    public string? IconKey { get; } = iconKey;
-    public bool ExpandCompactLabel => Key is "jump";
-    public bool NeedsWideTile => Key is "energy-wave" or "hold";
-
-    public string DisplayName => Key switch
-    {
-        "air-dash" => "Возд.\nрывок",
-        "air-strike" => "Возд.\nудар",
-        "air-block" => "Возд.\nблок",
-        "quick-strike" => "Быстрый\nудар",
-        "heavy-strike" => "Сильный\nудар",
-        "high-block" => "Верхний\nблок",
-        "low-block" => "Нижний\nблок",
-        "energy-wave" => "Энерго-\nволна",
-        _ => Name
-    };
-
-    public string MediumDisplayName => Key switch
-    {
-        "quick-strike" => "Быстр.\nудар",
-        "heavy-strike" => "Сильн.\nудар",
-        "high-block" => "Верх.\nблок",
-        "low-block" => "Ниж.\nблок",
-        _ => DisplayName
-    };
-
-    // Для 1080–1215 px плитки уже, чем в остальном medium-диапазоне:
-    // длинные однословные подписи не помещаются и переносятся по буквам.
-    public string NarrowMediumDisplayName => Key switch
-    {
-        "wait" => "Ожид.",
-        "dodge" => "Уклон.",
-        "sweep" => "Подс.",
-        "uppercut" => "Аппер.",
-        _ => MediumDisplayName
-    };
-
-    public string CompactDisplayName => Key switch
-    {
-        "jump" => "Прыж.",
-        "air-dash" => "Возд.\nрывок",
-        "wait" => "Ждать",
-        "quick-strike" => "Быстр.\nудар",
-        "heavy-strike" => "Сильн.\nудар",
-        "sweep" => "Подс.",
-        "uppercut" => "Аппер.",
-        "air-strike" => "Возд.\nудар",
-        "high-block" => "Верх.\nблок",
-        "low-block" => "Ниж.\nблок",
-        "air-block" => "Возд.\nблок",
-        "dodge" => "Уклон",
-        "energy-wave" => "Энерго-\nволна",
-        _ => DisplayName
-    };
-    public bool HasIcon => IconKey is not null;
-    public string Description { get; } = description;
-    public bool IsImplemented { get; } = implemented;
-    public bool IsAvailable => IsImplemented && UnavailableReason is null;
-    public string? AvailabilityText =>
-        UnavailableReason ??
-        (!IsImplemented ? "Действие пока не реализовано." : null);
-    public string? UnavailableReason { get; } = unavailableReason;
-    public string? TooltipParameters => UsesMovementParameters ? BattleText.StepParameters : null;
-    public string? FrameDetails { get; } = frameDetails;
-    public string? ResourceCost { get; } = resourceCost;
-    public bool HasFrameDetails => !string.IsNullOrWhiteSpace(FrameDetails);
-    public bool HasResourceCost => !string.IsNullOrWhiteSpace(ResourceCost);
-    public string Tooltip => string.Join("\n",
-        new[] { Name, Description, TooltipParameters, FrameDetails, ResourceCost, AvailabilityText }
-            .Where(line => !string.IsNullOrWhiteSpace(line)));
-    public PickerKind Picker { get; } = picker;
-    public bool UsesMovementParameters => Picker == PickerKind.Distance;
-    public bool CanArmCancel { get; } = canArmCancel;
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        internal set => this.RaiseAndSetIfChanged(ref _isSelected, value);
     }
 }

@@ -1,6 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -12,77 +12,60 @@ namespace Kageyomi.Core.Multiplayer
    /// Клиент LAN-матча (Player2). Принимает авторитетные кадры, события и состояния от хоста,
    /// сохраняя идентичную историю MatchRecord и предоставляя копию публичного состояния для Predict.
    /// </summary>
-   public sealed class LanMatchClient : INetworkMatchSession
+   public class LanMatchClient : INetworkMatchSession
    {
       private readonly IGameSimulator _simulator;
-      private readonly IActionCatalog _catalog;
-      private readonly object _sync = new();
-      private readonly SemaphoreSlim _sendLock = new(1, 1);
-      private readonly List<DecisionLogEntry> _decisionLog = new();
-      private readonly List<FrameSnapshot> _recordedSnapshots = new();
-      private readonly List<CombatEvent> _recordedEvents = new();
+      private readonly LanSessionCore _core;
 
-      private readonly AsyncLocal<bool> _inReceiveLoop = new();
-      private TcpClient? _client;
-      private NetworkStream? _stream;
-      private CancellationTokenSource? _sessionCts;
-      private Task? _receiveLoop;
-      private TaskCompletionSource? _disconnect;
-      private string? _disconnectReason;
-
-      private NetworkSessionStatus _status = NetworkSessionStatus.Idle;
-      private GameState? _initialState;
-      private GameState? _state;
-      private FrameSnapshot? _currentSnapshot;
       private bool _hasSubmittedLocalChoice;
       private bool _isOpponentReady;
-      private bool _localRematchRequested;
-      private bool _opponentRematchRequested;
-      private bool _disposed;
       private string _hostPlayerName = string.Empty;
-      private string? _lastError;
 
       public LanMatchClient(
           string clientPlayerName,
           IGameSimulator? simulator = null,
           IActionCatalog? catalog = null)
       {
-         ClientPlayerName = NormalizeName(clientPlayerName, "Игрок 2");
-         _catalog = catalog ?? new DefaultActionCatalog();
-         _simulator = simulator ?? new SimulationEngine(_catalog);
+         ClientPlayerName = LanSessionCore.NormalizeName(clientPlayerName, "Игрок 2");
+         var resolvedCatalog = catalog ?? new DefaultActionCatalog();
+         _simulator = simulator ?? new SimulationEngine(resolvedCatalog);
+         _core = new LanSessionCore(resolvedCatalog);
       }
+
+      internal TcpClient? TransportClient => _core.Client;
 
       public NetworkSessionRole Role => NetworkSessionRole.Client;
       public PlayerId LocalPlayerId => PlayerId.Player2;
       public string ClientPlayerName { get; }
 
-      public string HostPlayerName { get { lock (_sync) return _hostPlayerName; } }
-      public NetworkSessionStatus Status { get { lock (_sync) return _status; } }
-      public FrameSnapshot? CurrentSnapshot { get { lock (_sync) return _currentSnapshot; } }
-      public DecisionWindow? CurrentWindow { get { lock (_sync) return _currentSnapshot?.ActiveDecisionWindow; } }
-      public bool IsFinished { get { lock (_sync) return _status == NetworkSessionStatus.Finished; } }
-      public string? LastError { get { lock (_sync) return _lastError; } }
+      public string HostPlayerName { get { lock (_core.Sync) return _hostPlayerName; } }
+      public NetworkSessionStatus Status { get { lock (_core.Sync) return _core.Status; } }
+      public FrameSnapshot? CurrentSnapshot { get { lock (_core.Sync) return _core.CurrentSnapshot; } }
+      public DecisionWindow? CurrentWindow { get { lock (_core.Sync) return _core.CurrentSnapshot?.ActiveDecisionWindow; } }
+      public bool IsFinished { get { lock (_core.Sync) return _core.Status == NetworkSessionStatus.Finished; } }
+      public string? LastError { get { lock (_core.Sync) return _core.LastError; } }
+      public DisconnectKind DisconnectKind { get { lock (_core.Sync) return _core.DisconnectKind; } }
 
       public bool IsAwaitingLocalChoice
       {
          get
          {
-            lock (_sync)
+            lock (_core.Sync)
             {
-               return _status == NetworkSessionStatus.InMatch &&
-                      _currentSnapshot?.ActiveDecisionWindow?.RequiresPlayer(LocalPlayerId) == true &&
+               return _core.Status == NetworkSessionStatus.InMatch &&
+                      _core.CurrentSnapshot?.ActiveDecisionWindow?.RequiresPlayer(LocalPlayerId) == true &&
                       !_hasSubmittedLocalChoice;
             }
          }
       }
 
-      public bool HasSubmittedLocalChoice { get { lock (_sync) return _hasSubmittedLocalChoice; } }
-      public bool IsOpponentReady { get { lock (_sync) return _isOpponentReady; } }
-      public bool LocalRematchRequested { get { lock (_sync) return _localRematchRequested; } }
-      public bool OpponentRematchRequested { get { lock (_sync) return _opponentRematchRequested; } }
+      public bool HasSubmittedLocalChoice { get { lock (_core.Sync) return _hasSubmittedLocalChoice; } }
+      public bool IsOpponentReady { get { lock (_core.Sync) return _isOpponentReady; } }
+      public bool LocalRematchRequested { get { lock (_core.Sync) return _core.LocalRematchRequested; } }
+      public bool OpponentRematchRequested { get { lock (_core.Sync) return _core.OpponentRematchRequested; } }
 
       public event Action? StateChanged;
-      public event Action<NetworkResolvedTurn>? TurnResolved;
+      public event Action<ResolvedTurn>? TurnResolved;
       public event Action<string>? ChoiceRejected;
       public event Action? MatchReset;
       public event Action<string>? Disconnected;
@@ -93,11 +76,11 @@ namespace Kageyomi.Core.Multiplayer
       public async Task ConnectAsync(
           string ipAddress,
           int port,
-          CancellationToken cancellationToken = default,
           TimeSpan? connectTimeout = null,
           TimeSpan? handshakeTimeout = null,
           int protocolVersionOverride = NetworkProtocolConstants.ProtocolVersion,
-          string? rulesetVersionOverride = null)
+          string? rulesetVersionOverride = null,
+          CancellationToken cancellationToken = default)
       {
          if (port is < 1 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port), "Порт должен быть в диапазоне 1..65535.");
@@ -109,26 +92,27 @@ namespace Kageyomi.Core.Multiplayer
          var sessionCts = new CancellationTokenSource();
          bool receiveLoopStarted = false;
 
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_disposed)
+            if (_core.Disposed)
             {
                client.Dispose();
                sessionCts.Dispose();
                throw new ObjectDisposedException(nameof(LanMatchClient));
             }
 
-            if (_status != NetworkSessionStatus.Idle)
+            if (_core.Status != NetworkSessionStatus.Idle)
             {
                client.Dispose();
                sessionCts.Dispose();
                throw new InvalidOperationException("Подключение уже выполняется или сессия уже использована.");
             }
 
-            _status = NetworkSessionStatus.Connecting;
-            _lastError = null;
-            _client = client;
-            _sessionCts = sessionCts;
+            _core.Status = NetworkSessionStatus.Connecting;
+            _core.LastError = null;
+            _core.DisconnectKind = DisconnectKind.None;
+            _core.Client = client;
+            _core.SessionCts = sessionCts;
          }
          StateChanged?.Invoke();
 
@@ -142,13 +126,13 @@ namespace Kageyomi.Core.Multiplayer
             await client.ConnectAsync(address, port, connectCts.Token).ConfigureAwait(false);
             var stream = client.GetStream();
 
-            lock (_sync)
+            lock (_core.Sync)
             {
-               if (_disposed || _status != NetworkSessionStatus.Connecting || !ReferenceEquals(_sessionCts, sessionCts))
+               if (_core.Disposed || _core.Status != NetworkSessionStatus.Connecting || !ReferenceEquals(_core.SessionCts, sessionCts))
                   throw new OperationCanceledException("Подключение было отменено.");
 
-               _stream = stream;
-               _status = NetworkSessionStatus.Handshaking;
+               _core.Stream = stream;
+               _core.Status = NetworkSessionStatus.Handshaking;
             }
             StateChanged?.Invoke();
 
@@ -166,13 +150,10 @@ namespace Kageyomi.Core.Multiplayer
                    ClientPlayerName)
             };
 
-            await TcpMessageFramer.WriteMessageAsync(stream, hello, _sendLock, hsCts.Token).ConfigureAwait(false);
+            await _core.SendAsync(stream, hello, hsCts.Token).ConfigureAwait(false);
 
-            var response = await TcpMessageFramer.ReadMessageAsync(stream, hsCts.Token).ConfigureAwait(false);
-            if (response is null)
-               throw new EndOfStreamException("Хост закрыл соединение во время рукопожатия.");
-
-            if (response.Type == NetworkMessageType.HelloRejected)
+                var response = await _core.ReadAsync(stream, hsCts.Token).ConfigureAwait(false) ?? throw new EndOfStreamException("Хост закрыл соединение во время рукопожатия.");
+                if (response.Type == NetworkMessageType.HelloRejected)
                throw new InvalidOperationException(response.HelloRejected?.Reason ?? "Хост отклонил подключение.");
 
             if (response.Type != NetworkMessageType.HelloAccepted || response.HelloAccepted is null)
@@ -185,27 +166,27 @@ namespace Kageyomi.Core.Multiplayer
                throw new InvalidOperationException("Несовместимая версия протокола или правил хоста.");
             }
 
-            var initialState = NetworkMapper.ToDomain(accepted.InitialState, _catalog);
-            var initialSnapshot = NetworkMapper.ToDomain(accepted.InitialSnapshot, _catalog);
+            var initialState = NetworkMapper.ToDomain(accepted.InitialState);
+            var initialSnapshot = NetworkMapper.Required(accepted.InitialSnapshot, nameof(HelloAcceptedPayload.InitialSnapshot));
 
-            lock (_sync)
+            lock (_core.Sync)
             {
-               if (_disposed || _status != NetworkSessionStatus.Handshaking || !ReferenceEquals(_sessionCts, sessionCts))
+               if (_core.Disposed || _core.Status != NetworkSessionStatus.Handshaking || !ReferenceEquals(_core.SessionCts, sessionCts))
                   throw new OperationCanceledException("Подключение было отменено во время рукопожатия.");
 
                _hostPlayerName = accepted.HostPlayerName;
-               _initialState = initialState.Clone();
-               _state = initialState;
-               _currentSnapshot = initialSnapshot;
-               _decisionLog.Clear();
-               _recordedSnapshots.Clear();
-               _recordedEvents.Clear();
                _hasSubmittedLocalChoice = false;
                _isOpponentReady = false;
-               _localRematchRequested = false;
-               _opponentRematchRequested = false;
-               _status = NetworkSessionStatus.InMatch;
-               _receiveLoop = Task.Run(() => ReceiveLoopAsync(stream, sessionCts));
+               _core.InitializeMatchStateLocked(initialState, initialSnapshot);
+
+               _core.ReceiveLoop = Task.Run(() => _core.RunReceiveLoopAsync(
+                   stream,
+                   sessionCts,
+                   "Хост отключился.",
+                   "Хост закрыл матч.",
+                   HandleMessageAsync,
+                   () => StateChanged?.Invoke(),
+                   (st, rsn, kind, src, aborted) => TerminateSessionAsync(st, rsn, kind, src, aborted)), CancellationToken.None);
                receiveLoopStarted = true;
             }
 
@@ -213,19 +194,19 @@ namespace Kageyomi.Core.Multiplayer
          }
          catch (OperationCanceledException)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.", DisconnectKind.CancelledBeforeStart).ConfigureAwait(false);
             throw;
          }
          catch (Exception ex) when (ex is ObjectDisposedException or IOException &&
              (cancellationToken.IsCancellationRequested || sessionCts.IsCancellationRequested))
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Подключение отменено или истекло время ожидания.", DisconnectKind.CancelledBeforeStart).ConfigureAwait(false);
             var token = cancellationToken.IsCancellationRequested ? cancellationToken : sessionCts.Token;
             throw new OperationCanceledException("Подключение отменено или истекло время ожидания.", ex, token);
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message, DisconnectKind.TransportError).ConfigureAwait(false);
             throw;
          }
          finally
@@ -238,30 +219,8 @@ namespace Kageyomi.Core.Multiplayer
          }
       }
 
-      public GameState? GetPublicStateCopy()
-      {
-         lock (_sync)
-            return _state?.Clone();
-      }
-
-      public MatchRecord? GetMatchRecordCopy()
-      {
-         lock (_sync)
-         {
-            if (_initialState is null || _state is null)
-               return null;
-
-            return new MatchRecord
-            {
-               RulesetVersion = NetworkProtocolConstants.RulesetVersion,
-               InitialState = _initialState.Clone(),
-               DecisionLog = _decisionLog.ToArray(),
-               FrameSnapshots = _recordedSnapshots.ToArray(),
-               CombatEvents = _recordedEvents.ToArray(),
-               Outcome = _state.Outcome
-            };
-         }
-      }
+      public GameState? GetPublicStateCopy() => _core.GetPublicStateCopy();
+      public MatchRecord? GetMatchRecordCopy() => _core.GetMatchRecordCopy();
 
       public async Task<ValidationResult> SubmitLocalChoiceAsync(
           int turnIndex,
@@ -272,9 +231,9 @@ namespace Kageyomi.Core.Multiplayer
          ArgumentNullException.ThrowIfNull(choice);
 
          NetworkStream? stream;
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_status != NetworkSessionStatus.InMatch || _state is null || _currentSnapshot?.ActiveDecisionWindow is not { } window)
+            if (_core.Status != NetworkSessionStatus.InMatch || _core.State is null || _core.CurrentSnapshot?.ActiveDecisionWindow is not { } window)
                return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, "Матч не активен.");
 
             if (window.TurnIndex != turnIndex || window.FrameIndex != frameIndex)
@@ -283,12 +242,12 @@ namespace Kageyomi.Core.Multiplayer
             if (!window.RequiresPlayer(LocalPlayerId) || _hasSubmittedLocalChoice)
                return ValidationResult.Fail(UnavailableReason.NotInDecisionWindow, "Выбор клиента сейчас не требуется.");
 
-            var validation = _simulator.ValidateChoice(_state, LocalPlayerId, choice);
+            var validation = _simulator.ValidateChoice(_core.State, LocalPlayerId, choice);
             if (!validation.IsValid)
                return validation;
 
             _hasSubmittedLocalChoice = true;
-            stream = _stream;
+            stream = _core.Stream;
          }
 
          if (stream is null)
@@ -302,13 +261,13 @@ namespace Kageyomi.Core.Multiplayer
 
          try
          {
-            await TcpMessageFramer.WriteMessageAsync(stream, msg, _sendLock, cancellationToken).ConfigureAwait(false);
+            await _core.SendAsync(stream, msg, cancellationToken).ConfigureAwait(false);
             StateChanged?.Invoke();
             return ValidationResult.Ok();
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка отправки команды: {ex.Message}").ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Ошибка отправки команды: {ex.Message}", DisconnectKind.TransportError).ConfigureAwait(false);
             return ValidationResult.Fail(UnavailableReason.InvalidParameters, ex.Message);
          }
       }
@@ -316,252 +275,93 @@ namespace Kageyomi.Core.Multiplayer
       public async Task RequestRematchAsync(CancellationToken cancellationToken = default)
       {
          NetworkStream? stream;
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_status != NetworkSessionStatus.Finished || _stream is null)
+            if (_core.Status != NetworkSessionStatus.Finished || _core.Stream is null)
                return;
 
-            _localRematchRequested = true;
-            stream = _stream;
+            _core.LocalRematchRequested = true;
+            stream = _core.Stream;
          }
 
          try
          {
-            await TcpMessageFramer.WriteMessageAsync(
-                stream,
-                new NetworkEnvelope { Type = NetworkMessageType.RematchRequest },
-                _sendLock,
-                cancellationToken).ConfigureAwait(false);
+            await _core.SendAsync(stream, new NetworkEnvelope { Type = NetworkMessageType.RematchRequest }, cancellationToken)
+                .ConfigureAwait(false);
             StateChanged?.Invoke();
          }
          catch (Exception ex)
          {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
+            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message, DisconnectKind.TransportError).ConfigureAwait(false);
          }
       }
 
-      public async Task DeclineRematchAsync(CancellationToken cancellationToken = default)
-      {
-         NetworkStream? stream;
-         lock (_sync)
-         {
-            if (_status != NetworkSessionStatus.Finished || _stream is null)
-               return;
-
-            _localRematchRequested = false;
-            _opponentRematchRequested = false;
-            stream = _stream;
-         }
-
-         try
-         {
-            await TcpMessageFramer.WriteMessageAsync(
-                stream,
-                new NetworkEnvelope { Type = NetworkMessageType.RematchDeclined },
-                _sendLock,
-                cancellationToken).ConfigureAwait(false);
-            StateChanged?.Invoke();
-         }
-         catch (Exception ex)
-         {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, ex.Message).ConfigureAwait(false);
-         }
-      }
+      public Task DeclineRematchAsync(CancellationToken cancellationToken = default) =>
+          _core.DeclineRematchAsync(
+              () => StateChanged?.Invoke(),
+              (st, rsn, kind) => TerminateSessionAsync(st, rsn, kind),
+              cancellationToken);
 
       public Task DisconnectAsync(string? reason = null) =>
-          DisconnectAsync(reason, SendDisconnectAsync);
+          DisconnectAsync(reason, (stream, r) => _core.SendDisconnectAsync(stream, r, "Клиент завершил сессию."));
 
-      internal Task DisconnectAsync(string? reason, Func<NetworkStream, string?, Task> send)
+      internal Task DisconnectAsync(string? reason, Func<NetworkStream, string?, Task> send) =>
+          _core.DisconnectAsync(
+              reason,
+              send,
+              cancelDuringHandshake: true,
+              (st, rsn, kind, closing) => TerminateSessionAsync(st, rsn, kind, closing: closing));
+
+      public ValueTask DisposeAsync()
       {
-         NetworkStream? stream;
-         CancellationTokenSource? sessionCts;
-         TaskCompletionSource completion;
-         lock (_sync)
-         {
-            // Не ждём собственное завершение из обработчика события или цикла чтения.
-            if (_status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
-               return Task.CompletedTask;
-            if (_disconnect is not null)
-               return _inReceiveLoop.Value ? Task.CompletedTask : _disconnect.Task;
-
-            // Во время рукопожатия не отправляем Disconnect по сети и сразу отменяем ожидание,
-            // чтобы ConnectAsync завершился OperationCanceledException, а не ObjectDisposedException.
-            // В InMatch/Finished не отменяем sessionCts досрочно, чтобы не потерять первый исход чтения.
-            bool inHandshake = _status is NetworkSessionStatus.Connecting or NetworkSessionStatus.Handshaking;
-            stream = inHandshake ? null : _stream;
-            sessionCts = inHandshake ? _sessionCts : null;
-            _disconnectReason = reason ?? "Сессия завершена.";
-            completion = _disconnect = new(TaskCreationOptions.RunContinuationsAsynchronously);
-         }
-
-         try { sessionCts?.Cancel(); } catch (ObjectDisposedException) { }
-         return DisconnectCoreAsync(stream, reason, completion, send);
+         GC.SuppressFinalize(this);
+         return _core.DisposeAsync(reason => DisconnectAsync(reason));
       }
 
-      private async Task SendDisconnectAsync(NetworkStream stream, string? reason)
+      private Task HandleMessageAsync(NetworkStream stream, NetworkEnvelope envelope, CancellationToken token)
       {
-         using var sendCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-         await TcpMessageFramer.WriteMessageAsync(
-             stream,
-             new NetworkEnvelope
-             {
-                Type = NetworkMessageType.Disconnect,
-                Disconnect = new DisconnectPayload(reason ?? "Клиент завершил сессию.")
-             },
-             _sendLock,
-             sendCts.Token).ConfigureAwait(false);
-      }
+         switch (envelope.Type)
+         {
+            case NetworkMessageType.OpponentReady when envelope.OpponentReady is not null:
+               HandleOpponentReady(envelope.OpponentReady);
+               break;
 
-      private async Task DisconnectCoreAsync(NetworkStream? stream, string? reason, TaskCompletionSource completion,
-          Func<NetworkStream, string?, Task> send)
-      {
-         var outcome = NetworkSessionStatus.Disconnected;
-         try
-         {
-            if (stream is not null)
-               await send(stream, reason).ConfigureAwait(false);
-         }
-         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException ||
-             IsTransportAbort(ex))
-         {
-            // Уведомить уже отключившегося участника невозможно.
-         }
-         catch (Exception ex)
-         {
-            outcome = NetworkSessionStatus.Faulted;
-            reason = ex.Message;
+            case NetworkMessageType.ChoiceAccepted:
+               StateChanged?.Invoke();
+               break;
+
+            case NetworkMessageType.ChoiceRejected when envelope.ChoiceRejected is not null:
+               HandleChoiceRejected(envelope.ChoiceRejected);
+               break;
+
+            case NetworkMessageType.TurnResolved when envelope.TurnResolved is not null:
+               HandleTurnResolved(envelope.TurnResolved);
+               break;
+
+            case NetworkMessageType.RematchRequest:
+               lock (_core.Sync)
+                  _core.OpponentRematchRequested = true;
+               StateChanged?.Invoke();
+               break;
+
+            case NetworkMessageType.RematchStarted when envelope.RematchStarted is not null:
+               HandleRematchStarted(envelope.RematchStarted);
+               break;
          }
 
-         try
-         {
-            await TerminateSessionAsync(outcome, reason ?? "Сессия завершена.", closing: completion).ConfigureAwait(false);
-         }
-         finally
-         {
-            completion.TrySetResult();
-         }
-      }
-
-      private static bool IsTransportAbort(Exception error) =>
-          error is IOException { InnerException: SocketException
-              { SocketErrorCode: SocketError.ConnectionAborted or SocketError.ConnectionReset } };
-
-      public async ValueTask DisposeAsync()
-      {
-         lock (_sync)
-         {
-            if (_disposed) return;
-            _disposed = true;
-         }
-
-         await DisconnectAsync("Сессия закрыта.").ConfigureAwait(false);
-
-         Task? receiveLoop;
-         lock (_sync)
-            receiveLoop = _receiveLoop;
-
-         if (!_inReceiveLoop.Value && receiveLoop is not null)
-         {
-            try { await receiveLoop.ConfigureAwait(false); } catch { }
-         }
-
-         _sendLock.Dispose();
-      }
-
-      private async Task ReceiveLoopAsync(NetworkStream stream, CancellationTokenSource sessionCts)
-      {
-         _inReceiveLoop.Value = true;
-         var token = sessionCts.Token;
-
-         try
-         {
-            while (!token.IsCancellationRequested)
-            {
-               NetworkEnvelope? envelope;
-               try
-               {
-                  envelope = await TcpMessageFramer.ReadMessageAsync(stream, token).ConfigureAwait(false);
-               }
-               catch (IOException ex) when (IsTransportAbort(ex))
-               {
-                  await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}",
-                      source: stream, abortedRead: true).ConfigureAwait(false);
-                  return;
-               }
-               if (envelope is null)
-               {
-                  await TerminateSessionAsync(NetworkSessionStatus.Disconnected, "Хост отключился.", source: stream).ConfigureAwait(false);
-                  return;
-               }
-
-               switch (envelope.Type)
-               {
-                  case NetworkMessageType.OpponentReady when envelope.OpponentReady is not null:
-                     HandleOpponentReady(envelope.OpponentReady);
-                     break;
-
-                  case NetworkMessageType.ChoiceAccepted:
-                     StateChanged?.Invoke();
-                     break;
-
-                  case NetworkMessageType.ChoiceRejected when envelope.ChoiceRejected is not null:
-                     HandleChoiceRejected(envelope.ChoiceRejected);
-                     break;
-
-                  case NetworkMessageType.TurnResolved when envelope.TurnResolved is not null:
-                     HandleTurnResolved(envelope.TurnResolved);
-                     break;
-
-                  case NetworkMessageType.RematchRequest:
-                     lock (_sync)
-                        _opponentRematchRequested = true;
-                     StateChanged?.Invoke();
-                     break;
-
-                  case NetworkMessageType.RematchDeclined:
-                     lock (_sync)
-                     {
-                        _localRematchRequested = false;
-                        _opponentRematchRequested = false;
-                     }
-                     StateChanged?.Invoke();
-                     break;
-
-                  case NetworkMessageType.RematchStarted when envelope.RematchStarted is not null:
-                     HandleRematchStarted(envelope.RematchStarted);
-                     break;
-
-                  case NetworkMessageType.Disconnect:
-                     await TerminateSessionAsync(
-                         NetworkSessionStatus.Disconnected,
-                         envelope.Disconnect?.Reason ?? "Хост закрыл матч.", source: stream).ConfigureAwait(false);
-                     return;
-               }
-            }
-         }
-         catch (OperationCanceledException) when (token.IsCancellationRequested)
-         {
-         }
-         catch (Exception ex)
-         {
-            await TerminateSessionAsync(NetworkSessionStatus.Faulted, $"Сетевая ошибка: {ex.Message}", source: stream).ConfigureAwait(false);
-         }
-         finally
-         {
-            sessionCts.Dispose();
-         }
+         return Task.CompletedTask;
       }
 
       private void HandleOpponentReady(OpponentReadyPayload payload)
       {
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_currentSnapshot?.ActiveDecisionWindow is { } window &&
-                window.TurnIndex == payload.TurnIndex &&
-                window.FrameIndex == payload.FrameIndex)
-            {
-               _isOpponentReady = true;
-            }
+            if (_core.CurrentSnapshot?.ActiveDecisionWindow is not { } window ||
+                window.TurnIndex != payload.TurnIndex ||
+                window.FrameIndex != payload.FrameIndex)
+               return;
+
+            _isOpponentReady = true;
          }
 
          StateChanged?.Invoke();
@@ -569,14 +369,12 @@ namespace Kageyomi.Core.Multiplayer
 
       private void HandleChoiceRejected(ChoiceRejectedPayload payload)
       {
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_currentSnapshot?.ActiveDecisionWindow is { } window &&
+            if (_core.CurrentSnapshot?.ActiveDecisionWindow is { } window &&
                 window.TurnIndex == payload.TurnIndex &&
                 window.FrameIndex == payload.FrameIndex)
-            {
                _hasSubmittedLocalChoice = false;
-            }
          }
 
          ChoiceRejected?.Invoke(payload.ErrorMessage);
@@ -585,14 +383,21 @@ namespace Kageyomi.Core.Multiplayer
 
       internal void HandleTurnResolved(TurnResolvedPayload payload)
       {
-         var resolvedWindow = NetworkMapper.ToDomain(payload.ResolvedWindow, _catalog);
-         var appliedChoices = payload.AppliedChoices.Select(NetworkMapper.ToDomain).ToArray();
-         var snapshots = payload.FrameSnapshots.Select(s => NetworkMapper.ToDomain(s, _catalog)).ToArray();
-         var events = payload.CombatEvents.Select(NetworkMapper.ToDomain).ToArray();
-         var resultState = NetworkMapper.ToDomain(payload.ResultState, _catalog);
-         var outcome = NetworkMapper.ToDomain(payload.Outcome);
+         NetworkMapper.Required(payload, nameof(TurnResolvedPayload));
+         if (payload.FrameSnapshots is null || payload.FrameSnapshots.Count == 0)
+            throw new InvalidDataException("Получен пустой TurnResolved без кадров.");
+         NetworkMapper.Required(payload.AppliedChoices, nameof(TurnResolvedPayload.AppliedChoices));
+         NetworkMapper.Required(payload.CombatEvents, nameof(TurnResolvedPayload.CombatEvents));
+         NetworkMapper.Defined(payload.StopReason, nameof(TurnResolvedPayload.StopReason));
 
-         var resolved = new NetworkResolvedTurn(
+         var resolvedWindow = NetworkMapper.Required(payload.ResolvedWindow, nameof(TurnResolvedPayload.ResolvedWindow));
+         var appliedChoices = payload.AppliedChoices.Select(NetworkMapper.ToDomain).ToArray();
+         var snapshots = payload.FrameSnapshots.ToArray();
+         var events = payload.CombatEvents.ToArray();
+         var resultState = NetworkMapper.ToDomain(payload.ResultState);
+         var outcome = NetworkMapper.Required(payload.Outcome, nameof(TurnResolvedPayload.Outcome));
+
+         var resolved = new ResolvedTurn(
              resolvedWindow,
              appliedChoices,
              snapshots,
@@ -601,24 +406,14 @@ namespace Kageyomi.Core.Multiplayer
              outcome);
 
          bool shouldNotify = false;
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_disposed || _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
+            if (_core.Disposed || _core.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
                return;
 
-            _state = resultState;
-            _currentSnapshot = resolved.FinalSnapshot;
             _hasSubmittedLocalChoice = false;
             _isOpponentReady = false;
-
-            foreach (var c in appliedChoices)
-               _decisionLog.Add(new DecisionLogEntry(resolvedWindow.TurnIndex, resolvedWindow.FrameIndex, c.PlayerId, c.Choice));
-            _recordedSnapshots.AddRange(snapshots);
-            _recordedEvents.AddRange(events);
-
-            if (resultState.MatchStatus == MatchStatus.Finished)
-               _status = NetworkSessionStatus.Finished;
-
+            _core.RecordResolvedTurnLocked(resolved, resultState);
             shouldNotify = true;
          }
 
@@ -631,27 +426,19 @@ namespace Kageyomi.Core.Multiplayer
 
       internal void HandleRematchStarted(RematchStartedPayload payload)
       {
-         var initialState = NetworkMapper.ToDomain(payload.InitialState, _catalog);
-         var initialSnapshot = NetworkMapper.ToDomain(payload.InitialSnapshot, _catalog);
+         NetworkMapper.Required(payload, nameof(RematchStartedPayload));
+         var initialState = NetworkMapper.ToDomain(payload.InitialState);
+         var initialSnapshot = NetworkMapper.Required(payload.InitialSnapshot, nameof(RematchStartedPayload.InitialSnapshot));
 
          bool shouldNotify = false;
-         lock (_sync)
+         lock (_core.Sync)
          {
-            if (_disposed || _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
+            if (_core.Disposed || _core.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
                return;
 
-            _initialState = initialState.Clone();
-            _state = initialState;
-            _currentSnapshot = initialSnapshot;
-            _decisionLog.Clear();
-            _recordedSnapshots.Clear();
-            _recordedEvents.Clear();
             _hasSubmittedLocalChoice = false;
             _isOpponentReady = false;
-            _localRematchRequested = false;
-            _opponentRematchRequested = false;
-            _status = NetworkSessionStatus.InMatch;
-
+            _core.InitializeMatchStateLocked(initialState, initialSnapshot);
             shouldNotify = true;
          }
 
@@ -662,67 +449,32 @@ namespace Kageyomi.Core.Multiplayer
          }
       }
 
-      private async Task TerminateSessionAsync(NetworkSessionStatus status, string reason,
-          NetworkStream? source = null, bool abortedRead = false, TaskCompletionSource? closing = null)
-      {
-         TcpClient? client;
-         CancellationTokenSource? cts;
-         Task? receiveLoop;
-         bool notify;
-
-         lock (_sync)
-         {
-            if ((closing is not null && closing != _disconnect) ||
-                (source is not null && source != _stream))
-               return;
-
-            // Выбираем исход под тем же lock, что и запрос отключения.
-            if (abortedRead && _disconnectReason is not null)
-            {
-               status = NetworkSessionStatus.Disconnected;
-               reason = _disconnectReason;
-            }
-
-            bool alreadyTerminated = _status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted;
-            notify = !alreadyTerminated;
-            if (!alreadyTerminated)
-            {
-               _status = status;
-               _lastError = status == NetworkSessionStatus.Faulted ? reason : null;
-            }
-            _hasSubmittedLocalChoice = false;
-            _isOpponentReady = false;
-
-            client = _client;
-            _client = null;
-            _stream = null;
-            cts = _sessionCts;
-            _sessionCts = null;
-            receiveLoop = _receiveLoop;
-         }
-
-         try { cts?.Cancel(); } catch (ObjectDisposedException) { }
-         try { client?.Dispose(); } catch { }
-
-         if (!_inReceiveLoop.Value && receiveLoop is not null)
-         {
-            try { await receiveLoop.ConfigureAwait(false); } catch { }
-         }
-
-         if (notify)
-         {
-            Disconnected?.Invoke(reason);
-            StateChanged?.Invoke();
-         }
-      }
+      private Task TerminateSessionAsync(
+          NetworkSessionStatus status,
+          string reason,
+          DisconnectKind kind = DisconnectKind.SessionClosed,
+          NetworkStream? source = null,
+          bool abortedRead = false,
+          TaskCompletionSource? closing = null) =>
+          _core.TerminateSessionAsync(
+              status,
+              reason,
+              onResetLocked: () =>
+              {
+                 _hasSubmittedLocalChoice = false;
+                 _isOpponentReady = false;
+              },
+              detachExtraLocked: null,
+              msg => Disconnected?.Invoke(msg),
+              () => StateChanged?.Invoke(),
+              kind,
+              source,
+              abortedRead,
+              closing);
 
       private static bool TryParseAddress(string input, out IPAddress address)
       {
-         address = IPAddress.Loopback;
-         if (string.IsNullOrWhiteSpace(input))
-            return false;
-
-         string trimmed = input.Trim();
+         var trimmed = (input ?? string.Empty).Trim();
          if (string.Equals(trimmed, "localhost", StringComparison.OrdinalIgnoreCase))
          {
             address = IPAddress.Loopback;
@@ -730,12 +482,6 @@ namespace Kageyomi.Core.Multiplayer
          }
 
          return IPAddress.TryParse(trimmed, out address!);
-      }
-
-      private static string NormalizeName(string? name, string fallback)
-      {
-         string trimmed = (name ?? string.Empty).Trim();
-         return string.IsNullOrEmpty(trimmed) ? fallback : trimmed;
       }
    }
 }

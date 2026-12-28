@@ -8,15 +8,13 @@ namespace Kageyomi.App.ViewModels;
 /// Состояние экрана подготовки локального матча и свободной тренировки.
 /// Имена сохраняются между открытиями экрана и переходят в HUD и результаты.
 /// </summary>
-public sealed class MatchSetupViewModel : ViewModelBase
+public class MatchSetupViewModel(MatchMode mode) : ReactiveObject
 {
-    private MatchMode _mode;
+    private MatchMode _mode = mode;
     private string _playerOneName = BattleText.PlayerOne;
     private string _playerTwoName = BattleText.PlayerTwo;
 
     public MatchSetupViewModel() : this(MatchMode.Local) { }
-
-    public MatchSetupViewModel(MatchMode mode) => _mode = mode;
 
     public MatchMode Mode
     {

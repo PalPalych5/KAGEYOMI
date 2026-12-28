@@ -28,7 +28,7 @@ internal static class ContactEffectRenderer
     // Hit: большая часть капель продолжает движение атаки, несколько
     // мелких разлетаются обратно. Ни одна частица не является длинным лучом.
     private static readonly SparkSpec[] HitSparks =
-    {
+    [
         new(-.12, .68, .100, .048, 0, 1, true),
         new(-.54, .79, .085, .039, 0, 1, false),
         new( .40, .61, .095, .044, 0, 1, false),
@@ -37,22 +37,22 @@ internal static class ContactEffectRenderer
         new( 2.41,.34, .050, .022, 0, 1, false),
         new(-2.51,.36, .053, .025, .04, 1, true),
         new( .15, .84, .047, .020, .07, 1, false)
-    };
+    ];
 
     // Block: более мелкий и тесный веер в сторону отражённого удара.
     private static readonly SparkSpec[] BlockSparks =
-    {
+    [
         new(-.96, .48, .074, .034, 0, 1, true),
         new(1.13, .45, .064, .025, 0, 1, false),
         new(-.57, .56, .084, .040, 0, 1, true),
         new( .66, .39, .061, .022, 0, 1, false),
         new(-1.42,.37, .048, .017, .06, 1, true),
         new(1.48, .36, .052, .023, .10, 1, false)
-    };
+    ];
 
     // Parry: резкий выброс вверх и в обе стороны, зелёно-золотистый пигмент.
     private static readonly SparkSpec[] ParrySparks =
-    {
+    [
         new(-.64, .79, .090, .042, 0, 1, true),
         new(-.44, .75, .080, .035, 0, -1, false),
         new(-1.18,.87, .095, .038, 0, 1, false),
@@ -61,11 +61,11 @@ internal static class ContactEffectRenderer
         new( .13, .47, .070, .031, 0, -1, true),
         new(-.95, .63, .040, .018, .06, 1, true),
         new(-.78, .65, .047, .020, .08, -1, false)
-    };
+    ];
 
     // Clash: одна вспышка в общей точке контакта, две встречные группы капель.
     private static readonly SparkSpec[] ClashSparks =
-    {
+    [
         new(-.37, .84, .105, .046, 0, 1, true),
         new( .18, .83, .092, .039, 0, -1, false),
         new( .58, .69, .076, .028, 0, 1, false),
@@ -74,7 +74,7 @@ internal static class ContactEffectRenderer
         new(1.26, .65, .068, .031, 0, -1, true),
         new(-.25, .48, .050, .018, .07, 1, true),
         new( .52, .58, .056, .021, .10, -1, false)
-    };
+    ];
 
     private readonly record struct Palette(Color Ink, Color Pigment, Color Paper);
 
@@ -105,7 +105,7 @@ internal static class ContactEffectRenderer
         CombatEventType.Block => BlockSparks,
         CombatEventType.Parry => ParrySparks,
         CombatEventType.Clash => ClashSparks,
-        _ => Array.Empty<SparkSpec>()
+        _ => []
     };
 
     internal static int FlashFrames(CombatEventType type) => type switch

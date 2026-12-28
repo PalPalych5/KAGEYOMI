@@ -17,32 +17,46 @@ internal sealed class AudioMixer : IAudioSampleSource
     public const double PauseDuckGain = 0.35;
     public const int PauseRampMilliseconds = 120;
 
-    private readonly object _gate = new();
-    private readonly List<Voice> _voices = new();
-    private readonly Dictionary<string, Voice> _loopVoices = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, LastStart> _lastStartMs = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
+    private readonly List<Voice> _voices = [];
+    private readonly Dictionary<string, Voice> _loopVoices = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, LastStart> _lastStartMs = [with(StringComparer.Ordinal)];
     private readonly Func<long> _clockMs;
     private readonly int _outputRate;
 
     private AudioSettings _settings = AudioSettings.Default;
     private bool _paused;
     private double _pauseDuck;
-    private float[] _mixLeft = Array.Empty<float>();
-    private float[] _mixRight = Array.Empty<float>();
+    private float[] _mixLeft = [];
+    private float[] _mixRight = [];
     private long _startedOneShots;
     private long _rejectedOneShots;
 
     public AudioMixer(int outputSampleRate = AudioFormat.OutputSampleRate, Func<long>? clockMs = null)
     {
-        if (outputSampleRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(outputSampleRate));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputSampleRate);
         _outputRate = outputSampleRate;
         _clockMs = clockMs ?? (() => Environment.TickCount64);
     }
 
     public int OutputSampleRate => _outputRate;
-    public bool IsPaused => _paused;
-    internal AudioSettings Settings => _settings;
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_gate)
+                return _paused;
+        }
+    }
+
+    internal AudioSettings Settings
+    {
+        get
+        {
+            lock (_gate)
+                return _settings;
+        }
+    }
     internal int ActiveVoiceCount
     {
         get
@@ -87,7 +101,7 @@ internal sealed class AudioMixer : IAudioSampleSource
         }
     }
 
-    /// <summary>Запускает одноразовый звук с проверкой дублей и перегрузки голосов.</summary>
+    /// <summary>Запускает одноразовый звук с учётом паузы для боевых SFX, минимального интервала и лимитов голосов.</summary>
     public bool PlayOneShot(
         PcmClip clip,
         AudioBus bus,
@@ -267,7 +281,7 @@ internal sealed class AudioMixer : IAudioSampleSource
         _mixRight = new float[capacity];
     }
 
-    private double ComputeBusGain(AudioBus bus, AudioSettings settings, double pauseDuck)
+    private static double ComputeBusGain(AudioBus bus, AudioSettings settings, double pauseDuck)
     {
         double gain = bus switch
         {
@@ -333,7 +347,7 @@ internal sealed class AudioMixer : IAudioSampleSource
             {
                 if (voice.Loop)
                 {
-                    position -= clipFrames;
+                    position %= clipFrames;
                     index = (int)position;
                 }
                 else
@@ -438,36 +452,24 @@ internal sealed class AudioMixer : IAudioSampleSource
         };
     }
 
-    private sealed class Voice
+    private sealed class Voice(
+        PcmClip clip,
+        AudioBus bus,
+        float gain,
+        int outputSampleRate,
+        bool loop,
+        int fadeInFrames,
+        AudioCueOwnership? ownership)
     {
-        public Voice(
-            PcmClip clip,
-            AudioBus bus,
-            float gain,
-            int outputSampleRate,
-            bool loop,
-            int fadeInFrames,
-            AudioCueOwnership? ownership)
-        {
-            Clip = clip;
-            Bus = bus;
-            Gain = gain;
-            Loop = loop;
-            Ownership = ownership;
-            Step = clip.SampleRate / (double)outputSampleRate;
-            FadeGain = fadeInFrames > 0 ? 0f : 1f;
-            FadeDelta = fadeInFrames > 0 ? 1f / fadeInFrames : 0f;
-        }
-
-        public PcmClip Clip { get; }
-        public AudioBus Bus { get; }
-        public bool Loop { get; }
-        public AudioCueOwnership? Ownership { get; }
-        public double Step { get; }
+        public PcmClip Clip { get; } = clip;
+        public AudioBus Bus { get; } = bus;
+        public bool Loop { get; } = loop;
+        public AudioCueOwnership? Ownership { get; } = ownership;
+        public double Step { get; } = clip.SampleRate / (double)outputSampleRate;
         public double PositionFrames;
-        public float Gain;
-        public float FadeGain;
-        public float FadeDelta;
+        public float Gain = gain;
+        public float FadeGain = fadeInFrames > 0 ? 0f : 1f;
+        public float FadeDelta = fadeInFrames > 0 ? 1f / fadeInFrames : 0f;
         public bool Retiring;
 
         public void Retire(int fadeFrames)

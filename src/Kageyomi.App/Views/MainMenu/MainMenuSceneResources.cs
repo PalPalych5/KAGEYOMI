@@ -10,18 +10,11 @@ namespace Kageyomi.App.Views.MainMenu;
 /// <summary>
 /// Обрезанная по фактическому ненулевому bounding-box одноканальная маска (1 байт/пиксель Alpha8).
 /// </summary>
-internal sealed class CroppedMask : IDisposable
+internal sealed class CroppedMask(SKImage image, SKRect bounds, SKShader? shader) : IDisposable
 {
-    public SKImage Image { get; }
-    public SKRect Bounds { get; }
-    public SKShader? Shader { get; }
-
-    public CroppedMask(SKImage image, SKRect bounds, SKShader? shader)
-    {
-        Image = image;
-        Bounds = bounds;
-        Shader = shader;
-    }
+    public SKImage Image { get; } = image;
+    public SKRect Bounds { get; } = bounds;
+    public SKShader? Shader { get; } = shader;
 
     public void Dispose()
     {
@@ -61,20 +54,16 @@ internal sealed class MainMenuSceneResources : IDisposable
     private const string Root = "avares://KAGEYOMI/Assets/MainMenu/";
     private static readonly SKSamplingOptions LinearSampling = new(SKFilterMode.Linear, SKMipmapMode.None);
 
-    // --- Скомпилированные SkSL-эффекты ---
     public SKRuntimeEffect? WaterfallEffect { get; }
     public SKRuntimeEffect? LakeEffect { get; }
 
-    // --- Композитная база и ветви (immutable SKImage) ---
     public SKImage CompositeBase { get; }
     public SKImage BranchesForeground { get; }
     public SakuraBranchMetadata BranchMeta { get; }
 
-    // --- Компактные обрезанные маски Alpha8 ---
     public CroppedMask CloudsVisibilityMask { get; }
     public CroppedMask LakeMask { get; }
 
-    // --- Спрайты и зацикленные текстуры ---
     public SKImage[] Clouds { get; }
     public SKImage[] WaterfallLoops { get; }
     public SKImage[] Petals { get; }
@@ -241,7 +230,8 @@ internal sealed class MainMenuSceneResources : IDisposable
         // одновременно живёт не более одного источника + итоговая поверхность,
         // а не три полноразмерных RGBA-копии сразу (пик загрузки меню).
         var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var surface = SKSurface.Create(info);
+        using var surface = SKSurface.Create(info)
+            ?? throw new InvalidOperationException("Failed to create Skia surface.");
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
@@ -294,15 +284,14 @@ internal sealed class MainMenuSceneResources : IDisposable
         using var brComp = LoadCroppedMask("Masks/branch_composite_mask.png", createShader: false);
 
         var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var surface = SKSurface.Create(info);
+        using var surface = SKSurface.Create(info)
+            ?? throw new InvalidOperationException("Failed to create Skia surface.");
         var canvas = surface.Canvas;
 
-        // Шаг 1: чистый эталон
         canvas.Clear(SKColors.Transparent);
         canvas.DrawBitmap(reference, 0, 0);
         SaveSnap(surface, Path.Combine(outputDir, "step1_reference.png"));
 
-        // Шаг 2: после подстановки безоблачного неба
         using (var lp = new SKPaint())
         {
             canvas.SaveLayer(skyMask.Bounds, lp);
@@ -314,7 +303,6 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         SaveSnap(surface, Path.Combine(outputDir, "step2_after_sky.png"));
 
-        // Шаг 3: после локальной подложки под ветвями
         using (var lp = new SKPaint())
         {
             canvas.SaveLayer(brComp.Bounds, lp);
@@ -326,7 +314,6 @@ internal sealed class MainMenuSceneResources : IDisposable
         }
         SaveSnap(surface, Path.Combine(outputDir, "step3_after_branches_underlay.png"));
 
-        // Шаг 4: готовая статическая композиция со слоем ветвей
         canvas.DrawImage(branches, 0, 0);
         SaveSnap(surface, Path.Combine(outputDir, "step4_static_composite_with_branches.png"));
     }
@@ -417,15 +404,19 @@ internal sealed class MainMenuSceneResources : IDisposable
         using var src = DecodeBitmap(relativePath);
         var w = src.Width;
         var h = src.Height;
-        var px = src.Pixels;
+        // Штатные маски Gray8 уже содержат нужную яркость. Pixels разворачивает
+        // каждую в полноразмерный SKColor[]. Для цветных масок сохраняем красный канал.
+        var gray = src.GetPixelSpan();
+        var colors = src.ColorType == SKColorType.Gray8 ? null : src.Pixels;
+        var stride = colors is null ? src.RowBytes : w;
 
         int minX = w, minY = h, maxX = -1, maxY = -1;
         for (var y = 0; y < h; y++)
         {
-            var row = y * w;
+            var row = y * stride;
             for (var x = 0; x < w; x++)
             {
-                if (px[row + x].Red > 1)
+                if ((colors is null ? gray[row + x] : colors[row + x].Red) > 1)
                 {
                     if (x < minX) minX = x;
                     if (x > maxX) maxX = x;
@@ -459,7 +450,7 @@ internal sealed class MainMenuSceneResources : IDisposable
         for (var y = 0; y < ch; y++)
         {
             var sy = cropY + y;
-            var srcRow = sy * w + cropX;
+            var srcRow = sy * stride + cropX;
             var dstRow = y * cw;
             var onInnerY = (padT > 0 && y < padT) || (padB > 0 && y >= ch - padB);
             if (onInnerY) continue;
@@ -467,7 +458,7 @@ internal sealed class MainMenuSceneResources : IDisposable
             {
                 var onInnerX = (padL > 0 && x < padL) || (padR > 0 && x >= cw - padR);
                 if (!onInnerX)
-                    alphaBytes[dstRow + x] = px[srcRow + x].Red;
+                    alphaBytes[dstRow + x] = colors is null ? gray[srcRow + x] : colors[srcRow + x].Red;
             }
         }
 
@@ -497,17 +488,14 @@ internal sealed class MainMenuSceneResources : IDisposable
     {
         var effect = SKRuntimeEffect.CreateShader(sksl, out var errors);
         if (effect is null && !string.IsNullOrWhiteSpace(errors))
-            System.Diagnostics.Debug.WriteLine($"SkSL compile error: {errors}");
+            System.Diagnostics.Trace.TraceError($"SkSL compile error: {errors}");
         return effect is null ? null : Track(effect);
     }
 
     private static SKImage LoadImage(string relativePath)
     {
         using var stream = AssetLoader.Open(new Uri(Root + relativePath));
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        memory.Position = 0;
-        using var data = SKData.Create(memory);
+        using var data = SKData.Create(stream);
         return SKImage.FromEncodedData(data)
             ?? throw new InvalidOperationException($"Не удалось декодировать SKImage {relativePath}");
     }
@@ -515,10 +503,7 @@ internal sealed class MainMenuSceneResources : IDisposable
     private static SKBitmap DecodeBitmap(string relativePath)
     {
         using var stream = AssetLoader.Open(new Uri(Root + relativePath));
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        memory.Position = 0;
-        return SKBitmap.Decode(memory)
+        return SKBitmap.Decode(stream)
             ?? throw new InvalidOperationException($"Не удалось декодировать SKBitmap {relativePath}");
     }
 

@@ -1,13 +1,13 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Decisions
 {
    public sealed record PlayerDecisionPrompt
    {
-      private readonly IReadOnlyList<DecisionReason> _reasons = ImmutableArray<DecisionReason>.Empty;
-      private readonly IReadOnlyList<AvailableChoice> _availableChoices = ImmutableArray<AvailableChoice>.Empty;
+      private readonly IReadOnlyList<DecisionReason> _reasons = [];
+      private readonly IReadOnlyList<AvailableChoice> _availableChoices = [];
 
       public PlayerDecisionPrompt() { }
 
@@ -42,7 +42,7 @@ namespace Kageyomi.Core
    /// </summary>
    public sealed record DecisionWindow
    {
-      private readonly IReadOnlyList<PlayerDecisionPrompt> _prompts = ImmutableArray<PlayerDecisionPrompt>.Empty;
+      private readonly IReadOnlyList<PlayerDecisionPrompt> _prompts = [];
 
       public DecisionWindow() { }
 

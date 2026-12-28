@@ -1,7 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 
-namespace Kageyomi.Core
+namespace Kageyomi.Core.Results
 {
    public sealed record DecisionLogEntry(
        int TurnIndex,
@@ -12,11 +12,11 @@ namespace Kageyomi.Core
    public sealed record MatchRecord
    {
       private readonly GameState _initialState = null!;
-      private readonly IReadOnlyList<DecisionLogEntry> _decisionLog = ImmutableArray<DecisionLogEntry>.Empty;
-      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = ImmutableArray<FrameSnapshot>.Empty;
-      private readonly IReadOnlyList<CombatEvent> _combatEvents = ImmutableArray<CombatEvent>.Empty;
+      private readonly IReadOnlyList<DecisionLogEntry> _decisionLog = [];
+      private readonly IReadOnlyList<FrameSnapshot> _frameSnapshots = [];
+      private readonly IReadOnlyList<CombatEvent> _combatEvents = [];
 
-      public string RulesetVersion { get; init; } = "0.1.0";
+      public string RulesetVersion { get; init; } = Multiplayer.NetworkProtocolConstants.RulesetVersion;
 
       public required GameState InitialState
       {

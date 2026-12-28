@@ -1,4 +1,4 @@
-﻿namespace Kageyomi.Core
+namespace Kageyomi.Core.Decisions
 {
    /// <summary>
    /// Подтверждённое решение игрока, передаваемое из App в Core.

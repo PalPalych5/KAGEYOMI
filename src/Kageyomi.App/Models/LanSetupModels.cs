@@ -11,14 +11,12 @@ using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Models;
 
-/// <summary>Режим экрана LAN: создание матча или подключение к нему.</summary>
 public enum LanSetupMode
 {
     Host,
     Join
 }
 
-/// <summary>Происхождение адреса, который хост может сообщить второму игроку.</summary>
 public enum LanAddressKind
 {
     LocalNetwork,
@@ -26,10 +24,7 @@ public enum LanAddressKind
     Loopback
 }
 
-/// <summary>
-/// Снимок сведений о сетевом интерфейсе, не зависящий от ОС. Используется для
-/// детерминированной фильтрации и модульного тестирования.
-/// </summary>
+/// <summary>ОС-независимый снимок сетевого интерфейса для детерминированной фильтрации и тестов.</summary>
 public sealed record LanNetworkInterfaceInfo(
     string Name,
     string Description,
@@ -38,9 +33,6 @@ public sealed record LanNetworkInterfaceInfo(
     IReadOnlyList<string> IPv4Addresses,
     bool HasIPv4Gateway);
 
-/// <summary>
-/// Один IPv4-адрес локального компьютера вместе с интерфейсом, на котором он настроен.
-/// </summary>
 public sealed record LanAddressCandidate(
     string Address,
     string InterfaceName,
@@ -48,21 +40,15 @@ public sealed record LanAddressCandidate(
     bool HasDefaultGateway = false);
 
 /// <summary>
-/// Подготовленные параметры LAN-матча. Для Join Address — адрес хоста, к которому
-/// подключается гость. Для Host Address всегда пустой: хост принимает подключения
-/// на всех интерфейсах, а не только на произвольно выбранном первом адресе.
+/// Параметры LAN-матча. Для Host <see cref="Address"/> всегда пустой: хост слушает
+/// все интерфейсы, а не только выбранный адрес.
 /// </summary>
-/// <param name="Mode">Хост или гость.</param>
-/// <param name="PlayerName">Имя бойца после нормализации.</param>
-/// <param name="Address">Адрес хоста для Join; для Host — пустая строка.</param>
-/// <param name="Port">Проверенный порт в диапазоне 1..65535.</param>
 public sealed record LanEndpointSettings(
     LanSetupMode Mode,
     string PlayerName,
     string Address,
     int Port);
 
-/// <summary>Пользовательская причина неудачного запуска или подключения.</summary>
 public sealed class LanConnectionException : Exception
 {
     public LanConnectionException(string message) : base(message)
@@ -76,21 +62,15 @@ public sealed class LanConnectionException : Exception
 }
 
 /// <summary>
-/// Контракт между готовым экраном LAN и будущей сетевой сессией (Issue #35).
-/// Реализация сама создаёт матч или подключается к хосту; UI не открывает сокеты и
-/// не подменяет транспорт. Успешное завершение задачи означает, что сессия готова
-/// и оркестратор может перейти к бою. До успеха экран показывает ожидание либо
-/// подключение и позволяет отменить операцию через переданный CancellationToken.
+/// Контракт запуска/подключения LAN-сессии. Успешное завершение означает, что сессия готова;
+/// до этого UI показывает ожидание или подключение и поддерживает отмену через токен.
 /// </summary>
 public interface ILanMatchConnector
 {
     Task ConnectAsync(LanEndpointSettings settings, CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Проверка и нормализация пользовательского ввода LAN-экранов. Правила не зависят
-/// от UI и не открывают сокетов: для списка адресов читается только таблица интерфейсов ОС.
-/// </summary>
+/// <summary>Проверка и нормализация ввода LAN-экранов без открытия сокетов.</summary>
 public static class LanSetupRules
 {
     public const int DefaultPort = NetworkProtocolConstants.DefaultPort;
@@ -104,18 +84,13 @@ public static class LanSetupRules
     public static string GetDefaultPlayerName(LanSetupMode mode) =>
         mode == LanSetupMode.Host ? HostPlayerName : JoinPlayerName;
 
-    /// <summary>
-    /// Нормализует имя бойца: обрезает внешние пробелы, а пустое или пробельное значение
-    /// заменяет именем по умолчанию. Искусственного ограничения длины нет — имя
-    /// сохраняется целиком, как на утверждённой подготовке локального матча.
-    /// </summary>
+    /// <summary>Обрезает внешние пробелы без ограничения длины; пустую строку заменяет значением по умолчанию.</summary>
     public static string NormalizePlayerName(string? rawName, string fallbackName)
     {
         var trimmed = (rawName ?? string.Empty).Trim();
         return trimmed.Length == 0 ? fallbackName : trimmed;
     }
 
-    /// <summary>Порт должен быть целым числом в диапазоне 1..65535.</summary>
     public static bool TryParsePort(string? rawPort, out int port, out string? error)
     {
         port = 0;
@@ -144,9 +119,8 @@ public static class LanSetupRules
     }
 
     /// <summary>
-    /// Принимает только каноническую точечную запись IPv4 (четыре октета). Сокращённые
-    /// формы вроде «127.1» и восьмеричные «010.0.0.1», которые также разбирает
-    /// IPAddress.TryParse, отклоняются: пользователь должен ввести адрес явно.
+    /// Принимает только каноническую запись IPv4 из 4 октетов: сокращённые («127.1»)
+    /// и восьмеричные («010.0.0.1») формы отклоняются сравнением с <c>parsed.ToString()</c>.
     /// </summary>
     public static bool TryParseIPv4(string? rawAddress, out IPAddress? address)
     {
@@ -158,8 +132,6 @@ public static class LanSetupRules
         if (!IPAddress.TryParse(trimmed, out var parsed) || parsed.AddressFamily != AddressFamily.InterNetwork)
             return false;
 
-        // TryParse принимает сокращённые формы («127.1» = 127.0.0.1) и ведущие нули как
-        // восьмеричные. Сравнение с канонической записью оставляет обычный IPv4 из 4 октетов.
         if (!string.Equals(trimmed, parsed.ToString(), StringComparison.Ordinal))
             return false;
 
@@ -167,7 +139,6 @@ public static class LanSetupRules
         return true;
     }
 
-    /// <summary>Возвращает null для корректного адреса или краткое объяснение ошибки.</summary>
     public static string? ValidateJoinAddress(string? rawAddress)
     {
         var trimmed = (rawAddress ?? string.Empty).Trim();
@@ -182,13 +153,7 @@ public static class LanSetupRules
             : "Укажите адрес компьютера-хоста в локальной сети.";
     }
 
-    /// <summary>
-    /// Для подключения принимается адрес конкретного хоста: loopback (проверка на одном ПК)
-    /// или обычный unicast-адрес. Неопределённые адреса (0.0.0.0/8), multicast и
-    /// зарезервированная/широковещательная область 224–255 не являются адресом хоста.
-    /// Синтаксическая проверка <see cref="TryParseIPv4"/> остаётся отдельной: она нужна
-    /// и для разбора адресов интерфейсов.
-    /// </summary>
+    /// <summary>Loopback или unicast IPv4 (первый октет 1..223); исключает 0.0.0.0/8, multicast и 224–255.</summary>
     public static bool IsUsableJoinTarget(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -201,7 +166,6 @@ public static class LanSetupRules
         return firstOctet is > 0 and < 224;
     }
 
-    /// <summary>Проверяет принадлежность IPv4 к частным диапазонам RFC 1918.</summary>
     public static bool IsPrivateIPv4(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -214,7 +178,6 @@ public static class LanSetupRules
                (bytes[0] == 192 && bytes[1] == 168);
     }
 
-    /// <summary>Проверяет принадлежность IPv4 к диапазону автонастройки APIPA (169.254.0.0/16).</summary>
     public static bool IsApipaIPv4(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -226,10 +189,9 @@ public static class LanSetupRules
     }
 
     /// <summary>
-    /// Оставляет только подходящие IPv4-адреса обычных активных физических интерфейсов.
-    /// Виртуальные адаптеры (Hyper-V, Docker, WSL, VMware, VirtualBox), VPN и loopback
-    /// в пользовательский список хоста не попадают, но остаются доступны для ручного ввода
-    /// на экране подключения. CGNAT (100.64.0.0/10) не считается признаком VPN.
+    /// Оставляет IPv4-адреса активных физических интерфейсов. Виртуальные адаптеры,
+    /// VPN и loopback исключаются (но доступны для ручного ввода); CGNAT (100.64.0.0/10)
+    /// признаком VPN не считается.
     /// </summary>
     public static IReadOnlyList<LanAddressCandidate> SelectPhysicalLocalAddresses(
         IEnumerable<LanNetworkInterfaceInfo?>? interfaces)
@@ -269,10 +231,7 @@ public static class LanSetupRules
         return NormalizeLocalAddressCandidates(discovered);
     }
 
-    /// <summary>
-    /// Нормализует, дедуплицирует и слегка упорядочивает список адресов физических
-    /// интерфейсов. Виртуальные и loopback адреса исключаются из списка хоста.
-    /// </summary>
+    /// <summary>Нормализует, дедуплицирует и сортирует адреса физических интерфейсов.</summary>
     public static IReadOnlyList<LanAddressCandidate> NormalizeLocalAddressCandidates(
         IEnumerable<LanAddressCandidate?>? addresses)
     {
@@ -312,10 +271,7 @@ public static class LanSetupRules
         return unique;
     }
 
-    /// <summary>
-    /// Читает IPv4-адреса активных физических интерфейсов ОС. При ошибке чтения
-    /// сетевых сведений возвращает пустой список, чтобы не ронять экран.
-    /// </summary>
+    /// <summary>Читает IPv4-адреса активных физических интерфейсов ОС; при ошибке возвращает пустой список.</summary>
     public static IReadOnlyList<LanAddressCandidate> DiscoverLocalAddressCandidates()
     {
         var snapshots = new List<LanNetworkInterfaceInfo>();
@@ -372,10 +328,7 @@ public static class LanSetupRules
         return SelectPhysicalLocalAddresses(snapshots);
     }
 
-    /// <summary>
-    /// Определяет служебный виртуальный интерфейс (гипервизор, контейнер или VPN) по типу
-    /// и имени/описанию. CGNAT (100.64.0.0/10) не считается самостоятельным признаком VPN.
-    /// </summary>
+    /// <summary>Определяет виртуальный интерфейс (гипервизор, контейнер, VPN); CGNAT не считается признаком VPN.</summary>
     internal static bool IsVirtualAdapter(
         string? name,
         string? description,

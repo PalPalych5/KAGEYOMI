@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Kageyomi.App.Multiplayer;
 using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Models.Replay;
 
@@ -12,9 +13,9 @@ namespace Kageyomi.App.Models.Replay;
 internal sealed class MatchRecorder
 {
     private readonly GameState _initialState;
-    private readonly List<DecisionLogEntry> _decisions = new();
-    private readonly List<FrameSnapshot> _frames = new();
-    private readonly List<CombatEvent> _events = new();
+    private readonly List<DecisionLogEntry> _decisions = [];
+    private readonly List<FrameSnapshot> _frames = [];
+    private readonly List<CombatEvent> _events = [];
 
     public MatchRecorder(GameState initialState, FrameSnapshot initialFrame)
     {
@@ -35,7 +36,7 @@ internal sealed class MatchRecorder
     /// Сохраняет подтверждённые решения, фактические кадры и события одного
     /// успешно разрешённого окна. Core возвращает только новые кадры.
     /// </summary>
-    public void Append(ResolvedMatchTurn turn)
+    public void Append(ResolvedTurn turn)
     {
         ArgumentNullException.ThrowIfNull(turn);
 

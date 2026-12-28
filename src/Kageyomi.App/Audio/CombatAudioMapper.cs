@@ -11,20 +11,21 @@ namespace Kageyomi.App.Audio;
 /// </summary>
 internal static class CombatAudioMapper
 {
-    private static readonly HashSet<string> HeavyActions = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> HeavyActions =
+    [
+        with(StringComparer.Ordinal),
         "heavy_strike",
         "sweep",
         "uppercut",
         "grab",
         "energy_wave"
-    };
+    ];
 
     public static IReadOnlyList<AudioCombatCue> Map(IReadOnlyList<CombatEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
         if (events.Count == 0)
-            return Array.Empty<AudioCombatCue>();
+            return [];
 
         var cues = new List<AudioCombatCue>(events.Count);
         foreach (var combatEvent in events)
@@ -78,7 +79,7 @@ internal static class CombatAudioMapper
             case CombatEventType.Knockout:
             case CombatEventType.Timeout:
             case CombatEventType.Draw:
-                // Завершение матча озвучивается отдельным стингером исхода.
+                // Завершение матча озвучивается стингером исхода; исчезновение снаряда не озвучивается.
                 break;
         }
     }

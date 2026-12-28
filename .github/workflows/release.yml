@@ -10,12 +10,18 @@ permissions:
   contents: read
 
 jobs:
-  release-windows:
-    name: Build, Test and Package Windows Release
-    runs-on: windows-latest
+  package:
+    name: Build, test and package (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-24.04
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    permissions:
-      contents: write
 
     steps:
       - name: Checkout
@@ -24,7 +30,7 @@ jobs:
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Resolve version and validate tag
         id: version
@@ -52,18 +58,22 @@ jobs:
             }
           }
 
-          $isPrerelease = ($prefix -match '^0\.') -or ($version -like '*-*')
-          $artifactBase = "KAGEYOMI-$tag-win-x64"
+          $artifactBase = "KAGEYOMI-$tag-${{ matrix.rid }}"
           $exeName = "$artifactBase.exe"
           $shaName = "$exeName.sha256"
 
           "version_prefix=$prefix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "is_prerelease=$($isPrerelease.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "artifact_base=$artifactBase" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "exe_name=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "sha_name=$shaName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Install Linux smoke dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth pulseaudio pulseaudio-utils libfontconfig1 libice6 libsm6 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libgl1 libgl1-mesa-dri fonts-dejavu-core desktop-file-utils
 
       - name: Restore
         run: dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
@@ -80,20 +90,42 @@ jobs:
       - name: Test
         env:
           KAGEYOMI_REQUIRE_RESTRICTED_AUDIO: '1'
-        run: dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then source .github/scripts/ci-pulse.sh; fi
+          dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build --report-trx
 
       - name: Upload release test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: release-test-reports-${{ steps.version.outputs.tag }}
+          name: release-test-reports-${{ steps.version.outputs.tag }}-${{ matrix.rid }}
           retention-days: 14
           path: |
             TestResults/**/*.trx
             tests/**/TestResults/**/*.trx
           if-no-files-found: warn
 
+      - name: Package Linux x64 and smoke-test extracted archive
+        if: runner.os == 'Linux'
+        run: |
+          bash tools/package-linux.sh
+          tar -xzf "publish/${{ steps.version.outputs.artifact_base }}.tar.gz" -C "$RUNNER_TEMP"
+          desktop-file-validate "$RUNNER_TEMP/KAGEYOMI/KAGEYOMI.desktop"
+          bash .github/scripts/smoke-linux.sh "$RUNNER_TEMP/KAGEYOMI"
+
+      - name: Upload Linux workflow artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.artifact_base }}
+          path: |
+            publish/${{ steps.version.outputs.artifact_base }}.tar.gz
+            publish/${{ steps.version.outputs.artifact_base }}.tar.gz.sha256
+          if-no-files-found: error
+
       - name: Publish Windows x64 single-file executable
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $stageDir = Join-Path "publish" "stage"
@@ -101,6 +133,7 @@ jobs:
           dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -p:ContinuousIntegrationBuild=true -o $stageDir
 
       - name: Verify published single-file executable
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $stageDir = Join-Path "publish" "stage"
@@ -137,12 +170,13 @@ jobs:
           Write-Host "Verified single-file KAGEYOMI.exe ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
 
       - name: Smoke-test published KAGEYOMI.exe
+        if: runner.os == 'Windows'
         timeout-minutes: 5
         shell: pwsh
         run: |
           $exePath = Join-Path "publish" "stage\KAGEYOMI.exe"
           $smokeDir = Join-Path "publish" "smoke"
-          $p = Start-Process -FilePath (Resolve-Path $exePath) -ArgumentList "--capture-lan-setup", (Join-Path (Get-Location) $smokeDir) -PassThru
+          $p = Start-Process -FilePath (Resolve-Path $exePath) -ArgumentList "--smoke-test", (Join-Path (Get-Location) $smokeDir) -PassThru
           if (-not $p.WaitForExit(60000)) {
             $p.Kill($true)
             throw "Smoke-test timed out after 60s."
@@ -150,14 +184,16 @@ jobs:
           if ($p.ExitCode -ne 0) {
             throw "Published KAGEYOMI.exe smoke-test failed with exit code $($p.ExitCode) (0x$($p.ExitCode.ToString('X8')))."
           }
-          $report = Join-Path $smokeDir "lan_setup_report.txt"
-          if (-not (Test-Path $report) -or -not (Get-Content $report -Raw).Contains("Status=OK")) {
+          $report = Join-Path $smokeDir "smoke_report.txt"
+          $lines = Get-Content -LiteralPath $report -ErrorAction Stop
+          if ('Status=OK' -notin $lines -or 'Screen=LanHostSetup' -notin $lines) {
             throw "Smoke-test report missing or not OK."
           }
           Remove-Item $smokeDir -Recurse -Force
           Write-Host "Smoke-test passed: KAGEYOMI.exe launched and rendered LAN setup cleanly."
 
       - name: Prepare release assets and SHA-256
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $exeName = "${{ steps.version.outputs.exe_name }}"
@@ -173,6 +209,7 @@ jobs:
           Write-Host "Prepared $exeName (SHA-256: $hash)"
 
       - name: Upload workflow artifact
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.version.outputs.artifact_base }}
@@ -182,12 +219,30 @@ jobs:
             publish/THIRD_PARTY_NOTICES.md
           if-no-files-found: error
 
+  release:
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: KAGEYOMI-${{ github.ref_name }}-*
+          path: publish
+          merge-multiple: true
+      - name: Verify both downloads
+        working-directory: publish
+        run: |
+          sha256sum -c "KAGEYOMI-$GITHUB_REF_NAME-win-x64.exe.sha256"
+          sha256sum -c "KAGEYOMI-$GITHUB_REF_NAME-linux-x64.tar.gz.sha256"
+
       - name: Extract release notes from CHANGELOG.md
-        if: startsWith(github.ref, 'refs/tags/v')
         id: notes
         shell: pwsh
         run: |
-          $version = "${{ steps.version.outputs.version }}"
+          $version = $env:GITHUB_REF_NAME.Substring(1)
           $escaped = [regex]::Escape($version)
           $lines = Get-Content -Path "CHANGELOG.md" -Encoding utf8
           $capturing = $false
@@ -217,24 +272,23 @@ jobs:
           }
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "${{ steps.version.outputs.tag }}"
-          $exePath = Join-Path "publish" "${{ steps.version.outputs.exe_name }}"
-          $shaPath = Join-Path "publish" "${{ steps.version.outputs.sha_name }}"
+          $tag = $env:GITHUB_REF_NAME
+          $exePath = Join-Path "publish" "KAGEYOMI-$tag-win-x64.exe"
+          $linuxPath = Join-Path "publish" "KAGEYOMI-$tag-linux-x64.tar.gz"
           $noticesPath = Join-Path "publish" "THIRD_PARTY_NOTICES.md"
 
           $args = @(
             "release", "create", $tag,
-            $exePath, $shaPath, $noticesPath,
+            $exePath, "$exePath.sha256", $linuxPath, "$linuxPath.sha256", $noticesPath,
             "--title", "KAGEYOMI $tag",
             "--verify-tag"
           )
 
-          if ("${{ steps.version.outputs.is_prerelease }}" -eq "true") {
+          if ($tag -match '^v0\.' -or $tag.Contains('-')) {
             $args += "--prerelease"
           }
 

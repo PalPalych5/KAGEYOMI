@@ -52,38 +52,25 @@ internal static class BattleDecisionAdapter
     {
         if (option?.CoreChoice is not { IsAvailable: true } choice) return null;
 
-        switch (choice.Kind)
+        return choice.Kind switch
         {
-            case ChoiceKind.Continue:
-                return DecisionChoice.Continue();
-            case ChoiceKind.Burst:
-                return DecisionChoice.Burst();
-            case ChoiceKind.ReactWithDI:
-                return CreateDiDecision(choice, diOption);
-            case ChoiceKind.StartMove:
-            case ChoiceKind.FreeCancel:
-                return CreateActionDecision(option, choice, position, facing, armCancel, jump, directionPosition);
-            default:
-                return null;
-        }
+            ChoiceKind.Continue => DecisionChoice.Continue(),
+            ChoiceKind.Burst => DecisionChoice.Burst(),
+            ChoiceKind.ReactWithDI => CreateDiDecision(choice, diOption),
+            ChoiceKind.StartMove or ChoiceKind.FreeCancel => CreateActionDecision(option, choice, position, facing, armCancel, jump, directionPosition),
+            _ => null,
+        };
     }
 
-    private static DecisionChoice? CreateDiDecision(AvailableChoice choice, SpatialOption? option)
+    private static DecisionChoice.ReactWithDIChoice? CreateDiDecision(AvailableChoice choice, SpatialOption? option)
     {
         // В радиальной схеме нейтраль показана выбранной по умолчанию,
         // поэтому отсутствие явного выбора означает нейтральное направление.
         var selected = option ?? BattleParameters.GetDiOption(DIDirection.Neutral);
         if (!BattleParameters.Di.Contains(selected)) return null;
 
-        DIDirection direction;
-        try
-        {
-            direction = BattleParameters.GetDiDirection(selected);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
+        if (!BattleParameters.TryGetDiDirection(selected, out var direction))
             return null;
-        }
 
         if (choice.AllowedDIDirections.Count > 0 && !choice.AllowedDIDirections.Contains(direction))
             return null;
@@ -113,26 +100,14 @@ internal static class BattleDecisionAdapter
                 if (position is null || position.IsNeutral || position.Intensity is null) return null;
                 direction = position.PointsLeft == (facing == FacingDirection.Left)
                     ? MoveDirection.Forward : MoveDirection.Backward;
-                try
-                {
-                    intensity = BattleParameters.FromIntensityLevel(position.Intensity.Level);
-                }
-                catch (ArgumentOutOfRangeException)
-                {
+                if (!BattleParameters.TryFromIntensityLevel(position.Intensity.Level, out intensity))
                     return null;
-                }
                 break;
             case PickerKind.Jump:
                 if (jump is null) return null;
-                try
-                {
-                    direction = BattleParameters.GetJumpDirection(jump);
-                    intensity = BattleParameters.GetJumpIntensity(jump);
-                }
-                catch (ArgumentOutOfRangeException)
-                {
+                if (!BattleParameters.TryGetJumpDirection(jump, out direction) ||
+                    !BattleParameters.TryGetJumpIntensity(jump, out intensity))
                     return null;
-                }
                 break;
             case PickerKind.Direction:
                 if (directionPosition is null) return null;

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,13 +17,12 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 {
     private readonly INetworkMatchSession _session;
     private readonly Action<Action> _dispatch;
-    private readonly object _disposeGate = new();
+    private readonly Lock _disposeGate = new();
     private FrameSnapshot _snapshot;
-    // Начальный авторитетный снимок приходит с handshake и при реванше.
-    private FrameSnapshot _initialSnapshot;
-    private bool _isDisconnected;
+    private volatile bool _isDisconnected;
     private bool _disconnectNotified;
     private string? _disconnectReason;
+    private DisconnectKind _disconnectKind;
     private volatile bool _disposed;
     private Task? _disposeTask;
 
@@ -35,12 +35,12 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
         _dispatch = dispatch;
         _snapshot = session.CurrentSnapshot
             ?? throw new InvalidOperationException("Сетевая сессия не содержит начального снимка состояния.");
-        _initialSnapshot = _snapshot;
 
         if (session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
         {
             _isDisconnected = true;
-            _disconnectReason = NormalizeDisconnectReason(session.LastError);
+            _disconnectKind = session.DisconnectKind;
+            _disconnectReason = NormalizeDisconnectReason(session.DisconnectKind, session.LastError);
         }
 
         _session.StateChanged += OnSessionStateChanged;
@@ -83,9 +83,10 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
     public bool OpponentRematchRequested => _session.OpponentRematchRequested;
     public bool IsDisconnected => _isDisconnected || _session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted;
     public string? DisconnectReason => _disconnectReason ?? _session.LastError;
+    public DisconnectKind DisconnectKind => _disconnectKind != DisconnectKind.None ? _disconnectKind : _session.DisconnectKind;
 
     public event Action? StateChanged;
-    public event Action<ResolvedMatchTurn>? TurnResolved;
+    public event Action<ResolvedTurn>? TurnResolved;
     public event Action<string>? ChoiceRejected;
     public event Action? MatchReset;
     public event Action<string>? Disconnected;
@@ -110,7 +111,7 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 
     public bool AcceptHandoff() => false;
 
-    public Task<ResolvedMatchTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
+    public Task<ResolvedTurn> ResolveAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("В сетевом матче разрешение хода приходит через событие TurnResolved.");
 
     public Task RequestRematchAsync(CancellationToken cancellationToken = default) =>
@@ -130,29 +131,7 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 
     public GameState? GetPublicStateCopy() => _session.GetPublicStateCopy();
 
-    public MatchRecord? GetMatchRecordCopy()
-    {
-        var record = _session.GetMatchRecordCopy();
-        if (record is null) return null;
-
-        // Core LAN записывает кадры разрешённых ходов, без кадра handshake.
-        // Дополняем копию на уровне App реальным начальным снимком.
-        // Не создаём кадры с помощью повторной симуляции или догадок.
-        int firstIndex = record.InitialState.FrameIndex;
-        if (record.FrameSnapshots.Count > 0 && record.FrameSnapshots[0].FrameIndex == firstIndex)
-            return record;
-
-        var initial = _initialSnapshot;
-        if (initial.FrameIndex != firstIndex || initial.TurnIndex != record.InitialState.TurnIndex ||
-            record.FrameSnapshots.Count > 0 && (long)record.FrameSnapshots[0].FrameIndex != (long)firstIndex + 1)
-            return record; // Неполная история не должна маскироваться под полный повтор.
-
-        return record with
-        {
-            FrameSnapshots = new[] { initial }.Concat(record.FrameSnapshots).ToArray(),
-            CombatEvents = initial.Events.Concat(record.CombatEvents).ToArray()
-        };
-    }
+    public MatchRecord? GetMatchRecordCopy() => _session.GetMatchRecordCopy();
 
     public ValueTask DisposeAsync()
     {
@@ -188,9 +167,10 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
             {
                 await _session.DisconnectAsync(PeerLeftReason).ConfigureAwait(false);
             }
-            catch
+            catch (Exception error)
             {
                 // Не блокируем освобождение ресурсов при сбое отправки уведомления о выходе.
+                Trace.TraceWarning($"Disconnect notification failed during dispose: {error.Message}");
             }
         }
 
@@ -199,75 +179,55 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
 
     internal const string PeerLeftReason = "Соперник покинул матч.";
 
-    internal static (string Title, string Detail) FormatDisconnectStatus(string? rawReason)
+    internal static (string Title, string Detail) FormatDisconnectStatus(DisconnectKind kind, string? rawReason = null)
     {
         var text = (rawReason ?? string.Empty).Trim();
-
-        if (text.Length == 0 ||
-            text.Equals("Сессия закрыта.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Сессия завершена.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Клиент отключился.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Клиент покинул матч.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Хост закрыл матч.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Соперник покинул матч.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Клиент завершил сессию.", StringComparison.OrdinalIgnoreCase) ||
-            text.Equals("Выход клиента.", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("покинул матч", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("отключился", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("закрыл матч", StringComparison.OrdinalIgnoreCase))
+        return kind switch
         {
-            return ("Соперник покинул матч", "Сетевое соединение завершено.");
-        }
-
-        if (text.Contains("отменено до начала боя", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("матч отменён", StringComparison.OrdinalIgnoreCase))
-        {
-            return ("Матч отменён", "Соперник отменил запуск боя.");
-        }
-
-        if (text.Contains("сетевая ошибка", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("socket", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("таймаут", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("timeout", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("end of stream", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("соединение", StringComparison.OrdinalIgnoreCase))
-        {
-            return ("Соединение потеряно", "Проверьте подключение к локальной сети.");
-        }
-
-        return ("Соединение завершено", text);
+            DisconnectKind.PeerLeft or DisconnectKind.SessionClosed or DisconnectKind.None =>
+                ("Соперник покинул матч", "Сетевое соединение завершено."),
+            DisconnectKind.CancelledBeforeStart =>
+                ("Матч отменён", "Соперник отменил запуск боя."),
+            DisconnectKind.TransportError =>
+                ("Соединение потеряно", "Проверьте подключение к локальной сети."),
+            DisconnectKind.ProtocolError =>
+                ("Ошибка протокола", text.Length > 0 ? text : "Несовместимое или повреждённое сообщение."),
+            _ => ("Соединение завершено", text)
+        };
     }
 
     private void OnSessionStateChanged()
     {
         DispatchIfActive(() =>
         {
-            if (_session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted && !_isDisconnected)
+            if (_session.Status is NetworkSessionStatus.Disconnected or NetworkSessionStatus.Faulted)
             {
-                _isDisconnected = true;
-                _disconnectReason = NormalizeDisconnectReason(_session.LastError);
+                bool becameDisconnected;
+                lock (_disposeGate)
+                {
+                    becameDisconnected = !_isDisconnected;
+                    _isDisconnected = true;
+                }
+
+                if (becameDisconnected)
+                {
+                    _disconnectKind = _session.DisconnectKind;
+                    _disconnectReason = NormalizeDisconnectReason(_session.DisconnectKind, _session.LastError);
+                }
             }
 
             StateChanged?.Invoke();
         });
     }
 
-    private void OnSessionTurnResolved(NetworkResolvedTurn turn)
+    private void OnSessionTurnResolved(ResolvedTurn turn)
     {
-        var mapped = new ResolvedMatchTurn(
-            turn.ResolvedWindow,
-            turn.AppliedChoices,
-            turn.FrameSnapshots,
-            turn.CombatEvents,
-            turn.StopReason,
-            turn.Outcome);
-
         DispatchIfActive(() =>
         {
-            if (mapped.FrameSnapshots.Count > 0)
-                _snapshot = mapped.FinalSnapshot;
+            if (turn.FrameSnapshots.Count > 0)
+                _snapshot = turn.FinalSnapshot;
 
-            TurnResolved?.Invoke(mapped);
+            TurnResolved?.Invoke(turn);
         });
     }
 
@@ -284,10 +244,7 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
         DispatchIfActive(() =>
         {
             if (initial is not null)
-            {
                 _snapshot = initial;
-                _initialSnapshot = initial;
-            }
 
             MatchReset?.Invoke();
         });
@@ -297,7 +254,8 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
     {
         DispatchIfActive(() =>
         {
-            _isDisconnected = true;
+            lock (_disposeGate)
+                _isDisconnected = true;
 
             // Состояние отключения и факт доставки уведомления разделены:
             // StateChanged мог обработаться раньше и уже выставить _isDisconnected,
@@ -305,7 +263,8 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
             if (_disconnectNotified)
                 return;
 
-            _disconnectReason = NormalizeDisconnectReason(reason);
+            _disconnectKind = _session.DisconnectKind;
+            _disconnectReason = NormalizeDisconnectReason(_session.DisconnectKind, reason);
             _disconnectNotified = true;
             Disconnected?.Invoke(_disconnectReason);
         });
@@ -325,9 +284,9 @@ internal sealed class NetworkBattleSessionAdapter : IBattleSession
         });
     }
 
-    private static string NormalizeDisconnectReason(string? reason)
+    private static string NormalizeDisconnectReason(DisconnectKind kind, string? reason)
     {
-        var (title, detail) = FormatDisconnectStatus(reason);
+        var (title, detail) = FormatDisconnectStatus(kind, reason);
         return string.IsNullOrWhiteSpace(detail) ? title : $"{title}. {detail}";
     }
 }

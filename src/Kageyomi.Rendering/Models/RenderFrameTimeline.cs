@@ -38,7 +38,7 @@ public sealed class RenderFrameTimeline
         }
         if (frames.Count == 0)
             throw new ArgumentException("At least one snapshot is required.", nameof(snapshots));
-        return new RenderFrameTimeline(frames.ToArray());
+        return new RenderFrameTimeline([.. frames]);
     }
 
     public RenderFrame GetFrame(int frameIndex)

@@ -3,22 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Kageyomi.Core;
 using Kageyomi.App.Models.Replay;
+using Kageyomi.Core;
+using Kageyomi.Core.Multiplayer;
 
 namespace Kageyomi.App.Multiplayer;
 
 /// <summary>
-/// Локальная игровая сессия.
-///
-/// Владеет авторитетным состоянием матча и скрытыми
-/// подтверждёнными решениями участников.
-///
-/// Публичные операции должны вызываться последовательно
-/// из потока владельца сессии.
-/// Расчёт симуляции выполняется вне этого потока.
+/// Локальная игровая сессия: владеет авторитетным состоянием матча и скрытыми решениями.
+/// Публичные операции вызываются последовательно из потока владельца; расчёт выполняется вне него.
 /// </summary>
-internal sealed class LocalMatchSession
+internal sealed class LocalMatchSession : IBattleSession
 {
     private readonly IGameSimulator _simulator;
     private readonly bool _isTraining;
@@ -148,7 +143,6 @@ internal sealed class LocalMatchSession
                 "Игрок не может подтвердить решение сейчас.");
         }
 
-        // Правила доступности действий определяет только Core.
         var validation = _simulator.ValidateChoice(
             _state,
             player,
@@ -202,9 +196,6 @@ internal sealed class LocalMatchSession
     /// </summary>
     internal GameState GetPublicStateCopy() => _state.Clone();
 
-    /// <summary>
-    /// Завершает передачу управления следующему игроку.
-    /// </summary>
     public bool AcceptHandoff()
     {
         return IsHandoff &&
@@ -212,13 +203,10 @@ internal sealed class LocalMatchSession
     }
 
     /// <summary>
-    /// Рассчитывает следующий участок матча после получения
-    /// всех необходимых решений.
-    ///
-    /// Отменённый или неудачный расчёт не изменяет
-    /// авторитетное состояние сессии.
+    /// Рассчитывает следующий участок матча после получения всех решений.
+    /// Отменённый или неудачный расчёт не изменяет авторитетное состояние сессии.
     /// </summary>
-    public async Task<ResolvedMatchTurn> ResolveAsync(
+    public async Task<ResolvedTurn> ResolveAsync(
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -259,7 +247,7 @@ internal sealed class LocalMatchSession
                     "Core не вернул ни одного кадра.");
             }
 
-            var resolved = new ResolvedMatchTurn(
+            var resolved = new ResolvedTurn(
                 window,
                 choices,
                 result.FrameSnapshots,
@@ -274,12 +262,11 @@ internal sealed class LocalMatchSession
             var nextDecisions = finalSnapshot.MatchStatus == MatchStatus.Finished
                 ? null
                 : CreateDecisionCollection(finalSnapshot.ActiveDecisionWindow,
-                    choices[choices.Count - 1].PlayerId);
+                    choices[^1].PlayerId);
 
             // Записываем только успешно разрешённое окно, до публикации состояния.
             _recorder.Append(resolved);
 
-            // Публикуем результат только после успешного расчёта.
             _state = result.State;
             Snapshot = finalSnapshot;
             _decisions = nextDecisions;
@@ -313,4 +300,46 @@ internal sealed class LocalMatchSession
             requiresHandoff,
             handoffEnabled: !_isTraining);
     }
+
+    bool IBattleSession.IsNetworked => false;
+    bool IBattleSession.CanRestartInMatch => true;
+    PlayerId? IBattleSession.LocalPlayerId => null;
+    bool IBattleSession.IsWaitingForOpponent => false;
+    bool IBattleSession.HasSubmittedLocalChoice => false;
+    bool IBattleSession.IsOpponentReady => false;
+    bool IBattleSession.LocalRematchRequested => false;
+    bool IBattleSession.OpponentRematchRequested => false;
+    bool IBattleSession.IsDisconnected => false;
+    string? IBattleSession.DisconnectReason => null;
+    Kageyomi.Core.Multiplayer.DisconnectKind IBattleSession.DisconnectKind => Kageyomi.Core.Multiplayer.DisconnectKind.None;
+
+    event Action? IBattleSession.StateChanged { add { } remove { } }
+    event Action<ResolvedTurn>? IBattleSession.TurnResolved { add { } remove { } }
+    event Action<string>? IBattleSession.ChoiceRejected { add { } remove { } }
+    event Action? IBattleSession.MatchReset { add { } remove { } }
+    event Action<string>? IBattleSession.Disconnected { add { } remove { } }
+
+    Task<ValidationResult> IBattleSession.SubmitChoiceAsync(
+        int turnIndex,
+        int frameIndex,
+        PlayerId player,
+        DecisionChoice choice,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(SubmitChoice(turnIndex, frameIndex, player, choice));
+    }
+
+    Task IBattleSession.RequestRematchAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    Task IBattleSession.DeclineRematchAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    Task IBattleSession.DisconnectAsync(string? reason) => Task.CompletedTask;
+
+    GameState? IBattleSession.GetPublicStateCopy() => GetPublicStateCopy();
+
+    PredictionResult IBattleSession.Predict(PredictionRequest request) => Predict(request);
+
+    MatchRecord? IBattleSession.GetMatchRecordCopy() =>
+        CompletedRecord is { } record ? record with { InitialState = record.InitialState } : null;
+
+    ValueTask IAsyncDisposable.DisposeAsync() => ValueTask.CompletedTask;
 }

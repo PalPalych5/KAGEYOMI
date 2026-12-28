@@ -7,74 +7,51 @@
 - **Единый источник версии**: файл [`Directory.Build.props`](../Directory.Build.props) в корне репозитория (`VersionPrefix` и `VersionSuffix`).
 - `AssemblyVersion` и `FileVersion` формируются как `$(VersionPrefix).0`.
 - `InformationalVersion` (`ProductVersion` в свойствах `KAGEYOMI.exe`) формируется как `$(VersionPrefix)` либо `$(VersionPrefix)-$(VersionSuffix)`.
-- Отдельные `.csproj`-файлы не дублируют номер версии.
-- **Git-тег**: `v<версия>` (например, `v1.0.0`).
-- **Pre-release vs Release**: версии `0.x.y` и любые версии с суффиксом предварительного выпуска (например, `-alpha.1`, `-beta.1`, `-rc.1`) автоматически публикуются как GitHub **Pre-release**. Стабильные версии начинаются с `1.0.0` без суффикса.
-
-### Независимость от версий протокола и правил
-
-Версия приложения **не связана** автоматически с:
-
-- `NetworkProtocolConstants.ProtocolVersion` (`src/Kageyomi.Core/Multiplayer/NetworkContracts.cs`) — версия сетевого протокола LAN;
-- `RulesetVersion` (`src/Kageyomi.Core/Multiplayer/NetworkContracts.cs`, `src/Kageyomi.Core/Results/MatchRecord.cs`) — версия правил симуляции.
-
-Изменение версии приложения не должно менять эти значения, и наоборот — обновление `ProtocolVersion` или `RulesetVersion` выполняется только при несовместимом изменении протокола или правил боя.
+- **Git-тег**: `v<версия>` (например, `v1.1.0`).
+- **Pre-release vs Release**: версии `0.x.y` и любые версии с суффиксом предварительного выпуска публикуются как GitHub **Pre-release**.
+- Версия приложения независима от `ProtocolVersion` и `RulesetVersion` в `src/Kageyomi.Core`.
 
 ## Модель ветвления
 
-- `main` — опубликованные версии (только Merge Commit из `develop` или экстренные релизы).
-- `develop` — основная интеграционная ветка разработки.
-- `feature/*` — ветки отдельных задач.
-- `release/vX.Y.Z` — временные ветки подготовки конкретного релиза, создаваемые от `develop`.
+Используется следующая модель ветвления:
 
-**Не используйте Squash Merge** при объединении `develop` в `main` — необходимо сохранять историю разработки. Опубликованная история не переписывается.
+- `main` — ветка стабильной версии, готовая к выпуску.
+- `develop` — постоянная ветка интеграции и предрелизной стабилизации.
+- `feature/*`, `fix/*`, `refactor/*` — рабочие ветки под конкретную задачу, ответвляются от `develop` и вливаются в `develop` через Pull Request (Merge Commit).
+- `release/vX.Y.Z` — релизные ветки при необходимости создаются из `develop` для финальной подготовки выпуска и вливаются в `main` (с последующей синхронизацией `develop`).
+- Аннотированные теги `vX.Y.Z` ставятся непосредственно на итоговом коммите `main`.
 
 ## Порядок выпуска новой версии
 
-1. Создайте ветку `release/vX.Y.Z` от актуального `develop`. Если `main` содержит коммиты предыдущего релиза, которых ещё нет в `develop` (например, изменения `CHANGELOG.md` и `Directory.Build.props`), влейте `origin/main` в ветку релиза merge-коммитом, не переписывая историю.
-2. Подготовьте версию:
+1. Создайте релизную ветку `release/vX.Y.Z` от актуального `develop` (либо подготовьте изменения через рабочую ветку, влитую в `develop`):
    - обновите `VersionPrefix` (и при необходимости `VersionSuffix`) в `Directory.Build.props`;
    - перенесите изменения в `CHANGELOG.md` в секцию `## [X.Y.Z] - YYYY-MM-DD` и обновите ссылки сравнения внизу файла;
    - при необходимости актуализируйте `README.md` и `THIRD_PARTY_NOTICES.md`.
-3. Выполните локальную проверку сборки, тестов и single-file публикации:
-   ```powershell
-   # 1. Получить локальные аудиоресурсы с ограниченной лицензией (не коммитятся)
+2. Выполните локальную проверку сборки, тестов и публикации (подробнее о Windows и Linux — в [CONTRIBUTING.md](../CONTRIBUTING.md)):
+   ```bash
    dotnet restore KAGEYOMI.slnx --locked-mode -p:ContinuousIntegrationBuild=true
    dotnet run --project tools/Kageyomi.AudioTool -c Release --no-restore
-   # 2. Сборка, тесты и single-file публикация
    dotnet build KAGEYOMI.slnx --configuration Release --no-restore -p:RequireRestrictedAudio=true
-   dotnet test KAGEYOMI.slnx --configuration Release --no-build
-   dotnet publish src/Kageyomi.App/Kageyomi.App.csproj -p:PublishProfile=win-x64 --no-restore -p:ContinuousIntegrationBuild=true -o publish/stage
+   dotnet test --solution KAGEYOMI.slnx --configuration Release --no-build
    ```
-   Убедитесь, что в выходном каталоге находится ровно один файл `KAGEYOMI.exe` (без `.pdb` и `*Tests*`), а при запуске вне репозитория он имеет корректную версию в `VersionInfo`.
-4. Отправьте `release/vX.Y.Z` в `origin` и откройте Release PR из `release/vX.Y.Z` непосредственно в `main` (промежуточное объединение в `develop` не требуется).
-5. После прохождения CI и ревью объедините Release PR в `main` через **Merge Commit** (не Squash Merge).
+3. Отправьте ветку в `origin` и откройте Pull Request в `main` (для обычных задач Pull Request открываются в `develop`).
+4. Дождитесь зелёного прогона `CI` (Windows + Linux, Debug + Release, smoke-тесты) и, при необходимости, запустите вручную `Strict Audio Verification` (`workflow_dispatch`).
+5. Влейте Pull Request в `main` через **Merge Commit**.
 6. На итоговом коммите `main` создайте аннотированный тег и отправьте его:
-   ```powershell
+   ```bash
    git checkout main
    git pull --ff-only origin main
    git tag -a vX.Y.Z -m "KAGEYOMI vX.Y.Z"
    git push origin vX.Y.Z
    ```
-7. Дождитесь автоматической публикации GitHub Release workflow `.github/workflows/release.yml`:
-   - сверит тег с версией в `Directory.Build.props`;
-   - соберёт решение и запустит все тесты в `Release`;
-   - опубликует автономный single-file `win-x64` (`KAGEYOMI.exe`), проверит, что он единственный файл в каталоге публикации (без `.pdb` и тестов), и сверит версию в `VersionInfo`;
-   - подготовит артефакты `KAGEYOMI-vX.Y.Z-win-x64.exe`, `KAGEYOMI-vX.Y.Z-win-x64.exe.sha256` и `THIRD_PARTY_NOTICES.md` (имя формируется динамически из версии приложения);
-   - создаст GitHub Release (или Pre-release для `0.x.y` / версий с суффиксом) с заметками из `CHANGELOG.md`.
-8. Выполните обратную синхронизацию `main` в `develop`:
-   ```powershell
-   git checkout develop
-   git merge origin/main
-   git push origin develop
-   ```
-   (Если в `develop` не было новых коммитов — `git merge --ff-only origin/main`.)
-9. Удалите завершённую ветку `release/vX.Y.Z` локально и в `origin`:
-   ```powershell
-   git branch -d release/vX.Y.Z
-   git push origin --delete release/vX.Y.Z
-   ```
+7. Workflow `.github/workflows/release.yml` автоматически:
+   - сверит тег с `Directory.Build.props`;
+   - соберёт решение и запустит тесты в `Release` с тремя ограниченными WAV;
+   - соберёт и проверит `KAGEYOMI-vX.Y.Z-win-x64.exe` (`ProductVersion`, `FileVersion`, отсутствие `.pdb` и тестов, smoke-тест);
+   - соберёт и проверит `KAGEYOMI-vX.Y.Z-linux-x64.tar.gz` (`tools/package-linux.sh`, `desktop-file-validate`, SHA-256, Xvfb smoke-тест);
+   - создаст GitHub Release с артефактами Windows, Linux, их `.sha256`, `THIRD_PARTY_NOTICES.md` и заметками из `CHANGELOG.md`.
+8. При необходимости синхронизируйте `develop` с `main` и удалите завершённую ветку задачи или релиза.
 
 ## Ручная проверка workflow
 
-Workflow `.github/workflows/release.yml` также поддерживает запуск через `workflow_dispatch`: в этом режиме выполняется сборка, тестирование, проверка и упаковка артефакта без создания GitHub Release.
+Workflow `.github/workflows/release.yml` поддерживает `workflow_dispatch`: в этом режиме выполняются сборка, тестирование, проверка и упаковка артефактов без создания GitHub Release.

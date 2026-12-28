@@ -12,17 +12,7 @@
              AutomationProperties.Name="Подготовка к бою"
              ClipToBounds="True"
              Background="#EFE6D3">
-    <!-- Подготовка локального матча по утверждённому концепту: живопись с бойцами
-         как единый фон; крупный заголовок сверху; два имени-мазка слева и справа
-         от бойцов; крупные кнопки в нижних углах. Нижней полосы и дублирующих подписей нет.
-         Позиции, размеры и шрифты полей/кнопок задаёт MatchSetupLayout в координатах 1920×1080;
-         фон и интерфейс масштабируются вместе. Кистевые текстуры обрезаны по видимым
-         alpha-границам мазков.
-
-         Интерактивные состояния повторяют главное меню (Shadow Ink):
-         покой — только каллиграфический текст туши; наведение/фокус раскрывают
-         существующий кистевой мазок и переводят подпись в светлый тон; нажатие
-         слегка приглушает мазок. Отдельных подчёркиваний и рамок нет. -->
+    <!-- Сцена 1920×1080 (координаты задаёт MatchSetupLayout); кистевые текстуры обрезаны по alpha-границам. -->
     <UserControl.Styles>
         <Style Selector="TextBlock.setup-title">
             <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
@@ -33,119 +23,12 @@
             <Setter Property="Padding" Value="8,0,16,0" />
         </Style>
 
-        <!-- Кистевые поверхности декоративны и не перехватывают ввод. -->
         <Style Selector="Image.brush-surface">
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
-        <!-- Кнопка-мазок: в покое виден только текст туши (как пункт главного меню).
-             Наведение и клавиатурный фокус раскрывают полноценный мазок и светлую
-             подпись; нажатие приглушает мазок и подпись (значения меню: 0.90 / #DCC39A).
-             Собственный шаблон без прямоугольного хрома и адорнера фокуса. -->
-        <Style Selector="Button.brush-button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Panel Background="Transparent">
-                        <ContentPresenter Name="PART_ContentPresenter"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalAlignment="Stretch"
-                                          VerticalAlignment="Stretch" />
-                    </Panel>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-
-        <!-- Покой: кистевой подложки нет, текст — чёрная тушь. -->
-        <Style Selector="Button.brush-button Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.135" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-
-        <!-- Fluent подкрашивает ContentPresenter в интерактивных состояниях;
-             кистевой кнопке прямоугольный фон не нужен. -->
-        <Style Selector="Button.brush-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-
-        <!-- Наведение и клавиатурный фокус: полноценный мазок (чёрная тушь у «Назад»,
-             киноварь у «Начать бой») + светлая подпись, как highlighted в меню. -->
-        <Style Selector="Button.brush-button:pointerover Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-
-        <!-- Нажатие: мазок слегка приглушается, подпись темнеет до #DCC39A (меню). -->
-        <Style Selector="Button.brush-button:pressed Image.brush-surface">
-            <Setter Property="Opacity" Value="0.90" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled Image.brush-surface">
-            <Setter Property="Opacity" Value="0" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled">
-            <Setter Property="Cursor" Value="Arrow" />
-        </Style>
-
-        <Style Selector="TextBlock.brush-button-label">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="56" />
-            <Setter Property="Foreground" Value="#18110D" />
-            <Setter Property="Padding" Value="4,0,10,2" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.brush-button:pointerover TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:focus-visible TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#F3E2C2" />
-        </Style>
-        <Style Selector="Button.brush-button:pressed TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#DCC39A" />
-        </Style>
-        <Style Selector="Button.brush-button:disabled TextBlock.brush-button-label">
-            <Setter Property="Foreground" Value="#655A4F" />
-        </Style>
-
-        <!-- На 16:9 подписи лежат на светлой бумаге живописи и не нужны никакие
-             подложки. В 16:10/4:3 кнопки по раскладке сдвигаются внутрь, на тёмный
-             камень; чтобы чёрная каллиграфия и disabled-текст оставались читаемыми,
-             там под подписью появляется мягкое светлое бумажное пятно без контура
-             и без формы плашки. На 16:9 оно полностью скрыто. -->
+        <!-- На 16:10/4:3 кнопки сдвигаются на тёмный камень: класс .inset включает
+             светлое бумажное пятно под подписью для читаемости. -->
         <Style Selector="Ellipse.button-paper-wash">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -154,41 +37,10 @@
             <Setter Property="Opacity" Value="1" />
         </Style>
 
-        <!-- Поля имени: постоянный насыщенный цветной мазок 100% (синий у первого
-             игрока, красный у второго) и всегда светлый читаемый текст. Наведение
-             не раскрывает мазок — он уже виден; меняются только штатные каретка
-             и выделение. Текст — рукописный Caveat Bold, как в меню и именах HUD;
-             отступы держат вьюпорт строго внутри плотной части мазка. Рамок,
-             подчёркиваний и дополнительных индикаторов нет. -->
-        <Style Selector="Grid.brush-field Image.brush-surface">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-
         <Style Selector="TextBox.brush-field-input">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="42,0" />
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="42" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="CaretBrush" Value="#FFFFFF" />
             <Setter Property="SelectionBrush">
                 <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerOne}" Stretch="Fill" Opacity="0.52" />
             </Setter>
-            <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
-            <Setter Property="PlaceholderForeground" Value="#D9FFFFFF" />
-            <Setter Property="AcceptsReturn" Value="False" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="ClipToBounds" Value="True" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="Cursor" Value="IBeam" />
         </Style>
         <Style Selector="TextBox.brush-field-input.player-one">
             <Setter Property="SelectionBrush">
@@ -200,60 +52,11 @@
                 <ImageBrush Source="{x:Static screens:MatchSetupAssets.SelectionPlayerTwo}" Stretch="Fill" Opacity="0.52" />
             </Setter>
         </Style>
-        <Style Selector="TextBox.brush-field-input /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="0" />
-        </Style>
-        <Style Selector="TextBox.brush-field-input:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="TextBox.brush-field-input:focus /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-
-        <!-- Вне редактирования штатный текст/каретка TextBox скрыты, а имя
-             показывает TextBlock с началом строки и многоточием в конце.
-             При фокусе TextBox снова показывает полный текст со штатной
-             горизонтальной прокруткой за кареткой. -->
-        <Style Selector="TextBox.brush-field-input /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="TextBox.brush-field-input:focus /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
         <Style Selector="TextBox.brush-field-input /template/ TextBlock#PART_Placeholder">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="0,4" />
-            <Setter Property="ClipToBounds" Value="False" />
-        </Style>
-        <Style Selector="TextBlock.brush-field-display">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="42" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Padding" Value="42,0" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="Focusable" Value="False" />
-        </Style>
-        <Style Selector="Grid.brush-field:focus-within TextBlock.brush-field-display">
-            <Setter Property="IsVisible" Value="False" />
         </Style>
 
-        <!-- Наведение и фокус не меняют мазок; белый текст, белая каретка и
-             светлый placeholder заданы постоянно; выделение — деликатная полупрозрачная подсветка в тоне игрока. -->
     </UserControl.Styles>
 
     <Grid ClipToBounds="True" Background="#EFE6D3">
@@ -267,7 +70,6 @@
                        IsHitTestVisible="False"
                        RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                <!-- Поля имён и кнопки лежат на живописи без общей нижней полосы. -->
                 <Canvas x:Name="StageCanvas" Width="1920" Height="1080">
                     <Grid x:Name="PlayerOneField" Classes="brush-field"
                           Canvas.Left="60" Canvas.Top="560" Width="430" Height="80"
@@ -310,16 +112,8 @@
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                     Fill="{DynamicResource WashiButtonPaperWash}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{x:Static screens:MatchSetupAssets.ButtonBack}"
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -336,16 +130,8 @@
                         <Grid Width="360" Height="88"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Classes="button-paper-wash" Width="340" Height="84"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                         RadiusX="50%" RadiusY="50%">
-                                        <GradientStop Color="#F2F3E8D6" Offset="0" />
-                                        <GradientStop Color="#E6F3E8D6" Offset="0.65" />
-                                        <GradientStop Color="#00F3E8D6" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                     Fill="{DynamicResource WashiButtonPaperWash}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Image Source="{x:Static screens:MatchSetupAssets.ButtonStart}"
                                    Classes="brush-surface" Stretch="Fill"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -355,7 +141,6 @@
                     </Button>
                 </Canvas>
 
-                <!-- Заголовок: только название. -->
                 <StackPanel x:Name="TitleBlock"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Margin="0,42,0,0">

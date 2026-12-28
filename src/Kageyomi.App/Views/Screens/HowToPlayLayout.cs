@@ -52,7 +52,6 @@ internal sealed record HowToPlayLayoutMetrics(
 
 internal static class HowToPlayLayout
 {
-    /// <summary>Минимальный читаемый размер основного текста.</summary>
     public const double MinBodyFont = 15.5;
 
     /// <summary>Ширина боковой колонки не должна съедать область чтения на узком окне.</summary>
@@ -98,8 +97,9 @@ internal static class HowToPlayLayout
         double groupHeadingFont = Math.Clamp(subheadingFont * 0.90, 22.0, 32.0);
         double cycleColumnWidth = Math.Max(
             0.0,
-            (width - 2.0 * horizontalMargin - sidebarWidth - gutterWidth - contentPaddingRight - 10.0) / 4.0);
-        double cycleTitleFont = Math.Min(groupHeadingFont, Math.Clamp(cycleColumnWidth / 5.9, 18.0, 32.0));
+            (width - 2.0 * horizontalMargin - sidebarWidth - gutterWidth - contentPaddingRight - 16.0) / 4.0);
+        double cycleTextWidth = Math.Max(0.0, cycleColumnWidth - 14.0);
+        double cycleTitleFont = Math.Min(groupHeadingFont, Math.Clamp(cycleTextWidth / 6.5, 14.5, 32.0));
 
         double bodyFont = Math.Clamp(width * 0.0125, MinBodyFont, 22.0);
         double bodyLineHeight = Round(bodyFont * 1.52);

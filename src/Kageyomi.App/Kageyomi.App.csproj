@@ -8,23 +8,27 @@
     <Company>KAGEYOMI</Company>
     <Product>KAGEYOMI</Product>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <!-- ReactiveUI.Binding по умолчанию использует экспериментальные [InterceptsLocation]-перехватчики,
+         которые out-of-proc Roslyn-хост Visual Studio не всегда сопоставляет (ложные RXUIBIND021).
+         Типизированные compile-time перегрузки сохраняют генерацию кода без рефлексии и подавления анализаторов. -->
+    <ReactiveUIBindingUseInterceptors>false</ReactiveUIBindingUseInterceptors>
+    <!-- Требуется source generator'у [LibraryImport] (WinMM, PulseAudio) и буферу stackalloc/short* в PulseAudioOutput. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
     <InternalsVisibleTo Include="Kageyomi.App.Tests" />
+    <InternalsVisibleTo Include="Kageyomi.Bench" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
-    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
-      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
-      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
-    </PackageReference>
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" />
     <PackageReference Include="ReactiveUI.Avalonia" />
   </ItemGroup>
 
@@ -32,6 +36,23 @@
     <ProjectReference Include="..\Kageyomi.Core\Kageyomi.Core.csproj" />
     <ProjectReference Include="..\Kageyomi.Rendering\Kageyomi.Rendering.csproj" />
   </ItemGroup>
+
+  <Target Name="ExcludeDiagnosticsSupportInNonDebug"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(Configuration)' != 'Debug'">
+    <ItemGroup>
+      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)"
+                                      Condition="'%(ResolvedCompileFileDefinitions.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(ResolvedCompileFileDefinitions.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+                             Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+                            Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(NativeCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <ResourceCopyLocalItems Remove="@(ResourceCopyLocalItems)"
+                              Condition="'%(ResourceCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(ResourceCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'AvaloniaUI.DiagnosticsSupport' Or '%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'Microsoft.IO.RecyclableMemoryStream'" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="CheckRestrictedAudioAssets" BeforeTargets="BeforeBuild">
     <PropertyGroup>
@@ -60,7 +81,7 @@
              RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishDir;OutDir;PublishProfile;TargetFramework">
       <Output TaskParameter="TargetOutputs" ItemName="_AudioToolAssembly" />
     </MSBuild>
-    <Exec Command="dotnet &quot;@(_AudioToolAssembly)&quot; --check --output-dir &quot;$(MSBuildProjectDirectory)\Assets\Audio&quot; --manifest &quot;$(MSBuildProjectDirectory)\..\..\tools\audio\restricted-audio.manifest.json&quot;"
+    <Exec Command="dotnet &quot;@(_AudioToolAssembly)&quot; --check --output-dir &quot;$(MSBuildProjectDirectory)/Assets/Audio&quot; --manifest &quot;$(MSBuildProjectDirectory)/../../tools/audio/restricted-audio.manifest.json&quot;"
           IgnoreExitCode="true"
           ConsoleToMSBuild="true">
       <Output TaskParameter="ExitCode" PropertyName="_AudioCheckExitCode" />
@@ -72,4 +93,12 @@
       <_RestrictedAudioIntegrityVerified>true</_RestrictedAudioIntegrityVerified>
     </PropertyGroup>
   </Target>
+  <ItemGroup>
+    <Using Include="Kageyomi.Core.Actions" />
+    <Using Include="Kageyomi.Core.Common" />
+    <Using Include="Kageyomi.Core.Decisions" />
+    <Using Include="Kageyomi.Core.Results" />
+    <Using Include="Kageyomi.Core.Simulation" />
+    <Using Include="Kageyomi.Core.State" />
+  </ItemGroup>
 </Project>
